@@ -44,7 +44,7 @@ describe('buildExpenseRequest', () => {
   });
 
   it.each([
-    [{ typeName: '  ' }, /Informe o tipo/],
+    [{ typeName: '  ' }, /Informe o fornecedor ou conta/],
     [{ amount: '1.250,00' }, /Valor inválido "1.250,00"/],
     [{ typeName: 'velho' }, /"Velho" está inativo/],
   ])('rejeita %j', (overrides, message) => {

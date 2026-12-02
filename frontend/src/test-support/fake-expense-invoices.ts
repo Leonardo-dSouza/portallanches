@@ -6,13 +6,14 @@ import type {
   InvoicePreview,
 } from '../api/invoice-types';
 import { centsToMoney } from '../api/money';
-import type { Expense, UserRole } from '../api/types';
+import type { Expense, Supply, UserRole } from '../api/types';
 import type { ExpenseEvent } from '../api/expense-event-types';
 import { outsideMarksOf } from '../purchases/outside-items';
 
 /** O que o fake guarda dos gastos e das notas (implementado pelo `FakeApiClient`). */
 export interface FakeExpenseStore {
   expenses: Expense[];
+  supplies?: Supply[];
   /** O que a "SEFAZ" devolve para cada código digitado; um `ApiError` é a recusa (409, 503…). */
   invoicePreviews: Record<string, InvoicePreview | ApiError>;
   invoiceDetails: Record<number, ExpenseInvoiceDetail>;
@@ -66,8 +67,13 @@ export function fakeSavedInvoice(
   code: unknown,
   previous: Expense | undefined,
   outsidePositions?: number[],
+  hasInvoiceStock = false,
 ): ExpenseInvoiceSummary | null {
-  if (code === undefined) return keptInvoice(store, previous, outsidePositions);
+  if (code === undefined) {
+    const kept = keptInvoice(store, previous, outsidePositions);
+    if (!kept || !hasInvoiceStock) return kept;
+    return { ...kept, stockEnteredAt: '2026-09-22T23:41:00Z' };
+  }
   if (code === null) return null;
   const { invoice, vendorName } = fakeInvoicePreview(store, String(code));
   return {
@@ -77,6 +83,7 @@ export function fakeSavedInvoice(
     itemCount: invoice.items.length,
     ...outsideSummary(invoice.items, outsidePositions ?? []),
     amountDue: invoice.amountDue,
+    ...(hasInvoiceStock ? { stockEnteredAt: '2026-09-22T23:41:00Z' } : {}),
   };
 }
 

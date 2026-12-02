@@ -235,3 +235,59 @@
 .ifood-panel-hint {
   @apply -mt-1.5 text-sm text-muted;
 }
+
+/* Trava de estoque sem saldo (409 STOCK_OUT): lista clara com ação por item. */
+.stock-out-list {
+  @apply m-0 mb-4 grid list-none gap-2 p-0;
+}
+.stock-out-row {
+  @apply rounded-control border border-line bg-sunken/60 p-3;
+}
+.stock-out-row-head {
+  @apply flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-ink;
+}
+.stock-out-fix {
+  @apply mt-3 border-t border-line pt-3;
+}
+
+/* Itens opcionais do gasto e candidatos da nota ao estoque. */
+.expense-items-section,
+.invoice-stock-list {
+  @apply m-0 mb-4 grid gap-3 rounded-control border border-line bg-sunken/40 p-3;
+}
+.expense-items-section legend,
+.invoice-stock-list legend {
+  @apply px-1 text-sm font-semibold text-ink;
+}
+.expense-items-section .hint,
+.invoice-stock-list .hint {
+  @apply m-0;
+}
+.expense-item-row {
+  @apply grid gap-2 rounded-control border border-line bg-surface p-2.5;
+}
+.expense-item-main {
+  @apply grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_7rem_auto];
+}
+.expense-item-main .field,
+.expense-item-readonly .field {
+  @apply mb-0;
+}
+.expense-item-stock {
+  @apply flex flex-wrap items-center gap-3 pt-1;
+}
+.expense-item-check {
+  @apply inline-flex cursor-pointer items-center gap-1.5 text-sm text-ink;
+}
+.expense-item-check input {
+  @apply size-4 accent-[var(--text)];
+}
+.expense-item-readonly {
+  @apply flex flex-wrap items-center justify-between gap-2;
+}
+.expense-item-summary {
+  @apply flex flex-wrap items-center gap-2 text-sm text-ink;
+}
+.invoice-stock-row {
+  @apply flex flex-wrap items-center justify-between gap-2;
+}

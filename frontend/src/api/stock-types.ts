@@ -1,3 +1,5 @@
+import type { StockMovementKind } from './stock-movement-types';
+
 /** Embalagem de compra: `quantity` unidades de contagem do insumo (ex.: fardo = 6). */
 export interface SupplyPackage {
   name: string;
@@ -18,10 +20,9 @@ export interface SupplyInput {
   countUnit: string;
   /** Estoque mínimo na unidade de contagem; null = sem alerta de baixa. */
   minStock: string | null;
-  /** A venda de lanche desconta este insumo do estoque (Entregável 3). */
+  /** Controla estoque (baixa na venda e trava quando zera). */
   deductOnSale: boolean;
-  /** "Contar todo dia": entra na Contagem do dia e a Situação avisa enquanto faltar. */
-  dailyCount: boolean;
+  dailyCount?: boolean;
   /** null = "Sem seção". */
   sectionId: number | null;
   active: boolean;
@@ -48,78 +49,50 @@ export interface Supply extends Omit<SupplyInput, 'salePrice'> {
   unitCost?: string | null;
 }
 
-export type StockCountStatus = 'COUNTED' | 'NOT_COUNTED' | 'NEEDS_PURCHASE';
+export type StockCountStatus = 'COUNTED';
 
-export interface StockLastCount {
-  status: StockCountStatus;
-  quantity: string | null;
-  /** Instante ISO. */
-  countedAt: string;
+export interface StockLastMovement {
+  kind: StockMovementKind;
+  quantity: string;
+  /** Instante ISO do último movimento. */
+  at: string;
 }
 
-/** Situação de um insumo ativo; alertas calculados no servidor na data de negócio. */
+export interface StockFlags {
+  expired: boolean;
+  expiringSoon: boolean;
+  belowMin: boolean;
+  outOfStock: boolean;
+  /** "Conferir": vendeu além do saldo (a próxima entrada ou ajuste acerta). */
+  oversold: boolean;
+}
+
+/** Situação de um insumo que controla estoque; alertas calculados no servidor na data de negócio. */
 export interface StockItem {
   supplyId: number;
   name: string;
   sectionId: number | null;
   countUnit: string;
   minStock: string | null;
-  dailyCount: boolean;
-  /** Baixa sozinho na venda: deductOnSale ativo e compõe algum produto ativo. */
-  soldInMenu: boolean;
   quantity: string;
   lots: { id: number; remaining: string; expiresOn: string | null }[];
   nextExpiry: string | null;
-  lastCount: StockLastCount | null;
-  /** Vendido além do saldo do sistema, ainda sem entrada ou contagem; null = nada. */
+  lastMovement: StockLastMovement | null;
+  /** Vendido além do saldo do sistema, ainda sem entrada ou ajuste; null = nada. */
   oversold: string | null;
-  flags: {
-    expired: boolean;
-    expiringSoon: boolean;
-    belowMin: boolean;
-    needsPurchase: boolean;
-    /** Diário sem contagem hoje (o "Não contado" não conta como contagem). */
-    countDue: boolean;
-    /** "Conferir": vendeu além do saldo (a próxima entrada desconta). */
-    oversold: boolean;
-  };
-}
-
-/** Valor pago pela linha inteira ou por unidade digitada (por fardo, por kg). */
-export type PaidPer = 'total' | 'unit';
-
-export interface StockEntryInput {
-  supplyId: number;
-  amount: string;
-  /** null = quantidade já na unidade de contagem. */
-  packageName: string | null;
-  expiresOn: string | null;
-  /** R$ pagos no formato da API; null = não informado. O custo do insumo não muda pela entrada. */
-  paid: string | null;
-  paidPer: PaidPer;
-}
-
-/** Entrada já lançada, para o histórico da aba Entrada. */
-export interface StockEntryRecord {
-  lotId: number;
-  supplyId: number;
-  supplyName: string;
-  countUnit: string;
-  quantity: string;
-  remaining: string;
-  expiresOn: string | null;
-  /** R$ por unidade de contagem, até 4 casas; null = não informado; ausente para o caixa. */
-  unitCost?: string | null;
-  createdByName: string;
-  /** Instantes ISO. */
-  createdAt: string;
-  reversedAt: string | null;
-  /** Ainda pode ser desfeita (nada mexeu no lote depois). */
-  reversible: boolean;
+  flags: StockFlags;
 }
 
 export interface StockCountItem {
   supplyId: number;
   status: StockCountStatus;
-  quantity?: string;
+  quantity: string;
+}
+
+/** Insumo sem saldo suficiente ao salvar um pedido ao vivo (409 `STOCK_OUT`). */
+export interface StockOutItem {
+  supplyId: number;
+  supplyName: string;
+  available: string;
+  needed: string;
 }

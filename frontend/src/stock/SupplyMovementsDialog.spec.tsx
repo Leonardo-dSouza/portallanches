@@ -1,8 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { ApiContext } from '../api/api-context';
 import type { StockApi } from '../api/stock-api';
-import type { StockItem, SupplyMovementsReport } from '../api/types';
+import type { StockItem, SupplyMovementsReport, UserRole } from '../api/types';
+import { AuthContext } from '../auth/auth-context';
+import { FakeApiClient } from '../test-support/fake-api-client';
+import { orderFixture } from '../test-support/order-fixture';
 import { SupplyMovementsDialog } from './SupplyMovementsDialog';
 
 const item: StockItem = {
@@ -11,19 +16,16 @@ const item: StockItem = {
   sectionId: null,
   countUnit: 'un',
   minStock: '6',
-  dailyCount: false,
-  soldInMenu: true,
   quantity: '8',
   lots: [],
   nextExpiry: null,
-  lastCount: null,
+  lastMovement: null,
   oversold: null,
   flags: {
     expired: false,
     expiringSoon: false,
     belowMin: false,
-    needsPurchase: false,
-    countDue: false,
+    outOfStock: false,
     oversold: false,
   },
 };
@@ -37,12 +39,24 @@ const report: SupplyMovementsReport = {
   },
   movements: [
     {
+      id: 3,
+      kind: 'CHECK',
+      kindLabel: 'Conferência',
+      quantity: '0',
+      balanceAfter: '36',
+      origin: 'Conferido: 36 (sem diferença)',
+      link: null,
+      createdByName: 'Caixa',
+      createdAt: '2026-11-06T20:00:00.000Z',
+    },
+    {
       id: 2,
       kind: 'SALE',
       kindLabel: 'Venda',
       quantity: '-4',
       balanceAfter: '8',
-      origin: 'Pedido #12 de 05/11',
+      origin: 'Pedido #665',
+      link: { kind: 'order', orderId: 665, businessDate: '2026-11-05' },
       createdByName: 'Caixa',
       createdAt: '2026-11-05T20:15:00.000Z',
     },
@@ -52,108 +66,149 @@ const report: SupplyMovementsReport = {
       kindLabel: 'Entrada',
       quantity: '12',
       balanceAfter: '12',
-      origin: null,
+      origin: 'Gasto · Pães e Cia',
+      link: { kind: 'expense', expenseId: 42, businessDate: '2026-11-01' },
       createdByName: 'Admin',
       createdAt: '2026-11-01T15:00:00.000Z',
     },
   ],
 };
 
-class FakeMovementsApi implements Partial<StockApi> {
-  lastQuery: { from?: string; to?: string; kind?: string } | undefined;
-  async getMovements(
-    _supplyId: number,
-    query?: { from?: string; to?: string; kind?: string },
-  ): Promise<SupplyMovementsReport> {
-    this.lastQuery = query;
-    if (query?.kind) {
-      return {
-        ...report,
-        movements: report.movements.filter((m) => m.kind === query.kind),
-      };
-    }
-    return report;
-  }
+function setupDialog(role: UserRole = 'CAIXA', customReport = report) {
+  const api = new FakeApiClient();
+  api.role = role;
+  api.stockMovementsReports.set(10, customReport);
+  api.orders.push(
+    orderFixture({
+      id: 665,
+      dayNumber: 665,
+      customerName: 'Mesa 2',
+      amount: '15.00',
+    }),
+  );
+  const stock: StockApi = {
+    listStock: async () => [],
+    saveCounts: async () => {},
+    getMovements: async (id, query) => {
+      if (query?.kind) {
+        return {
+          ...customReport,
+          movements: customReport.movements.filter((m) => m.kind === query.kind),
+        };
+      }
+      return api.request<SupplyMovementsReport>(
+        'GET',
+        `/stock/supplies/${id}/movements`,
+      );
+    },
+  };
+  render(
+    <MemoryRouter>
+      <AuthContext.Provider
+        value={{
+          status: 'authenticated',
+          user: { id: 1, name: role === 'ADMIN' ? 'Admin' : 'Caixa', role },
+          login: async () => {},
+          logout: async () => {},
+        }}
+      >
+        <ApiContext.Provider value={api}>
+          <SupplyMovementsDialog
+            supply={item}
+            stock={stock}
+            today="2026-11-08"
+            onClose={() => {}}
+          />
+        </ApiContext.Provider>
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
+  return api;
 }
 
 describe('SupplyMovementsDialog', () => {
-  it('exibe totalizadores do período e lista as movimentações do insumo', async () => {
-    const api = new FakeMovementsApi();
-    render(
-      <SupplyMovementsDialog
-        supply={item}
-        stock={api as unknown as StockApi}
-        today="2026-11-08"
-        onClose={() => {}}
-      />,
-    );
+  it('exibe totalizadores, lista movimentações e linha CHECK "Conferido: 36 (sem diferença)"', async () => {
+    setupDialog('CAIXA');
 
     const dialog = await screen.findByRole('dialog', {
       name: 'Movimentações: Coca Cola 2L',
     });
-    expect(dialog).toBeInTheDocument();
-
-    // Somas do período:
     const summary = dialog.querySelector('.movements-summary') as HTMLElement;
     expect(within(summary).getByText('+12 un')).toBeInTheDocument();
     expect(within(summary).getByText('4 un')).toBeInTheDocument();
     expect(within(summary).getByText('0 un')).toBeInTheDocument();
 
-    // Tabela:
     const table = within(dialog).getByRole('table');
-    expect(within(table).getByText('Pedido #12 de 05/11')).toBeInTheDocument();
-    expect(within(table).getByText('-4 un')).toBeInTheDocument();
-    expect(within(table).getByText('8 un')).toBeInTheDocument();
-    expect(within(table).getByText('Caixa')).toBeInTheDocument();
-    expect(within(table).getByText('+12 un')).toBeInTheDocument();
-    expect(within(table).getByText('Admin')).toBeInTheDocument();
+    expect(
+      within(table).getByText('Conferido: 36 (sem diferença)'),
+    ).toBeInTheDocument();
+    expect(within(table).getByText('Conferência')).toBeInTheDocument();
+    expect(within(table).getByText('36 un')).toBeInTheDocument();
+    expect(within(table).getByText('Pedido #665')).toBeInTheDocument();
+    expect(within(table).getByText('Gasto · Pães e Cia')).toBeInTheDocument();
+
+    // CAIXA não vê os links de pedido nem "Ir para o dia":
+    expect(within(table).queryByRole('link', { name: 'Ir para o dia' })).toBeNull();
+    expect(
+      within(table).queryByRole('button', { name: 'Pedido #665' }),
+    ).toBeNull();
   });
 
-  it('permite filtrar por tipo de movimentação', async () => {
-    const api = new FakeMovementsApi();
-    render(
-      <SupplyMovementsDialog
-        supply={item}
-        stock={api as unknown as StockApi}
-        today="2026-11-08"
-        onClose={() => {}}
-      />,
-    );
+  it('ADMIN vê links "Pedido #665" (abre detalhe), "Gasto · Pães e Cia" e "Ir para o dia"', async () => {
+    const api = setupDialog('ADMIN');
 
     const dialog = await screen.findByRole('dialog', {
       name: 'Movimentações: Coca Cola 2L',
     });
     const table = within(dialog).getByRole('table');
-    expect(within(table).getByText('Venda')).toBeInTheDocument();
-    expect(within(table).getByText('Entrada')).toBeInTheDocument();
 
-    // Filtra por Entrada:
+    const dayLinks = within(table).getAllByRole('link', {
+      name: 'Ir para o dia',
+    });
+    expect(dayLinks).toHaveLength(2);
+    expect(dayLinks[0]).toHaveAttribute(
+      'href',
+      '/analise?de=2026-11-05&ate=2026-11-05',
+    );
+    expect(dayLinks[1]).toHaveAttribute(
+      'href',
+      '/analise?de=2026-11-01&ate=2026-11-01',
+    );
+    expect(within(table).getByText('Gasto · Pães e Cia')).toBeInTheDocument();
+
+    await userEvent.click(
+      within(table).getByRole('button', { name: 'Pedido #665' }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: /#665/ }),
+    ).toBeInTheDocument();
+    expect(api.calls.some((c) => c.method === 'GET' && c.path === '/orders/665')).toBe(
+      true,
+    );
+  });
+
+  it('permite filtrar por tipo de movimentação inclusive CHECK', async () => {
+    setupDialog('CAIXA');
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Movimentações: Coca Cola 2L',
+    });
+    const table = within(dialog).getByRole('table');
     const select = within(dialog).getByLabelText('Tipo');
-    await userEvent.selectOptions(select, 'ENTRY');
+    await userEvent.selectOptions(select, 'CHECK');
 
-    expect(within(table).queryByText('Pedido #12 de 05/11')).toBeNull();
-    expect(within(table).getByText('Entrada')).toBeInTheDocument();
+    expect(
+      within(table).getByText('Conferido: 36 (sem diferença)'),
+    ).toBeInTheDocument();
+    expect(within(table).queryByText('Pedido #665')).toBeNull();
   });
 
   it('exibe mensagem amigável quando não há movimentações no período', async () => {
-    const emptyApi = {
-      async getMovements(): Promise<SupplyMovementsReport> {
-        return {
-          supply: { id: 10, name: 'Coca Cola 2L', countUnit: 'un' },
-          totals: { entered: '0', sold: '0', adjusted: '0' },
-          movements: [],
-        };
-      },
-    };
-
-    render(
-      <SupplyMovementsDialog
-        supply={item}
-        stock={emptyApi as unknown as StockApi}
-        today="2026-11-08"
-        onClose={() => {}}
-      />,
-    );
+    setupDialog('CAIXA', {
+      supply: { id: 10, name: 'Coca Cola 2L', countUnit: 'un' },
+      totals: { entered: '0', sold: '0', adjusted: '0' },
+      movements: [],
+    });
 
     expect(
       await screen.findByText('Nenhuma movimentação no período selecionado.'),

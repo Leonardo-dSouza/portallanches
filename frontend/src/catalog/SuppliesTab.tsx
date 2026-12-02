@@ -48,9 +48,6 @@ function SupplyRow({ supply, supplies, context, onEdit }: SupplyRowProps) {
     <tr data-inactive={!supply.active}>
       <td className="strong">
         {supply.name}
-        {supply.dailyCount && supply.active && (
-          <span className="tag supply-daily-tag">Diário</span>
-        )}
         <InactiveTag active={supply.active} />
       </td>
       <td>{supply.countUnit}</td>
@@ -109,7 +106,7 @@ export function SuppliesTab({ supplies }: SuppliesTabProps) {
     <>
       <CatalogTab
         noun="insumos"
-        hint="O estoque é contado sempre na unidade de contagem; as embalagens convertem compras (1 fardo = 6 un). Estoque mínimo em branco = sem alerta de baixa. O custo por unidade de contagem é a base do CMV dos lanches. Venda = preço do item do Cardápio que é o próprio insumo (bebidas, adicionais), editável aqui. Baixa = sai do estoque a cada pedido do caixa do dia (caixa atrasado não baixa); ligada nas bebidas."
+        hint="O estoque é contado sempre na unidade de contagem; as embalagens convertem compras (1 fardo = 6 un). Estoque mínimo em branco = sem alerta de baixa. O custo por unidade de contagem é a base do CMV dos lanches. Venda = preço do item do Cardápio que é o próprio insumo (bebidas, adicionais), editável aqui. Controla estoque = aparece no Estoque, baixa na venda e trava a venda quando zera."
         list={list}
         labelOf={(supply) => supply.name}
         columns={
@@ -120,7 +117,7 @@ export function SuppliesTab({ supplies }: SuppliesTabProps) {
             <th className="num">Mínimo</th>
             <th className="num">Custo</th>
             <th className="num">Venda</th>
-            <th title="Baixa automática na venda">Baixa</th>
+            <th title="Controla estoque">Controla</th>
             <th />
           </>
         }

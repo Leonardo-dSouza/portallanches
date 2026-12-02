@@ -1,6 +1,10 @@
 import { FileUp, Receipt } from 'lucide-react';
 import { useState } from 'react';
+import type { InvoiceStockCandidate } from '../api/invoice-types';
 import { formatMoney } from '../api/money';
+import { formatQuantity } from '../api/quantity';
+import { OptionalDateField } from '../calendar/OptionalDateField';
+import { formatDayMonth } from '../history/date-keys';
 import { InvoiceDialog } from '../purchases/InvoiceDialog';
 import { formatIssuedAt, invoiceItemsLabel } from '../purchases/invoice-format';
 import { invoiceViewOfPreview } from '../purchases/invoice-view';
@@ -14,20 +18,104 @@ import {
 import { InvoiceImportOptions } from './InvoiceImportOptions';
 import type { InvoiceReaderState } from './use-invoice-reader';
 
+export interface InvoiceStockChoiceState {
+  checked: boolean;
+  expiresOn: string;
+}
+
+export type InvoiceStockMap = Record<number, InvoiceStockChoiceState>;
+
+interface ExpenseInvoiceSectionProps {
+  reader: InvoiceReaderState;
+  /** Itens marcados ou desmarcados como fora da lanchonete (o Valor acompanha). */
+  onOutsideChange(marks: OutsideMarks): void;
+  stockChoices?: InvoiceStockMap;
+  onStockChange?: (position: number, patch: Partial<InvoiceStockChoiceState>) => void;
+  isLive?: boolean;
+  businessDate?: string;
+  today?: string;
+}
+
+function eligibleCandidates(draft: InvoiceDraft): InvoiceStockCandidate[] {
+  if (draft.kind !== 'read') return [];
+  const candidates = draft.preview.stockCandidates ?? [];
+  const outside = new Set(draft.outside.positions);
+  return candidates.filter((c) => !outside.has(c.position));
+}
+
+function InvoiceStockCandidates({
+  candidates,
+  choices,
+  isLive,
+  businessDate,
+  today,
+  onChange,
+}: {
+  candidates: InvoiceStockCandidate[];
+  choices: InvoiceStockMap;
+  isLive: boolean;
+  businessDate: string;
+  today: string;
+  onChange(position: number, patch: Partial<InvoiceStockChoiceState>): void;
+}) {
+  return (
+    <fieldset className="invoice-stock-list">
+      <legend>Vai entrar no estoque</legend>
+      {!isLive && (
+        <p className="hint">
+          {`Gasto de ${formatDayMonth(businessDate)}: a mercadoria já está no estoque? Marque para somar agora.`}
+        </p>
+      )}
+      {candidates.map((candidate) => {
+        const state = choices[candidate.position] ?? {
+          checked: isLive,
+          expiresOn: '',
+        };
+        return (
+          <div key={candidate.position} className="invoice-stock-row">
+            <label className="expense-item-check">
+              <input
+                type="checkbox"
+                checked={state.checked}
+                onChange={(event) =>
+                  onChange(candidate.position, { checked: event.target.checked })
+                }
+              />
+              {`${candidate.supplyName} (${formatQuantity(candidate.quantity)} ${candidate.countUnit})`}
+            </label>
+            <OptionalDateField
+              label={`Vence ${candidate.supplyName}`}
+              hideLabel
+              emptyText="Sem validade"
+              value={state.expiresOn}
+              today={today}
+              onChange={(date) =>
+                onChange(candidate.position, { expiresOn: date })
+              }
+            />
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
+
 /**
  * Topo do formulário de gasto: a tecla "Importar nota fiscal" abre as opções (2026-10-30: o
  * campo fixo ocupava o formulário em todo gasto, e a maioria não tem nota). Com a nota lida ou
- * a do gasto em edição, fica só o canhoto.
+ * a do gasto em edição, fica o canhoto e, havendo candidatos, a lista "Vai entrar no estoque".
  */
 export function ExpenseInvoiceSection({
   reader,
   onOutsideChange,
-}: {
-  reader: InvoiceReaderState;
-  /** Itens marcados ou desmarcados como fora da lanchonete (o Valor acompanha). */
-  onOutsideChange(marks: OutsideMarks): void;
-}) {
+  stockChoices = {},
+  onStockChange,
+  isLive = true,
+  businessDate = '',
+  today = '',
+}: ExpenseInvoiceSectionProps) {
   const card = invoiceCardOf(reader.draft);
+  const candidates = eligibleCandidates(reader.draft);
   return (
     <div className="invoice-reader">
       {!card && !reader.importing && (
@@ -52,6 +140,19 @@ export function ExpenseInvoiceSection({
           draft={reader.draft}
           onRemove={reader.remove}
           onOutsideChange={onOutsideChange}
+        />
+      )}
+      {reader.draft.kind === 'kept' && reader.draft.summary.stockEnteredAt && (
+        <p className="hint">Itens da nota já lançados no estoque.</p>
+      )}
+      {candidates.length > 0 && onStockChange && (
+        <InvoiceStockCandidates
+          candidates={candidates}
+          choices={stockChoices}
+          isLive={isLive}
+          businessDate={businessDate}
+          today={today}
+          onChange={onStockChange}
         />
       )}
     </div>

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
+import { ApiError } from '../api/api-client';
 import type { CashApi } from '../api/cash-api';
 import { errorMessage } from '../api/error-message';
 import type {
@@ -9,6 +10,7 @@ import type {
   OrderType,
   PaymentMethod,
   SavedOrder,
+  StockOutItem,
 } from '../api/types';
 import { menuForType, repricedLines, samePriceList } from './menu-price-list';
 import {
@@ -134,8 +136,23 @@ export interface OrderFormState {
   retry: ManagerRetry;
   /** A janela "mudou de endereço ou é outra pessoa?" do cliente achado pelo nome (S5-11). */
   homonym: HomonymQuestion;
+  /** Diálogo 409 `STOCK_OUT`: aberto só ao salvar um pedido ao vivo sem saldo. */
+  stockOut: {
+    items: StockOutItem[];
+    retrySave(): Promise<void>;
+    dismiss(): void;
+  } | null;
   /** O pagamento dividido (card 2, 2026-11-08). */
   split: SplitFormState;
+}
+
+function stockOutItemsOf(failure: unknown): StockOutItem[] | null {
+  if (!(failure instanceof ApiError)) return null;
+  if (failure.status !== 409 || failure.code !== 'STOCK_OUT') return null;
+  const items = (failure.details as { items?: unknown } | undefined)?.items;
+  return Array.isArray(items) && items.length > 0
+    ? (items as StockOutItem[])
+    : null;
 }
 
 export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
@@ -169,6 +186,10 @@ export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
   const [error, setError] = useState<string | null>(null);
   const retry = useManagerRetry(setError);
   const homonym = useHomonymQuestion();
+  const [stockOutState, setStockOutState] = useState<{
+    items: StockOutItem[];
+    retrySave: () => Promise<void>;
+  } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Trava síncrona contra duplo envio antes do próximo render do React.
@@ -385,19 +406,38 @@ export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
 
   const saveRequest = async (request: OrderRequest) => {
     const persist = async (managerPassword?: string) => {
-      const saved = await saveOrderRequest(
-        cash,
-        targetOrder?.id ?? null,
-        request,
-        managerPassword,
-      );
-      // A venda sai mesmo além do saldo; o aviso fica até o próximo pedido salvo.
-      setNotice(shortfallNotice(saved.stockShortfalls));
-      // Próxima comanda do monte: tudo limpo (inclusive o pagamento, para não herdar o
-      // da anterior sem perceber), balcão e foco no Qtd.
-      blankForm();
-      onSaved();
-      printAfterSave(saved);
+      try {
+        const saved = await saveOrderRequest(
+          cash,
+          targetOrder?.id ?? null,
+          request,
+          managerPassword,
+        );
+        setStockOutState(null);
+        // A venda sai mesmo além do saldo; o aviso fica até o próximo pedido salvo.
+        setNotice(shortfallNotice(saved.stockShortfalls));
+        // Próxima comanda do monte: tudo limpo (inclusive o pagamento, para não herdar o
+        // da anterior sem perceber), balcão e foco no Qtd.
+        blankForm();
+        onSaved();
+        printAfterSave(saved);
+      } catch (failure) {
+        const items = stockOutItemsOf(failure);
+        if (!items) throw failure;
+        setStockOutState({
+          items,
+          retrySave: async () => {
+            try {
+              await persist(managerPassword);
+            } catch (retryFailure) {
+              if (!stockOutItemsOf(retryFailure)) {
+                setStockOutState(null);
+                setError(errorMessage(retryFailure));
+              }
+            }
+          },
+        });
+      }
     };
     // Fora da trava, baixar o valor ou trocar a forma pede a senha do admin (2026-10-15).
     await retry.run(
@@ -448,6 +488,12 @@ export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
     savedLines,
     retry,
     homonym,
+    stockOut: stockOutState
+      ? {
+          ...stockOutState,
+          dismiss: () => setStockOutState(null),
+        }
+      : null,
     split,
   };
 }

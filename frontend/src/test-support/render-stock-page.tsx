@@ -1,42 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiContext } from '../api/api-context';
-import type { StockItem, Supply } from '../api/types';
+import type { StockFlags, StockItem, Supply, UserRole } from '../api/types';
+import { AuthContext } from '../auth/auth-context';
 import { FakeApiClient } from './fake-api-client';
-import { FakeSelectionStorage, FakeTextExport } from './fake-stock-export';
-import {
-  type MenuFilterStorage,
-  type StockTabWithMenuFilter,
-} from '../stock/menu-filter-storage';
 import { StockPage } from '../pages/StockPage';
 
-export class FakeMenuFilterStorage implements MenuFilterStorage {
-  readonly saved: { tab: StockTabWithMenuFilter; soldInMenuOnly: boolean }[] =
-    [];
-  private readonly choices = new Map<StockTabWithMenuFilter, boolean>();
-
-  constructor(initial?: Partial<Record<StockTabWithMenuFilter, boolean>>) {
-    if (initial?.status !== undefined)
-      this.choices.set('status', initial.status);
-    if (initial?.count !== undefined) this.choices.set('count', initial.count);
-  }
-
-  load(tab: StockTabWithMenuFilter): boolean | null {
-    return this.choices.get(tab) ?? null;
-  }
-
-  save(tab: StockTabWithMenuFilter, soldInMenuOnly: boolean): void {
-    this.saved.push({ tab, soldInMenuOnly });
-    this.choices.set(tab, soldInMenuOnly);
-  }
-}
-
-export const NO_FLAGS = {
+export const NO_FLAGS: StockFlags = {
   expired: false,
   expiringSoon: false,
   belowMin: false,
-  needsPurchase: false,
-  countDue: false,
+  outOfStock: false,
   oversold: false,
 };
 
@@ -50,12 +24,10 @@ export const stockItem = (
   sectionId: null,
   countUnit: 'un',
   minStock: null,
-  dailyCount: false,
-  soldInMenu: true,
   quantity: '10',
   lots: [],
   nextExpiry: null,
-  lastCount: null,
+  lastMovement: null,
   oversold: null,
   flags: NO_FLAGS,
   ...overrides,
@@ -88,6 +60,7 @@ export function fakeStockApi(): FakeApiClient {
   ];
   api.stockItems = [
     stockItem(1, 'iT Laranja 2L', {
+      lots: [{ id: 10, remaining: '10', expiresOn: '2026-09-26' }],
       nextExpiry: '2026-09-26',
       flags: { ...NO_FLAGS, expiringSoon: true },
     }),
@@ -103,19 +76,22 @@ export function fakeStockApi(): FakeApiClient {
 
 export async function renderStock(
   api = fakeStockApi(),
-  storage = new FakeSelectionStorage(),
-  textExport = new FakeTextExport(),
-  menuFilterStorage = new FakeMenuFilterStorage(),
+  role: UserRole = 'CAIXA',
 ): Promise<FakeApiClient> {
+  api.role = role;
   render(
-    <ApiContext.Provider value={api}>
-      <StockPage
-        today="2026-09-25"
-        selectionStorage={storage}
-        textExport={textExport}
-        menuFilterStorage={menuFilterStorage}
-      />
-    </ApiContext.Provider>,
+    <AuthContext.Provider
+      value={{
+        status: 'authenticated',
+        user: { id: 1, name: role === 'ADMIN' ? 'Admin' : 'Caixa', role },
+        login: async () => {},
+        logout: async () => {},
+      }}
+    >
+      <ApiContext.Provider value={api}>
+        <StockPage today="2026-09-25" />
+      </ApiContext.Provider>
+    </AuthContext.Provider>,
   );
   await screen.findByRole('heading', { name: 'Estoque' });
   return api;

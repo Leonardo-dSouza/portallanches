@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatAdjustedQuantity,
+  formatMovementCellQuantity,
   formatMovementDateTime,
   formatMovementQuantity,
 } from './movement-format';
@@ -17,6 +18,15 @@ describe('movement-format', () => {
     expect(formatMovementQuantity('10')).toBe('+10');
     expect(formatMovementQuantity('-2.5')).toBe('-2,5');
     expect(formatMovementQuantity('0')).toBe('0');
+  });
+
+  it('formata célula da tabela e mostra traço em conferência sem diferença', () => {
+    expect(formatMovementCellQuantity({ kind: 'CHECK', quantity: '0' }, 'un')).toBe(
+      '—',
+    );
+    expect(formatMovementCellQuantity({ kind: 'SALE', quantity: '-4' }, 'un')).toBe(
+      '-4 un',
+    );
   });
 
   it('formata ajuste de contagem', () => {

@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, PackageMinus, Plus, X } from 'lucide-react';
+import { Check, PackageMinus, Plus, X } from 'lucide-react';
 import { useEffect, useRef, type FormEvent } from 'react';
 import { formatMoney } from '../api/money';
 import type { SupplyApi } from '../api/supply-api';
@@ -153,20 +153,13 @@ function SupplySwitches({ form }: { form: SupplyFormState }) {
   return (
     <div className="supply-switches">
       <SwitchField
-        label="Baixa automática na venda"
+        label="Controla estoque"
         Icon={PackageMinus}
         checked={form.values.deductOnSale}
         onChange={(value) => form.setSwitch('deductOnSale', value)}
       />
-      <SwitchField
-        label="Contar todo dia"
-        Icon={CalendarCheck}
-        checked={form.values.dailyCount}
-        onChange={(value) => form.setSwitch('dailyCount', value)}
-      />
       <p className="hint">
-        Sem baixa: só a contagem mexe no saldo (ex.: tomate). Contar todo dia:
-        entra na Contagem do dia e a Situação avisa se faltar.
+        Aparece no Estoque, baixa na venda e trava a venda quando zera.
       </p>
     </div>
   );

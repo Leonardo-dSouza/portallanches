@@ -61,7 +61,6 @@ describe('CatalogPage: insumos', () => {
         countUnit: 'un',
         minStock: '40',
         deductOnSale: false,
-        dailyCount: false,
         sectionId: null,
         active: true,
         packages: [{ name: 'caixa', quantity: '36' }],
@@ -93,7 +92,6 @@ describe('CatalogPage: insumos', () => {
         countUnit: SODA.countUnit,
         minStock: SODA.minStock,
         deductOnSale: SODA.deductOnSale,
-        dailyCount: SODA.dailyCount,
         sectionId: SODA.sectionId,
         active: SODA.active,
         packages: [{ name: 'fardo', quantity: '12' }],
@@ -105,7 +103,7 @@ describe('CatalogPage: insumos', () => {
     expect(screen.getByRole('heading', { name: 'Novo insumo' })).toBeVisible();
   });
 
-  it('mostra custo só leitura com link para /custos e grava baixa automática', async () => {
+  it('mostra custo só leitura com link para /custos e grava Controla estoque', async () => {
     const api = new FakeApiClient();
     api.supplies = [
       {
@@ -128,22 +126,25 @@ describe('CatalogPage: insumos', () => {
     const editLink = screen.getByRole('link', { name: 'muda em Custos' });
     expect(editLink).toHaveAttribute('href', '/custos');
 
-    // Baixa automática ligada grava deductOnSale true sem unitCost
-    await userEvent.click(screen.getByLabelText(/Baixa automática na venda/));
+    // Controla estoque ligada grava deductOnSale false ao desligar, sem unitCost
+    expect(
+      screen.getByText(
+        'Aparece no Estoque, baixa na venda e trava a venda quando zera.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText(/Controla estoque/));
     await click('Salvar alterações');
     const putBody = bodiesOf(api, 'PUT')[0] as Record<string, unknown>;
     expect(putBody).toMatchObject({ deductOnSale: false });
     expect('unitCost' in putBody).toBe(false);
   });
 
-  it('"Contar todo dia" é gravado e marca o insumo como diário na tabela', async () => {
-    const api = await openSupplies();
-    await type('Nome do insumo', 'Tomate');
-    await userEvent.click(screen.getByLabelText(/Contar todo dia/));
-    await click('Adicionar insumo');
-    const row = (await screen.findByText('Tomate')).closest('tr');
-    expect(within(row!).getByText('Diário')).toBeInTheDocument();
-    expect(bodiesOf(api, 'POST')).toMatchObject([{ dailyCount: true }]);
+  it('não exibe "Contar todo dia" nem tag "Diário"', async () => {
+    const api = new FakeApiClient();
+    api.supplies = [{ ...SODA, dailyCount: true }];
+    await openSupplies(api);
+    expect(screen.queryByLabelText(/Contar todo dia/)).toBeNull();
+    expect(screen.queryByText('Diário')).toBeNull();
   });
 
   it('desativa em um clique e remove embalagem do formulário sem enviar unitCost', async () => {

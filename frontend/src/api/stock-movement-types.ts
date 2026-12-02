@@ -1,6 +1,17 @@
-/** Movimentações do estoque de um insumo (2026-11-08, card 5): GET /stock/supplies/:id/movements. */
+/** Tipos gravados na tabela `stock_movements`. */
 export type StockMovementKind =
-  'ENTRY' | 'COUNT' | 'REVERSAL' | 'SALE' | 'SALE_RETURN';
+  | 'ENTRY'
+  | 'COUNT'
+  | 'REVERSAL'
+  | 'SALE'
+  | 'SALE_RETURN';
+
+/** Movimentações do estoque de um insumo: GET /stock/supplies/:id/movements (inclui `CHECK`). */
+export type SupplyMovementKind = StockMovementKind | 'CHECK';
+
+export type MovementLink =
+  | { kind: 'order'; orderId: number; businessDate: string }
+  | { kind: 'expense'; expenseId: number; businessDate: string };
 
 export interface StockMovementTotals {
   entered: string;
@@ -10,11 +21,12 @@ export interface StockMovementTotals {
 
 export interface SupplyMovementItem {
   id: number;
-  kind: StockMovementKind;
+  kind: SupplyMovementKind;
   kindLabel: string;
   quantity: string;
   balanceAfter: string;
   origin: string | null;
+  link: MovementLink | null;
   createdByName: string;
   createdAt: string;
 }

@@ -8,6 +8,7 @@ import type {
   PaymentMethod,
   PaymentPart,
   Product,
+  StockOutItem,
   StockShortfall,
   UserRole,
 } from '../api/types';
@@ -31,6 +32,7 @@ interface FakeOrderSources {
 export interface FakeOrderStore extends FakeOrderSources {
   orders: Order[];
   stockShortfalls: StockShortfall[];
+  stockOutItems: StockOutItem[];
   /** Noite em andamento (o caixa imprime); false = caixa atrasado. */
   liveOrders: boolean;
   role: UserRole;
@@ -186,6 +188,17 @@ function saveOrder(
   const previous = store.orders.find((o) => o.id === id);
   if (method === 'PUT' && store.editNeedsManager)
     requireFakeManager(store.role, body);
+  if (store.stockOutItems.length > 0) {
+    const details = store.stockOutItems
+      .map((i) => `${i.supplyName} (tem ${i.available}, pedido pede ${i.needed})`)
+      .join('; ');
+    const message = `Sem estoque no sistema: ${details}. Tire o item ou corrija o saldo.`;
+    throw new ApiError(409, message, 'STOCK_OUT', {
+      code: 'STOCK_OUT',
+      message,
+      items: store.stockOutItems,
+    });
+  }
   const identity = method === 'PUT' && previous ? previous : newIdentity(store);
   const order = fakeOrderFrom(body, identity, store);
   store.orders = savedInto(store.orders, order, method);

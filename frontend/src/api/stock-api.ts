@@ -1,29 +1,21 @@
 import type { ApiClient } from './api-client';
 import type {
   StockCountItem,
-  StockEntryInput,
-  StockEntryRecord,
   StockItem,
-  StockMovementKind,
+  SupplyMovementKind,
   SupplyMovementsReport,
 } from './types';
 
 export interface StockMovementsQuery {
   from?: string;
   to?: string;
-  kind?: StockMovementKind;
+  kind?: SupplyMovementKind;
 }
 
-/** Estoque: situação, entradas e contagens (caixa e admin). */
+/** Estoque: situação, ajustes e movimentações (caixa e admin). */
 export interface StockApi {
   listStock(): Promise<StockItem[]>;
-  /** Compra inteira numa transação só: ou entra tudo, ou nada. */
-  addEntries(items: StockEntryInput[]): Promise<unknown>;
-  /** Entradas dos últimos 30 dias, mais recentes primeiro. */
-  listEntries(): Promise<StockEntryRecord[]>;
-  /** Desfaz uma entrada intacta (nada mexeu no lote depois dela). */
-  reverseEntry(lotId: number): Promise<void>;
-  /** Contagem por sobrescrita: o saldo de cada insumo contado passa a ser o informado. */
+  /** Ajuste por sobrescrita: o saldo de cada insumo contado passa a ser o informado. */
   saveCounts(items: StockCountItem[]): Promise<void>;
   /** Movimentações de um insumo com saldo acumulado e filtros. */
   getMovements(
@@ -36,10 +28,6 @@ export interface StockApi {
 export function createStockApi(api: ApiClient): StockApi {
   return {
     listStock: () => api.request('GET', '/stock'),
-    addEntries: (items) => api.request('POST', '/stock/entries', { items }),
-    listEntries: () => api.request('GET', '/stock/entries'),
-    reverseEntry: (lotId) =>
-      api.request('POST', `/stock/entries/${lotId}/reversal`),
     saveCounts: (items) => api.request('POST', '/stock/counts', { items }),
     getMovements: (supplyId, query) => {
       const search = new URLSearchParams();

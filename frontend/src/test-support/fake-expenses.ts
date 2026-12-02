@@ -1,6 +1,13 @@
 import { ApiError, type HttpMethod } from '../api/api-client';
 import type { ExpenseEvent, ExpenseSnapshot } from '../api/expense-event-types';
-import type { Expense } from '../api/types';
+import type {
+  Expense,
+  ExpenseItemInput,
+  ExpenseItemRecord,
+  InvoiceStockChoice,
+  UserRole,
+} from '../api/types';
+import { multiplyQuantities } from '../api/quantity';
 import {
   fakeSavedInvoice,
   type FakeExpenseStore,
@@ -101,11 +108,57 @@ export function fakeExpenseRoute(
     if (op === 'restore') return handleRestore(store, actionId);
     if (op === 'events') return handleEvents(store, actionId);
   }
-  if (method === 'GET') return store.expenses;
+  if (method === 'GET')
+    return store.expenses.map((e) => expenseViewFor(store.role, e));
   if (method === 'DELETE') {
     return handleCancel(store, id);
   }
-  return saveExpense(store, method, id, body);
+  return expenseViewFor(store.role, saveExpense(store, method, id, body));
+}
+
+function expenseViewFor(role: UserRole | undefined, expense: Expense): Expense {
+  if (role === 'ADMIN') return expense;
+  const { priceReview: _pr, items, ...rest } = expense;
+  if (!items) return rest;
+  return {
+    ...rest,
+    items: items.map(({ amount: _amount, ...item }) => item),
+  };
+}
+
+function resolveFakeItems(
+  store: FakeExpenseStore,
+  rawItems: ExpenseItemInput[] | undefined,
+  previous: Expense | undefined,
+): ExpenseItemRecord[] | undefined {
+  if (rawItems === undefined) return previous?.items;
+  return rawItems.map((item, idx) => {
+    const supply = store.supplies?.find((s) => s.id === item.supplyId);
+    const pack = item.packageName
+      ? supply?.packages.find((p) => p.name === item.packageName)
+      : undefined;
+    const quantity = pack
+      ? (multiplyQuantities(item.typedAmount, pack.quantity) ?? item.typedAmount)
+      : item.typedAmount;
+    const prevSame = previous?.items?.[idx];
+    const amount =
+      store.role === 'ADMIN'
+        ? (item.amount ?? prevSame?.amount ?? null)
+        : (prevSame?.amount ?? null);
+    return {
+      id: prevSame?.id ?? store.takeId(),
+      position: idx + 1,
+      supplyId: item.supplyId,
+      supplyName: supply?.name ?? `Insumo ${item.supplyId}`,
+      countUnit: supply?.countUnit ?? 'un',
+      typedAmount: item.typedAmount,
+      packageName: item.packageName,
+      quantity,
+      amount,
+      expiresOn: item.expiresOn,
+      enterStock: item.enterStock,
+    };
+  });
 }
 
 function saveExpense(
@@ -117,18 +170,37 @@ function saveExpense(
   const previous = store.expenses.find((e) => e.id === id);
   if (previous?.canceledAt)
     throw new ApiError(409, `Gasto #${id} já cancelado: esperado gasto ativo`);
-  const { invoiceCode, invoicePage: _ip, outsidePositions, ...fields } = body;
+  const {
+    invoiceCode,
+    invoicePage: _ip,
+    outsidePositions,
+    items: rawItems,
+    invoiceStock,
+    ...fields
+  } = body;
+  const items = resolveFakeItems(
+    store,
+    rawItems as ExpenseItemInput[] | undefined,
+    previous,
+  );
+  const stockChoices = invoiceStock as InvoiceStockChoice[] | undefined;
+  const priceReview =
+    items && items.length > 0
+      ? items.some((i) => i.amount === null || i.amount === undefined)
+      : false;
   const expense: Expense = {
     id: method === 'PUT' ? id : store.takeId(),
     description: null,
     canceledAt: null,
     canceledById: null,
     ...fields,
+    ...(items ? { items, priceReview } : {}),
     invoice: fakeSavedInvoice(
       store,
       invoiceCode,
       previous,
       outsidePositions as number[] | undefined,
+      Boolean(stockChoices && stockChoices.length > 0),
     ),
   } as Expense;
   store.expenses = savedInto(store.expenses, expense, method);

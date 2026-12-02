@@ -10,6 +10,7 @@ import {
 
 const SAMPLE_PRICES: SupplyPriceRecord[] = [
   {
+    source: 'invoice',
     invoiceId: 101,
     issuedAt: '2026-10-30T14:20:00.000Z',
     vendorName: 'Faroeste',
@@ -26,19 +27,20 @@ const SAMPLE_PRICES: SupplyPriceRecord[] = [
     above: true,
   },
   {
-    invoiceId: 90,
+    source: 'expense',
+    invoiceId: null,
     issuedAt: '2026-10-15T10:00:00.000Z',
-    vendorName: 'Atacadão',
-    productName: 'Hambúrguer Artesanal 56g',
-    description: 'HB ARTESANAL 56G CX 36',
-    quantity: '1',
-    unit: 'CX',
-    unitPrice: '43.90',
-    label: 'caixa',
-    baseQuantity: '36',
-    paidPerUnit: '1.2194',
-    basePerUnit: '1.2444',
-    diffPercent: '-2.0',
+    vendorName: 'Pães e Cia',
+    productName: 'Pão de Hambúrguer',
+    description: 'Pão de Hambúrguer',
+    quantity: '48',
+    unit: 'un',
+    unitPrice: '69.60',
+    label: null,
+    baseQuantity: '1',
+    paidPerUnit: '1.45',
+    basePerUnit: '1.45',
+    diffPercent: '0.0',
     above: false,
   },
 ];
@@ -61,7 +63,7 @@ describe('SupplyPriceHistory', () => {
     ).toBeInTheDocument();
   });
 
-  it('lista as compras com data, mercado, descrição, quantidade, pago na embalagem, pago/un, base/un e diferença %', async () => {
+  it('lista as compras com coluna Origem ("Nota" ou "Gasto"), data, mercado, produto, valores e diferença %', async () => {
     const api = new FakeApiClient();
     api.purchases.supplyPrices[10] = SAMPLE_PRICES;
 
@@ -71,18 +73,20 @@ describe('SupplyPriceHistory', () => {
       </ApiContext.Provider>,
     );
 
-    expect(await screen.findByText('Faroeste')).toBeInTheDocument();
-    expect(screen.getAllByText('HB ARTESANAL 56G CX 36')).toHaveLength(2);
+    expect(
+      await screen.findByRole('columnheader', { name: 'Origem' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Nota')).toBeInTheDocument();
+    expect(screen.getByText('Gasto')).toBeInTheDocument();
+    expect(screen.getByText('Faroeste')).toBeInTheDocument();
+    expect(screen.getByText('Pães e Cia')).toBeInTheDocument();
+    expect(screen.getByText('HB ARTESANAL 56G CX 36')).toBeInTheDocument();
     expect(screen.getByText('2 CX')).toBeInTheDocument();
     expect(screen.getByText('45,79')).toBeInTheDocument();
     expect(screen.getByText('1,2719')).toBeInTheDocument();
-    expect(screen.getAllByText('1,2444')).toHaveLength(2);
 
     const diffAbove = screen.getByText('+2,2%');
     expect(diffAbove).toHaveClass('text-danger');
-
-    const diffBelow = screen.getByText('-2,0%');
-    expect(diffBelow).toHaveClass('text-success');
   });
 
   it('SupplyPriceHistoryDialog exibe o histórico dentro de um diálogo modal', async () => {

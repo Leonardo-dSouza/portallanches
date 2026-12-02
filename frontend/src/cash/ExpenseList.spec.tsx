@@ -206,4 +206,40 @@ describe('ExpenseList', () => {
       await within(dialog).findByText(/Lançado: R\$ 120,00/),
     ).toBeInTheDocument();
   });
+
+  it('admin vê a tag "Preço a conferir" quando priceReview é true; caixa não vê', () => {
+    const cash = createFakeCashApi();
+    const reviewExpense: Expense = {
+      ...EXPENSE_ACTIVE,
+      priceReview: true,
+    };
+    const { rerender } = render(
+      <FakeAuth role="ADMIN">
+        <ExpenseList
+          cash={cash}
+          day={{ ...DAY, expenses: [reviewExpense] }}
+          locked={false}
+          onEdit={vi.fn()}
+          onChanged={vi.fn()}
+        />
+      </FakeAuth>,
+    );
+    expect(screen.getByText('Preço a conferir')).toBeInTheDocument();
+    expect(
+      screen.getByRole('columnheader', { name: 'Fornecedor ou conta' }),
+    ).toBeInTheDocument();
+
+    rerender(
+      <FakeAuth role="CAIXA">
+        <ExpenseList
+          cash={cash}
+          day={{ ...DAY, expenses: [reviewExpense] }}
+          locked={false}
+          onEdit={vi.fn()}
+          onChanged={vi.fn()}
+        />
+      </FakeAuth>,
+    );
+    expect(screen.queryByText('Preço a conferir')).toBeNull();
+  });
 });

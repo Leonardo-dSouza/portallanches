@@ -1,7 +1,8 @@
 import type { HttpMethod } from '../api/api-client';
 import type {
-  StockEntryRecord,
+  StockCountItem,
   StockItem,
+  StockOutItem,
   Supply,
   SupplyMovementsReport,
   SupplySection,
@@ -14,7 +15,7 @@ import { assertNameFree } from './fake-payments';
 /** O que as rotas de estoque e insumos do fake leem e trocam no `FakeApiClient`. */
 export interface FakeStockStore {
   stockItems: StockItem[];
-  stockEntries: StockEntryRecord[];
+  stockOutItems?: StockOutItem[];
   stockMovementsReports: Map<number, SupplyMovementsReport>;
   supplies: Supply[];
   supplySections: SupplySection[];
@@ -33,30 +34,25 @@ export function fakeStockRoute(
 ): unknown {
   const key = `${method} ${path}`;
   if (key === 'GET /stock') return store.stockItems;
-  if (key === 'GET /stock/entries')
-    return store.stockEntries.map((entry) => asSeenBy(store.role, entry));
-  if (key === 'POST /stock/entries') return body.items;
-  const reversal = /^\/stock\/entries\/(\d+)\/reversal$/.exec(path);
-  if (method === 'POST' && reversal)
-    return reverseEntry(store, Number(reversal[1]));
   const movements = /^\/stock\/supplies\/(\d+)\/movements$/.exec(path);
   if (method === 'GET' && movements)
     return handleStockMovements(store, Number(movements[1]), query);
-  if (key === 'POST /stock/counts') return undefined;
+  if (key === 'POST /stock/counts') {
+    const items = (body.items ?? []) as StockCountItem[];
+    if (store.stockOutItems) {
+      store.stockOutItems = store.stockOutItems.filter((out) => {
+        const counted = items.find((c) => c.supplyId === out.supplyId);
+        if (!counted) return true;
+        return Number(counted.quantity) < Number(out.needed);
+      });
+    }
+    return undefined;
+  }
   if (key === 'GET /supplies/sections') return store.supplySections;
   if (path.startsWith('/supplies')) {
     const id = Number(path.split('/')[2]);
     return supplyRoute(store, method, id, body);
   }
-  return undefined;
-}
-
-function reverseEntry(store: FakeStockStore, lotId: number): undefined {
-  store.stockEntries = store.stockEntries.map((entry) =>
-    entry.lotId === lotId
-      ? { ...entry, reversible: false, reversedAt: '2026-09-25T23:00:00Z' }
-      : entry,
-  );
   return undefined;
 }
 

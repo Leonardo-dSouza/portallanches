@@ -1,4 +1,5 @@
 import { formatQuantity } from '../api/quantity';
+import type { SupplyMovementItem } from '../api/types';
 
 const MOVEMENT_DATE_TIME = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
@@ -28,6 +29,19 @@ export function formatMovementQuantity(quantity: string): string {
   if (quantity === '0') return '0';
   if (quantity.startsWith('-')) return `-${formatQuantity(quantity.slice(1))}`;
   return `+${formatQuantity(quantity)}`;
+}
+
+/**
+ * Formata a célula Quantidade de uma movimentação; conferência sem diferença mostra '—'.
+ *
+ * @example formatMovementCellQuantity({ kind: 'CHECK', quantity: '0' }, 'un') // '—'
+ */
+export function formatMovementCellQuantity(
+  item: Pick<SupplyMovementItem, 'kind' | 'quantity'>,
+  unit: string,
+): string {
+  if (item.kind === 'CHECK') return '—';
+  return `${formatMovementQuantity(item.quantity)} ${unit}`;
 }
 
 /**

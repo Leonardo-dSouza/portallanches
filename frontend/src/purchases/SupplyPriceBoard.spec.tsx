@@ -22,6 +22,7 @@ function apiWithBacon() {
   api.purchases.priceBoard = [BACON_BOARD];
   api.purchases.supplyPrices[10] = [
     {
+      source: 'invoice',
       invoiceId: 11,
       issuedAt: '2026-11-11T12:00:00.000Z',
       vendorName: 'Assaí',
@@ -38,6 +39,7 @@ function apiWithBacon() {
       above: false,
     },
     {
+      source: 'invoice',
       invoiceId: 8,
       issuedAt: '2026-11-05T12:00:00.000Z',
       vendorName: 'Frios & Cia',

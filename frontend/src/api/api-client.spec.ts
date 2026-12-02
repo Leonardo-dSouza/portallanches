@@ -88,4 +88,26 @@ describe('createHttpApiClient', () => {
       message: 'Falha na requisição (HTTP 502)',
     });
   });
+
+  it('guarda o corpo JSON em details no ApiError (ex.: 409 STOCK_OUT)', async () => {
+    const body = {
+      code: 'STOCK_OUT',
+      message: 'Sem estoque no sistema',
+      items: [
+        {
+          supplyId: 176,
+          supplyName: 'Coca-Cola Zero 600ml',
+          available: '0',
+          needed: '1',
+        },
+      ],
+    };
+    const fake = new FakeFetch(() => jsonResponse(body, 409));
+    const api = createHttpApiClient('/api', () => null, fake.fetch);
+    await expect(api.request('POST', '/orders', {})).rejects.toMatchObject({
+      status: 409,
+      code: 'STOCK_OUT',
+      details: body,
+    });
+  });
 });

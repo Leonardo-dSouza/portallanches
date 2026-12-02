@@ -3,7 +3,7 @@ import { errorMessage } from '../api/error-message';
 import type { StockApi } from '../api/stock-api';
 import type {
   DateRange,
-  StockMovementKind,
+  SupplyMovementKind,
   SupplyMovementsReport,
 } from '../api/types';
 import { addDays, parseDateKey, toDateKey } from '../history/date-keys';
@@ -21,8 +21,8 @@ function initialRange(today: string): DateRange {
 export interface SupplyMovementsState {
   range: DateRange;
   setRange(range: DateRange): void;
-  kind: StockMovementKind | '';
-  setKind(kind: StockMovementKind | ''): void;
+  kind: SupplyMovementKind | '';
+  setKind(kind: SupplyMovementKind | ''): void;
   report: SupplyMovementsReport | null;
   loading: boolean;
   error: string | null;
@@ -39,7 +39,7 @@ export function useSupplyMovements(
   today: string,
 ): SupplyMovementsState {
   const [range, setRange] = useState<DateRange>(() => initialRange(today));
-  const [kind, setKind] = useState<StockMovementKind | ''>('');
+  const [kind, setKind] = useState<SupplyMovementKind | ''>('');
   const [report, setReport] = useState<SupplyMovementsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 

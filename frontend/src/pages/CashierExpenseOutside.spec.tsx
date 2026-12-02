@@ -70,7 +70,7 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     expect(
       screen.getByText('Nota: R$ 64,91 · fora da lanchonete: R$ 41,88'),
     ).toBeInTheDocument();
-    await type('Tipo', 'gás');
+    await type('Fornecedor ou conta', 'gás');
     await click('Adicionar gasto');
     expect(postedBodies(api, '/expenses')).toEqual([
       {
@@ -234,7 +234,7 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     expect(within(dialog).getByText('− R$ 40,08')).toBeInTheDocument();
 
     await closeDialog(dialog);
-    await type('Tipo', 'gás');
+    await type('Fornecedor ou conta', 'gás');
     await click('Adicionar gasto');
     expect(postedBodies(api, '/expenses')).toEqual([
       {

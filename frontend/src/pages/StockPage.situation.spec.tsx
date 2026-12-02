@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import {
   fakeApi,
   NO_FLAGS,
+  postedTo,
   renderStock,
   stockItem,
 } from '../test-support/render-stock-page';
@@ -12,57 +13,40 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('StockPage: situação', () => {
-  it('mostra saldo e alertas; filtro deixa só quem precisa de atenção', async () => {
+describe('StockPage: lista única com Ajustar', () => {
+  it('mostra só os itens do GET /stock sem abas, com filtro Só com alerta', async () => {
     await renderStock();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(
-      screen.getByText('2 de 3 insumos precisam de atenção.'),
+      screen.getByText('2 de 3 insumos com alerta.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Vence amanhã')).toBeInTheDocument();
     expect(screen.getByText('Abaixo do mínimo (4 un)')).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByLabelText('Só os que precisam de atenção'),
-    );
+    expect(screen.getByText('26/09 · 10 un')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText('Só com alerta'));
     const rows = within(screen.getByRole('table')).getAllByRole('row');
-    // Cabeçalho + título "Sem seção" + os 2 que precisam de atenção.
+    // Cabeçalho + título "Sem seção" + os 2 com alerta.
     expect(rows).toHaveLength(4);
     expect(screen.queryByText('Calabresa fatiada')).not.toBeInTheDocument();
   });
 
-  it('diário sem contagem hoje aparece com "Contar hoje"', async () => {
+  it('mostra tag Zerado quando flags.outOfStock é true', async () => {
     const api = fakeApi();
-    api.stockItems[2] = stockItem(3, 'Calabresa fatiada', {
-      dailyCount: true,
-      flags: { ...NO_FLAGS, countDue: true },
+    api.stockItems[2] = stockItem(3, 'Coca-Cola Zero 600ml', {
+      quantity: '0',
+      flags: { ...NO_FLAGS, outOfStock: true },
     });
     await renderStock(api);
-    expect(screen.getByText('Contar hoje')).toBeInTheDocument();
-    expect(
-      screen.getByText('3 de 3 insumos precisam de atenção.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Zerado')).toBeInTheDocument();
   });
 
-  it('sem alerta, a linha fica sem selo (o "Em dia" de 0 e nunca contado confundia)', async () => {
-    await renderStock(fakeApi());
-    expect(screen.queryByText('Em dia')).toBeNull();
-  });
-
-  it('ao clicar na linha de um insumo abre suas movimentações e permite filtrar', async () => {
+  it('ao clicar no nome de um insumo abre suas movimentações', async () => {
     const api = fakeApi();
     api.stockMovementsReports.set(1, {
       supply: { id: 1, name: 'iT Laranja 2L', countUnit: 'un' },
       totals: { entered: '12', sold: '2', adjusted: '0' },
       movements: [
-        {
-          id: 1,
-          kind: 'ENTRY',
-          kindLabel: 'Entrada',
-          quantity: '12',
-          balanceAfter: '12',
-          origin: null,
-          createdByName: 'Admin',
-          createdAt: '2026-09-20T10:00:00.000Z',
-        },
         {
           id: 2,
           kind: 'SALE',
@@ -70,6 +54,7 @@ describe('StockPage: situação', () => {
           quantity: '-2',
           balanceAfter: '10',
           origin: 'Pedido #5 de 25/09',
+          link: null,
           createdByName: 'Caixa',
           createdAt: '2026-09-25T20:00:00.000Z',
         },
@@ -84,12 +69,41 @@ describe('StockPage: situação', () => {
     });
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByText('Pedido #5 de 25/09')).toBeInTheDocument();
-
-    const select = within(dialog).getByLabelText('Tipo');
-    await userEvent.selectOptions(select, 'SALE');
-
-    expect(within(dialog).getByText('Pedido #5 de 25/09')).toBeInTheDocument();
-    const table = within(dialog).getByRole('table');
-    expect(within(table).queryByText('Entrada')).toBeNull();
   });
+
+  it.each(['CAIXA', 'ADMIN'] as const)(
+    '%s vê o botão Ajustar, confirma ajuste e atualiza a lista',
+    async (role) => {
+      const api = fakeApi();
+      api.stockItems[2] = stockItem(3, 'Pão de Hambúrguer', {
+        quantity: '40',
+      });
+      await renderStock(api, role);
+
+      const row = screen
+        .getByText('Pão de Hambúrguer')
+        .closest('tr') as HTMLElement;
+      await userEvent.click(within(row).getByRole('button', { name: 'Ajustar' }));
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Ajustar Pão de Hambúrguer',
+      });
+      await userEvent.type(
+        within(dialog).getByLabelText('Quanto tem de verdade?'),
+        '36',
+      );
+      expect(
+        within(dialog).getByText('No sistema 40 → 36 (−4)'),
+      ).toBeInTheDocument();
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Confirmar ajuste' }),
+      );
+      expect(postedTo(api, '/stock/counts')).toEqual([
+        {
+          items: [{ supplyId: 3, status: 'COUNTED', quantity: '36' }],
+        },
+      ]);
+    },
+  );
 });

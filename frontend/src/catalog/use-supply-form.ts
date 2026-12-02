@@ -12,8 +12,8 @@ import {
 import { replaceRowField, withoutRow } from './row-list';
 import { useRowAction, type RowContext } from './use-row-action';
 
-/** Interruptores do formulário (marcado/desmarcado). */
-export type SupplySwitch = 'deductOnSale' | 'dailyCount';
+/** Interruptor do formulário (marcado/desmarcado). */
+export type SupplySwitch = 'deductOnSale';
 type SupplyField = Exclude<keyof SupplyFormValues, 'packages' | SupplySwitch>;
 
 export interface SupplyFormState {

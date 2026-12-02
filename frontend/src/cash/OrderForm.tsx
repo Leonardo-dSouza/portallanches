@@ -1,12 +1,15 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   type FormEvent,
   type KeyboardEvent,
   type RefObject,
 } from 'react';
+import { useApi } from '../api/api-context';
 import type { CashApi } from '../api/cash-api';
 import { formatMoney } from '../api/money';
+import { createStockApi, type StockApi } from '../api/stock-api';
 import type { CashShortcuts, Order } from '../api/types';
 import { Clock, Printer } from 'lucide-react';
 import { SwitchField } from '../components/SwitchField';
@@ -14,6 +17,7 @@ import { usePrinter } from '../print/printer-context';
 import { useAutoPrint } from '../print/use-auto-print';
 import { ManagerAuthDialog } from '../manager/ManagerAuthDialog';
 import { HomonymAddressDialog } from './HomonymAddressDialog';
+import { StockOutDialog } from './StockOutDialog';
 import { ItemTree } from './ItemTree';
 import { treeOfOrderItems } from './item-tree';
 import { useCashShortcuts } from '../settings/app-settings-context';
@@ -109,6 +113,31 @@ function fieldKeyHandler(clear: ConfirmTwice) {
   };
 }
 
+function OrderFormDialogs({
+  form,
+  stock,
+}: {
+  form: OrderFormState;
+  stock: StockApi;
+}) {
+  return (
+    <>
+      {/* Fora do <form>: o submit da janela não pode virar o "Salvar" da comanda. As teclas
+        1 e 2 da janela do homônimo também não podem virar formas de pagamento. */}
+      <ManagerAuthDialog retry={form.retry} />
+      <HomonymAddressDialog question={form.homonym} />
+      {form.stockOut && (
+        <StockOutDialog
+          items={form.stockOut.items}
+          stock={stock}
+          onRetrySave={form.stockOut.retrySave}
+          onCancel={form.stockOut.dismiss}
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * A comanda: digitação em sequência, pensada para copiar as comandas de papel no fim da
  * noite sem tirar a mão do bloco numérico (Qtd → Enter → Item → Enter; no fim, Enter com os
@@ -127,6 +156,8 @@ export function OrderForm({
   orderListRef,
   matchMediaFn,
 }: OrderFormProps) {
+  const api = useApi();
+  const stock = useMemo(() => createStockApi(api), [api]);
   const isPhone = useIsPhone(matchMediaFn);
   const targetOrder = adding ?? editing;
   const quantityRef = useRef<HTMLInputElement>(null);
@@ -212,8 +243,7 @@ export function OrderForm({
           />
         </form>
         {/* Fora do <form>: o submit da janela não pode virar o "Salvar" da comanda. */}
-        <ManagerAuthDialog retry={form.retry} />
-        <HomonymAddressDialog question={form.homonym} />
+        <OrderFormDialogs form={form} stock={stock} />
       </>
     );
   }
@@ -358,8 +388,7 @@ export function OrderForm({
       </form>
       {/* Fora do <form>: o submit da janela não pode virar o "Salvar" da comanda. As teclas
         1 e 2 da janela do homônimo também não podem virar formas de pagamento. */}
-      <ManagerAuthDialog retry={form.retry} />
-      <HomonymAddressDialog question={form.homonym} />
+      <OrderFormDialogs form={form} stock={stock} />
     </>
   );
 }

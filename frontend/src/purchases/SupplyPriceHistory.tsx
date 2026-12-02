@@ -52,6 +52,11 @@ function HistoryRowItem({ row }: { row: SupplyPriceRecord }) {
   return (
     <tr>
       <td className="purchases-date">{formatIssuedAt(row.issuedAt)}</td>
+      <td>
+        <span className="tag">
+          {row.source === 'expense' ? 'Gasto' : 'Nota'}
+        </span>
+      </td>
       <td>{row.vendorName}</td>
       <td>{row.productName}</td>
       <td>{row.description}</td>
@@ -73,9 +78,10 @@ function HistoryTableHeader() {
     <thead>
       <tr>
         <th>Data</th>
+        <th>Origem</th>
         <th>Mercado</th>
         <th>Produto</th>
-        <th>Descrição na nota</th>
+        <th>Descrição</th>
         <th className="num">Qtd</th>
         <th className="num">Pago embalagem</th>
         <th className="num">Pago/un</th>
@@ -94,7 +100,7 @@ function HistoryTable({ rows }: { rows: SupplyPriceRecord[] }) {
         <tbody>
           {rows.map((row, index) => (
             <HistoryRowItem
-              key={`${row.invoiceId}-${row.description}-${index}`}
+              key={`${row.source}-${row.invoiceId ?? 'g'}-${row.issuedAt}-${index}`}
               row={row}
             />
           ))}

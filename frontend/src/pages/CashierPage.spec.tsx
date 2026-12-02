@@ -15,7 +15,7 @@ describe('CashierPage: gastos e fechamento', () => {
   it('lança gasto com tipo novo criando o tipo antes', async () => {
     const api = await renderCashier();
     await userEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
-    await type('Tipo', 'Embalagens');
+    await type('Fornecedor ou conta', 'Embalagens');
     await type('Valor', '35,90');
     await click('Adicionar gasto');
     expect(await screen.findByText('R$ 35,90')).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe('CashierPage: gastos e fechamento', () => {
   it('gasto com tipo existente reaproveita o tipo, com observação', async () => {
     const api = await renderCashier();
     await userEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
-    await type('Tipo', 'gás');
+    await type('Fornecedor ou conta', 'gás');
     await type('Valor', '120');
     await type('Observação (opcional)', 'botijão');
     await click('Adicionar gasto');

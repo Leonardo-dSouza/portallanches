@@ -30,7 +30,6 @@ export interface SupplyFormValues {
   countUnit: string;
   minStock: string;
   deductOnSale: boolean;
-  dailyCount: boolean;
   /** Id da seção em texto (valor do select); '' = sem seção. */
   sectionId: string;
   /** Só usado quando o insumo tem produto 1:1; '' = sem preço. */
@@ -44,9 +43,8 @@ export const EMPTY_SUPPLY_FORM: SupplyFormValues = {
   name: '',
   countUnit: 'un',
   minStock: '',
-  // Desligado: a baixa tira do estoque a cada pedido; o dono liga só no que quiser (bebidas).
+  // Desligado: controla estoque só no que o dono marcar (bebidas, pães, hambúrguer…).
   deductOnSale: false,
-  dailyCount: false,
   sectionId: '',
   salePrice: '',
   packages: [],
@@ -59,7 +57,6 @@ export function supplyFormValuesOf(supply: Supply): SupplyFormValues {
     countUnit: supply.countUnit,
     minStock: supply.minStock === null ? '' : formatQuantity(supply.minStock),
     deductOnSale: supply.deductOnSale,
-    dailyCount: supply.dailyCount,
     sectionId: supply.sectionId === null ? '' : String(supply.sectionId),
     salePrice: supply.saleProduct?.salePrice?.replace('.', ',') ?? '',
     packages: supply.packages.map((p) => ({
@@ -131,7 +128,7 @@ function withSalePrice(
  * Valida o formulário e monta o corpo da API; `active` vem do insumo (true se novo) e
  * `sellable` diz se o insumo tem produto 1:1 para receber o preço de venda.
  *
- * @example buildSupplyInput({ name: 'Leite condensado', countUnit: 'un', minStock: '4', deductOnSale: true, dailyCount: false, sectionId: '5', salePrice: '', packages: [] }, true, false)
+ * @example buildSupplyInput({ name: 'Leite condensado', countUnit: 'un', minStock: '4', deductOnSale: true, sectionId: '5', salePrice: '', packages: [] }, true, false)
  */
 export function buildSupplyInput(
   values: SupplyFormValues,
@@ -151,7 +148,6 @@ export function buildSupplyInput(
     countUnit: countUnit.value,
     minStock: minStock.value,
     deductOnSale: values.deductOnSale,
-    dailyCount: values.dailyCount,
     sectionId: values.sectionId ? Number(values.sectionId) : null,
     active,
     packages: packages.value,

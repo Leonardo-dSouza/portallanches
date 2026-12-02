@@ -147,7 +147,7 @@ export function ExpenseList({
         <table className="table table-stack">
           <thead>
             <tr>
-              <th>Tipo</th>
+              <th>Fornecedor ou conta</th>
               <th className="num">Valor</th>
               <th>Observação</th>
               <th />
@@ -162,7 +162,7 @@ export function ExpenseList({
                   className="expense-row"
                   data-canceled={isCanceled || undefined}
                 >
-                  <td data-label="Tipo">
+                  <td data-label="Fornecedor ou conta">
                     <span className="expense-type-cell">
                       {day.expenseTypes.find(
                         (t) => t.id === expense.expenseTypeId,
@@ -170,6 +170,11 @@ export function ExpenseList({
                       {isCanceled && (
                         <span className="tag" data-kind="CANCELED">
                           Cancelado
+                        </span>
+                      )}
+                      {isAdmin && expense.priceReview && !isCanceled && (
+                        <span className="tag" data-tone="warning">
+                          Preço a conferir
                         </span>
                       )}
                       {expense.invoice && (

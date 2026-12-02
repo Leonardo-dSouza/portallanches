@@ -17,7 +17,7 @@ describe('CashierPage: lançar antes de abrir o caixa', () => {
     api.openingCash = null;
     await renderCashier(api);
     await userEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
-    await type('Tipo', 'gás');
+    await type('Fornecedor ou conta', 'gás');
     await type('Valor', '120');
     await click('Adicionar gasto');
 

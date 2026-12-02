@@ -1,5 +1,17 @@
 import { centsToMoney, moneyToCents, toApiMoney } from '../api/money';
-import type { Expense, ExpenseType } from '../api/types';
+import {
+  formatQuantity,
+  multiplyQuantities,
+  toApiQuantity,
+} from '../api/quantity';
+import type {
+  Expense,
+  ExpenseItemInput,
+  ExpenseType,
+  InvoiceStockChoice,
+  Supply,
+} from '../api/types';
+import type { StockConfirmEntry } from './ExpenseStockConfirm';
 import { toNeighborhoodKey } from './neighborhood-key';
 import { typedMoney } from './order-form-values';
 
@@ -8,6 +20,19 @@ export interface ExpenseFormValues {
   typeName: string;
   amount: string;
   description: string;
+}
+
+/** Linha digitada ou carregada na seção "Itens (opcional)" de um gasto sem nota. */
+export interface ExpenseItemDraft {
+  supplyId: number | null;
+  supplyQuery: string;
+  typedAmount: string;
+  packageName: string;
+  expiresOn: string;
+  enterStock: boolean;
+  amount: string;
+  /** True para item que já entrou no estoque quando o gasto foi salvo antes (só leitura). */
+  lockedStock: boolean;
 }
 
 /** Tipo existente (`expenseTypeId`) ou tipo novo a cadastrar (`newTypeName`); nunca os dois. */
@@ -22,10 +47,17 @@ export interface ExpenseRequest {
   invoicePage?: string;
   /** Itens da nota fora da lanchonete: lista = trocar; ausente = manter. */
   outsidePositions?: number[];
+  /** Quanto do desconto da nota é da lanchonete (2026-11-08). */
+  businessDiscount?: string;
+  /** Itens digitados num gasto sem nota. */
+  items?: ExpenseItemInput[];
+  /** Itens da nota marcados para entrar no estoque ao salvar. */
+  invoiceStock?: InvoiceStockChoice[];
 }
 
 export type BuildExpenseResult =
-  { ok: true; request: ExpenseRequest } | { ok: false; error: string };
+  | { ok: true; request: ExpenseRequest }
+  | { ok: false; error: string };
 
 export const EMPTY_EXPENSE_FORM: ExpenseFormValues = {
   typeName: '',
@@ -38,6 +70,16 @@ const fail = (error: string): BuildExpenseResult => ({ ok: false, error });
 export function findExpenseType(types: ExpenseType[], typed: string) {
   const key = toNeighborhoodKey(typed);
   return types.find((type) => type.nameKey === key);
+}
+
+/** Procura um insumo ativo pelo nome digitado (sem acento e sem maiúsculas). */
+export function findActiveSupply(
+  supplies: readonly Supply[],
+  typed: string,
+): Supply | undefined {
+  const key = toNeighborhoodKey(typed);
+  if (!key) return undefined;
+  return supplies.find((s) => s.active && toNeighborhoodKey(s.name) === key);
 }
 
 /** Preenche o formulário com um gasto existente, para edição. */
@@ -53,9 +95,40 @@ export function expenseFormValuesOf(
   };
 }
 
+/** Linha em branco na seção de itens do gasto. */
+export function emptyExpenseItemDraft(
+  defaultEnterStock: boolean,
+): ExpenseItemDraft {
+  return {
+    supplyId: null,
+    supplyQuery: '',
+    typedAmount: '',
+    packageName: '',
+    expiresOn: '',
+    enterStock: defaultEnterStock,
+    amount: '',
+    lockedStock: false,
+  };
+}
+
+/** Converte os itens já salvos do gasto para o estado editável do formulário, na mesma ordem. */
+export function expenseItemDraftsOf(expense: Expense | null): ExpenseItemDraft[] {
+  if (!expense?.items) return [];
+  return expense.items.map((item) => ({
+    supplyId: item.supplyId,
+    supplyQuery: item.supplyName,
+    typedAmount: formatQuantity(item.typedAmount),
+    packageName: item.packageName ?? '',
+    expiresOn: item.expiresOn ?? '',
+    enterStock: item.enterStock,
+    amount: item.amount ? typedMoney(item.amount) : '',
+    lockedStock: item.enterStock,
+  }));
+}
+
 /**
- * Valida o formulário de gasto. Nome de tipo desconhecido vira `newTypeName`
- * (o tipo é criado na hora, como o bairro no pedido).
+ * Valida o formulário de gasto. Nome desconhecido vira `newTypeName`
+ * (o fornecedor/conta é criado na hora, como o bairro no pedido).
  *
  * @example buildExpenseRequest({ typeName: 'Gás', amount: '120', description: '' }, types)
  */
@@ -64,14 +137,15 @@ export function buildExpenseRequest(
   types: ExpenseType[],
 ): BuildExpenseResult {
   const typeName = values.typeName.trim();
-  if (!typeName) return fail('Informe o tipo do gasto');
+  if (!typeName) return fail('Informe o fornecedor ou conta');
   const amount = toApiMoney(values.amount);
   if (amount === null)
     return fail(
       `Valor inválido "${values.amount}": digite só números, com vírgula para os centavos (ex.: 120,00)`,
     );
   const type = findExpenseType(types, typeName);
-  if (type && !type.active) return fail(`O tipo "${type.name}" está inativo`);
+  if (type && !type.active)
+    return fail(`Fornecedor ou conta "${type.name}" está inativo`);
   const description = values.description.trim();
   const request: ExpenseRequest = {
     expenseTypeId: type?.id ?? null,
@@ -80,6 +154,108 @@ export function buildExpenseRequest(
     ...(description ? { description } : {}),
   };
   return { ok: true, request };
+}
+
+const isBlankDraft = (row: ExpenseItemDraft): boolean =>
+  !row.lockedStock &&
+  !row.supplyQuery.trim() &&
+  !row.typedAmount.trim() &&
+  !row.expiresOn &&
+  !row.amount.trim();
+
+function resolveSupplyForRow(
+  row: ExpenseItemDraft,
+  supplies: readonly Supply[],
+): Supply | undefined {
+  if (row.supplyId !== null) {
+    const byId = supplies.find((s) => s.id === row.supplyId);
+    if (byId) return byId;
+  }
+  return findActiveSupply(supplies, row.supplyQuery);
+}
+
+function convertedQuantity(
+  typedApiQty: string,
+  packageName: string | null,
+  supply: Supply,
+): string {
+  if (!packageName) return typedApiQty;
+  const pack = supply.packages.find((p) => p.name === packageName);
+  if (!pack) return typedApiQty;
+  return multiplyQuantities(typedApiQty, pack.quantity) ?? typedApiQty;
+}
+
+function parseRowAmount(
+  row: ExpenseItemDraft,
+  supplyName: string,
+  isAdmin: boolean,
+  isEditing: boolean,
+): { ok: true; amount?: string | null } | { ok: false; error: string } {
+  if (!isAdmin || !isEditing) return { ok: true };
+  if (!row.amount.trim()) return { ok: true, amount: null };
+  const parsed = toApiMoney(row.amount);
+  if (parsed === null)
+    return {
+      ok: false,
+      error: `Valor inválido "${row.amount}" para "${supplyName}"`,
+    };
+  return { ok: true, amount: parsed };
+}
+
+export type BuildExpenseItemsResult =
+  | { ok: true; items: ExpenseItemInput[]; confirmEntries: StockConfirmEntry[] }
+  | { ok: false; error: string };
+
+/**
+ * Valida e converte os itens digitados do gasto na ordem em que estão, e lista os itens novos
+ * que vão entrar no estoque para a confirmação rápida.
+ *
+ * @example buildExpenseItems(rows, supplies, false, false)
+ */
+export function buildExpenseItems(
+  drafts: readonly ExpenseItemDraft[],
+  supplies: readonly Supply[],
+  isAdmin: boolean,
+  isEditing: boolean,
+): BuildExpenseItemsResult {
+  const nonEmpty = drafts.filter((d) => !isBlankDraft(d));
+  const items: ExpenseItemInput[] = [];
+  const confirmEntries: StockConfirmEntry[] = [];
+  for (let i = 0; i < nonEmpty.length; i++) {
+    const row = nonEmpty[i];
+    const supply = resolveSupplyForRow(row, supplies);
+    if (!supply) {
+      return {
+        ok: false,
+        error: `Item ${i + 1}: escolha um insumo ativo da lista`,
+      };
+    }
+    const qty = toApiQuantity(row.typedAmount);
+    if (qty === null || !/[1-9]/.test(qty)) {
+      return {
+        ok: false,
+        error: `Quantidade inválida "${row.typedAmount}" para "${supply.name}"`,
+      };
+    }
+    const parsedAmount = parseRowAmount(row, supply.name, isAdmin, isEditing);
+    if (!parsedAmount.ok) return parsedAmount;
+    const packageName = row.packageName || null;
+    const enterStock = supply.deductOnSale ? row.enterStock : false;
+    const expiresOn = supply.deductOnSale && row.expiresOn ? row.expiresOn : null;
+    items.push({
+      supplyId: supply.id,
+      typedAmount: qty,
+      packageName,
+      expiresOn,
+      enterStock,
+      ...(parsedAmount.amount !== undefined ? { amount: parsedAmount.amount } : {}),
+    });
+    if (enterStock && !row.lockedStock) {
+      const unitQty = convertedQuantity(qty, packageName, supply);
+      confirmEntries.push({ label: `${formatQuantity(unitQty)} ${supply.name}` });
+    }
+  }
+  return { ok: true, items, confirmEntries };
 }
 
 /**

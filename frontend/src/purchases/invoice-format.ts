@@ -111,3 +111,19 @@ export const BASE_DIFF_TAG_CLASS = {
   success: 'tag tag-success text-xs ml-1.5',
   muted: 'tag tag-muted text-xs ml-1.5',
 } as const;
+
+/**
+ * Formata o selo de lançamento no estoque: "No estoque · 14/11 · nome".
+ *
+ * @example formatStockEnteredBadge('2026-11-14T15:30:00.000Z', 'Leonardo') // 'No estoque · 14/11 · Leonardo'
+ */
+export function formatStockEnteredBadge(
+  stockEnteredAt: string,
+  stockEnteredByName: string | null | undefined,
+): string {
+  const dayMonth = formatDayMonth(stockEnteredAt);
+  if (!stockEnteredByName) {
+    return `No estoque · ${dayMonth}`;
+  }
+  return `No estoque · ${dayMonth} · ${stockEnteredByName}`;
+}

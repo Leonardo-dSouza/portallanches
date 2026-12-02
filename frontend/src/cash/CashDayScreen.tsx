@@ -115,7 +115,13 @@ export function CashDayScreen({ date, today, onPickDate }: CashDayScreenProps) {
             onFilterChange={setOrderFilter}
           />
         )}
-        {tab === 'expenses' && <ExpensesTab {...props} />}
+        {tab === 'expenses' && (
+          <ExpensesTab
+            {...props}
+            isLive={date === null || date === today}
+            today={today}
+          />
+        )}
         {tab === 'staff' && <StaffConsumptionTab {...props} />}
         {tab === 'fiado' && <FiadoTab {...props} />}
         {tab === 'report' && <ReportTab {...props} />}

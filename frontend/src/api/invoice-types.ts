@@ -14,6 +14,7 @@ export interface ExpenseInvoiceSummary {
   amountDue: Money;
   discount?: Money;
   businessDiscount?: Money;
+  stockEnteredAt?: string | null;
 }
 
 /** Linha da nota como a SEFAZ mostra; quantidade e preço em texto da API ('1.248', '19.9'). */
@@ -71,12 +72,29 @@ export interface InvoiceSuggestion {
   description: string | null;
 }
 
+/** Candidato da nota elegível para entrar no estoque na confirmação do gasto (sem preço). */
+export interface InvoiceStockCandidate {
+  position: number;
+  supplyId: number;
+  supplyName: string;
+  quantity: string;
+  countUnit: string;
+}
+
+/** Item da nota escolhido para entrar no estoque ao salvar o gasto. */
+export interface InvoiceStockChoice {
+  position: number;
+  expiresOn: string | null;
+}
+
 export interface InvoicePreview {
   invoice: NfceInvoice;
   vendorName: string;
   suggestion: InvoiceSuggestion | null;
   /** Itens que a nota mais recente do mercado marcou como de fora ("lembrar"). */
   outsidePositions: number[];
+  /** Itens da lanchonete ligados a insumo que controla estoque. */
+  stockCandidates?: InvoiceStockCandidate[];
 }
 
 /** Nota de um gasto salvo (`GET /expense-invoices/:id`). */

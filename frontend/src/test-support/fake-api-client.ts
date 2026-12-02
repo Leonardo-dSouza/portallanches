@@ -10,7 +10,6 @@ import type {
   Expense,
   ExpenseType,
   MotoboyRate,
-  StockEntryRecord,
   StockItem,
   Supply,
   SupplySection,
@@ -22,6 +21,7 @@ import type {
   ProductCategory,
   ProductInput,
   SaleMenuItem,
+  StockOutItem,
   StockShortfall,
   SupplyMovementsReport,
   UserRole,
@@ -170,6 +170,8 @@ export class FakeApiClient
   settings: AppSettings = structuredClone(DEFAULT_APP_SETTINGS);
   /** O que o backend responde ao gravar pedido: o que o saldo do sistema não cobriu. */
   stockShortfalls: StockShortfall[] = [];
+  /** Se preenchido, `POST /orders` ou `PUT /orders/:id` responde 409 `STOCK_OUT`. */
+  stockOutItems: StockOutItem[] = [];
   /** Pedidos gravados na noite em andamento (nascem Em preparo; o caixa imprime). */
   liveOrders = true;
   /** Cardápio do caixa por dia (preço antigo de um caixa atrasado); sem entrada = `products`. */
@@ -177,8 +179,6 @@ export class FakeApiClient
   /** Opções de cada categoria de escolha, na ordem das teclas (Cadastros → Categorias). */
   productOrders: Record<number, CategoryProductOrder[]> = {};
   stockItems: StockItem[] = [];
-  /** Histórico da aba Entrada; o estorno marca `reversedAt`. */
-  stockEntries: StockEntryRecord[] = [];
   stockMovementsReports = new Map<number, SupplyMovementsReport>();
   orders: Order[] = [];
   expenses: Expense[] = [];

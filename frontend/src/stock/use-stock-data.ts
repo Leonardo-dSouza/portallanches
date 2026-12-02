@@ -2,13 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '../api/error-message';
 import type { StockApi } from '../api/stock-api';
 import type { SupplyApi } from '../api/supply-api';
-import type { StockItem, Supply, SupplySection } from '../api/types';
+import type { StockItem, SupplySection } from '../api/types';
 
 export interface StockData {
   items: StockItem[];
-  /** Insumos ativos com as embalagens (para converter entradas). */
-  supplies: Supply[];
-  /** Seções na ordem da prateleira, para filtrar e agrupar as abas. */
+  /** Seções na ordem da prateleira, para filtrar e agrupar a lista. */
   sections: SupplySection[];
 }
 
@@ -19,7 +17,7 @@ export interface StockDataState {
 }
 
 /**
- * Situação do estoque e cadastro de insumos numa carga só; `reload` depois de cada gravação.
+ * Situação do estoque e seções numa carga só; `reload` depois de cada ajuste.
  *
  * @example const { data, reload } = useStockData(stockApi, supplyApi);
  */
@@ -34,17 +32,9 @@ export function useStockData(
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
-    Promise.all([
-      stock.listStock(),
-      supplies.listSupplies(),
-      supplies.listSections(),
-    ]).then(
-      ([items, all, sections]) =>
-        current &&
-        setState({
-          data: { items, supplies: all.filter((s) => s.active), sections },
-          error: null,
-        }),
+    Promise.all([stock.listStock(), supplies.listSections()]).then(
+      ([items, sections]) =>
+        current && setState({ data: { items, sections }, error: null }),
       (failure) =>
         current && setState({ data: null, error: errorMessage(failure) }),
     );

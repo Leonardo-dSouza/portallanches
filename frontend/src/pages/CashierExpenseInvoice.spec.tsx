@@ -82,7 +82,7 @@ describe('Caixa → Gastos: importar a nota', () => {
     expect(postedBodies(api, '/expense-invoices/preview')).toEqual([
       { savedPage: SAVED_HTML },
     ]);
-    await type('Tipo', 'gás');
+    await type('Fornecedor ou conta', 'gás');
     await click('Adicionar gasto');
     expect(postedBodies(api, '/expenses')).toEqual([
       {
@@ -162,7 +162,7 @@ describe('Caixa → Gastos com a nota fiscal', () => {
     expect(screen.getByLabelText('Observação (opcional)')).toHaveValue(
       'Exemplo',
     );
-    await type('Tipo', 'gás');
+    await type('Fornecedor ou conta', 'gás');
     await click('Adicionar gasto');
     expect(postedBodies(api, '/expenses')).toEqual([
       {
@@ -180,7 +180,7 @@ describe('Caixa → Gastos com a nota fiscal', () => {
     const api = await openExpenses();
     await openImport();
     await type(NOTE_FIELD, INVOICE_LINK);
-    await type('Tipo', 'gás');
+    await type('Fornecedor ou conta', 'gás');
     await type('Valor', '64,91');
     await click('Adicionar gasto');
     expect(postedBodies(api, '/expenses')).toEqual([]);
@@ -236,7 +236,7 @@ describe('Caixa → Gastos com a nota fiscal', () => {
     expect(
       screen.queryByRole('group', { name: 'Nota fiscal lida' }),
     ).toBeNull();
-    await type('Tipo', 'gás');
+    await type('Fornecedor ou conta', 'gás');
     await click('Adicionar gasto');
     expect(postedBodies(api, '/expenses')).toEqual([
       { amount: '64.91', description: 'Exemplo', expenseTypeId: 1 },

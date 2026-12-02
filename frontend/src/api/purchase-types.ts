@@ -8,7 +8,7 @@ export interface ItemSupplyLink {
   label: string | null;
   /** Produto com a marca ("Bacon Seara kg"); null = ligação antiga. */
   productName: string | null;
-  /** Insumo com baixa na venda: só ele entra pelo "Lançar no estoque" (pedido do dono, 19/11). */
+  /** Insumo com Controla estoque ligado: entra pela confirmação do gasto. */
   deductOnSale: boolean;
 }
 
@@ -68,17 +68,6 @@ export interface PurchaseInvoiceRow {
   items?: PurchaseInvoiceItemRow[];
 }
 
-/** Item escolhido para lançamento no estoque com validade opcional. */
-export interface InvoiceStockEntryItemInput {
-  itemId: number;
-  expiresOn: string | null;
-}
-
-/** Dados enviados para `POST /purchases/invoices/:id/stock-entry`. */
-export interface InvoiceStockEntryInput {
-  items: InvoiceStockEntryItemInput[];
-}
-
 /** Dados para vincular um item da nota fiscal a um insumo do estoque. */
 export interface ItemLinkInput {
   vendorId: number;
@@ -92,10 +81,11 @@ export interface ItemLinkInput {
 
 /** Uma compra no histórico de preços do insumo (`GET /purchases/supplies/:id/prices`). */
 export interface SupplyPriceRecord {
-  invoiceId: number;
+  source: 'invoice' | 'expense';
+  invoiceId: number | null;
   issuedAt: string;
   vendorName: string;
-  /** Produto com a marca da ligação; a descrição da nota na ligação antiga. */
+  /** Produto com a marca da ligação; a descrição da nota na ligação antiga ou nome do insumo no gasto. */
   productName: string;
   description: string;
   quantity: string;
@@ -104,7 +94,7 @@ export interface SupplyPriceRecord {
   label: string | null;
   baseQuantity: string;
   paidPerUnit: string;
-  /** null = o insumo não tinha custo base na data da nota (sem comparação). */
+  /** null = o insumo não tinha custo base na data (sem comparação). */
   basePerUnit: string | null;
   diffPercent: string | null;
   above: boolean;

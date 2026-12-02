@@ -1,6 +1,20 @@
 import type { OrderFiado } from './fiado-types';
 import type { OrderItem, OrderItemInput } from './order-types';
-import type { ExpenseInvoiceSummary } from './invoice-types';
+import type {
+  ExpenseInvoiceSummary,
+  InvoiceStockChoice,
+} from './invoice-types';
+export type {
+  ExpenseInvoiceDetail,
+  ExpenseInvoiceSummary,
+  InvoiceItem,
+  InvoicePreview,
+  InvoiceStockCandidate,
+  InvoiceStockChoice,
+  InvoiceSuggestion,
+  InvoiceView,
+  NfceInvoice,
+} from './invoice-types';
 
 export type UserRole = 'CAIXA' | 'ADMIN';
 
@@ -114,22 +128,23 @@ export type {
 
 // Movimentações do estoque em stock-movement-types.ts (2026-11-08); reexportadas aqui.
 export type {
+  MovementLink,
   StockMovementKind,
   StockMovementTotals,
   SupplyMovementItem,
+  SupplyMovementKind,
   SupplyMovementsReport,
 } from './stock-movement-types';
 
 // Estoque e insumos em stock-types.ts; reexportados aqui.
 export type {
-  PaidPer,
   SaleProduct,
   StockCountItem,
   StockCountStatus,
-  StockEntryInput,
-  StockEntryRecord,
+  StockFlags,
   StockItem,
-  StockLastCount,
+  StockLastMovement,
+  StockOutItem,
   Supply,
   SupplyInput,
   SupplyPackage,
@@ -247,12 +262,39 @@ export interface Customer extends CustomerInput {
   id: number;
 }
 
+export interface ExpenseItemInput {
+  supplyId: number;
+  typedAmount: string;
+  packageName: string | null;
+  expiresOn: string | null;
+  enterStock: boolean;
+  amount?: Money | null;
+}
+
+export interface ExpenseItemRecord {
+  id: number;
+  position: number;
+  supplyId: number;
+  supplyName: string;
+  countUnit: string;
+  typedAmount: string;
+  packageName: string | null;
+  quantity: string;
+  /** Só vem para o admin; ausente para o CAIXA. */
+  amount?: Money | null;
+  expiresOn: string | null;
+  enterStock: boolean;
+}
+
 export interface Expense {
   id: number;
   expenseTypeId: number;
   description: string | null;
   amount: Money;
   invoice: ExpenseInvoiceSummary | null;
+  items?: ExpenseItemRecord[];
+  /** Só vem para o admin; true se algum item ficou sem preço ou a soma difere do gasto. */
+  priceReview?: boolean;
   canceledAt?: string | null;
   canceledById?: number | null;
 }
@@ -269,6 +311,10 @@ export interface ExpenseInput {
   outsidePositions?: number[];
   /** Quanto do desconto da nota é da lanchonete (2026-11-08). */
   businessDiscount?: Money;
+  /** Itens digitados num gasto sem nota. */
+  items?: ExpenseItemInput[];
+  /** Itens da nota marcados para entrar no estoque ao salvar. */
+  invoiceStock?: InvoiceStockChoice[];
 }
 
 export interface Closing {

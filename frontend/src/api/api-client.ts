@@ -10,12 +10,20 @@ export class ApiError extends Error {
   readonly status: number;
   /** Código de máquina do corpo, quando há (ex.: `MANAGER_REQUIRED` pede a senha do admin). */
   readonly code: string | null;
+  /** Corpo JSON completo da resposta de erro, quando há (ex.: `items` do 409 `STOCK_OUT`). */
+  readonly details: unknown;
 
-  constructor(status: number, message: string, code: string | null = null) {
+  constructor(
+    status: number,
+    message: string,
+    code: string | null = null,
+    details: unknown = undefined,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -50,6 +58,7 @@ export async function apiErrorFrom(response: Response): Promise<ApiError> {
     response.status,
     messageFrom(payload, response.status),
     codeFrom(payload),
+    payload,
   );
 }
 

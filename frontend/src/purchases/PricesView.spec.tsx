@@ -52,6 +52,7 @@ function setupApi() {
   };
   api.purchases.supplyPrices[10] = [
     {
+      source: 'invoice',
       invoiceId: 101,
       issuedAt: '2026-09-22T20:14:11.000Z',
       vendorName: 'Faroeste',

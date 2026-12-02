@@ -1,64 +1,61 @@
-import { TriangleAlert } from 'lucide-react';
+import { SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { useApi } from '../api/api-context';
 import { formatQuantity } from '../api/quantity';
-import { createStockApi, type StockApi } from '../api/stock-api';
+import type { StockApi } from '../api/stock-api';
 import type { StockItem, SupplySection } from '../api/types';
 import { EmptyState } from '../components/EmptyState';
 import { SwitchField } from '../components/SwitchField';
-import { formatDate } from '../history/date-keys';
+import { AdjustStockDialog } from './AdjustStockDialog';
 import { SectionedRows } from './SectionedRows';
 import { SectionFilterBar } from './SectionFilterBar';
-import { MenuSuppliesToggle } from './MenuSuppliesToggle';
-import { alertsOf, describeLastCount, isCritical } from './stock-view';
+import {
+  alertsOf,
+  formatLastMovement,
+  formatNextExpiry,
+  isCritical,
+} from './stock-view';
 import { SupplyMovementsDialog } from './SupplyMovementsDialog';
-import { onlyMenuSupplies } from './supply-sections';
-import { useMenuFilter, type MenuFilterStorage } from './menu-filter-storage';
 import { useSectionFilter } from './use-section-filter';
 
-interface StatusTabProps {
-  stock?: StockApi;
+interface StockListProps {
+  stock: StockApi;
   items: StockItem[];
   sections: SupplySection[];
   today: string;
-  storage?: MenuFilterStorage;
+  onAdjusted(): void;
 }
 
-function StatusRow({
+function StockRow({
   item,
   today,
   onSelect,
+  onAdjust,
 }: {
   item: StockItem;
   today: string;
   onSelect(item: StockItem): void;
+  onAdjust(item: StockItem): void;
 }) {
   const alerts = alertsOf(item, today);
   return (
-    <tr
-      data-critical={alerts.length > 0}
-      className="cursor-pointer transition-colors hover:bg-sunken"
-      tabIndex={0}
-      aria-label={`Movimentações de ${item.name}`}
-      onClick={() => onSelect(item)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect(item);
-        }
-      }}
-    >
-      <td className="strong">{item.name}</td>
+    <tr data-critical={alerts.length > 0}>
+      <td>
+        <button
+          type="button"
+          className="stock-name-button"
+          onClick={() => onSelect(item)}
+        >
+          {item.name}
+        </button>
+      </td>
       <td className="num strong" data-label="Saldo">
         {formatQuantity(item.quantity)} {item.countUnit}
       </td>
-      <td data-label="Próxima validade">
-        {item.nextExpiry ? formatDate(item.nextExpiry) : '—'}
+      <td data-label="Vence">{formatNextExpiry(item)}</td>
+      <td className="muted-cell" data-label="Última movimentação">
+        {formatLastMovement(item, today)}
       </td>
-      <td className="muted-cell" data-label="Última contagem">
-        {describeLastCount(item.lastCount, item.countUnit)}
-      </td>
-      <td data-label={alerts.length > 0 ? 'Alertas' : undefined}>
+      <td data-label={alerts.length > 0 ? 'Alerta' : undefined}>
         <div className="alert-tags">
           {alerts.map((alert) => (
             <span key={alert.label} className="tag" data-tone={alert.tone}>
@@ -67,18 +64,28 @@ function StatusRow({
           ))}
         </div>
       </td>
+      <td className="row-actions">
+        <button
+          type="button"
+          className="button button-secondary button-sm"
+          onClick={() => onAdjust(item)}
+        >
+          <SlidersHorizontal aria-hidden />
+          Ajustar
+        </button>
+      </td>
     </tr>
   );
 }
 
-function OnlyCriticalToggle(props: {
+function OnlyAlertToggle(props: {
   checked: boolean;
   onChange(v: boolean): void;
 }) {
   return (
     <div className="catalog-toggle">
       <SwitchField
-        label="Só os que precisam de atenção"
+        label="Só com alerta"
         Icon={TriangleAlert}
         checked={props.checked}
         onChange={props.onChange}
@@ -87,45 +94,49 @@ function OnlyCriticalToggle(props: {
   );
 }
 
-/** Saldo de cada insumo com os alertas (vencido, vence em 7 dias, abaixo do mínimo, comprar). */
-export function StatusTab({
+/**
+ * Lista única dos insumos que controlam estoque, com saldo, próxima validade,
+ * última movimentação, alertas, diálogo de movimentações ao clicar no nome e botão Ajustar.
+ *
+ * @example <StockList stock={stock} items={items} sections={sections} today="2026-09-25" onAdjusted={reload} />
+ */
+export function StockList({
   stock,
   items,
   sections,
   today,
-  storage,
-}: StatusTabProps) {
-  const [menuOnly, setMenuOnly] = useMenuFilter('status', storage);
-  const [onlyCritical, setOnlyCritical] = useState(false);
+  onAdjusted,
+}: StockListProps) {
+  const [onlyAlert, setOnlyAlert] = useState(false);
   const [selectedSupply, setSelectedSupply] = useState<StockItem | null>(null);
-  const api = useApi();
-  const stockApi = stock ?? createStockApi(api);
-  const menuFiltered = onlyMenuSupplies(items, menuOnly);
-  const shown = onlyCritical ? menuFiltered.filter(isCritical) : menuFiltered;
+  const [adjusting, setAdjusting] = useState<StockItem | null>(null);
+
+  const shown = onlyAlert ? items.filter(isCritical) : items;
   const view = useSectionFilter(shown, sections);
-  const criticalCount = items.filter(isCritical).length;
+  const alertCount = items.filter(isCritical).length;
+
   if (items.length === 0)
     return (
       <EmptyState
-        title="Nenhum insumo cadastrado"
-        hint="O admin cadastra os insumos em Cadastros → Insumos."
+        title="Nenhum insumo controla estoque"
+        hint="O admin liga Controla estoque em Cadastros → Insumos."
       />
     );
+
   return (
     <div>
       <p className="hint stock-summary">
-        {criticalCount === 0
-          ? 'Nenhum insumo precisa de atenção agora.'
-          : `${criticalCount} de ${items.length} insumos precisam de atenção.`}
+        {alertCount === 0
+          ? 'Nenhum insumo com alerta agora.'
+          : `${alertCount} de ${items.length} insumos com alerta.`}
       </p>
       <SectionFilterBar
         sections={sections}
         filter={view.filter}
         counts={view.counts}
         onChange={view.setFilter}
-        extra={<MenuSuppliesToggle value={menuOnly} onChange={setMenuOnly} />}
       />
-      <OnlyCriticalToggle checked={onlyCritical} onChange={setOnlyCritical} />
+      <OnlyAlertToggle checked={onlyAlert} onChange={setOnlyAlert} />
       <div className="card card-flush">
         <div className="table-scroll">
           <table className="table table-stack">
@@ -133,20 +144,22 @@ export function StatusTab({
               <tr>
                 <th>Insumo</th>
                 <th className="num">Saldo</th>
-                <th>Próxima validade</th>
-                <th>Última contagem</th>
-                <th>Alertas</th>
+                <th>Vence</th>
+                <th>Última movimentação</th>
+                <th>Alerta</th>
+                <th />
               </tr>
             </thead>
             <SectionedRows
               groups={view.groups}
-              columnCount={5}
+              columnCount={6}
               renderRow={(item) => (
-                <StatusRow
+                <StockRow
                   key={item.supplyId}
                   item={item}
                   today={today}
                   onSelect={setSelectedSupply}
+                  onAdjust={setAdjusting}
                 />
               )}
             />
@@ -156,9 +169,17 @@ export function StatusTab({
       {selectedSupply && (
         <SupplyMovementsDialog
           supply={selectedSupply}
-          stock={stockApi}
+          stock={stock}
           today={today}
           onClose={() => setSelectedSupply(null)}
+        />
+      )}
+      {adjusting && (
+        <AdjustStockDialog
+          item={adjusting}
+          stock={stock}
+          onSaved={onAdjusted}
+          onClose={() => setAdjusting(null)}
         />
       )}
     </div>

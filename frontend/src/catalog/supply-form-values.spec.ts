@@ -57,7 +57,6 @@ describe('buildSupplyInput', () => {
         countUnit: 'un',
         minStock: '40',
         deductOnSale: false,
-        dailyCount: false,
         sectionId: null,
         active: true,
         packages: [{ name: 'caixa', quantity: '36' }],
@@ -74,12 +73,6 @@ describe('buildSupplyInput', () => {
     if (result.ok) {
       expect('unitCost' in result.value).toBe(false);
     }
-  });
-
-  it('envia o "contar todo dia"', () => {
-    expect(
-      buildSupplyInput(form({ dailyCount: true }), true, false),
-    ).toMatchObject({ value: { dailyCount: true } });
   });
 
   it('baixa desligada é enviada', () => {
@@ -166,7 +159,6 @@ describe('supplyFormValuesOf e describePackages', () => {
       countUnit: 'kg',
       minStock: '2,5',
       deductOnSale: true,
-      dailyCount: false,
       sectionId: '1',
       salePrice: '2,50',
       packages: [{ name: 'caixa', quantity: '36' }],
