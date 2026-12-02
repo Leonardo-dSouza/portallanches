@@ -4,6 +4,10 @@ import { listLastPrices, listSupplyPrices } from './prisma-supply-prices.js';
 import { RecordingPurchasePrisma } from './purchase-prisma.fixture.js';
 
 const decimal = (value: string) => ({ toString: () => value });
+const money = (value: string) => ({
+  toString: () => value,
+  toFixed: () => value,
+});
 
 function lastPriceLink(vendorId: number, code: string, supplyId: number) {
   return {
@@ -55,6 +59,12 @@ describe('listLastPrices sem OR por ligação', () => {
         invoice: { vendorId: { in: [1, 2] }, expense: { canceledAt: null } },
       },
     ]);
+    expect(fake.expenseItemWheres).toEqual([
+      {
+        amount: { not: null },
+        expense: { canceledAt: null },
+      },
+    ]);
   });
 
   it('listLastPrices ignora o código ligado só em outro fornecedor', async () => {
@@ -87,6 +97,50 @@ describe('listLastPrices sem OR por ligação', () => {
     expect(lastPrices[10].vendorName).toBe('Fornecedor 2');
   });
 
+  it('listLastPrices escolhe o mais novo entre nota e item de gasto', async () => {
+    const fake = new RecordingPurchasePrisma({
+      links: [lastPriceLink(1, '100', 10), lastPriceLink(1, '200', 20)],
+      items: [
+        lastPriceItem(1, '100', '2026-11-14T10:00:00Z'),
+        lastPriceItem(1, '200', '2026-11-25T10:00:00Z'),
+      ],
+      expenseItems: [
+        {
+          supplyId: 10,
+          quantity: decimal('48'),
+          amount: money('69.60'),
+          supply: { unitCost: decimal('1.45') },
+          expense: {
+            createdAt: new Date('2026-11-20T10:00:00Z'),
+            expenseType: { name: 'Pães e Cia' },
+          },
+        },
+        {
+          supplyId: 20,
+          quantity: decimal('1'),
+          amount: money('12.00'),
+          supply: { unitCost: decimal('10') },
+          expense: {
+            createdAt: new Date('2026-11-18T10:00:00Z'),
+            expenseType: { name: 'Fornecedor Gasto' },
+          },
+        },
+      ],
+    });
+
+    const lastPrices = await listLastPrices(fake.asPrisma());
+
+    expect(lastPrices[10]).toMatchObject({
+      issuedAt: '2026-11-20T10:00:00.000Z',
+      vendorName: 'Pães e Cia',
+      paidPerUnit: '1.45',
+    });
+    expect(lastPrices[20]).toMatchObject({
+      issuedAt: '2026-11-25T10:00:00.000Z',
+      vendorName: 'Fornecedor 1',
+    });
+  });
+
   it('listLastPrices sem ligação não lê as notas', async () => {
     const fake = new RecordingPurchasePrisma({ links: [], items: [] });
 
@@ -96,18 +150,26 @@ describe('listLastPrices sem OR por ligação', () => {
 });
 
 describe('prisma-supply-prices', () => {
-  it('listSupplyPrices busca todas as compras do insumo mais nova primeiro', async () => {
+  it('listSupplyPrices busca compras de nota e gasto do insumo, mais nova primeiro', async () => {
     const prisma = {
+      supply: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 10,
+          name: 'Hambúrguer 56g',
+          countUnit: 'un',
+          unitCost: decimal('1.2444'),
+        }),
+      },
       vendorItemLink: {
         findMany: vi.fn().mockResolvedValue([
           {
             vendorId: 1,
             code: '100',
             supplyId: 10,
-            baseQuantity: { toString: () => '36' },
+            baseQuantity: decimal('36'),
             label: 'cx 36',
             productName: null,
-            supply: { unitCost: { toString: () => '1.2444' } },
+            supply: { unitCost: decimal('1.2444') },
           },
         ]),
       },
@@ -118,9 +180,9 @@ describe('prisma-supply-prices', () => {
         findMany: vi.fn().mockResolvedValue([
           {
             description: 'HAMB FAROESTE 36X56G',
-            quantity: { toString: () => '2' },
+            quantity: decimal('2'),
             unit: 'cx',
-            unitPrice: { toString: () => '44.89' },
+            unitPrice: decimal('44.89'),
             code: '100',
             invoice: {
               id: 1,
@@ -131,11 +193,43 @@ describe('prisma-supply-prices', () => {
           },
         ]),
       },
+      expenseItem: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            typedAmount: decimal('48'),
+            packageName: null,
+            quantity: decimal('48'),
+            amount: money('69.60'),
+            expense: {
+              createdAt: new Date('2026-11-16T10:00:00Z'),
+              expenseType: { name: 'Pães e Cia' },
+            },
+          },
+        ]),
+      },
     } as unknown as PrismaClient;
 
     const rows = await listSupplyPrices(prisma, 10);
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
     expect(rows[0]).toEqual({
+      source: 'expense',
+      invoiceId: null,
+      issuedAt: '2026-11-16T10:00:00.000Z',
+      vendorName: 'Pães e Cia',
+      productName: 'Hambúrguer 56g',
+      description: 'Hambúrguer 56g',
+      quantity: '48',
+      unit: 'un',
+      unitPrice: '69.60',
+      label: null,
+      baseQuantity: '48',
+      paidPerUnit: '1.45',
+      basePerUnit: '1.2444',
+      diffPercent: '16.5',
+      above: true,
+    });
+    expect(rows[1]).toEqual({
+      source: 'invoice',
       invoiceId: 1,
       issuedAt: '2026-11-14T10:00:00.000Z',
       vendorName: 'Assaí',
@@ -162,9 +256,9 @@ describe('prisma-supply-prices', () => {
             vendorId: 1,
             code: '100',
             supplyId: 10,
-            baseQuantity: { toString: () => '36' },
+            baseQuantity: decimal('36'),
             label: 'cx 36',
-            supply: { unitCost: { toString: () => '1.2444' } },
+            supply: { unitCost: decimal('1.2444') },
           },
         ]),
       },
@@ -172,9 +266,9 @@ describe('prisma-supply-prices', () => {
         findMany: vi.fn().mockResolvedValue([
           {
             description: 'HAMB FAROESTE',
-            quantity: { toString: () => '2' },
+            quantity: decimal('2'),
             unit: 'cx',
-            unitPrice: { toString: () => '44.89' },
+            unitPrice: decimal('44.89'),
             code: '100',
             invoice: {
               id: 1,
@@ -184,6 +278,9 @@ describe('prisma-supply-prices', () => {
             },
           },
         ]),
+      },
+      expenseItem: {
+        findMany: vi.fn().mockResolvedValue([]),
       },
       supplyCostHistory: {
         findMany: vi.fn().mockResolvedValue([]),
@@ -201,15 +298,24 @@ describe('prisma-supply-prices', () => {
       },
     });
   });
+
   it('insumo sem custo base: base e diferença nulas, nunca zero', async () => {
     const prisma = {
+      supply: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 10,
+          name: 'Hambúrguer 56g',
+          countUnit: 'un',
+          unitCost: null,
+        }),
+      },
       vendorItemLink: {
         findMany: vi.fn().mockResolvedValue([
           {
             vendorId: 1,
             code: '100',
             supplyId: 10,
-            baseQuantity: { toString: () => '36' },
+            baseQuantity: decimal('36'),
             label: 'cx 36',
             supply: { unitCost: null },
           },
@@ -220,9 +326,9 @@ describe('prisma-supply-prices', () => {
         findMany: vi.fn().mockResolvedValue([
           {
             description: 'HAMB FAROESTE 36X56G',
-            quantity: { toString: () => '2' },
+            quantity: decimal('2'),
             unit: 'cx',
-            unitPrice: { toString: () => '44.89' },
+            unitPrice: decimal('44.89'),
             code: '100',
             invoice: {
               id: 1,
@@ -232,6 +338,9 @@ describe('prisma-supply-prices', () => {
             },
           },
         ]),
+      },
+      expenseItem: {
+        findMany: vi.fn().mockResolvedValue([]),
       },
     } as unknown as PrismaClient;
 

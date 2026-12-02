@@ -1,11 +1,20 @@
 import { BadRequestException } from '@nestjs/common';
+import { parseBusinessDate } from '../closing/business-date.js';
 import {
+  firstRepeated,
+  parseBoundedList,
   parseId,
   parseObject,
   parsePositionList,
   parseText,
 } from '../common/input-parsers.js';
 import { parseMoney } from '../common/money.js';
+import { describeReceived } from '../common/received-value.js';
+import type { InvoiceStockChoice } from '../purchases/invoice-stock-entry.js';
+import {
+  parseExpenseItemsInput,
+  type ExpenseItemInput,
+} from './expense-items-input.js';
 
 const MAX_DESCRIPTION_LENGTH = 200;
 // O link do QR Code da NFC-e tem ~150 caracteres; a folga cobre o formato v2 com hash.
@@ -29,6 +38,10 @@ export interface ExpenseInput {
   outsidePositions?: number[];
   /** Quanto do desconto da nota é da lanchonete (2026-11-08). */
   businessDiscount?: string;
+  /** Itens digitados num gasto sem nota (decisão de 2026-12-02). */
+  items?: ExpenseItemInput[];
+  /** Itens da nota que entram no estoque ao salvar (decisão de 2026-12-02). */
+  invoiceStock?: InvoiceStockChoice[];
 }
 
 /** De onde vem a nota: consulta pelo código ou HTML salvo no navegador. */
@@ -54,6 +67,19 @@ const isAbsent = (value: unknown): boolean =>
 export function parseExpenseInput(body: unknown): ExpenseInput {
   const fields = parseObject(body, 'gasto');
   const invoiceCode = parseInvoiceCode(fields.invoiceCode);
+  const items =
+    fields.items === undefined
+      ? undefined
+      : parseExpenseItemsInput(fields.items);
+  if (items && items.length > 0 && typeof invoiceCode === 'string') {
+    throw new BadRequestException(
+      'Gasto com nota não leva itens digitados: esperado um dos dois',
+    );
+  }
+  const invoiceStock =
+    fields.invoiceStock === undefined
+      ? undefined
+      : parseInvoiceStock(fields.invoiceStock);
   return {
     expenseTypeId: parseId(fields.expenseTypeId, 'expenseTypeId'),
     description: isAbsent(fields.description)
@@ -70,7 +96,39 @@ export function parseExpenseInput(body: unknown): ExpenseInput {
       fields.businessDiscount === undefined
         ? undefined
         : parseMoney(fields.businessDiscount, 'businessDiscount', true),
+    items,
+    invoiceStock,
   };
+}
+
+function parseInvoiceStock(raw: unknown): InvoiceStockChoice[] {
+  const list = parseBoundedList(raw, 'invoiceStock', 0, 500);
+  const parsed = list.map((entry, index) => {
+    const obj = parseObject(entry, `item ${index + 1} do estoque da nota`);
+    const expiresRaw = obj.expiresOn;
+    const expiresOn =
+      expiresRaw === undefined || expiresRaw === null || expiresRaw === ''
+        ? null
+        : parseInvoiceExpiresOn(expiresRaw, `invoiceStock[${index}].expiresOn`);
+    return {
+      position: parseId(obj.position, `invoiceStock[${index}].position`),
+      expiresOn,
+    };
+  });
+  const repeated = firstRepeated(parsed.map((p) => p.position));
+  if (repeated !== undefined) {
+    throw new BadRequestException(
+      `Campo "invoiceStock" com a posição ${repeated} repetida: esperado cada item uma vez`,
+    );
+  }
+  return parsed;
+}
+
+function parseInvoiceExpiresOn(raw: unknown, field: string): string {
+  if (typeof raw === 'string') return parseBusinessDate(raw);
+  throw new BadRequestException(
+    `Campo "${field}" inválido: recebido ${describeReceived(raw)}, esperado data YYYY-MM-DD`,
+  );
 }
 
 function parseInvoiceCode(raw: unknown): string | null | undefined {

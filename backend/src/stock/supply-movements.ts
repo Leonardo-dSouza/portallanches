@@ -1,8 +1,18 @@
-import { BadRequestException } from '@nestjs/common';
-import { toBusinessDate } from '../closing/business-date.js';
 import { fromMilli, toMilli } from '../common/quantity.js';
 import type { StockMovementKind } from '../generated/prisma/client.js';
-import { describeReceived } from '../common/received-value.js';
+import {
+  calculatePeriodTotals,
+  filterMovements,
+  parseMovementsQuery,
+} from './supply-movements-query.js';
+
+export { calculatePeriodTotals, filterMovements, parseMovementsQuery };
+
+export type SupplyMovementKind = StockMovementKind | 'CHECK';
+
+export type MovementLink =
+  | { kind: 'order'; orderId: number; businessDate: string }
+  | { kind: 'expense'; expenseId: number; businessDate: string };
 
 export interface RawStockMovementRecord {
   id: number;
@@ -22,6 +32,19 @@ export interface RawStockMovementRecord {
   staffConsumption: {
     consumerName: string;
   } | null;
+  expense: {
+    id: number;
+    expenseTypeName: string;
+    businessDate: string;
+  } | null;
+}
+
+export interface RawStockCountRecord {
+  id: number;
+  quantity: string;
+  createdById: number;
+  createdByName: string;
+  createdAt: Date;
 }
 
 export interface GroupedStockMovement {
@@ -41,6 +64,11 @@ export interface GroupedStockMovement {
   staffConsumption: {
     consumerName: string;
   } | null;
+  expense: {
+    id: number;
+    expenseTypeName: string;
+    businessDate: string;
+  } | null;
 }
 
 export interface StockMovementTotals {
@@ -51,11 +79,12 @@ export interface StockMovementTotals {
 
 export interface SupplyMovementItem {
   id: number;
-  kind: StockMovementKind;
+  kind: SupplyMovementKind;
   kindLabel: string;
   quantity: string;
   balanceAfter: string;
   origin: string | null;
+  link: MovementLink | null;
   createdByName: string;
   createdAt: string;
 }
@@ -73,18 +102,8 @@ export interface SupplyMovementsReport {
 export interface StockMovementsQuery {
   from?: string;
   to?: string;
-  kind?: StockMovementKind;
+  kind?: SupplyMovementKind;
 }
-
-const VALID_KINDS: readonly StockMovementKind[] = [
-  'ENTRY',
-  'COUNT',
-  'REVERSAL',
-  'SALE',
-  'SALE_RETURN',
-];
-
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Converte quantidade com sinal ('-3', '2.5') para milésimos inteiros. */
 export function signedMilliOf(quantity: string): number {
@@ -103,7 +122,7 @@ export function signedQuantityFromMilli(milli: number): string {
 }
 
 /** Nome amigável em português do tipo de movimento para a interface. */
-export function kindToPortuguese(kind: StockMovementKind): string {
+export function kindToPortuguese(kind: SupplyMovementKind): string {
   switch (kind) {
     case 'ENTRY':
       return 'Entrada';
@@ -115,6 +134,8 @@ export function kindToPortuguese(kind: StockMovementKind): string {
       return 'Venda';
     case 'SALE_RETURN':
       return 'Devolução';
+    case 'CHECK':
+      return 'Conferência';
   }
 }
 
@@ -130,6 +151,7 @@ function operationOwnerKey(row: RawStockMovementRecord): string {
     row.kind,
     row.orderId ?? 'null',
     row.staffConsumptionId ?? 'null',
+    row.expense?.id ?? 'null',
     row.createdById,
   ].join(':');
 }
@@ -150,8 +172,8 @@ function startOperation(row: RawStockMovementRecord): GroupedStockMovement {
 }
 
 /**
- * Agrupa movimentações da mesma operação (mesmo insumo, tipo, pedido/consumo e autor, em
- * linhas seguidas com até 1 s entre elas), somando as quantidades de lotes diferentes.
+ * Agrupa movimentações da mesma operação (mesmo insumo, tipo, pedido/consumo/gasto e autor,
+ * em linhas seguidas com até 1 s entre elas), somando as quantidades de lotes diferentes.
  * As linhas chegam em ordem de `createdAt` e `id`.
  *
  * @example groupMovementsByOperation(rows) // venda FEFO de 2 lotes vira 1 linha
@@ -181,7 +203,7 @@ function formatOrderOrigin(order: {
 }
 
 /**
- * Rótulo descritivo da origem do movimento (pedido, consumo ou contagem antes → depois).
+ * Rótulo descritivo da origem do movimento (pedido, consumo, gasto ou contagem antes → depois).
  *
  * @example originLabelOf(op, 8000, 6000) // 'Contagem 8 → 6'
  */
@@ -200,7 +222,44 @@ export function originLabelOf(
   if (op.staffConsumption)
     return `Consumo — ${op.staffConsumption.consumerName}`;
   if (op.staffConsumptionId !== null) return 'Consumo interno';
+  if (op.expense) return `Gasto · ${op.expense.expenseTypeName}`;
   return null;
+}
+
+function linkOf(op: GroupedStockMovement): MovementLink | null {
+  if (op.orderId !== null && op.order) {
+    return {
+      kind: 'order',
+      orderId: op.orderId,
+      businessDate: op.order.businessDate,
+    };
+  }
+  if (op.expense) {
+    return {
+      kind: 'expense',
+      expenseId: op.expense.id,
+      businessDate: op.expense.businessDate,
+    };
+  }
+  return null;
+}
+
+function toMovementItem(
+  op: GroupedStockMovement,
+  balanceBeforeMilli: number,
+  balanceAfterMilli: number,
+): SupplyMovementItem {
+  return {
+    id: op.id,
+    kind: op.kind,
+    kindLabel: kindToPortuguese(op.kind),
+    quantity: signedQuantityFromMilli(op.quantityMilli),
+    balanceAfter: signedQuantityFromMilli(balanceAfterMilli),
+    origin: originLabelOf(op, balanceBeforeMilli, balanceAfterMilli),
+    link: linkOf(op),
+    createdByName: op.createdByName,
+    createdAt: op.createdAt.toISOString(),
+  };
 }
 
 /**
@@ -215,141 +274,111 @@ export function buildMovementHistory(
   return grouped.map((op) => {
     const balanceBeforeMilli = runningBalanceMilli;
     runningBalanceMilli += op.quantityMilli;
-    return {
-      id: op.id,
-      kind: op.kind,
-      kindLabel: kindToPortuguese(op.kind),
-      quantity: signedQuantityFromMilli(op.quantityMilli),
-      balanceAfter: signedQuantityFromMilli(runningBalanceMilli),
-      origin: originLabelOf(op, balanceBeforeMilli, runningBalanceMilli),
-      createdByName: op.createdByName,
-      createdAt: op.createdAt.toISOString(),
-    };
+    return toMovementItem(op, balanceBeforeMilli, runningBalanceMilli);
   });
 }
 
-function isInPeriod(
-  createdAt: Date,
-  period: { from?: string; to?: string },
-  timeZone: string,
-): boolean {
-  const dateKey = toBusinessDate(createdAt, timeZone);
-  if (period.from && dateKey < period.from) return false;
-  if (period.to && dateKey > period.to) return false;
-  return true;
+function unmatchedCounts(
+  grouped: GroupedStockMovement[],
+  counts: RawStockCountRecord[],
+): RawStockCountRecord[] {
+  const countOps = grouped.filter((op) => op.kind === 'COUNT');
+  const usedOps = new Set<number>();
+  return counts.filter((count) => {
+    const match = countOps.find(
+      (op) =>
+        !usedOps.has(op.id) &&
+        op.createdById === count.createdById &&
+        Math.abs(op.createdAt.getTime() - count.createdAt.getTime()) <=
+          SAME_OPERATION_GAP_MS,
+    );
+    if (!match) return true;
+    usedOps.add(match.id);
+    return false;
+  });
 }
 
-/**
- * Totalizadores do período: entrou (entradas − estornos), vendeu (vendas − devoluções) e
- * ajustou (saldo das contagens).
- *
- * @example calculatePeriodTotals(grouped, { from: '2026-09-01', to: '2026-09-30' }, 'America/Sao_Paulo')
- */
-export function calculatePeriodTotals(
+type TimelineNode =
+  | {
+      kind: 'movement';
+      createdAt: Date;
+      order: number;
+      op: GroupedStockMovement;
+    }
+  | {
+      kind: 'check';
+      createdAt: Date;
+      order: number;
+      count: RawStockCountRecord;
+    };
+
+function buildTimeline(
   grouped: GroupedStockMovement[],
-  period: { from?: string; to?: string },
-  timeZone: string,
-): StockMovementTotals {
-  let enteredMilli = 0;
-  let soldMilli = 0;
-  let adjustedMilli = 0;
-  for (const op of grouped) {
-    if (!isInPeriod(op.createdAt, period, timeZone)) continue;
-    if (op.kind === 'ENTRY' || op.kind === 'REVERSAL')
-      enteredMilli += op.quantityMilli;
-    if (op.kind === 'SALE' || op.kind === 'SALE_RETURN')
-      soldMilli -= op.quantityMilli;
-    if (op.kind === 'COUNT') adjustedMilli += op.quantityMilli;
+  counts: RawStockCountRecord[],
+): { items: SupplyMovementItem[]; timestamps: Date[] } {
+  const nodes: TimelineNode[] = [
+    ...grouped.map((op, i) => ({
+      kind: 'movement' as const,
+      createdAt: op.createdAt,
+      order: i,
+      op,
+    })),
+    ...unmatchedCounts(grouped, counts).map((count, i) => ({
+      kind: 'check' as const,
+      createdAt: count.createdAt,
+      order: i,
+      count,
+    })),
+  ];
+  nodes.sort(
+    (a, b) =>
+      a.createdAt.getTime() - b.createdAt.getTime() ||
+      (a.kind === b.kind ? a.order - b.order : a.kind === 'movement' ? -1 : 1),
+  );
+  return renderTimeline(nodes);
+}
+
+function renderTimeline(nodes: TimelineNode[]): {
+  items: SupplyMovementItem[];
+  timestamps: Date[];
+} {
+  let balanceMilli = 0;
+  const items: SupplyMovementItem[] = [];
+  const timestamps: Date[] = [];
+  for (const node of nodes) {
+    if (node.kind === 'movement') {
+      const beforeMilli = balanceMilli;
+      balanceMilli += node.op.quantityMilli;
+      items.push(toMovementItem(node.op, beforeMilli, balanceMilli));
+    } else {
+      items.push(toCheckItem(node.count, balanceMilli));
+    }
+    timestamps.push(node.createdAt);
   }
+  return { items, timestamps };
+}
+
+function toCheckItem(
+  count: RawStockCountRecord,
+  balanceMilli: number,
+): SupplyMovementItem {
+  const formattedQty = signedQuantityFromMilli(signedMilliOf(count.quantity));
   return {
-    entered: signedQuantityFromMilli(enteredMilli),
-    sold: signedQuantityFromMilli(soldMilli),
-    adjusted: signedQuantityFromMilli(adjustedMilli),
+    id: -count.id,
+    kind: 'CHECK',
+    kindLabel: kindToPortuguese('CHECK'),
+    quantity: '0',
+    balanceAfter: signedQuantityFromMilli(balanceMilli),
+    origin: `Conferido: ${formattedQty} (sem diferença)`,
+    link: null,
+    createdByName: count.createdByName,
+    createdAt: count.createdAt.toISOString(),
   };
 }
 
 /**
- * Filtra as movimentações por período e tipo, devolvendo as mais recentes primeiro.
- *
- * @example filterMovements(items, grouped, { kind: 'ENTRY' }, 'America/Sao_Paulo')
- */
-export function filterMovements(
-  items: SupplyMovementItem[],
-  grouped: GroupedStockMovement[],
-  query: StockMovementsQuery,
-  timeZone: string,
-): SupplyMovementItem[] {
-  const filtered: SupplyMovementItem[] = [];
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const op = grouped[i];
-    if (!isInPeriod(op.createdAt, query, timeZone)) continue;
-    if (query.kind && item.kind !== query.kind) continue;
-    filtered.push(item);
-  }
-  return filtered.reverse();
-}
-
-function parseOptionalDateParam(
-  raw: unknown,
-  name: string,
-): string | undefined {
-  if (raw === undefined || raw === '') return undefined;
-  if (typeof raw !== 'string') {
-    throw new BadRequestException(
-      `Parâmetro "${name}" inválido: recebido ${describeReceived(raw)}, esperado data no formato YYYY-MM-DD (ex.: 2026-09-22)`,
-    );
-  }
-  const parsed = new Date(`${raw}T00:00:00Z`);
-  if (
-    !ISO_DATE_PATTERN.test(raw) ||
-    Number.isNaN(parsed.getTime()) ||
-    parsed.toISOString().slice(0, 10) !== raw
-  ) {
-    throw new BadRequestException(
-      `Parâmetro "${name}" inválido: recebido "${raw}", esperado data no formato YYYY-MM-DD (ex.: 2026-09-22)`,
-    );
-  }
-  return raw;
-}
-
-function parseOptionalKindParam(raw: unknown): StockMovementKind | undefined {
-  if (raw === undefined || raw === '') return undefined;
-  if (
-    typeof raw === 'string' &&
-    (VALID_KINDS as readonly string[]).includes(raw)
-  ) {
-    return raw as StockMovementKind;
-  }
-  throw new BadRequestException(
-    `Tipo de movimento inválido: recebido ${describeReceived(raw)}, esperado um de ${VALID_KINDS.join(', ')}`,
-  );
-}
-
-/**
- * Valida parâmetros de consulta de movimentações de um insumo.
- *
- * @example parseMovementsQuery({ from: '2026-09-01', kind: 'ENTRY' })
- */
-export function parseMovementsQuery(raw: {
-  from?: unknown;
-  to?: unknown;
-  kind?: unknown;
-}): StockMovementsQuery {
-  const from = parseOptionalDateParam(raw.from, 'from');
-  const to = parseOptionalDateParam(raw.to, 'to');
-  if (from && to && from > to) {
-    throw new BadRequestException(
-      `Intervalo de datas inválido: "from" (${from}) é posterior a "to" (${to}); esperado from <= to`,
-    );
-  }
-  const kind = parseOptionalKindParam(raw.kind);
-  return { from, to, kind };
-}
-
-/**
  * Monta o relatório completo de movimentações de um insumo com agrupamento por operação,
- * saldo acumulado de todo o histórico, totalizadores do período e lista filtrada.
+ * conferências sem diferença, saldo acumulado, totalizadores do período e lista filtrada.
  *
  * @example buildSupplyMovementsReport(source, { from: '2026-09-01' }, 'America/Sao_Paulo')
  */
@@ -357,14 +386,16 @@ export function buildSupplyMovementsReport(
   source: {
     supply: { id: number; name: string; countUnit: string };
     movements: RawStockMovementRecord[];
+    counts?: RawStockCountRecord[];
   },
   query: StockMovementsQuery,
   timeZone: string,
 ): SupplyMovementsReport {
   const grouped = groupMovementsByOperation(source.movements);
-  const items = buildMovementHistory(grouped);
+  const timeline = buildTimeline(grouped, source.counts ?? []);
   const totals = calculatePeriodTotals(grouped, query, timeZone);
-  const movements = filterMovements(items, grouped, query, timeZone);
+  const entries = timeline.timestamps.map((createdAt) => ({ createdAt }));
+  const movements = filterMovements(timeline.items, entries, query, timeZone);
   return {
     supply: source.supply,
     totals,

@@ -11,11 +11,38 @@ import {
   Query,
 } from '@nestjs/common';
 import { Roles } from '../auth/auth-decorators.js';
+import { seesCosts } from '../auth/cost-visibility.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { SessionUser } from '../auth/session-user.js';
 import type { ExpenseEventRecord } from './expense-events.js';
-import type { ExpenseRecord } from './expense-repository.js';
+import type { ExpenseItemRecord, ExpenseRecord } from './expense-repository.js';
 import { ExpenseService } from './expense.service.js';
+
+export type ExpenseItemView =
+  ExpenseItemRecord | Omit<ExpenseItemRecord, 'amount'>;
+
+export type ExpenseView =
+  | ExpenseRecord
+  | (Omit<ExpenseRecord, 'priceReview' | 'items'> & {
+      items: ExpenseItemView[];
+    });
+
+/**
+ * Omite o valor de cada item e a tag `priceReview` quando o usuário não vê custos (CAIXA).
+ *
+ * @example expenseViewFor(caixaUser, record)
+ */
+export function expenseViewFor(
+  user: SessionUser,
+  record: ExpenseRecord,
+): ExpenseView {
+  if (seesCosts(user)) return record;
+  const { priceReview: _review, items, ...rest } = record;
+  return {
+    ...rest,
+    items: items.map(({ amount: _amount, ...item }) => item),
+  };
+}
 
 @Controller()
 export class ExpensesController {
@@ -24,39 +51,43 @@ export class ExpensesController {
   ) {}
 
   @Get('expenses/today')
-  listFor(
+  async listFor(
     @CurrentUser() user: SessionUser,
     @Query('date') date?: string,
-  ): Promise<ExpenseRecord[]> {
-    return this.expenses.listFor(user, date);
+  ): Promise<ExpenseView[]> {
+    const rows = await this.expenses.listFor(user, date);
+    return rows.map((row) => expenseViewFor(user, row));
   }
 
   @Post('expenses')
-  create(
+  async create(
     @CurrentUser() user: SessionUser,
     @Body() body: unknown,
     @Query('date') date?: string,
-  ): Promise<ExpenseRecord> {
-    return this.expenses.create(user, body, date);
+  ): Promise<ExpenseView> {
+    const created = await this.expenses.create(user, body, date);
+    return expenseViewFor(user, created);
   }
 
   @Put('expenses/:id')
-  replace(
+  async replace(
     @CurrentUser() user: SessionUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() body: unknown,
-  ): Promise<ExpenseRecord> {
-    return this.expenses.replace(user, id, body);
+  ): Promise<ExpenseView> {
+    const updated = await this.expenses.replace(user, id, body);
+    return expenseViewFor(user, updated);
   }
 
   /** Cancelar no lugar do antigo DELETE (decisão de 2026-11-08). */
   @Post('expenses/:id/cancel')
   @HttpCode(200)
-  cancel(
+  async cancel(
     @CurrentUser() user: SessionUser,
     @Param('id', ParseIntPipe) id: number,
-  ): Promise<ExpenseRecord> {
-    return this.expenses.cancel(user, id);
+  ): Promise<ExpenseView> {
+    const canceled = await this.expenses.cancel(user, id);
+    return expenseViewFor(user, canceled);
   }
 
   @Roles('ADMIN')

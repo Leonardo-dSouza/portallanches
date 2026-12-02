@@ -9,10 +9,7 @@ const snapshot = (overrides: Partial<SupplySnapshot>): SupplySnapshot => ({
   countUnit: 'un',
   minStock: null,
   lots: [],
-  dailyCount: false,
-  soldInMenu: false,
-  lastCount: null,
-  lastEntryAt: null,
+  lastMovement: null,
   oversoldMilli: 0,
   ...overrides,
 });
@@ -45,6 +42,35 @@ describe('buildStockItem', () => {
     });
   });
 
+  it('marca outOfStock quando o saldo é zero e limpa quando há saldo', () => {
+    expect(buildStockItem(snapshot({ lots: [] }), TODAY).flags.outOfStock).toBe(
+      true,
+    );
+    expect(
+      buildStockItem(snapshot({ lots: [lot(1, 0, null)] }), TODAY).flags
+        .outOfStock,
+    ).toBe(true);
+    expect(
+      buildStockItem(snapshot({ lots: [lot(1, 1000, null)] }), TODAY).flags
+        .outOfStock,
+    ).toBe(false);
+  });
+
+  it('repassa lastMovement e não inclui campos antigos de contagem diária ou cardápio', () => {
+    const lastMovement = {
+      kind: 'SALE' as const,
+      quantity: '-1',
+      at: '2026-09-25T22:10:00.000Z',
+    };
+    const item = buildStockItem(snapshot({ lastMovement }), TODAY);
+    expect(item.lastMovement).toEqual(lastMovement);
+    expect('dailyCount' in item).toBe(false);
+    expect('lastCount' in item).toBe(false);
+    expect('soldInMenu' in item).toBe(false);
+    expect('needsPurchase' in item.flags).toBe(false);
+    expect('countDue' in item.flags).toBe(false);
+  });
+
   it.each([
     ['2026-09-24', { expired: true, expiringSoon: false }],
     ['2026-09-25', { expired: false, expiringSoon: true }],
@@ -74,62 +100,6 @@ describe('buildStockItem', () => {
     );
   });
 
-  it('"precisa comprar" some quando entra estoque depois da contagem', () => {
-    const lastCount = {
-      status: 'NEEDS_PURCHASE' as const,
-      quantity: null,
-      countedAt: '2026-09-24T23:00:00.000Z',
-    };
-    const flag = (lastEntryAt: string | null) =>
-      buildStockItem(snapshot({ lastCount, lastEntryAt }), TODAY).flags
-        .needsPurchase;
-    expect(flag(null)).toBe(true);
-    expect(flag('2026-09-20T10:00:00.000Z')).toBe(true);
-    expect(flag('2026-09-25T10:00:00.000Z')).toBe(false);
-  });
-
-  describe('contagem do dia', () => {
-    const counted = (
-      status: 'COUNTED' | 'NOT_COUNTED' | 'NEEDS_PURCHASE',
-      countedAt: string,
-    ) => ({ status, quantity: status === 'COUNTED' ? '2' : null, countedAt });
-    const due = (overrides: Partial<SupplySnapshot>) =>
-      buildStockItem(snapshot({ dailyCount: true, ...overrides }), TODAY).flags
-        .countDue;
-
-    it('insumo que não é diário nunca fica pendente', () => {
-      const item = buildStockItem(snapshot({}), TODAY);
-      expect(item).toMatchObject({
-        dailyCount: false,
-        flags: { countDue: false },
-      });
-    });
-
-    it.each([
-      ['nunca contado', true, null],
-      ['contado ontem', true, counted('COUNTED', '2026-09-24T22:00:00.000Z')],
-      ['contado hoje', false, counted('COUNTED', '2026-09-25T15:00:00.000Z')],
-      // 23h30 em Brasília já é dia 26 em UTC: vale o dia da lanchonete.
-      [
-        'contado hoje às 23h30',
-        false,
-        counted('COUNTED', '2026-09-26T02:30:00.000Z'),
-      ],
-      [
-        'com "Precisa comprar" hoje',
-        false,
-        counted('NEEDS_PURCHASE', '2026-09-25T15:00:00.000Z'),
-      ],
-      [
-        'com "Não contado" hoje',
-        true,
-        counted('NOT_COUNTED', '2026-09-25T15:00:00.000Z'),
-      ],
-    ])('diário %s → pendente %s', (_label, expected, lastCount) => {
-      expect(due({ lastCount })).toBe(expected);
-    });
-  });
-
   it('lote sem validade não gera alerta de validade', () => {
     const item = buildStockItem(
       snapshot({ lots: [lot(1, 1000, null)] }),
@@ -143,15 +113,6 @@ describe('buildStockItem', () => {
 
   it('repassa a seção do insumo', () => {
     expect(buildStockItem(snapshot({}), TODAY).sectionId).toBe(3);
-  });
-
-  it('repassa o indicador de baixa automática na venda (soldInMenu)', () => {
-    expect(
-      buildStockItem(snapshot({ soldInMenu: true }), TODAY).soldInMenu,
-    ).toBe(true);
-    expect(
-      buildStockItem(snapshot({ soldInMenu: false }), TODAY).soldInMenu,
-    ).toBe(false);
   });
 });
 

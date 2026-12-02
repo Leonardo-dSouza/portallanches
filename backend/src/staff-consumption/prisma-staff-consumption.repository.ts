@@ -143,6 +143,6 @@ export class PrismaStaffConsumptionRepository implements StaffConsumptionReposit
   ): Promise<SaleShortfall[]> {
     if (!stock) return [];
     const owner = { staffConsumptionId };
-    return this.stock.syncSale(tx, owner, stock.userId, stock.needs);
+    return this.stock.syncSale(tx, owner, stock.userId, stock.needs, 'allow');
   }
 }

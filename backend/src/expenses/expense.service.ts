@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -11,27 +12,46 @@ import {
   type ClosingLookup,
 } from '../closing/closing-lookup.js';
 import { CLOCK, type Clock } from '../common/clock.js';
+import { toCents } from '../common/money.js';
+import {
+  planExpenseInvoiceStock,
+  type InvoiceStockChoice,
+  type PlannedInvoiceStockLot,
+  type StockInvoiceItem,
+} from '../purchases/invoice-stock-entry.js';
 import {
   snapshotOfExpense,
   type ExpenseEventRecord,
-  type ExpenseInvoiceSnapshot,
-  type ExpenseSnapshot,
 } from './expense-events.js';
-import { ExpenseTypeService } from './expense-type.service.js';
 import {
   parseExpenseInput,
   type ExpenseInput,
   type InvoiceSource,
 } from './expense-input.js';
 import { ExpenseInvoiceReader } from './expense-invoice-reader.js';
+import type { ExpenseItemInput } from './expense-items-input.js';
 import {
   EXPENSE_REPOSITORY,
   type AttachedInvoice,
-  type ExpenseData,
   type ExpenseInvoiceChange,
+  type ExpenseItemRecord,
   type ExpenseRecord,
   type ExpenseRepository,
+  type ExpenseSupply,
+  type ResolvedExpenseItem,
 } from './expense-repository.js';
+import {
+  afterSnapshot,
+  assertEnteredItemsUnchanged,
+  assertNoItemsWithInvoice,
+  convertExpenseItem,
+  createdSnapshot,
+  keepPreviousAmounts,
+  keptInvoice,
+  sourceOf,
+} from './expense-service-helpers.js';
+import { ExpenseTypeService } from './expense-type.service.js';
+import { fillItemAmounts } from './item-prices.js';
 import {
   assertNoInvoiceDiscount,
   assertNoInvoiceMarks,
@@ -39,6 +59,7 @@ import {
   outsideGrossCentsOf,
   resolveBusinessDiscount,
 } from './outside-items.js';
+import { cnpjRootOf } from './vendor-display.js';
 
 @Injectable()
 export class ExpenseService {
@@ -55,8 +76,8 @@ export class ExpenseService {
 
   /**
    * Lança um gasto/compra no fechamento da data escolhida (padrão: hoje). Com `invoiceCode`,
-   * lê a nota (na SEFAZ ou em `invoicePage`, o HTML salvo) e prende ao gasto, com os itens fora
-   * da lanchonete marcados (`outsidePositions`, 2026-10-25); o valor continua o digitado.
+   * lê a nota (na SEFAZ ou em `invoicePage`, o HTML salvo) e prende ao gasto; sem nota, pode
+   * levar `items` digitados que geram lotes no estoque e preços em Compras.
    *
    * @example await service.create(user, { expenseTypeId: 1, amount: 120 });
    */
@@ -70,6 +91,8 @@ export class ExpenseService {
       invoicePage,
       outsidePositions,
       businessDiscount,
+      items,
+      invoiceStock,
       ...data
     } = parseExpenseInput(body);
     const closing = await this.closings.getOrCreateFor(user, rawDate);
@@ -87,10 +110,30 @@ export class ExpenseService {
           businessDiscount,
         )
       : null;
-    return this.expenses.create(closing.id, user.id, data, invoice, {
-      userId: user.id,
-      details: { kind: 'CREATED', expense: createdSnapshot(data, invoice) },
-    });
+    const invoiceStockLots = await this.planNewInvoiceStock(
+      invoice,
+      invoiceStock ?? [],
+    );
+    const resolvedItems = await this.resolveItems(
+      user,
+      items ?? [],
+      data.amount,
+    );
+    return this.expenses.create(
+      closing.id,
+      user.id,
+      data,
+      invoice,
+      {
+        userId: user.id,
+        details: {
+          kind: 'CREATED',
+          expense: createdSnapshot(data, invoice, resolvedItems),
+        },
+      },
+      resolvedItems,
+      invoiceStockLots,
+    );
   }
 
   async replace(
@@ -103,6 +146,8 @@ export class ExpenseService {
       invoicePage,
       outsidePositions,
       businessDiscount,
+      items,
+      invoiceStock,
       ...data
     } = parseExpenseInput(body);
     const existing = await this.findEditable(user, id);
@@ -115,19 +160,42 @@ export class ExpenseService {
       { invoiceCode, invoicePage, outsidePositions, businessDiscount },
       existing,
     );
-    return this.expenses.update(existing.id, data, change, {
-      userId: user.id,
-      details: {
-        kind: 'EDITED',
-        before: snapshotOfExpense(existing),
-        after: afterSnapshot(data, existing, change),
+    // `items` ausente = manter os itens (como a nota); só a lista enviada troca os itens.
+    const nextItems = items ?? [];
+    if (items !== undefined)
+      assertNoItemsWithInvoice(nextItems, existing, change);
+    const invoiceStockLots = await this.planUpdatedInvoiceStock(
+      existing,
+      change,
+      outsidePositions,
+      invoiceStock ?? [],
+    );
+    const resolvedItems =
+      items === undefined
+        ? existing.items
+        : await this.resolveItems(user, nextItems, data.amount, existing.items);
+    assertEnteredItemsUnchanged(existing.items, resolvedItems);
+    return this.expenses.update(
+      existing.id,
+      data,
+      change,
+      {
+        userId: user.id,
+        details: {
+          kind: 'EDITED',
+          before: snapshotOfExpense(existing),
+          after: afterSnapshot(data, existing, change, resolvedItems),
+        },
       },
-    });
+      resolvedItems,
+      user.id,
+      invoiceStockLots,
+    );
   }
 
   /**
-   * Cancela o gasto no lugar de apagar (decisão de 2026-11-08). Fica na lista riscado
-   * e sai de todas as somas.
+   * Cancela o gasto no lugar de apagar (decisão de 2026-11-08). Fica na lista riscado,
+   * sai de todas as somas e estorna o saldo restante dos lotes ligados a ele.
    *
    * @example await service.cancel(user, 12);
    */
@@ -179,6 +247,131 @@ export class ExpenseService {
   async listByDate(rawDate: string): Promise<ExpenseRecord[]> {
     const closing = await this.closings.getByDate(rawDate);
     return this.expenses.listByClosing(closing.id);
+  }
+
+  private async planNewInvoiceStock(
+    invoice: AttachedInvoice | null,
+    choices: InvoiceStockChoice[],
+  ): Promise<PlannedInvoiceStockLot[]> {
+    if (choices.length === 0) return [];
+    if (!invoice) {
+      throw new BadRequestException(
+        'Campo "invoiceStock" inválido: esperado gasto com nota fiscal',
+      );
+    }
+    return this.planInvoiceLots(
+      cnpjRootOf(invoice.invoice.issuerCnpj),
+      invoice.invoice.items,
+      invoice.outsidePositions,
+      choices,
+    );
+  }
+
+  private async planUpdatedInvoiceStock(
+    existing: ExpenseRecord,
+    change: ExpenseInvoiceChange,
+    outsidePositions: number[] | undefined,
+    choices: InvoiceStockChoice[],
+  ): Promise<PlannedInvoiceStockLot[]> {
+    if (choices.length === 0) return [];
+    if (change.kind === 'attach')
+      return this.planNewInvoiceStock(change, choices);
+    if (change.kind === 'remove' || !existing.invoice) {
+      throw new BadRequestException(
+        'Campo "invoiceStock" inválido: esperado gasto com nota fiscal',
+      );
+    }
+    const target = await this.expenses.findInvoiceStockData(existing.id);
+    if (!target) {
+      throw new BadRequestException(
+        'Campo "invoiceStock" inválido: esperado gasto com nota fiscal',
+      );
+    }
+    if (target.stockEnteredAt !== null) {
+      throw new ConflictException(
+        `Nota fiscal ${target.invoiceId} já foi lançada no estoque`,
+      );
+    }
+    const effectiveOutside =
+      outsidePositions ??
+      target.items.filter((i) => i.outsideBusiness).map((i) => i.position);
+    return this.planInvoiceLots(
+      target.cnpjRoot,
+      target.items,
+      effectiveOutside,
+      choices,
+    );
+  }
+
+  private async planInvoiceLots(
+    cnpjRoot: string,
+    items: readonly StockInvoiceItem[],
+    outsidePositions: readonly number[],
+    choices: readonly InvoiceStockChoice[],
+  ): Promise<PlannedInvoiceStockLot[]> {
+    const codes = [...new Set(items.map((i) => i.code))];
+    const links = await this.expenses.findInvoiceStockLinks(cnpjRoot, codes);
+    return planExpenseInvoiceStock(items, outsidePositions, links, choices);
+  }
+
+  private async resolveItems(
+    user: SessionUser,
+    inputs: ExpenseItemInput[],
+    expenseAmount: string,
+    previous: readonly ExpenseItemRecord[] = [],
+  ): Promise<ResolvedExpenseItem[]> {
+    if (inputs.length === 0) return [];
+    const supplies = await this.loadActiveSupplies(
+      inputs.map((i) => i.supplyId),
+    );
+    const converted = keepPreviousAmounts(
+      inputs.map((item, idx) =>
+        convertExpenseItem(item, supplies.get(item.supplyId)!, idx + 1, user),
+      ),
+      previous,
+      user,
+    );
+    const lastPrices = await this.loadLastUnitPrices(supplies);
+    const amounts = fillItemAmounts(
+      converted.map((c) => ({
+        supplyId: c.supplyId,
+        quantity: c.quantity,
+        amount: c.amount,
+      })),
+      toCents(expenseAmount),
+      lastPrices,
+    );
+    return converted.map((item, idx) => ({ ...item, amount: amounts[idx] }));
+  }
+
+  private async loadActiveSupplies(
+    ids: number[],
+  ): Promise<Map<number, ExpenseSupply>> {
+    const found = await this.expenses.findExpenseSupplies([...new Set(ids)]);
+    const byId = new Map(found.map((s) => [s.id, s]));
+    const missing = ids.find((id) => !byId.has(id));
+    if (missing !== undefined)
+      throw new NotFoundException(`Insumo ${missing} não encontrado`);
+    const inactive = found.find((s) => !s.active);
+    if (inactive)
+      throw new BadRequestException(
+        `Insumo "${inactive.name}" (${inactive.id}) está inativo: reative em Cadastros → Insumos`,
+      );
+    return byId;
+  }
+
+  private async loadLastUnitPrices(
+    supplies: Map<number, ExpenseSupply>,
+  ): Promise<Map<number, string>> {
+    const fromItems = await this.expenses.findLastSupplyUnitPrices([
+      ...supplies.keys(),
+    ]);
+    const prices = new Map<number, string>();
+    for (const [id, supply] of supplies) {
+      const price = fromItems.get(id) ?? supply.unitCost;
+      if (price !== null) prices.set(id, price);
+    }
+    return prices;
   }
 
   /** Nota ausente no corpo = manter; null = tirar; texto = ler de novo e prender. */
@@ -239,120 +432,4 @@ export class ExpenseService {
     this.closings.assertEditable(user, closing);
     return existing;
   }
-}
-
-/** Com o HTML salvo, o arquivo tem de ser o da nota da prévia (`code`). */
-function sourceOf(code: string, page: string | undefined): InvoiceSource {
-  if (page === undefined) return { kind: 'code', code };
-  return { kind: 'page', html: page, expectedCode: code };
-}
-
-function keptBusinessDiscount(
-  existing: ExpenseRecord,
-  effectivePositions: number[],
-  businessDiscount?: string,
-): string | undefined {
-  if (businessDiscount === undefined) return undefined;
-  const outsideGrossCents = existing.invoiceItems
-    ? outsideGrossCentsOf(existing.invoiceItems, effectivePositions)
-    : undefined;
-  return resolveBusinessDiscount(
-    effectivePositions,
-    businessDiscount,
-    existing.invoiceDiscount ?? '0.00',
-    outsideGrossCents,
-  );
-}
-
-/** Nota mantida: a lista nova troca as marcas (conferida pelos itens da nota); sem lista, ficam. */
-function keptInvoice(
-  existing: ExpenseRecord,
-  outsidePositions: number[] | undefined,
-  businessDiscount?: string,
-): ExpenseInvoiceChange {
-  if (outsidePositions === undefined && businessDiscount === undefined)
-    return { kind: 'keep' };
-  if (!existing.invoice) {
-    assertNoInvoiceMarks(outsidePositions);
-    assertNoInvoiceDiscount(businessDiscount);
-    return { kind: 'keep' };
-  }
-  if (outsidePositions !== undefined)
-    assertOutsidePositions(outsidePositions, existing.invoice.itemCount);
-  const effectivePositions =
-    outsidePositions ??
-    existing.invoiceItems
-      ?.filter((item) => item.outsideBusiness)
-      .map((item) => item.position) ??
-    [];
-  const discount = keptBusinessDiscount(
-    existing,
-    effectivePositions,
-    businessDiscount,
-  );
-  return {
-    kind: 'keep',
-    ...(outsidePositions !== undefined ? { outsidePositions } : {}),
-    ...(discount !== undefined ? { businessDiscount: discount } : {}),
-  };
-}
-
-function createdSnapshot(
-  data: ExpenseData,
-  invoice: AttachedInvoice | null,
-): ExpenseSnapshot {
-  return {
-    amount: data.amount,
-    expenseTypeId: data.expenseTypeId,
-    description: data.description,
-    invoice: invoice
-      ? {
-          vendorName: invoice.invoice.issuerName,
-          outsideCount: invoice.outsidePositions.length,
-        }
-      : null,
-    paymentLabel: invoice?.invoice.paymentLabel ?? null,
-  };
-}
-
-function afterSnapshot(
-  data: ExpenseData,
-  existing: ExpenseRecord,
-  change: ExpenseInvoiceChange,
-): ExpenseSnapshot {
-  return {
-    amount: data.amount,
-    expenseTypeId: data.expenseTypeId,
-    description: data.description,
-    invoice: invoiceAfter(existing, change),
-    paymentLabel: paymentLabelAfter(existing, change),
-  };
-}
-
-function invoiceAfter(
-  existing: ExpenseRecord,
-  change: ExpenseInvoiceChange,
-): ExpenseInvoiceSnapshot | null {
-  if (change.kind === 'remove') return null;
-  if (change.kind === 'attach') {
-    return {
-      vendorName: change.invoice.issuerName,
-      outsideCount: change.outsidePositions.length,
-    };
-  }
-  if (!existing.invoice) return null;
-  return {
-    vendorName: existing.invoice.vendorName,
-    outsideCount:
-      change.outsidePositions?.length ?? existing.invoice.outsideItemCount,
-  };
-}
-
-function paymentLabelAfter(
-  existing: ExpenseRecord,
-  change: ExpenseInvoiceChange,
-): string | null {
-  if (change.kind === 'remove') return null;
-  if (change.kind === 'attach') return change.invoice.paymentLabel ?? null;
-  return existing.invoice?.paymentLabel ?? null;
 }

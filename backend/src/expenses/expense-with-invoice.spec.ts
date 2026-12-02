@@ -55,6 +55,7 @@ describe('ExpenseService com nota fiscal', () => {
       outsideItemCount: 0,
       outsideTotal: '0.00',
       amountDue: '1320.00',
+      stockEnteredAt: null,
     });
   });
 

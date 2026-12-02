@@ -4,13 +4,15 @@ import type { Prisma } from '../generated/prisma/client.js';
 import type {
   OrderStockWriter,
   SaleOwner,
+  SalePolicy,
   SaleShortfall,
 } from '../orders/order-stock.js';
 import type { SaleNeed } from '../orders/stock-needs.js';
-import { planSale, type LotTake } from './fefo.js';
+import { planSale, type LotTake, type SalePlan } from './fefo.js';
 import { toBalance } from './prisma-lot-balance.js';
 import { ownerColumns, type SaleOwnerColumns } from './sale-owner.js';
 import { netTakenByLot } from './sale-reversal.js';
+import { stockOutError, type StockOutItem } from './stock-out.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -113,20 +115,55 @@ async function recordOversale(
   return { supplyId, supplyName: supply.name, missing: quantity };
 }
 
-/** Tira a necessidade dos lotes FEFO; o que faltar vira venda além do saldo. */
-async function takeForSale(
+interface PlannedSale {
+  need: SaleNeed;
+  plan: SalePlan;
+}
+
+async function planNeeds(tx: Tx, needs: SaleNeed[]): Promise<PlannedSale[]> {
+  const planned: PlannedSale[] = [];
+  for (const need of needs) {
+    const lots = await lockedLots(tx, need.supplyId);
+    planned.push({ need, plan: planSale(lots.map(toBalance), need.milli) });
+  }
+  return planned;
+}
+
+async function buildStockOutItems(
+  tx: Tx,
+  missing: PlannedSale[],
+): Promise<StockOutItem[]> {
+  const ids = missing.map((p) => p.need.supplyId);
+  const rows = await tx.supply.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true },
+  });
+  const names = new Map(rows.map((r) => [r.id, r.name]));
+  return missing.map(({ need, plan }) => ({
+    supplyId: need.supplyId,
+    supplyName: names.get(need.supplyId) ?? `#${need.supplyId}`,
+    available: fromMilli(need.milli - plan.missingMilli),
+    needed: fromMilli(need.milli),
+  }));
+}
+
+async function applyPlannedSales(
   tx: Tx,
   owner: SaleOwner,
   userId: number,
-  need: SaleNeed,
-): Promise<SaleShortfall | null> {
-  const { supplyId } = need;
-  const lots = await lockedLots(tx, supplyId);
-  const plan = planSale(lots.map(toBalance), need.milli);
-  const sale = { ...ownerColumns(owner), userId, supplyId };
-  for (const take of plan.takes) await takeSaleFromLot(tx, sale, take);
-  if (plan.missingMilli === 0) return null;
-  return recordOversale(tx, owner, supplyId, plan.missingMilli);
+  planned: PlannedSale[],
+): Promise<SaleShortfall[]> {
+  const shortfalls: SaleShortfall[] = [];
+  for (const { need, plan } of planned) {
+    const sale = { ...ownerColumns(owner), userId, supplyId: need.supplyId };
+    for (const take of plan.takes) await takeSaleFromLot(tx, sale, take);
+    if (plan.missingMilli > 0) {
+      shortfalls.push(
+        await recordOversale(tx, owner, need.supplyId, plan.missingMilli),
+      );
+    }
+  }
+  return shortfalls;
 }
 
 /** Baixa das bebidas a cada pedido do dia (pedido do usuário, 2026-10-09) e consumo interno. */
@@ -137,13 +174,14 @@ export class PrismaSaleStock implements OrderStockWriter {
     owner: SaleOwner,
     userId: number,
     needs: SaleNeed[],
+    policy: SalePolicy,
   ): Promise<SaleShortfall[]> {
     await returnSale(tx, owner, userId);
-    const shortfalls: SaleShortfall[] = [];
-    for (const need of needs) {
-      const shortfall = await takeForSale(tx, owner, userId, need);
-      if (shortfall) shortfalls.push(shortfall);
+    const planned = await planNeeds(tx, needs);
+    const missing = planned.filter((p) => p.plan.missingMilli > 0);
+    if (policy === 'block' && missing.length > 0) {
+      throw stockOutError(await buildStockOutItems(tx, missing));
     }
-    return shortfalls;
+    return applyPlannedSales(tx, owner, userId, planned);
   }
 }

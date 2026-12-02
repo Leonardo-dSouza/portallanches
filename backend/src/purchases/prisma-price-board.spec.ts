@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { buildPriceBoard } from './price-board.js';
 import { listLinkedPurchases } from './prisma-price-board.js';
 import { RecordingPurchasePrisma } from './purchase-prisma.fixture.js';
 
@@ -8,14 +9,23 @@ const RANGE = {
   until: new Date('2026-12-01T03:00:00Z'),
 };
 
-function prismaWith(links: unknown[], items: unknown[]) {
+function prismaWith(
+  links: unknown[],
+  items: unknown[],
+  expenseItems: unknown[] = [],
+) {
   return {
     vendorItemLink: { findMany: vi.fn().mockResolvedValue(links) },
     purchaseInvoiceItem: { findMany: vi.fn().mockResolvedValue(items) },
+    expenseItem: { findMany: vi.fn().mockResolvedValue(expenseItems) },
   } as unknown as PrismaClient;
 }
 
 const decimal = (value: string) => ({ toString: () => value });
+const money = (value: string) => ({
+  toString: () => value,
+  toFixed: () => value,
+});
 
 function boardLink(vendorId: number, code: string, supplyId: number) {
   return {
@@ -69,6 +79,15 @@ describe('listLinkedPurchases sem OR por ligação', () => {
         },
       },
     ]);
+    expect(fake.expenseItemWheres).toEqual([
+      {
+        amount: { not: null },
+        expense: {
+          canceledAt: null,
+          createdAt: { gte: RANGE.from, lt: RANGE.until },
+        },
+      },
+    ]);
   });
 
   it('listLinkedPurchases ignora o código ligado só em outro fornecedor', async () => {
@@ -79,7 +98,9 @@ describe('listLinkedPurchases sem OR por ligação', () => {
 
     const purchases = await listLinkedPurchases(fake.asPrisma(), RANGE);
 
-    expect(purchases.map((p) => [p.invoiceId, p.supplyId])).toEqual([[11, 10]]);
+    expect(purchases.map((p) => [p.purchaseKey, p.supplyId])).toEqual([
+      ['n11', 10],
+    ]);
   });
 });
 
@@ -139,9 +160,9 @@ describe('listLinkedPurchases', () => {
       supplyName: 'Bacon',
       countUnit: 'kg',
       productName: 'Bacon Seara kg',
-      vendorId: 1,
+      marketKey: 'v1',
       vendorName: 'Assaí',
-      invoiceId: 11,
+      purchaseKey: 'n11',
       issuedAt: new Date('2026-11-11T12:00:00Z'),
       position: 3,
       unitPrice: '36.90',
@@ -152,13 +173,51 @@ describe('listLinkedPurchases', () => {
     expect(purchases[1].productName).toBe('BACON SEARA PEDACO DEF ATC kg');
   });
 
-  it('sem ligação nenhuma não lê as notas', async () => {
+  it('sem ligação nenhuma não lê as notas, mas inclui itens de gasto com valor', async () => {
     const readItems = vi.fn();
     const prisma = {
       vendorItemLink: { findMany: vi.fn().mockResolvedValue([]) },
       purchaseInvoiceItem: { findMany: readItems },
+      expenseItem: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            position: 1,
+            quantity: decimal('48'),
+            amount: money('69.60'),
+            supply: { id: 10, name: 'Pão de Hambúrguer', countUnit: 'un' },
+            expense: {
+              id: 34,
+              createdAt: new Date('2026-11-15T20:00:00Z'),
+              expenseTypeId: 5,
+              expenseType: { name: 'Pães e Cia' },
+            },
+          },
+        ]),
+      },
     } as unknown as PrismaClient;
-    expect(await listLinkedPurchases(prisma, RANGE)).toEqual([]);
+
+    const purchases = await listLinkedPurchases(prisma, RANGE);
     expect(readItems).not.toHaveBeenCalled();
+    expect(purchases).toEqual([
+      {
+        supplyId: 10,
+        supplyName: 'Pão de Hambúrguer',
+        countUnit: 'un',
+        productName: 'Pão de Hambúrguer',
+        marketKey: 't5',
+        vendorName: 'Pães e Cia',
+        purchaseKey: 'g34',
+        issuedAt: new Date('2026-11-15T20:00:00Z'),
+        position: 1,
+        unitPrice: '69.60',
+        baseQuantity: '48',
+        total: '69.60',
+      },
+    ]);
+    const [row] = buildPriceBoard(purchases);
+    expect(row.last).toMatchObject({
+      vendorName: 'Pães e Cia',
+      paidPerUnit: '1.45',
+    });
   });
 });

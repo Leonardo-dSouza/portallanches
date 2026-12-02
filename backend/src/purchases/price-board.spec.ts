@@ -3,13 +3,13 @@ import { buildPriceBoard } from './price-board.js';
 import type { LinkedPurchase } from './purchase-records.js';
 
 const bacon = (
-  overrides: Partial<LinkedPurchase> & { invoiceId: number },
+  overrides: Partial<LinkedPurchase> & { purchaseKey: string },
 ): LinkedPurchase => ({
   supplyId: 10,
   supplyName: 'Bacon',
   countUnit: 'kg',
   productName: 'Bacon Seara kg',
-  vendorId: 2,
+  marketKey: 'v2',
   vendorName: 'Assaí',
   issuedAt: new Date('2026-11-11T12:00:00Z'),
   position: 1,
@@ -21,26 +21,26 @@ const bacon = (
 
 /** Bacon Seara no Assaí (2 compras) e no Spani, Bacon Aurora no Frios & Cia, hambúrguer em caixa. */
 const PURCHASES: LinkedPurchase[] = [
-  bacon({ invoiceId: 11, total: '73.80' }),
+  bacon({ purchaseKey: 'n11', total: '73.80' }),
   bacon({
-    invoiceId: 5,
+    purchaseKey: 'n5',
     issuedAt: new Date('2026-11-01T12:00:00Z'),
     unitPrice: '38.00',
     total: '38.00',
   }),
   bacon({
-    invoiceId: 3,
+    purchaseKey: 'n3',
     productName: 'bacon seara KG',
-    vendorId: 3,
+    marketKey: 'v3',
     vendorName: 'Spani',
     issuedAt: new Date('2026-10-28T12:00:00Z'),
     unitPrice: '38.50',
     total: '77.00',
   }),
   bacon({
-    invoiceId: 8,
+    purchaseKey: 'n8',
     productName: 'Bacon Aurora manta kg',
-    vendorId: 8,
+    marketKey: 'v8',
     vendorName: 'Frios & Cia',
     issuedAt: new Date('2026-11-05T12:00:00Z'),
     unitPrice: '41.90',
@@ -51,9 +51,9 @@ const PURCHASES: LinkedPurchase[] = [
     supplyName: 'Hambúrguer 56g',
     countUnit: 'un',
     productName: 'Hambúrguer Seara 56g',
-    vendorId: 2,
+    marketKey: 'v2',
     vendorName: 'Assaí',
-    invoiceId: 12,
+    purchaseKey: 'n12',
     issuedAt: new Date('2026-11-10T12:00:00Z'),
     position: 4,
     unitPrice: '38.90',
@@ -123,8 +123,8 @@ describe('buildPriceBoard', () => {
 
   it('preço empatado entre mercados: o mais barato é o da compra mais recente', () => {
     const [row] = buildPriceBoard([
-      bacon({ invoiceId: 1, issuedAt: new Date('2026-11-01T12:00:00Z') }),
-      bacon({ invoiceId: 2, vendorId: 3, vendorName: 'Spani' }),
+      bacon({ purchaseKey: 'n1', issuedAt: new Date('2026-11-01T12:00:00Z') }),
+      bacon({ purchaseKey: 'n2', marketKey: 'v3', vendorName: 'Spani' }),
     ]);
 
     expect(row.cheapest.vendorName).toBe('Spani');
@@ -132,9 +132,9 @@ describe('buildPriceBoard', () => {
 
   it('linhas repetidas da mesma nota são uma compra (como em Por produto)', () => {
     const [row] = buildPriceBoard([
-      bacon({ invoiceId: 7, total: '20.00' }),
-      bacon({ invoiceId: 7, total: '15.00' }),
-      bacon({ invoiceId: 9, issuedAt: new Date('2026-11-01T12:00:00Z') }),
+      bacon({ purchaseKey: 'n7', total: '20.00' }),
+      bacon({ purchaseKey: 'n7', total: '15.00' }),
+      bacon({ purchaseKey: 'n9', issuedAt: new Date('2026-11-01T12:00:00Z') }),
     ]);
 
     expect(row.purchaseCount).toBe(2);
@@ -142,12 +142,16 @@ describe('buildPriceBoard', () => {
     expect(row.spent).toBe('71.90');
   });
 
-  it('mercados diferentes com o mesmo nome não se juntam (agrupa pelo id)', () => {
+  it('mercado de nota e fornecedor de gasto com o mesmo nome não se juntam (agrupa por marketKey)', () => {
     const [row] = buildPriceBoard([
-      bacon({ invoiceId: 1, vendorId: 4, vendorName: 'Atacadão' }),
       bacon({
-        invoiceId: 2,
-        vendorId: 12,
+        purchaseKey: 'n1',
+        marketKey: 'v4',
+        vendorName: 'Atacadão',
+      }),
+      bacon({
+        purchaseKey: 'g2',
+        marketKey: 't4',
         vendorName: 'Atacadão',
         issuedAt: new Date('2026-11-01T12:00:00Z'),
         unitPrice: '30.00',
@@ -159,8 +163,12 @@ describe('buildPriceBoard', () => {
   });
 
   it('duas linhas da mesma nota: o último pago não depende da ordem do banco', () => {
-    const first = bacon({ invoiceId: 7, position: 1, unitPrice: '36.90' });
-    const second = bacon({ invoiceId: 7, position: 2, unitPrice: '39.90' });
+    const first = bacon({ purchaseKey: 'n7', position: 1, unitPrice: '36.90' });
+    const second = bacon({
+      purchaseKey: 'n7',
+      position: 2,
+      unitPrice: '39.90',
+    });
 
     const [inOrder] = buildPriceBoard([first, second]);
     const [reversed] = buildPriceBoard([second, first]);

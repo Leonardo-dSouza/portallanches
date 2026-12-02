@@ -2,6 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type {
+  InvoiceSupplyLink,
+  PlannedInvoiceStockLot,
+} from '../purchases/invoice-stock-entry.js';
+import { unitCostFromPaid } from '../stock/entry-cost.js';
+import type {
   ExpenseEventInput,
   ExpenseEventRecord,
 } from './expense-events.js';
@@ -9,116 +14,137 @@ import type {
   AttachedInvoice,
   ExpenseData,
   ExpenseInvoiceChange,
-  ExpenseInvoiceSummary,
   ExpenseRecord,
   ExpenseRepository,
+  ExpenseSupply,
+  InvoiceStockTargetData,
+  ResolvedExpenseItem,
 } from './expense-repository.js';
 import {
   listExpenseEvents,
   writeExpenseEvent,
 } from './prisma-expense-events.js';
-import { replaceOutsideMarks } from './prisma-outside-marks.js';
-import { cnpjRootOf, vendorDisplayName } from './vendor-display.js';
-
-const WITH_INVOICE_SUMMARY = {
-  invoice: {
-    select: {
-      id: true,
-      issuedAt: true,
-      amountDue: true,
-      paymentLabel: true,
-      discount: true,
-      businessDiscount: true,
-      vendor: { select: { legalName: true, nickname: true } },
-      _count: { select: { items: true } },
-      items: {
-        select: { position: true, total: true, outsideBusiness: true },
-      },
-    },
-  },
-} satisfies Prisma.ExpenseInclude;
-
-type ExpenseRow = Prisma.ExpenseGetPayload<{
-  include: typeof WITH_INVOICE_SUMMARY;
-}>;
-
-function toSummary(
-  invoice: NonNullable<ExpenseRow['invoice']>,
-): ExpenseInvoiceSummary {
-  const outsideItems = invoice.items.filter((item) => item.outsideBusiness);
-  const gross = outsideItems.reduce(
-    (sum, item) => sum.plus(item.total),
-    new Prisma.Decimal(0),
-  );
-  const outsideDiscount =
-    outsideItems.length > 0
-      ? invoice.discount.minus(invoice.businessDiscount)
-      : new Prisma.Decimal(0);
-  return {
-    id: invoice.id,
-    vendorName: vendorDisplayName(invoice.vendor),
-    issuedAt: invoice.issuedAt.toISOString(),
-    itemCount: invoice._count.items,
-    outsideItemCount: outsideItems.length,
-    outsideTotal: gross.minus(outsideDiscount).toFixed(2),
-    amountDue: invoice.amountDue.toFixed(2),
-    paymentLabel: invoice.paymentLabel,
-  };
-}
-
-function toRecord(row: ExpenseRow): ExpenseRecord {
-  return {
-    id: row.id,
-    closingId: row.closingId,
-    createdById: row.createdById,
-    expenseTypeId: row.expenseTypeId,
-    description: row.description,
-    amount: row.amount.toFixed(2),
-    invoice: row.invoice && toSummary(row.invoice),
-    canceledAt: row.canceledAt,
-    canceledById: row.canceledById,
-    invoiceDiscount: row.invoice?.discount.toFixed(2),
-    invoiceItems: row.invoice?.items.map((item) => ({
-      position: item.position,
-      total: item.total.toFixed(2),
-      outsideBusiness: item.outsideBusiness,
-    })),
-  };
-}
-
-/**
- * Nota com os itens (os de fora da lanchonete marcados) e o mercado (achado pela raiz do CNPJ
- * ou criado com a razão social).
- */
-function invoiceCreate({
-  invoice,
-  outsidePositions,
-  businessDiscount,
-}: AttachedInvoice): Prisma.PurchaseInvoiceCreateWithoutExpenseInput {
-  const { issuerName, items, ...fields } = invoice;
-  const cnpjRoot = cnpjRootOf(invoice.issuerCnpj);
-  const outside = new Set(outsidePositions);
-  return {
-    ...fields,
-    businessDiscount,
-    vendor: {
-      connectOrCreate: {
-        where: { cnpjRoot },
-        create: { cnpjRoot, legalName: issuerName },
-      },
-    },
-    items: {
-      create: items.map((item) => ({
-        ...item,
-        outsideBusiness: outside.has(item.position),
-      })),
-    },
-  };
-}
+import {
+  WITH_DETAILS,
+  applyInvoiceChange,
+  createItemAndLot,
+  enterInvoiceLots,
+  invoiceCreate,
+  reverseExpenseLots,
+  syncItemsOnUpdate,
+  toExpenseRecord,
+} from './prisma-expense-helpers.js';
 
 @Injectable()
 export class PrismaExpenseRepository implements ExpenseRepository {
   constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
+
+  async findExpenseSupplies(ids: number[]): Promise<ExpenseSupply[]> {
+    const rows = await this.prisma.supply.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        name: true,
+        countUnit: true,
+        active: true,
+        deductOnSale: true,
+        unitCost: true,
+        packages: { select: { name: true, quantity: true } },
+      },
+    });
+    return rows.map((r) => ({
+      ...r,
+      unitCost: r.unitCost?.toString() ?? null,
+      packages: r.packages.map((p) => ({
+        name: p.name,
+        quantity: p.quantity.toString(),
+      })),
+    }));
+  }
+
+  async findLastSupplyUnitPrices(
+    supplyIds: number[],
+  ): Promise<ReadonlyMap<number, string>> {
+    if (supplyIds.length === 0) return new Map();
+    const rows = await this.prisma.expenseItem.findMany({
+      where: {
+        supplyId: { in: supplyIds },
+        amount: { not: null },
+        expense: { canceledAt: null },
+      },
+      orderBy: [{ expense: { createdAt: 'desc' } }, { id: 'desc' }],
+      select: { supplyId: true, amount: true, quantity: true },
+    });
+    const prices = new Map<number, string>();
+    for (const row of rows) {
+      if (prices.has(row.supplyId) || row.amount === null) continue;
+      prices.set(
+        row.supplyId,
+        unitCostFromPaid(row.amount.toFixed(2), row.quantity.toString()),
+      );
+    }
+    return prices;
+  }
+
+  async findInvoiceStockLinks(
+    cnpjRoot: string,
+    codes: string[],
+  ): Promise<InvoiceSupplyLink[]> {
+    if (codes.length === 0) return [];
+    const rows = await this.prisma.vendorItemLink.findMany({
+      where: { vendor: { cnpjRoot }, code: { in: codes } },
+      select: {
+        code: true,
+        supplyId: true,
+        baseQuantity: true,
+        supply: { select: { name: true, countUnit: true, deductOnSale: true } },
+      },
+    });
+    return rows.map((r) => ({
+      code: r.code,
+      supplyId: r.supplyId,
+      supplyName: r.supply.name,
+      countUnit: r.supply.countUnit,
+      baseQuantity: r.baseQuantity.toString(),
+      deductOnSale: r.supply.deductOnSale,
+    }));
+  }
+
+  async findInvoiceStockData(
+    expenseId: number,
+  ): Promise<InvoiceStockTargetData | null> {
+    const row = await this.prisma.purchaseInvoice.findUnique({
+      where: { expenseId },
+      select: {
+        id: true,
+        stockEnteredAt: true,
+        vendor: { select: { cnpjRoot: true } },
+        items: {
+          orderBy: { position: 'asc' },
+          select: {
+            position: true,
+            code: true,
+            quantity: true,
+            unitPrice: true,
+            outsideBusiness: true,
+          },
+        },
+      },
+    });
+    if (!row) return null;
+    return {
+      invoiceId: row.id,
+      cnpjRoot: row.vendor.cnpjRoot,
+      stockEnteredAt: row.stockEnteredAt,
+      items: row.items.map((i) => ({
+        position: i.position,
+        code: i.code,
+        quantity: i.quantity.toString(),
+        unitPrice: i.unitPrice.toString(),
+        outsideBusiness: i.outsideBusiness,
+      })),
+    };
+  }
 
   async create(
     closingId: number,
@@ -126,28 +152,38 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     data: ExpenseData,
     invoice: AttachedInvoice | null,
     event?: ExpenseEventInput,
+    items: ResolvedExpenseItem[] = [],
+    invoiceStockLots: PlannedInvoiceStockLot[] = [],
   ): Promise<ExpenseRecord> {
     return this.prisma.$transaction(async (tx) => {
-      const row = await tx.expense.create({
+      const created = await tx.expense.create({
         data: {
           ...data,
           closingId,
           createdById,
           invoice: invoice ? { create: invoiceCreate(invoice) } : undefined,
         },
-        include: WITH_INVOICE_SUMMARY,
+        select: { id: true },
       });
-      if (event) await writeExpenseEvent(tx, row.id, event);
-      return toRecord(row);
+      for (const item of items) {
+        await createItemAndLot(tx, created.id, item, createdById);
+      }
+      await enterInvoiceLots(tx, created.id, invoiceStockLots, createdById);
+      if (event) await writeExpenseEvent(tx, created.id, event);
+      const row = await tx.expense.findUniqueOrThrow({
+        where: { id: created.id },
+        include: WITH_DETAILS,
+      });
+      return toExpenseRecord(row);
     });
   }
 
   async findById(id: number): Promise<ExpenseRecord | null> {
     const row = await this.prisma.expense.findUnique({
       where: { id },
-      include: WITH_INVOICE_SUMMARY,
+      include: WITH_DETAILS,
     });
-    return row && toRecord(row);
+    return row && toExpenseRecord(row);
   }
 
   async update(
@@ -155,34 +191,15 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     data: ExpenseData,
     change: ExpenseInvoiceChange,
     event?: ExpenseEventInput,
+    items: ResolvedExpenseItem[] = [],
+    userId?: number,
+    invoiceStockLots: PlannedInvoiceStockLot[] = [],
   ): Promise<ExpenseRecord> {
+    const actorId = userId ?? event?.userId ?? 0;
     return this.prisma.$transaction(async (tx) => {
-      if (change.kind === 'keep') {
-        // Desconto da lanchonete editado com a nota mantida (2026-11-08, card 3).
-        if (change.businessDiscount !== undefined) {
-          await tx.purchaseInvoice.update({
-            where: { expenseId: id },
-            data: { businessDiscount: change.businessDiscount },
-          });
-        }
-        if (change.outsidePositions) {
-          await replaceOutsideMarks(
-            tx,
-            { invoice: { expenseId: id } },
-            change.outsidePositions,
-          );
-        }
-      } else {
-        await tx.purchaseInvoice.deleteMany({ where: { expenseId: id } });
-        if (change.kind === 'attach') {
-          await tx.purchaseInvoice.create({
-            data: {
-              ...invoiceCreate(change),
-              expense: { connect: { id } },
-            },
-          });
-        }
-      }
+      await applyInvoiceChange(tx, id, change);
+      await syncItemsOnUpdate(tx, id, items, actorId);
+      await enterInvoiceLots(tx, id, invoiceStockLots, actorId);
       const record = await this.updateFields(tx, id, data);
       if (event) await writeExpenseEvent(tx, id, event);
       return record;
@@ -196,13 +213,14 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     event: ExpenseEventInput,
   ): Promise<ExpenseRecord> {
     return this.prisma.$transaction(async (tx) => {
+      await reverseExpenseLots(tx, id, canceledById, at);
       await writeExpenseEvent(tx, id, event);
       const row = await tx.expense.update({
         where: { id },
         data: { canceledAt: at, canceledById },
-        include: WITH_INVOICE_SUMMARY,
+        include: WITH_DETAILS,
       });
-      return toRecord(row);
+      return toExpenseRecord(row);
     });
   }
 
@@ -212,9 +230,9 @@ export class PrismaExpenseRepository implements ExpenseRepository {
       const row = await tx.expense.update({
         where: { id },
         data: { canceledAt: null, canceledById: null },
-        include: WITH_INVOICE_SUMMARY,
+        include: WITH_DETAILS,
       });
-      return toRecord(row);
+      return toExpenseRecord(row);
     });
   }
 
@@ -230,9 +248,9 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     const rows = await this.prisma.expense.findMany({
       where: { closingId },
       orderBy: { id: 'asc' },
-      include: WITH_INVOICE_SUMMARY,
+      include: WITH_DETAILS,
     });
-    return rows.map(toRecord);
+    return rows.map(toExpenseRecord);
   }
 
   private async updateFields(
@@ -243,8 +261,8 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     const row = await client.expense.update({
       where: { id },
       data,
-      include: WITH_INVOICE_SUMMARY,
+      include: WITH_DETAILS,
     });
-    return toRecord(row);
+    return toExpenseRecord(row);
   }
 }

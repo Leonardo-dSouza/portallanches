@@ -1,28 +1,55 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { fromMilli, multiplyQuantities, toMilli } from '../common/quantity.js';
-import type { NewLot } from '../stock/stock-repository.js';
-import type { InvoiceStockEntryChoice } from './invoice-stock-entry-input.js';
 import { paidUnitCost } from './price-alert.js';
 
-/** Início permitido para lançamento de notas fiscais no estoque (decisão do dono). */
-export const INVOICE_STOCK_START = '2026-11-14';
-
-/** Item da nota fiscal com sua ligação ao insumo do estoque. */
-export interface LinkedInvoiceItem {
-  id: number;
-  invoiceId: number;
-  quantity: string;
-  unitPrice: string;
-  outsideBusiness: boolean;
-  link: {
-    supplyId: number;
-    baseQuantity: string;
-    /** Sem baixa na venda o estoque do insumo é só pela contagem: não entra pela nota. */
-    deductOnSale: boolean;
-  } | null;
+/** Ligação de um código de nota ao insumo do estoque para entrada pela nota do gasto. */
+export interface InvoiceSupplyLink {
+  code: string;
+  supplyId: number;
+  supplyName: string;
+  countUnit: string;
+  baseQuantity: string;
+  deductOnSale: boolean;
 }
 
-function calculateLotQuantity(
+/** Linha mínima da nota fiscal usada para calcular candidatos e lotes de entrada. */
+export interface StockInvoiceItem {
+  position: number;
+  code: string;
+  quantity: string;
+  unitPrice: string;
+}
+
+/** Item da nota elegível para entrar no estoque na confirmação do gasto (sem preço). */
+export interface InvoiceStockCandidate {
+  position: number;
+  supplyId: number;
+  supplyName: string;
+  quantity: string;
+  countUnit: string;
+}
+
+/** Escolha enviada pelo gasto para lançar um item da nota no estoque. */
+export interface InvoiceStockChoice {
+  position: number;
+  expiresOn: string | null;
+}
+
+/** Lote planejado de item da nota fiscal antes de resolver o `invoiceItemId` no banco. */
+export interface PlannedInvoiceStockLot {
+  position: number;
+  supplyId: number;
+  quantity: string;
+  expiresOn: string | null;
+  unitCost: string;
+}
+
+/**
+ * Converte a quantidade comprada na nota pela quantidade da embalagem ligada (3 casas).
+ *
+ * @example calculateLotQuantity('2', '6') // '12'
+ */
+export function calculateLotQuantity(
   itemQuantity: string,
   baseQuantity: string,
 ): string {
@@ -32,66 +59,85 @@ function calculateLotQuantity(
   return fromMilli(Number((product + 500n) / 1000n));
 }
 
-function assertValidItem(
-  item: LinkedInvoiceItem | undefined,
-  itemId: number,
-): asserts item is LinkedInvoiceItem & {
-  link: { supplyId: number; baseQuantity: string; deductOnSale: boolean };
-} {
-  if (!item) {
-    throw new UnprocessableEntityException(
-      `Item ${itemId} não encontrado na nota fiscal`,
-    );
-  }
-  if (item.outsideBusiness) {
-    throw new UnprocessableEntityException(
-      `Item ${itemId} está fora da lanchonete e não pode entrar no estoque`,
-    );
-  }
-  if (!item.link) {
-    throw new UnprocessableEntityException(
-      `Item ${itemId} não está ligado a um insumo do estoque`,
-    );
-  }
-  // Pedido do dono (19/11): sem a baixa o lote só cresceria até a próxima contagem.
-  if (!item.link.deductOnSale) {
-    throw new UnprocessableEntityException(
-      `Item ${itemId} está ligado ao insumo ${item.link.supplyId}, sem baixa na venda: esperado insumo com baixa na venda (o estoque dele é pela contagem)`,
-    );
-  }
-}
-
-function toNewLot(
-  item: LinkedInvoiceItem,
-  choice: InvoiceStockEntryChoice,
-  userId: number,
-): NewLot {
-  assertValidItem(item, choice.itemId);
-  const quantity = calculateLotQuantity(item.quantity, item.link.baseQuantity);
-  const unitCost = paidUnitCost(item.unitPrice, item.link.baseQuantity);
+function candidateEntry(
+  item: StockInvoiceItem,
+  outside: Set<number>,
+  linksByCode: Map<string, InvoiceSupplyLink>,
+): {
+  candidate: InvoiceStockCandidate;
+  link: InvoiceSupplyLink;
+  item: StockInvoiceItem;
+} | null {
+  if (outside.has(item.position)) return null;
+  const link = linksByCode.get(item.code);
+  if (!link || !link.deductOnSale) return null;
   return {
-    supplyId: item.link.supplyId,
-    quantity,
-    expiresOn: choice.expiresOn,
-    createdById: userId,
-    unitCost,
-    invoiceItemId: item.id,
+    item,
+    link,
+    candidate: {
+      position: item.position,
+      supplyId: link.supplyId,
+      supplyName: link.supplyName,
+      quantity: calculateLotQuantity(item.quantity, link.baseQuantity),
+      countUnit: link.countUnit,
+    },
   };
 }
 
 /**
- * Converte itens escolhidos de uma nota fiscal de compra em lotes de entrada no estoque.
+ * Filtra os itens da nota que são da lanchonete e ligados a insumo que controla estoque.
  *
- * @example planInvoiceStockEntry(items, [{ itemId: 10, expiresOn: null }], 1)
+ * @example buildStockCandidates(items, [3], links)
  */
-export function planInvoiceStockEntry(
-  items: LinkedInvoiceItem[],
-  chosen: InvoiceStockEntryChoice[],
-  userId: number,
-): NewLot[] {
-  const itemMap = new Map(items.map((i) => [i.id, i]));
-  return chosen.map((choice) => {
-    const item = itemMap.get(choice.itemId);
-    return toNewLot(item as LinkedInvoiceItem, choice, userId);
+export function buildStockCandidates(
+  items: readonly StockInvoiceItem[],
+  outsidePositions: readonly number[],
+  links: readonly InvoiceSupplyLink[],
+): InvoiceStockCandidate[] {
+  const outside = new Set(outsidePositions);
+  const linksByCode = new Map(links.map((l) => [l.code, l]));
+  const result: InvoiceStockCandidate[] = [];
+  for (const item of items) {
+    const entry = candidateEntry(item, outside, linksByCode);
+    if (entry) result.push(entry.candidate);
+  }
+  return result;
+}
+
+/**
+ * Valida as posições escolhidas em `invoiceStock` e calcula quantidade e custo de cada lote.
+ *
+ * @example planExpenseInvoiceStock(items, [], links, [{ position: 2, expiresOn: '2026-12-20' }])
+ */
+export function planExpenseInvoiceStock(
+  items: readonly StockInvoiceItem[],
+  outsidePositions: readonly number[],
+  links: readonly InvoiceSupplyLink[],
+  choices: readonly InvoiceStockChoice[],
+): PlannedInvoiceStockLot[] {
+  const outside = new Set(outsidePositions);
+  const linksByCode = new Map(links.map((l) => [l.code, l]));
+  const candidates = new Map<
+    number,
+    NonNullable<ReturnType<typeof candidateEntry>>
+  >();
+  for (const item of items) {
+    const entry = candidateEntry(item, outside, linksByCode);
+    if (entry) candidates.set(item.position, entry);
+  }
+  return choices.map((choice) => {
+    const found = candidates.get(choice.position);
+    if (!found) {
+      throw new BadRequestException(
+        `Posição ${choice.position} não é candidata à entrada no estoque: esperado item da lanchonete ligado a insumo que controla estoque`,
+      );
+    }
+    return {
+      position: choice.position,
+      supplyId: found.link.supplyId,
+      quantity: found.candidate.quantity,
+      expiresOn: choice.expiresOn,
+      unitCost: paidUnitCost(found.item.unitPrice, found.link.baseQuantity),
+    };
   });
 }

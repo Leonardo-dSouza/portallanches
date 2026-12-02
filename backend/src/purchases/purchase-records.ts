@@ -1,4 +1,3 @@
-import type { LinkedInvoiceItem } from './invoice-stock-entry.js';
 import type { PriceAlert } from './price-alert.js';
 
 /** Período de Compras pela data de emissão da nota (dia de SP), já como instantes. */
@@ -180,7 +179,8 @@ export interface OutsideItemsResult {
 
 /** Uma compra ligada a um insumo do estoque, para o histórico de preços do insumo. */
 export interface SupplyPriceRow {
-  invoiceId: number;
+  source: 'invoice' | 'expense';
+  invoiceId: number | null;
   issuedAt: string;
   vendorName: string;
   /** Produto com a marca da ligação; a descrição da nota na ligação antiga. */
@@ -213,18 +213,19 @@ export interface LinkedPurchase {
   supplyId: number;
   supplyName: string;
   countUnit: string;
-  /** O da ligação; a descrição da nota na ligação antiga. */
+  /** O da ligação; a descrição da nota na ligação antiga ou o nome do insumo no gasto. */
   productName: string;
-  /** Agrupa os mercados: dois cadastros podem ter o mesmo nome de exibição. */
-  vendorId: number;
+  /** Agrupa os mercados/fornecedores sem misturar nota (`v12`) com gasto (`t5`). */
+  marketKey: string;
   vendorName: string;
-  invoiceId: number;
+  /** Identificador da compra (`n12` nota, `g34` gasto) para contar compras distintas. */
+  purchaseKey: string;
   issuedAt: Date;
-  /** Linha na nota: desempate fixo entre linhas da mesma nota. */
+  /** Linha na nota ou no gasto: desempate fixo entre linhas da mesma compra. */
   position: number;
   unitPrice: string;
   baseQuantity: string;
-  /** Total da linha na nota, 2 casas. */
+  /** Total da linha, 2 casas. */
   total: string;
 }
 
@@ -267,11 +268,3 @@ export interface SupplyPriceBoardRow {
 
 /** Mapa da última compra ligada de cada insumo indexado pelo supplyId. */
 export type SupplyLastPricesMap = Record<number, SupplyLastPrice>;
-
-/** Dados da nota necessários para planejar e validar a entrada no estoque. */
-export interface InvoiceStockTarget {
-  id: number;
-  issuedAt: Date;
-  stockEnteredAt: Date | null;
-  items: LinkedInvoiceItem[];
-}

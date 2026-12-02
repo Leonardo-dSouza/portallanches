@@ -338,6 +338,7 @@ model Expense {
   canceledBy  User?            @relation("ExpenseCanceledBy", fields: [canceledById], references: [id])
   invoice     PurchaseInvoice?
   events      ExpenseEvent[]
+  items       ExpenseItem[]
 
   @@index([closingId])
   @@index([expenseTypeId])
@@ -456,6 +457,7 @@ model Supply {
   recipeItems   SupplyRecipeItem[]
   costHistories SupplyCostHistory[]
   itemLinks     VendorItemLink[]
+  expenseItems  ExpenseItem[]
 
   @@map("supplies")
 }
@@ -622,6 +624,8 @@ model StockLot {
   unitCost      Decimal?  @map("unit_cost") @db.Decimal(10, 4)
   // Item da nota fiscal que deu origem a este lote (rastreio; nulo se entrada avulsa ou se a nota for apagada).
   invoiceItemId Int?      @map("invoice_item_id")
+  // Item do gasto sem nota que deu origem a este lote (decisão de 2026-12-02: rastreio e estorno ao cancelar o gasto).
+  expenseItemId Int?      @map("expense_item_id")
   // Preenchido quando a entrada foi estornada; o lote fica com saldo zero.
   reversedAt    DateTime? @map("reversed_at")
   createdById   Int       @map("created_by_id")
@@ -629,11 +633,41 @@ model StockLot {
 
   supply      Supply               @relation(fields: [supplyId], references: [id])
   invoiceItem PurchaseInvoiceItem? @relation(fields: [invoiceItemId], references: [id], onDelete: SetNull)
+  expenseItem ExpenseItem?         @relation(fields: [expenseItemId], references: [id], onDelete: SetNull)
   createdBy   User                 @relation(fields: [createdById], references: [id])
   movements   StockMovement[]
 
   @@index([supplyId])
+  @@index([expenseItemId])
   @@map("stock_lots")
+}
+
+/// Item digitado em um gasto sem nota (decisão de 2026-12-02): gera entrada no estoque na
+/// mesma transação e alimenta o histórico de preços em Compras → Insumos.
+model ExpenseItem {
+  id          Int       @id @default(autoincrement())
+  expenseId   Int       @map("expense_id")
+  position    Int
+  supplyId    Int       @map("supply_id")
+  // Quantidade digitada na embalagem (`packageName`) ou na unidade de contagem do insumo.
+  typedAmount Decimal   @map("typed_amount") @db.Decimal(10, 3)
+  // Nome da embalagem usada; nulo = digitado direto na unidade de contagem.
+  packageName String?   @map("package_name")
+  // Quantidade convertida para a unidade de contagem (não muda se a embalagem for editada depois).
+  quantity    Decimal   @db.Decimal(10, 3)
+  // Valor da linha em R$; nulo = sem preço conhecido (fica "Preço a conferir" para o admin).
+  amount      Decimal?  @db.Decimal(10, 2)
+  expiresOn   DateTime? @map("expires_on") @db.Date
+  // Marcado quando este item deve gerar lote no estoque ao salvar o gasto.
+  enterStock  Boolean   @default(false) @map("enter_stock")
+
+  expense   Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  supply    Supply     @relation(fields: [supplyId], references: [id])
+  stockLots StockLot[]
+
+  @@unique([expenseId, position])
+  @@index([supplyId])
+  @@map("expense_items")
 }
 
 /// Histórico de tudo que mexe no saldo de um lote (quantidade com sinal). Hoje: entrada e

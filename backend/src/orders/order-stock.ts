@@ -6,20 +6,24 @@ export const ORDER_STOCK = Symbol('ORDER_STOCK');
 /** De quem é a baixa: um pedido ou um consumo interno (2026-10-23). */
 export type SaleOwner = { orderId: number } | { staffConsumptionId: number };
 
+/** Pedido ao vivo trava sem saldo (`block`); consumo interno segue gravando pendência (`allow`). */
+export type SalePolicy = 'block' | 'allow';
+
 /**
  * Baixa de um pedido (ou de um consumo interno) no estoque, gravada na mesma transação dele. O
  * módulo de estoque implementa (`stock/prisma-sale-stock.ts`); só os repositórios Prisma chamam.
  */
 export interface OrderStockWriter {
   /**
-   * Devolve o que o dono tinha baixado e baixa `needs` (vazio = só devolve). Devolve o que o
-   * saldo do sistema não cobriu: o pedido sai mesmo assim (decisão do usuário, 2026-10-09).
+   * Devolve o que o dono tinha baixado e baixa `needs` (vazio = só devolve). Com `policy = 'block'`
+   * lança 409 `STOCK_OUT` se faltar saldo; com `'allow'` devolve o que o saldo não cobriu.
    */
   syncSale(
     tx: Prisma.TransactionClient,
     owner: SaleOwner,
     userId: number,
     needs: SaleNeed[],
+    policy: SalePolicy,
   ): Promise<SaleShortfall[]>;
 }
 

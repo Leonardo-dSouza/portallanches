@@ -304,9 +304,9 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
         supplyName: 'Bacon',
         countUnit: 'kg',
         productName: 'Bacon Seara kg',
-        vendorId: 2,
+        marketKey: 'v2',
         vendorName: 'Assaí',
-        invoiceId: 11,
+        purchaseKey: 'n11',
         issuedAt: new Date('2026-11-11T12:00:00Z'),
         position: 1,
         unitPrice: '36.90',
@@ -663,152 +663,12 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
     });
   });
 
-  describe('enterInvoiceStock', () => {
-    it('rejeita nota emitida antes de 2026-11-14 com 422 e a data', async () => {
-      const repo = new FakePurchaseRepository();
-      repo.invoiceTargets.set(1, {
-        id: 1,
-        issuedAt: new Date('2026-11-13T22:00:00-03:00'),
-        stockEnteredAt: null,
-        items: [
-          {
-            id: 10,
-            invoiceId: 1,
-            quantity: '1',
-            unitPrice: '10.00',
-            outsideBusiness: false,
-            link: { supplyId: 5, baseQuantity: '1', deductOnSale: true },
-          },
-        ],
-      });
-      const service = new PurchaseService(repo);
-      await expect(
-        service.enterInvoiceStock(1, 1, { items: [{ itemId: 10 }] }),
-      ).rejects.toThrow(UnprocessableEntityException);
-      await expect(
-        service.enterInvoiceStock(1, 1, { items: [{ itemId: 10 }] }),
-      ).rejects.toThrow('2026-11-13');
-    });
-
-    it('rejeita segunda chamada para a mesma nota com 409', async () => {
-      const repo = new FakePurchaseRepository();
-      repo.invoiceTargets.set(1, {
-        id: 1,
-        issuedAt: new Date('2026-11-14T10:00:00-03:00'),
-        stockEnteredAt: null,
-        items: [
-          {
-            id: 10,
-            invoiceId: 1,
-            quantity: '1',
-            unitPrice: '10.00',
-            outsideBusiness: false,
-            link: { supplyId: 5, baseQuantity: '1', deductOnSale: true },
-          },
-        ],
-      });
-      const service = new PurchaseService(repo);
-      const lots = await service.enterInvoiceStock(1, 1, {
-        items: [{ itemId: 10, expiresOn: null }],
-      });
-      expect(lots).toHaveLength(1);
-
-      await expect(
-        service.enterInvoiceStock(1, 1, { items: [{ itemId: 10 }] }),
-      ).rejects.toThrow(ConflictException);
-    });
-
-    it('rejeita item sem ligação com 422 e o id', async () => {
-      const repo = new FakePurchaseRepository();
-      repo.invoiceTargets.set(1, {
-        id: 1,
-        issuedAt: new Date('2026-11-14T10:00:00-03:00'),
-        stockEnteredAt: null,
-        items: [
-          {
-            id: 10,
-            invoiceId: 1,
-            quantity: '1',
-            unitPrice: '10.00',
-            outsideBusiness: false,
-            link: null,
-          },
-        ],
-      });
-      const service = new PurchaseService(repo);
-      await expect(
-        service.enterInvoiceStock(1, 1, { items: [{ itemId: 10 }] }),
-      ).rejects.toThrow(UnprocessableEntityException);
-      await expect(
-        service.enterInvoiceStock(1, 1, { items: [{ itemId: 10 }] }),
-      ).rejects.toThrow('10');
-    });
-
-    it('rejeita item fora da lanchonete com 422 e o id', async () => {
-      const repo = new FakePurchaseRepository();
-      repo.invoiceTargets.set(1, {
-        id: 1,
-        issuedAt: new Date('2026-11-14T10:00:00-03:00'),
-        stockEnteredAt: null,
-        items: [
-          {
-            id: 20,
-            invoiceId: 1,
-            quantity: '1',
-            unitPrice: '10.00',
-            outsideBusiness: true,
-            link: { supplyId: 5, baseQuantity: '1', deductOnSale: true },
-          },
-        ],
-      });
-      const service = new PurchaseService(repo);
-      await expect(
-        service.enterInvoiceStock(1, 1, { items: [{ itemId: 20 }] }),
-      ).rejects.toThrow(UnprocessableEntityException);
-      await expect(
-        service.enterInvoiceStock(1, 1, { items: [{ itemId: 20 }] }),
-      ).rejects.toThrow('20');
-    });
-
-    it('a entrada no estoque NÃO altera o custo unitário do insumo', async () => {
-      const repo = new FakePurchaseRepository();
-      repo.supplies.set(5, {
-        id: 5,
-        name: 'Hambúrguer 56g',
-        unitCost: '1.2444',
-        deductOnSale: true,
-      });
-      repo.invoiceTargets.set(1, {
-        id: 1,
-        issuedAt: new Date('2026-11-14T10:00:00-03:00'),
-        stockEnteredAt: null,
-        items: [
-          {
-            id: 10,
-            invoiceId: 1,
-            quantity: '2',
-            unitPrice: '44.89',
-            outsideBusiness: false,
-            link: { supplyId: 5, baseQuantity: '36', deductOnSale: true },
-          },
-        ],
-      });
-      const service = new PurchaseService(repo);
-      await service.enterInvoiceStock(1, 1, {
-        items: [{ itemId: 10, expiresOn: null }],
-      });
-
-      expect(repo.supplies.get(5)?.unitCost).toBe('1.2444');
-      expect(repo.savedStockLots[0].unitCost).toBe('1.2469');
-      expect(repo.savedStockLots[0].quantity).toBe('72');
-    });
-  });
-
   describe('supplyPrices e lastPrices', () => {
     it('prices: duas compras do mesmo insumo por códigos diferentes aparecem as duas, mais nova primeiro', async () => {
       const repo = new FakePurchaseRepository();
       repo.supplyPrices.set(10, [
         {
+          source: 'invoice',
           invoiceId: 2,
           issuedAt: '2026-11-14T10:00:00.000Z',
           vendorName: 'Atacadão',
@@ -825,6 +685,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
           above: true,
         },
         {
+          source: 'invoice',
           invoiceId: 1,
           issuedAt: '2026-11-10T10:00:00.000Z',
           vendorName: 'Assaí',

@@ -144,6 +144,21 @@ describe('parseExpenseInput', () => {
       ).toThrow(/businessDiscount/);
     });
   });
+
+  it('rejeita items junto de invoiceCode', () => {
+    expect(() =>
+      parseExpenseInput({
+        expenseTypeId: 1,
+        amount: 10,
+        invoiceCode: 'KEY',
+        items: [{ supplyId: 10, typedAmount: 1, enterStock: false }],
+      }),
+    ).toThrow(
+      new BadRequestException(
+        'Gasto com nota não leva itens digitados: esperado um dos dois',
+      ),
+    );
+  });
 });
 
 describe('parseInvoicePreviewInput', () => {

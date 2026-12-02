@@ -3,22 +3,19 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { fromMilli, toMilli } from '../common/quantity.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
-import { findEntryHistory, reverseEntryLot } from './prisma-entry-history.js';
 import { toBalance } from './prisma-lot-balance.js';
 import { settleOversalesWithEntry } from './prisma-oversale-settlement.js';
 import { findSupplyMovementsSource } from './prisma-supply-movements.js';
 import type { StockCountItemInput } from './stock-input.js';
 import type {
   CountPlanner,
-  EntryRecord,
-  EntrySupply,
   LotRecord,
   NewLot,
-  ReversalCheck,
   StockRepository,
   SupplyMovementsSource,
 } from './stock-repository.js';
 import type { SupplySnapshot } from './stock-status.js';
+import { signedMilliOf, signedQuantityFromMilli } from './supply-movements.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -28,29 +25,16 @@ const SNAPSHOT_SELECT = {
   countUnit: true,
   minStock: true,
   sectionId: true,
-  dailyCount: true,
-  deductOnSale: true,
   lots: {
     where: { remaining: { gt: 0 } },
     select: { id: true, remaining: true, expiresOn: true },
   },
-  counts: {
-    orderBy: { createdAt: 'desc' },
-    take: 1,
-    select: { status: true, quantity: true, createdAt: true },
-  },
   movements: {
-    where: { kind: 'ENTRY' },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: 1,
-    select: { createdAt: true },
+    select: { kind: true, quantity: true, createdAt: true },
   },
   oversales: { select: { quantity: true } },
-  components: {
-    where: { product: { active: true } },
-    take: 1,
-    select: { id: true },
-  },
 } as const satisfies Prisma.SupplySelect;
 
 type SnapshotRow = Prisma.SupplyGetPayload<{ select: typeof SNAPSHOT_SELECT }>;
@@ -59,25 +43,23 @@ const toDbDate = (key: string | null) =>
   key === null ? null : new Date(`${key}T00:00:00Z`);
 
 function toSnapshot(row: SnapshotRow): SupplySnapshot {
-  // Sem contagem a lista vem vazia: `count` é undefined e precisa virar null na resposta.
-  const count = row.counts.at(0);
+  const lastMove = row.movements.at(0);
   return {
     supplyId: row.id,
     name: row.name,
     sectionId: row.sectionId,
     countUnit: row.countUnit,
     minStock: row.minStock?.toString() ?? null,
-    dailyCount: row.dailyCount,
-    soldInMenu: row.deductOnSale && row.components.length > 0,
     lots: row.lots.map(toBalance),
-    lastCount: count
+    lastMovement: lastMove
       ? {
-          status: count.status,
-          quantity: count.quantity?.toString() ?? null,
-          countedAt: count.createdAt.toISOString(),
+          kind: lastMove.kind,
+          quantity: signedQuantityFromMilli(
+            signedMilliOf(lastMove.quantity.toString()),
+          ),
+          at: lastMove.createdAt.toISOString(),
         }
       : null,
-    lastEntryAt: row.movements[0]?.createdAt.toISOString() ?? null,
     oversoldMilli: row.oversales.reduce(
       (sum, o) => sum + toMilli(o.quantity.toString()),
       0,
@@ -91,25 +73,11 @@ export class PrismaStockRepository implements StockRepository {
 
   async listSnapshots(): Promise<SupplySnapshot[]> {
     const rows = await this.prisma.supply.findMany({
-      where: { active: true },
+      where: { active: true, deductOnSale: true },
       orderBy: { name: 'asc' },
       select: SNAPSHOT_SELECT,
     });
     return rows.map(toSnapshot);
-  }
-
-  async findEntrySupplies(ids: number[]): Promise<EntrySupply[]> {
-    const rows = await this.prisma.supply.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, name: true, active: true, packages: true },
-    });
-    return rows.map((row) => ({
-      ...row,
-      packages: row.packages.map((p) => ({
-        name: p.name,
-        quantity: p.quantity.toString(),
-      })),
-    }));
   }
 
   async activeSupplyIds(ids: number[]): Promise<number[]> {
@@ -118,28 +86,6 @@ export class PrismaStockRepository implements StockRepository {
       select: { id: true },
     });
     return rows.map((row) => row.id);
-  }
-
-  addLots(lots: NewLot[]): Promise<LotRecord[]> {
-    return this.prisma.$transaction(async (tx) => {
-      const records: LotRecord[] = [];
-      for (const lot of lots) records.push(await createEntryLot(tx, lot));
-      return records;
-    });
-  }
-
-  listEntries(since: Date): Promise<EntryRecord[]> {
-    return findEntryHistory(this.prisma, since);
-  }
-
-  reverseLot(
-    lotId: number,
-    userId: number,
-    check: ReversalCheck,
-  ): Promise<boolean> {
-    return this.prisma.$transaction((tx) =>
-      reverseEntryLot(tx, lotId, userId, check),
-    );
   }
 
   async saveCounts(
@@ -188,6 +134,7 @@ async function createLot(
       expiresOn: toDbDate(lot.expiresOn),
       unitCost: lot.unitCost,
       invoiceItemId: lot.invoiceItemId ?? null,
+      expenseItemId: lot.expenseItemId ?? null,
       createdById,
       movements: { create: { supplyId, kind, quantity, createdById } },
     },

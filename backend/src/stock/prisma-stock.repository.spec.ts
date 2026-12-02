@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { PrismaClient } from '../generated/prisma/client.js';
-import { PrismaStockRepository } from './prisma-stock.repository.js';
+import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import {
+  createEntryLot,
+  PrismaStockRepository,
+} from './prisma-stock.repository.js';
 
 interface MockSupplyRow {
   id: number;
@@ -8,17 +11,13 @@ interface MockSupplyRow {
   countUnit: string;
   minStock: unknown;
   sectionId: number | null;
-  dailyCount: boolean;
-  deductOnSale: boolean;
   lots: { id: number; remaining: unknown; expiresOn: Date | null }[];
-  counts: {
-    status: 'COUNTED' | 'NOT_COUNTED' | 'NEEDS_PURCHASE';
-    quantity: unknown;
+  movements: {
+    kind: 'ENTRY' | 'COUNT' | 'REVERSAL' | 'SALE' | 'SALE_RETURN';
+    quantity: Prisma.Decimal;
     createdAt: Date;
   }[];
-  movements: { createdAt: Date }[];
   oversales: { quantity: unknown }[];
-  components: { id: number }[];
 }
 
 /** Fake nomeado do Prisma para testar consultas do estoque sem tocar no banco. */
@@ -40,76 +39,59 @@ const buildRow = (overrides: Partial<MockSupplyRow>): MockSupplyRow => ({
   countUnit: 'un',
   minStock: null,
   sectionId: null,
-  dailyCount: false,
-  deductOnSale: true,
   lots: [],
-  counts: [],
   movements: [],
   oversales: [],
-  components: [],
   ...overrides,
 });
 
-describe('PrismaStockRepository.listSnapshots (2026-11-08)', () => {
-  it('consulta insumos ativos incluindo components de produtos ativos em uma busca só', async () => {
+describe('PrismaStockRepository.listSnapshots', () => {
+  it('consulta só insumos ativos com deductOnSale = true e o último movimento de qualquer tipo', async () => {
     const fake = new FakePrismaForStock();
     const repo = new PrismaStockRepository(fake as unknown as PrismaClient);
 
     await repo.listSnapshots();
 
     expect(fake.lastFindManyArgs).toMatchObject({
-      where: { active: true },
+      where: { active: true, deductOnSale: true },
       orderBy: { name: 'asc' },
       select: {
-        deductOnSale: true,
-        components: {
-          where: { product: { active: true } },
+        movements: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 1,
-          select: { id: true },
+          select: { kind: true, quantity: true, createdAt: true },
         },
       },
     });
   });
 
-  it('calcula soldInMenu verdadeiro só quando deductOnSale é true E compõe produto ativo', async () => {
+  it('mapeia lastMovement de qualquer tipo e devolve null sem movimentos', async () => {
     const fake = new FakePrismaForStock();
     fake.rows = [
       buildRow({
         id: 1,
-        name: 'Refrigerante',
-        deductOnSale: true,
-        components: [{ id: 10 }],
+        name: 'Coca Cola 2L',
+        movements: [
+          {
+            kind: 'SALE',
+            quantity: new Prisma.Decimal('-1.000'),
+            createdAt: new Date('2026-12-02T22:10:00.000Z'),
+          },
+        ],
       }),
-      buildRow({
-        id: 2,
-        name: 'Guardanapo',
-        deductOnSale: false,
-        components: [{ id: 11 }],
-      }),
-      buildRow({
-        id: 3,
-        name: 'Calabresa fora de uso',
-        deductOnSale: true,
-        components: [],
-      }),
-      buildRow({
-        id: 4,
-        name: 'Detergente',
-        deductOnSale: false,
-        components: [],
-      }),
+      buildRow({ id: 2, name: 'Pão de Hambúrguer', movements: [] }),
     ];
     const repo = new PrismaStockRepository(fake as unknown as PrismaClient);
 
     const snapshots = await repo.listSnapshots();
 
-    expect(
-      snapshots.map((s) => ({ id: s.supplyId, soldInMenu: s.soldInMenu })),
-    ).toEqual([
-      { id: 1, soldInMenu: true },
-      { id: 2, soldInMenu: false },
-      { id: 3, soldInMenu: false },
-      { id: 4, soldInMenu: false },
+    expect(snapshots.map((s) => s.lastMovement)).toEqual([
+      {
+        kind: 'SALE',
+        quantity: '-1',
+        at: '2026-12-02T22:10:00.000Z',
+      },
+      null,
     ]);
   });
 });
@@ -138,20 +120,17 @@ class FakePrismaForEntry {
   }
 }
 
-describe('PrismaStockRepository.addLots (2026-11-13, área Custos)', () => {
+describe('createEntryLot (2026-11-13, área Custos)', () => {
   it('entrada com valor pago guarda o custo no lote e não muda o custo base do insumo', async () => {
     const fake = new FakePrismaForEntry();
-    const repo = new PrismaStockRepository(fake as unknown as PrismaClient);
 
-    await repo.addLots([
-      {
-        supplyId: 24,
-        quantity: '36',
-        expiresOn: null,
-        createdById: 4,
-        unitCost: '1.2444',
-      },
-    ]);
+    await createEntryLot(fake as unknown as Prisma.TransactionClient, {
+      supplyId: 24,
+      quantity: '36',
+      expiresOn: null,
+      createdById: 4,
+      unitCost: '1.2444',
+    });
 
     expect(fake.createdLots).toMatchObject([{ unitCost: '1.2444' }]);
     expect(fake.supplyUpdates).toEqual([]);

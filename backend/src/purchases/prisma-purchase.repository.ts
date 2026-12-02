@@ -7,7 +7,6 @@ import { replaceOutsideMarks } from '../expenses/prisma-outside-marks.js';
 import { vendorDisplayName } from '../expenses/vendor-display.js';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
-import type { LotRecord, NewLot } from '../stock/stock-repository.js';
 import type { ItemLinkInput } from './item-link-input.js';
 import {
   buildHistoryMap,
@@ -15,13 +14,8 @@ import {
   toInvoiceRowWithAlerts,
 } from './prisma-invoice-rows.js';
 import { listLinkedPurchases } from './prisma-price-board.js';
-import {
-  findInvoiceStockTarget,
-  saveInvoiceStockEntry,
-} from './prisma-invoice-stock.js';
 import { listLastPrices, listSupplyPrices } from './prisma-supply-prices.js';
 import type {
-  InvoiceStockTarget,
   IssuedRange,
   ItemLinkRecord,
   LinkProduct,
@@ -435,20 +429,6 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
       }
       throw error;
     }
-  }
-
-  findInvoiceStockTarget(
-    invoiceId: number,
-  ): Promise<InvoiceStockTarget | null> {
-    return findInvoiceStockTarget(this.prisma, invoiceId);
-  }
-
-  saveInvoiceStockEntry(
-    invoiceId: number,
-    userId: number,
-    lots: NewLot[],
-  ): Promise<LotRecord[]> {
-    return saveInvoiceStockEntry(this.prisma, invoiceId, userId, lots);
   }
 
   listSupplyPrices(supplyId: number): Promise<SupplyPriceRow[]> {

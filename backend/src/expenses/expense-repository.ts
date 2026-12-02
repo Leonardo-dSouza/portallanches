@@ -1,5 +1,10 @@
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import type {
+  InvoiceSupplyLink,
+  PlannedInvoiceStockLot,
+  StockInvoiceItem,
+} from '../purchases/invoice-stock-entry.js';
+import type {
   ExpenseEventInput,
   ExpenseEventRecord,
 } from './expense-events.js';
@@ -10,6 +15,35 @@ export interface ExpenseData {
   expenseTypeId: number;
   description: string | null;
   amount: string;
+}
+
+/** Insumo carregado para validar e converter os itens digitados no gasto. */
+export interface ExpenseSupply {
+  id: number;
+  name: string;
+  countUnit: string;
+  active: boolean;
+  deductOnSale: boolean;
+  unitCost: string | null;
+  packages: { name: string; quantity: string }[];
+}
+
+/** Item já validado, com quantidade convertida e valor preenchido, pronto para gravar. */
+export interface ResolvedExpenseItem {
+  position: number;
+  supplyId: number;
+  supplyName: string;
+  countUnit: string;
+  typedAmount: string;
+  packageName: string | null;
+  quantity: string;
+  amount: string | null;
+  expiresOn: string | null;
+  enterStock: boolean;
+}
+
+export interface ExpenseItemRecord extends ResolvedExpenseItem {
+  id: number;
 }
 
 /** Resumo da nota presa ao gasto, para a lista (o detalhe com os itens vem à parte). */
@@ -25,6 +59,15 @@ export interface ExpenseInvoiceSummary {
   outsideTotal: string;
   amountDue: string;
   paymentLabel?: string | null;
+  stockEnteredAt?: string | null;
+}
+
+/** Dados da nota mantida no gasto usados para planejar os lotes na edição. */
+export interface InvoiceStockTargetData {
+  invoiceId: number;
+  cnpjRoot: string;
+  stockEnteredAt: Date | null;
+  items: (StockInvoiceItem & { outsideBusiness: boolean })[];
 }
 
 export interface ExpenseRecord extends ExpenseData {
@@ -32,6 +75,8 @@ export interface ExpenseRecord extends ExpenseData {
   closingId: number;
   createdById: number;
   invoice: ExpenseInvoiceSummary | null;
+  items: ExpenseItemRecord[];
+  priceReview: boolean;
   canceledAt: Date | null;
   canceledById: number | null;
   /** Desconto da nota para validação interna ao manter a nota na edição. */
@@ -61,13 +106,30 @@ export type ExpenseInvoiceChange =
   | ({ kind: 'attach' } & AttachedInvoice);
 
 export interface ExpenseRepository {
-  /** Grava o gasto e, se houver, a nota com os itens e o mercado, numa operação só. */
+  /** Insumos pedidos com embalagens e custo base para validar os itens do gasto. */
+  findExpenseSupplies(ids: number[]): Promise<ExpenseSupply[]>;
+  /** Último preço unitário (`amount ÷ quantity`) de gasto ativo por insumo. */
+  findLastSupplyUnitPrices(
+    supplyIds: number[],
+  ): Promise<ReadonlyMap<number, string>>;
+  /** Ligações dos itens da nota a insumos do estoque para validar `invoiceStock`. */
+  findInvoiceStockLinks(
+    cnpjRoot: string,
+    codes: string[],
+  ): Promise<InvoiceSupplyLink[]>;
+  /** Dados da nota presa ao gasto para lançar os itens no estoque na edição. */
+  findInvoiceStockData(
+    expenseId: number,
+  ): Promise<InvoiceStockTargetData | null>;
+  /** Grava o gasto, seus itens/lotes e, se houver, a nota com os itens e o mercado, numa operação só. */
   create(
     closingId: number,
     createdById: number,
     data: ExpenseData,
     invoice: AttachedInvoice | null,
     event?: ExpenseEventInput,
+    items?: ResolvedExpenseItem[],
+    invoiceStockLots?: PlannedInvoiceStockLot[],
   ): Promise<ExpenseRecord>;
   findById(id: number): Promise<ExpenseRecord | null>;
   update(
@@ -75,6 +137,9 @@ export interface ExpenseRepository {
     data: ExpenseData,
     invoice: ExpenseInvoiceChange,
     event?: ExpenseEventInput,
+    items?: ResolvedExpenseItem[],
+    userId?: number,
+    invoiceStockLots?: PlannedInvoiceStockLot[],
   ): Promise<ExpenseRecord>;
   cancel(
     id: number,

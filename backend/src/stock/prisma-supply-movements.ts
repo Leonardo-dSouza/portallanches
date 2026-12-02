@@ -1,7 +1,16 @@
 import { fromDbDate } from '../common/db-date.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type { SupplyMovementsSource } from './stock-repository.js';
-import type { RawStockMovementRecord } from './supply-movements.js';
+import type {
+  RawStockCountRecord,
+  RawStockMovementRecord,
+} from './supply-movements.js';
+
+const EXPENSE_SELECT = {
+  id: true,
+  closing: { select: { businessDate: true } },
+  expenseType: { select: { name: true } },
+} as const satisfies Prisma.ExpenseSelect;
 
 const RAW_MOVEMENT_SELECT = {
   id: true,
@@ -25,11 +34,50 @@ const RAW_MOVEMENT_SELECT = {
       consumerName: true,
     },
   },
+  lot: {
+    select: {
+      expenseItem: {
+        select: { expense: { select: EXPENSE_SELECT } },
+      },
+      invoiceItem: {
+        select: {
+          invoice: {
+            select: { expense: { select: EXPENSE_SELECT } },
+          },
+        },
+      },
+    },
+  },
 } as const satisfies Prisma.StockMovementSelect;
+
+const RAW_COUNT_SELECT = {
+  id: true,
+  quantity: true,
+  createdById: true,
+  createdAt: true,
+  createdBy: { select: { name: true } },
+} as const satisfies Prisma.StockCountSelect;
 
 type RawMovementRow = Prisma.StockMovementGetPayload<{
   select: typeof RAW_MOVEMENT_SELECT;
 }>;
+
+type RawCountRow = Prisma.StockCountGetPayload<{
+  select: typeof RAW_COUNT_SELECT;
+}>;
+
+function toExpenseOrigin(row: RawMovementRow) {
+  const expense =
+    row.lot.expenseItem?.expense ??
+    row.lot.invoiceItem?.invoice.expense ??
+    null;
+  if (!expense) return null;
+  return {
+    id: expense.id,
+    expenseTypeName: expense.expenseType.name,
+    businessDate: fromDbDate(expense.closing.businessDate),
+  };
+}
 
 function toRawMovementRecord(row: RawMovementRow): RawStockMovementRecord {
   return {
@@ -52,11 +100,22 @@ function toRawMovementRecord(row: RawMovementRow): RawStockMovementRecord {
     staffConsumption: row.staffConsumption
       ? { consumerName: row.staffConsumption.consumerName }
       : null,
+    expense: toExpenseOrigin(row),
+  };
+}
+
+function toRawCountRecord(row: RawCountRow): RawStockCountRecord {
+  return {
+    id: row.id,
+    quantity: row.quantity!.toString(),
+    createdById: row.createdById,
+    createdByName: row.createdBy.name,
+    createdAt: row.createdAt,
   };
 }
 
 /**
- * Busca os dados básicos do insumo e suas movimentações em ordem cronológica de `createdAt` e `id`.
+ * Busca os dados básicos do insumo, suas movimentações e contagens em ordem cronológica.
  *
  * @example await findSupplyMovementsSource(prisma, 42)
  */
@@ -69,13 +128,21 @@ export async function findSupplyMovementsSource(
     select: { id: true, name: true, countUnit: true },
   });
   if (!supply) return null;
-  const rows = await prisma.stockMovement.findMany({
-    where: { supplyId },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    select: RAW_MOVEMENT_SELECT,
-  });
+  const [movements, counts] = await Promise.all([
+    prisma.stockMovement.findMany({
+      where: { supplyId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: RAW_MOVEMENT_SELECT,
+    }),
+    prisma.stockCount.findMany({
+      where: { supplyId, status: 'COUNTED', quantity: { not: null } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: RAW_COUNT_SELECT,
+    }),
+  ]);
   return {
     supply,
-    movements: rows.map(toRawMovementRecord),
+    movements: movements.map(toRawMovementRecord),
+    counts: counts.map(toRawCountRecord),
   };
 }

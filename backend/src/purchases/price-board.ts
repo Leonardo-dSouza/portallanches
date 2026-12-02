@@ -12,7 +12,7 @@ import type {
 /*
  * Quadro de Compras → Preços → Por insumo (2026-11-18): por insumo, quanto pagou por último, onde
  * saiu mais barato e, por marca, o último preço de cada mercado. Tudo por unidade do insumo
- * (preço da nota ÷ quantidade da embalagem da ligação).
+ * (preço da nota ÷ quantidade da embalagem da ligação, ou valor do item do gasto ÷ quantidade).
  */
 
 interface PricedPurchase extends LinkedPurchase {
@@ -20,12 +20,12 @@ interface PricedPurchase extends LinkedPurchase {
 }
 
 /**
- * Mais recente primeiro: data da nota, a nota mais nova e, na mesma nota, a última linha. Sem a
- * linha, duas linhas da mesma nota ficavam na ordem do banco e o "pagou por último" variava.
+ * Mais recente primeiro: data da compra, chave da compra e, na mesma compra, a última linha.
+ * Sem a linha, duas linhas da mesma compra ficavam na ordem do banco e o "pagou por último" variava.
  */
 const newestFirst = (a: LinkedPurchase, b: LinkedPurchase) =>
   b.issuedAt.getTime() - a.issuedAt.getTime() ||
-  b.invoiceId - a.invoiceId ||
+  b.purchaseKey.localeCompare(a.purchaseKey, undefined, { numeric: true }) ||
   b.position - a.position;
 
 /** Mais barato primeiro; no empate, a compra mais recente. */
@@ -41,9 +41,9 @@ function groupBy<T>(items: T[], keyOf: (item: T) => string): T[][] {
   return [...groups.values()];
 }
 
-/** Notas distintas: linhas repetidas da mesma nota são uma compra, como em Por produto. */
-const invoiceCount = (purchases: LinkedPurchase[]) =>
-  new Set(purchases.map((p) => p.invoiceId)).size;
+/** Compras distintas: linhas repetidas da mesma nota ou gasto contam uma vez. */
+const purchaseCountOf = (purchases: LinkedPurchase[]) =>
+  new Set(purchases.map((p) => p.purchaseKey)).size;
 
 const toBoardPrice = (p: PricedPurchase): BoardPrice => ({
   productName: p.productName,
@@ -53,14 +53,14 @@ const toBoardPrice = (p: PricedPurchase): BoardPrice => ({
 });
 
 /**
- * Último preço de cada mercado da marca (compras já da mais nova para a mais antiga). Agrupa pelo
- * id: dois mercados com o mesmo nome de exibição não se juntam.
+ * Último preço de cada mercado/fornecedor da marca (compras já da mais nova para a mais antiga).
+ * Agrupa por `marketKey`: mercado de nota (`v*`) e fornecedor de gasto (`t*`) não se juntam.
  */
 function marketsOf(purchases: PricedPurchase[]): BoardMarket[] {
-  const latest = groupBy(purchases, (p) => String(p.vendorId))
+  const latest = groupBy(purchases, (p) => p.marketKey)
     .map((group) => ({
       purchase: group[0],
-      purchaseCount: invoiceCount(group),
+      purchaseCount: purchaseCountOf(group),
     }))
     .sort((a, b) => cheapestFirst(a.purchase, b.purchase));
   return latest.map(({ purchase, purchaseCount }, index) => ({
@@ -85,11 +85,11 @@ function productsOf(purchases: PricedPurchase[]): BoardProduct[] {
     );
 }
 
-/** O mais barato entre o último preço de cada marca em cada mercado. */
+/** O mais barato entre o último preço de cada marca em cada mercado/fornecedor. */
 function cheapestOf(purchases: PricedPurchase[]): PricedPurchase {
   const latestPerOffer = groupBy(
     purchases,
-    (p) => `${toNeighborhoodKey(p.productName)}|${p.vendorId}`,
+    (p) => `${toNeighborhoodKey(p.productName)}|${p.marketKey}`,
   ).map((group) => group[0]);
   return [...latestPerOffer].sort(cheapestFirst)[0];
 }
@@ -104,13 +104,13 @@ function boardRowOf(purchases: PricedPurchase[]): SupplyPriceBoardRow {
     last: toBoardPrice(last),
     cheapest: toBoardPrice(cheapestOf(purchases)),
     spent: formatCents(spentCents),
-    purchaseCount: invoiceCount(purchases),
+    purchaseCount: purchaseCountOf(purchases),
     products: productsOf(purchases),
   };
 }
 
 /**
- * Monta o quadro por insumo a partir das compras ligadas do período; insumos em ordem de nome.
+ * Monta o quadro por insumo a partir das compras do período; insumos em ordem de nome.
  *
  * @example buildPriceBoard(purchases)[0].cheapest // { productName: 'Bacon Seara kg', vendorName: 'Assaí', … }
  */

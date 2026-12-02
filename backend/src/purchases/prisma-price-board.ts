@@ -27,6 +27,21 @@ const ITEM_SELECT = {
   },
 } as const;
 
+const EXPENSE_ITEM_SELECT = {
+  position: true,
+  quantity: true,
+  amount: true,
+  supply: { select: { id: true, name: true, countUnit: true } },
+  expense: {
+    select: {
+      id: true,
+      createdAt: true,
+      expenseTypeId: true,
+      expenseType: { select: { name: true } },
+    },
+  },
+} as const;
+
 type LinkRow = {
   vendorId: number;
   code: string;
@@ -49,15 +64,28 @@ type ItemRow = {
   };
 };
 
+type ExpenseItemRow = {
+  position: number;
+  quantity: { toString(): string };
+  amount: { toFixed(digits: number): string } | null;
+  supply: { id: number; name: string; countUnit: string };
+  expense: {
+    id: number;
+    createdAt: Date;
+    expenseTypeId: number;
+    expenseType: { name: string };
+  };
+};
+
 function toLinkedPurchase(item: ItemRow, link: LinkRow): LinkedPurchase {
   return {
     supplyId: link.supply.id,
     supplyName: link.supply.name,
     countUnit: link.supply.countUnit,
     productName: link.productName ?? item.description,
-    vendorId: item.invoice.vendorId,
+    marketKey: `v${item.invoice.vendorId}`,
     vendorName: vendorDisplayName(item.invoice.vendor),
-    invoiceId: item.invoice.id,
+    purchaseKey: `n${item.invoice.id}`,
     issuedAt: item.invoice.issuedAt,
     position: item.position,
     unitPrice: item.unitPrice.toString(),
@@ -66,13 +94,25 @@ function toLinkedPurchase(item: ItemRow, link: LinkRow): LinkedPurchase {
   };
 }
 
-/**
- * Compras ligadas a insumo no período, para o quadro de preços: fora da lanchonete e nota de gasto
- * cancelado não entram (mesmos filtros do histórico do insumo).
- *
- * @example await listLinkedPurchases(prisma, { from, until })
- */
-export async function listLinkedPurchases(
+function expenseItemToLinkedPurchase(row: ExpenseItemRow): LinkedPurchase {
+  const amount = row.amount!.toFixed(2);
+  return {
+    supplyId: row.supply.id,
+    supplyName: row.supply.name,
+    countUnit: row.supply.countUnit,
+    productName: row.supply.name,
+    marketKey: `t${row.expense.expenseTypeId}`,
+    vendorName: row.expense.expenseType.name,
+    purchaseKey: `g${row.expense.id}`,
+    issuedAt: row.expense.createdAt,
+    position: row.position,
+    unitPrice: amount,
+    baseQuantity: row.quantity.toString(),
+    total: amount,
+  };
+}
+
+async function listLinkedInvoiceItems(
   prisma: PrismaClient,
   range: IssuedRange,
 ): Promise<LinkedPurchase[]> {
@@ -100,4 +140,38 @@ export async function listLinkedPurchases(
     const link = linkByKey.get(`${item.invoice.vendorId}|${item.code}`);
     return link ? [toLinkedPurchase(item, link)] : [];
   });
+}
+
+async function listPricedExpenseItems(
+  prisma: PrismaClient,
+  range: IssuedRange,
+): Promise<LinkedPurchase[]> {
+  const rows = (await prisma.expenseItem.findMany({
+    where: {
+      amount: { not: null },
+      expense: {
+        canceledAt: null,
+        createdAt: { gte: range.from, lt: range.until },
+      },
+    },
+    select: EXPENSE_ITEM_SELECT,
+  })) as ExpenseItemRow[];
+  return rows.filter((r) => r.amount !== null).map(expenseItemToLinkedPurchase);
+}
+
+/**
+ * Compras ligadas (notas) e itens de gasto com valor no período, para o quadro de preços:
+ * fora da lanchonete e gasto cancelado não entram.
+ *
+ * @example await listLinkedPurchases(prisma, { from, until })
+ */
+export async function listLinkedPurchases(
+  prisma: PrismaClient,
+  range: IssuedRange,
+): Promise<LinkedPurchase[]> {
+  const [invoicePurchases, expensePurchases] = await Promise.all([
+    listLinkedInvoiceItems(prisma, range),
+    listPricedExpenseItems(prisma, range),
+  ]);
+  return [...invoicePurchases, ...expensePurchases];
 }

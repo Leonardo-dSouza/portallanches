@@ -30,6 +30,7 @@ const rawRow = (
   createdAt: new Date('2026-11-01T12:00:00.000Z'),
   order: null,
   staffConsumption: null,
+  expense: null,
   ...overrides,
 });
 
@@ -372,7 +373,7 @@ describe('parseMovementsQuery', () => {
   it('rejeita tipo inválido citando o valor recebido e os tipos esperados', () => {
     expect(() => parseMovementsQuery({ kind: 'INVALIDO' })).toThrow(
       new BadRequestException(
-        'Tipo de movimento inválido: recebido "INVALIDO", esperado um de ENTRY, COUNT, REVERSAL, SALE, SALE_RETURN',
+        'Tipo de movimento inválido: recebido "INVALIDO", esperado um de ENTRY, COUNT, REVERSAL, SALE, SALE_RETURN, CHECK',
       ),
     );
   });
@@ -400,5 +401,141 @@ describe('buildSupplyMovementsReport', () => {
     expect(report.totals.entered).toBe('10');
     expect(report.movements).toHaveLength(1);
     expect(report.movements[0].balanceAfter).toBe('10');
+    expect(report.movements[0].link).toBeNull();
+  });
+
+  it('venda do pedido 665 devolve link kind order com orderId e businessDate', () => {
+    const report = buildSupplyMovementsReport(
+      {
+        supply: { id: 10, name: 'Coca-Cola Zero 600ml', countUnit: 'un' },
+        movements: [
+          rawRow({
+            id: 1,
+            kind: 'SALE',
+            quantity: '-1',
+            orderId: 665,
+            order: { dayNumber: 15, businessDate: '2026-12-01' },
+            createdAt: new Date('2026-12-02T01:00:00Z'),
+          }),
+        ],
+      },
+      {},
+      TIME_ZONE,
+    );
+
+    expect(report.movements[0].link).toEqual({
+      kind: 'order',
+      orderId: 665,
+      businessDate: '2026-12-01',
+    });
+  });
+
+  it('entrada de gasto devolve link kind expense e origem com o fornecedor', () => {
+    const report = buildSupplyMovementsReport(
+      {
+        supply: { id: 10, name: 'Pão de Hambúrguer', countUnit: 'un' },
+        movements: [
+          rawRow({
+            id: 1,
+            kind: 'ENTRY',
+            quantity: '48',
+            expense: {
+              id: 88,
+              expenseTypeName: 'Pães e Cia',
+              businessDate: '2026-12-02',
+            },
+            createdAt: new Date('2026-12-02T20:00:00Z'),
+          }),
+        ],
+      },
+      {},
+      TIME_ZONE,
+    );
+
+    expect(report.movements[0].origin).toBe('Gasto · Pães e Cia');
+    expect(report.movements[0].link).toEqual({
+      kind: 'expense',
+      expenseId: 88,
+      businessDate: '2026-12-02',
+    });
+  });
+
+  it('contagem igual ao saldo vira linha CHECK na hora certa sem mexer no saldo nem nos totais', () => {
+    const report = buildSupplyMovementsReport(
+      {
+        supply: { id: 10, name: 'Coca-Cola 2L', countUnit: 'un' },
+        movements: [
+          rawRow({
+            id: 1,
+            kind: 'ENTRY',
+            quantity: '36',
+            createdAt: new Date('2026-12-01T15:00:00Z'),
+          }),
+          rawRow({
+            id: 2,
+            kind: 'SALE',
+            quantity: '-2',
+            orderId: 665,
+            order: { dayNumber: 1, businessDate: '2026-12-01' },
+            createdAt: new Date('2026-12-01T22:00:00Z'),
+          }),
+        ],
+        counts: [
+          {
+            id: 9,
+            quantity: '36.000',
+            createdById: 2,
+            createdByName: 'Caixa',
+            createdAt: new Date('2026-12-01T18:00:00Z'),
+          },
+        ],
+      },
+      { from: '2026-12-01', to: '2026-12-01' },
+      TIME_ZONE,
+    );
+
+    expect(report.totals).toEqual({
+      entered: '36',
+      sold: '2',
+      adjusted: '0',
+    });
+    expect(
+      report.movements.map((m) => [m.kind, m.balanceAfter, m.origin]),
+    ).toEqual([
+      ['SALE', '34', 'Pedido #1 de 01/12'],
+      ['CHECK', '36', 'Conferido: 36 (sem diferença)'],
+      ['ENTRY', '36', null],
+    ]);
+  });
+
+  it('não cria linha CHECK quando a contagem gerou movimento COUNT no mesmo instante', () => {
+    const report = buildSupplyMovementsReport(
+      {
+        supply: { id: 10, name: 'Coca-Cola 2L', countUnit: 'un' },
+        movements: [
+          rawRow({
+            id: 1,
+            kind: 'COUNT',
+            quantity: '-2',
+            createdById: 2,
+            createdAt: new Date('2026-12-01T18:00:00.010Z'),
+          }),
+        ],
+        counts: [
+          {
+            id: 9,
+            quantity: '34',
+            createdById: 2,
+            createdByName: 'Caixa',
+            createdAt: new Date('2026-12-01T18:00:00.000Z'),
+          },
+        ],
+      },
+      {},
+      TIME_ZONE,
+    );
+
+    expect(report.movements).toHaveLength(1);
+    expect(report.movements[0].kind).toBe('COUNT');
   });
 });

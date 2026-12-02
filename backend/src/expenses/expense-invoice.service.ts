@@ -5,6 +5,10 @@ import {
   type ClosingLookup,
 } from '../closing/closing-lookup.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import {
+  buildStockCandidates,
+  type InvoiceStockCandidate,
+} from '../purchases/invoice-stock-entry.js';
 import { parseInvoicePreviewInput } from './expense-input.js';
 import { ExpenseInvoiceReader } from './expense-invoice-reader.js';
 import {
@@ -19,13 +23,15 @@ import {
   type InvoiceSuggestion,
 } from './expense-invoice-repository.js';
 
-/** Nota lida antes de salvar o gasto, com o nome do mercado e a sugestão de tipo/observação. */
+/** Nota lida antes de salvar o gasto, com mercado, sugestão, itens de fora e candidatos ao estoque. */
 export interface InvoicePreview {
   invoice: NfceInvoice;
   vendorName: string;
   suggestion: InvoiceSuggestion | null;
   /** Itens que a nota mais recente do mercado marcou como fora da lanchonete (2026-10-25). */
   outsidePositions: number[];
+  /** Itens da lanchonete ligados a insumo que controla estoque (sem preço para o CAIXA). */
+  stockCandidates: InvoiceStockCandidate[];
 }
 
 @Injectable()
@@ -47,10 +53,11 @@ export class ExpenseInvoiceService {
     const invoice = await this.reader.readUnused(source, expenseId);
     const cnpjRoot = cnpjRootOf(invoice.issuerCnpj);
     const codes = invoice.items.map((item) => item.code);
-    const [nickname, suggestion, decisions] = await Promise.all([
+    const [nickname, suggestion, decisions, stockLinks] = await Promise.all([
       this.invoices.findVendorNickname(cnpjRoot),
       this.invoices.findLastSuggestion(cnpjRoot),
       this.invoices.findOutsideDecisions(cnpjRoot, codes),
+      this.invoices.findStockLinks(cnpjRoot, codes),
     ]);
     const vendorName = vendorDisplayName({
       nickname,
@@ -60,7 +67,18 @@ export class ExpenseInvoiceService {
       invoice.items,
       latestOutsideCodes(decisions),
     );
-    return { invoice, vendorName, suggestion, outsidePositions };
+    const stockCandidates = buildStockCandidates(
+      invoice.items,
+      outsidePositions,
+      stockLinks,
+    );
+    return {
+      invoice,
+      vendorName,
+      suggestion,
+      outsidePositions,
+      stockCandidates,
+    };
   }
 
   /** Nota de um gasto com os itens; o caixa só vê as da noite em andamento. */

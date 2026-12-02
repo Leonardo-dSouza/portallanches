@@ -1,10 +1,22 @@
 import type { UserRole } from '../auth/session-user.js';
-import type { ExpenseRecord } from './expense-repository.js';
+import type {
+  ExpenseRecord,
+  ResolvedExpenseItem,
+} from './expense-repository.js';
 
 /** Resumo da nota fiscal guardado na foto do gasto para o histórico. */
 export interface ExpenseInvoiceSnapshot {
   vendorName: string;
   outsideCount: number;
+}
+
+/** Resumo de um item digitado guardado na foto do gasto para o histórico. */
+export interface ExpenseItemSnapshot {
+  supplyName: string;
+  typedAmount: string;
+  packageName: string | null;
+  enterStock: boolean;
+  amount: string | null;
 }
 
 /** Foto do gasto num determinado instante para o histórico. */
@@ -14,6 +26,7 @@ export interface ExpenseSnapshot {
   description: string | null;
   invoice: ExpenseInvoiceSnapshot | null;
   paymentLabel?: string | null;
+  items?: ExpenseItemSnapshot[];
 }
 
 /** O que cada passo do histórico de gastos grava. */
@@ -39,12 +52,30 @@ export interface ExpenseEventRecord {
   details: ExpenseEventDetails;
 }
 
+/** Resumo de itens para os eventos CREATED/EDITED. */
+export function summarizeExpenseItems(
+  items: readonly Pick<
+    ResolvedExpenseItem,
+    'supplyName' | 'typedAmount' | 'packageName' | 'enterStock' | 'amount'
+  >[],
+): ExpenseItemSnapshot[] | undefined {
+  if (items.length === 0) return undefined;
+  return items.map((item) => ({
+    supplyName: item.supplyName,
+    typedAmount: item.typedAmount,
+    packageName: item.packageName,
+    enterStock: item.enterStock,
+    amount: item.amount,
+  }));
+}
+
 /**
  * Tira uma foto dos campos monitorados do gasto para o histórico.
  *
  * @example snapshotOfExpense(record) // { amount: '120.00', expenseTypeId: 1, ... }
  */
 export function snapshotOfExpense(record: ExpenseRecord): ExpenseSnapshot {
+  const items = summarizeExpenseItems(record.items);
   return {
     amount: record.amount,
     expenseTypeId: record.expenseTypeId,
@@ -56,5 +87,6 @@ export function snapshotOfExpense(record: ExpenseRecord): ExpenseSnapshot {
         }
       : null,
     paymentLabel: record.invoice?.paymentLabel ?? null,
+    ...(items ? { items } : {}),
   };
 }

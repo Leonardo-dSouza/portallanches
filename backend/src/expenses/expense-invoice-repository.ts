@@ -1,4 +1,5 @@
 import type { NfceItem } from '../nfce/nfce-invoice.js';
+import type { InvoiceSupplyLink } from '../purchases/invoice-stock-entry.js';
 import type { OutsideDecision } from './outside-items.js';
 
 export const EXPENSE_INVOICE_REPOSITORY = Symbol('EXPENSE_INVOICE_REPOSITORY');
@@ -59,4 +60,9 @@ export interface ExpenseInvoiceRepository {
     cnpjRoot: string,
     codes: string[],
   ): Promise<OutsideDecision[]>;
+  /** Ligações dos itens da nota a insumos do estoque para sugerir entradas na prévia. */
+  findStockLinks(
+    cnpjRoot: string,
+    codes: string[],
+  ): Promise<InvoiceSupplyLink[]>;
 }

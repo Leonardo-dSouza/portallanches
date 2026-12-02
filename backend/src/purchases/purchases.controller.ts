@@ -8,14 +8,12 @@ import {
   Inject,
   Param,
   ParseIntPipe,
-  Post,
   Put,
   Query,
 } from '@nestjs/common';
 import { Roles } from '../auth/auth-decorators.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { SessionUser } from '../auth/session-user.js';
-import type { LotRecord } from '../stock/stock-repository.js';
 import type {
   ItemLinkRecord,
   LinkProduct,
@@ -118,17 +116,6 @@ export class PurchasesController {
     @Param('code') code: string,
   ): Promise<void> {
     return this.purchases.deleteItemLink(vendorId, code);
-  }
-
-  /** Lança os itens escolhidos da nota fiscal como lotes no estoque. */
-  @Roles('ADMIN')
-  @Post('invoices/:id/stock-entry')
-  enterStock(
-    @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: SessionUser,
-    @Body() body: unknown,
-  ): Promise<LotRecord[]> {
-    return this.purchases.enterInvoiceStock(id, user.id, body);
   }
 
   /** Histórico da compra mais recente de cada insumo ligado (para a área Custos). */
