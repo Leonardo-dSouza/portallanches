@@ -26,10 +26,7 @@ export function ExpenseStockConfirm({
 }: ExpenseStockConfirmProps) {
   const summary = entries.map((e) => e.label).join(', ');
   return (
-    <Dialog
-      title="Vai entrar no estoque"
-      onClose={busy ? undefined : onCancel}
-    >
+    <Dialog title="Vai entrar no estoque" onClose={busy ? undefined : onCancel}>
       <p>{`Vai entrar no estoque: ${summary}. Confirma?`}</p>
       <div className="dialog-actions">
         <button

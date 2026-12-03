@@ -32,8 +32,7 @@ export function AdjustStockDialog({
   const [saving, setSaving] = useState(false);
 
   const parsed = toApiQuantity(typed);
-  const preview =
-    parsed !== null ? adjustPreview(item.quantity, parsed) : null;
+  const preview = parsed !== null ? adjustPreview(item.quantity, parsed) : null;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

@@ -78,9 +78,9 @@ describe('alertsOf', () => {
   it('sem alerta: lista vazia e não é crítico', () => {
     expect(alertsOf(item({}), TODAY)).toEqual([]);
     expect(isCritical(item({}))).toBe(false);
-    expect(
-      isCritical(item({ flags: { ...NO_FLAGS, outOfStock: true } })),
-    ).toBe(true);
+    expect(isCritical(item({ flags: { ...NO_FLAGS, outOfStock: true } }))).toBe(
+      true,
+    );
   });
 });
 
@@ -162,6 +162,8 @@ describe('adjustPreview', () => {
   it('mostra o saldo antes, depois e a diferença', () => {
     expect(adjustPreview('40', '36')).toBe('No sistema 40 → 36 (−4)');
     expect(adjustPreview('40', '44')).toBe('No sistema 40 → 44 (+4)');
-    expect(adjustPreview('40', '40')).toBe('No sistema 40 → 40 (sem diferença)');
+    expect(adjustPreview('40', '40')).toBe(
+      'No sistema 40 → 40 (sem diferença)',
+    );
   });
 });

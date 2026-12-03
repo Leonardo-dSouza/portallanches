@@ -30,7 +30,10 @@ interface ExpenseInvoiceSectionProps {
   /** Itens marcados ou desmarcados como fora da lanchonete (o Valor acompanha). */
   onOutsideChange(marks: OutsideMarks): void;
   stockChoices?: InvoiceStockMap;
-  onStockChange?: (position: number, patch: Partial<InvoiceStockChoiceState>) => void;
+  onStockChange?: (
+    position: number,
+    patch: Partial<InvoiceStockChoiceState>,
+  ) => void;
   isLive?: boolean;
   businessDate?: string;
   today?: string;
@@ -78,7 +81,9 @@ function InvoiceStockCandidates({
                 type="checkbox"
                 checked={state.checked}
                 onChange={(event) =>
-                  onChange(candidate.position, { checked: event.target.checked })
+                  onChange(candidate.position, {
+                    checked: event.target.checked,
+                  })
                 }
               />
               {`${candidate.supplyName} (${formatQuantity(candidate.quantity)} ${candidate.countUnit})`}

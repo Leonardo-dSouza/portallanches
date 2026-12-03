@@ -101,9 +101,9 @@ describe('PurchasesController', () => {
   it('GET /purchases/expense-purchases é protegida por @Roles ADMIN e delega para o serviço', async () => {
     const effectiveClassRoles = classRoles();
     expect(effectiveClassRoles).toEqual(['ADMIN']);
-    expect(
-      methodRoles('listExpensePurchases') ?? effectiveClassRoles,
-    ).toEqual(['ADMIN']);
+    expect(methodRoles('listExpensePurchases') ?? effectiveClassRoles).toEqual([
+      'ADMIN',
+    ]);
 
     const { controller } = build();
     const list = await controller.listExpensePurchases(

@@ -35,11 +35,15 @@ const TIME_IN_TZ = new Intl.DateTimeFormat('pt-BR', {
 
 function toMilli(quantity: string): bigint {
   const [integerPart, decimals = ''] = quantity.split('.');
-  return BigInt(integerPart) * 1000n + BigInt(decimals.padEnd(3, '0').slice(0, 3));
+  return (
+    BigInt(integerPart) * 1000n + BigInt(decimals.padEnd(3, '0').slice(0, 3))
+  );
 }
 
 function toSignedMilli(quantity: string): bigint {
-  return quantity.startsWith('-') ? -toMilli(quantity.slice(1)) : toMilli(quantity);
+  return quantity.startsWith('-')
+    ? -toMilli(quantity.slice(1))
+    : toMilli(quantity);
 }
 
 function fromMilli(milli: bigint): string {
@@ -121,7 +125,8 @@ function movementWhen(iso: string, today: string): string {
     return `hoje ${time}`;
   }
   const todayDate = parseDateKey(today);
-  if (todayDate && dateKey === toDateKey(addDays(todayDate, -1))) return 'ontem';
+  if (todayDate && dateKey === toDateKey(addDays(todayDate, -1)))
+    return 'ontem';
   return formatDayMonth(dateKey);
 }
 
@@ -143,8 +148,10 @@ function movementAction(
     case 'REVERSAL':
       return `estornou ${qty}`;
     case 'COUNT': {
-      const beforeMilli = toMilli(currentQuantity) - toSignedMilli(movement.quantity);
-      if (beforeMilli < 0n) return `ajuste ${formatMovementQuantity(movement.quantity)}`;
+      const beforeMilli =
+        toMilli(currentQuantity) - toSignedMilli(movement.quantity);
+      if (beforeMilli < 0n)
+        return `ajuste ${formatMovementQuantity(movement.quantity)}`;
       return `ajuste ${formatQuantity(fromMilli(beforeMilli))} → ${formatQuantity(currentQuantity)}`;
     }
   }

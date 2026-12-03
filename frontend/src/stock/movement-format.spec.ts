@@ -21,12 +21,12 @@ describe('movement-format', () => {
   });
 
   it('formata célula da tabela e mostra traço em conferência sem diferença', () => {
-    expect(formatMovementCellQuantity({ kind: 'CHECK', quantity: '0' }, 'un')).toBe(
-      '—',
-    );
-    expect(formatMovementCellQuantity({ kind: 'SALE', quantity: '-4' }, 'un')).toBe(
-      '-4 un',
-    );
+    expect(
+      formatMovementCellQuantity({ kind: 'CHECK', quantity: '0' }, 'un'),
+    ).toBe('—');
+    expect(
+      formatMovementCellQuantity({ kind: 'SALE', quantity: '-4' }, 'un'),
+    ).toBe('-4 un');
   });
 
   it('formata ajuste de contagem', () => {

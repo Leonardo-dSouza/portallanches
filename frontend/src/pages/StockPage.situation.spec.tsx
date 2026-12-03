@@ -17,9 +17,7 @@ describe('StockPage: lista única com Ajustar', () => {
   it('mostra só os itens do GET /stock sem abas, com filtro Só com alerta', async () => {
     await renderStock();
     expect(screen.queryByRole('tablist')).toBeNull();
-    expect(
-      screen.getByText('2 de 3 insumos com alerta.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('2 de 3 insumos com alerta.')).toBeInTheDocument();
     expect(screen.getByText('Vence amanhã')).toBeInTheDocument();
     expect(screen.getByText('Abaixo do mínimo (4 un)')).toBeInTheDocument();
     expect(screen.getByText('26/09 · 10 un')).toBeInTheDocument();
@@ -83,7 +81,9 @@ describe('StockPage: lista única com Ajustar', () => {
       const row = screen
         .getByText('Pão de Hambúrguer')
         .closest('tr') as HTMLElement;
-      await userEvent.click(within(row).getByRole('button', { name: 'Ajustar' }));
+      await userEvent.click(
+        within(row).getByRole('button', { name: 'Ajustar' }),
+      );
 
       const dialog = await screen.findByRole('dialog', {
         name: 'Ajustar Pão de Hambúrguer',

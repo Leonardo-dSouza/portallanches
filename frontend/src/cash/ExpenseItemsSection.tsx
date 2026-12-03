@@ -28,7 +28,9 @@ function updateAt(
   index: number,
   patch: Partial<ExpenseItemDraft>,
 ): ExpenseItemDraft[] {
-  return items.map((item, idx) => (idx === index ? { ...item, ...patch } : item));
+  return items.map((item, idx) =>
+    idx === index ? { ...item, ...patch } : item,
+  );
 }
 
 function packageOptionsOf(supply: Supply | undefined) {
@@ -57,7 +59,10 @@ function ReadOnlyItemRow({
   const supply = supplies.find((s) => s.id === row.supplyId);
   const unit = row.packageName || supply?.countUnit || '';
   return (
-    <div className="expense-item-row expense-item-readonly" data-testid="expense-item-row">
+    <div
+      className="expense-item-row expense-item-readonly"
+      data-testid="expense-item-row"
+    >
       <div className="expense-item-summary">
         <strong>{row.supplyQuery}</strong>
         <span>
@@ -178,8 +183,7 @@ function EditableItemRow({
             className="button-ghost button-sm"
             onClick={onDuplicate}
           >
-            <CopyPlus aria-hidden />
-            + outra validade
+            <CopyPlus aria-hidden />+ outra validade
           </button>
         </div>
       )}
@@ -269,9 +273,7 @@ export function ExpenseItemsSection({
             today={today}
             onPatch={(patch) => onChange(updateAt(items, index, patch))}
             onDuplicate={() => duplicateRow(index)}
-            onRemove={() =>
-              onChange(items.filter((_, idx) => idx !== index))
-            }
+            onRemove={() => onChange(items.filter((_, idx) => idx !== index))}
           />
         ),
       )}

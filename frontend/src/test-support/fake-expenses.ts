@@ -138,7 +138,8 @@ function resolveFakeItems(
       ? supply?.packages.find((p) => p.name === item.packageName)
       : undefined;
     const quantity = pack
-      ? (multiplyQuantities(item.typedAmount, pack.quantity) ?? item.typedAmount)
+      ? (multiplyQuantities(item.typedAmount, pack.quantity) ??
+        item.typedAmount)
       : item.typedAmount;
     const prevSame = previous?.items?.[idx];
     const amount =

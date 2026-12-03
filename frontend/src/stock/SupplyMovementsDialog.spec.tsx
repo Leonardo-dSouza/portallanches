@@ -93,7 +93,9 @@ function setupDialog(role: UserRole = 'CAIXA', customReport = report) {
       if (query?.kind) {
         return {
           ...customReport,
-          movements: customReport.movements.filter((m) => m.kind === query.kind),
+          movements: customReport.movements.filter(
+            (m) => m.kind === query.kind,
+          ),
         };
       }
       return api.request<SupplyMovementsReport>(
@@ -148,7 +150,9 @@ describe('SupplyMovementsDialog', () => {
     expect(within(table).getByText('Gasto · Pães e Cia')).toBeInTheDocument();
 
     // CAIXA não vê os links de pedido nem "Ir para o dia":
-    expect(within(table).queryByRole('link', { name: 'Ir para o dia' })).toBeNull();
+    expect(
+      within(table).queryByRole('link', { name: 'Ir para o dia' }),
+    ).toBeNull();
     expect(
       within(table).queryByRole('button', { name: 'Pedido #665' }),
     ).toBeNull();
@@ -182,9 +186,9 @@ describe('SupplyMovementsDialog', () => {
     expect(
       await screen.findByRole('dialog', { name: /#665/ }),
     ).toBeInTheDocument();
-    expect(api.calls.some((c) => c.method === 'GET' && c.path === '/orders/665')).toBe(
-      true,
-    );
+    expect(
+      api.calls.some((c) => c.method === 'GET' && c.path === '/orders/665'),
+    ).toBe(true);
   });
 
   it('permite filtrar por tipo de movimentação inclusive CHECK', async () => {

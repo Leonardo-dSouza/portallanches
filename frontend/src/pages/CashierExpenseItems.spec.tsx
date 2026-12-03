@@ -76,18 +76,14 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
       'Pão de Hambúrguer',
     );
     await userEvent.type(within(rows[0]).getByLabelText('Quantidade'), '48');
-    expect(
-      within(rows[0]).getByLabelText('Entra no estoque'),
-    ).toBeChecked();
+    expect(within(rows[0]).getByLabelText('Entra no estoque')).toBeChecked();
 
     await userEvent.type(
       within(rows[1]).getByLabelText('Insumo'),
       'Pão de Hot Dog',
     );
     await userEvent.type(within(rows[1]).getByLabelText('Quantidade'), '40');
-    expect(
-      within(rows[1]).getByLabelText('Entra no estoque'),
-    ).toBeChecked();
+    expect(within(rows[1]).getByLabelText('Entra no estoque')).toBeChecked();
 
     await userEvent.type(
       within(rows[2]).getByLabelText('Insumo'),
@@ -199,9 +195,7 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
 
     await screen.findByRole('group', { name: 'Nota fiscal lida' });
     expect(screen.getByText('Vai entrar no estoque')).toBeInTheDocument();
-    expect(
-      screen.getByLabelText('Coca Cola 2L (6 un)'),
-    ).toBeChecked();
+    expect(screen.getByLabelText('Coca Cola 2L (6 un)')).toBeChecked();
 
     await type('Fornecedor ou conta', 'Gás');
     await click('Adicionar gasto');
@@ -278,9 +272,7 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
     const rows = screen.getAllByTestId('expense-item-row');
     expect(rows).toHaveLength(2);
     // Itens só leitura porque já teve item com estoque lançado:
-    expect(
-      screen.queryByRole('button', { name: 'Adicionar item' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adicionar item' })).toBeNull();
     expect(within(rows[0]).queryByLabelText('Insumo')).toBeNull();
     expect(within(rows[0]).getByText(/Pão de Hambúrguer/)).toBeInTheDocument();
 

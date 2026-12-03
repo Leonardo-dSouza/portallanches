@@ -190,7 +190,9 @@ function saveOrder(
     requireFakeManager(store.role, body);
   if (store.stockOutItems.length > 0) {
     const details = store.stockOutItems
-      .map((i) => `${i.supplyName} (tem ${i.available}, pedido pede ${i.needed})`)
+      .map(
+        (i) => `${i.supplyName} (tem ${i.available}, pedido pede ${i.needed})`,
+      )
       .join('; ');
     const message = `Sem estoque no sistema: ${details}. Tire o item ou corrija o saldo.`;
     throw new ApiError(409, message, 'STOCK_OUT', {
