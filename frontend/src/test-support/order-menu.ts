@@ -14,6 +14,7 @@ export const X_SALADA: MenuItem = {
   salePrice: '17.80',
   ifoodPrice: null,
   stockLeft: null,
+  stockSupplies: [],
   removables: [],
   bundleItems: [],
 };
@@ -30,6 +31,7 @@ export const COCA: MenuItem = {
   salePrice: '7.00',
   ifoodPrice: null,
   stockLeft: null,
+  stockSupplies: [],
   removables: [],
   bundleItems: [],
 };
@@ -46,6 +48,7 @@ export const BACON: MenuItem = {
   salePrice: '6.00',
   ifoodPrice: null,
   stockLeft: null,
+  stockSupplies: [],
   removables: [],
   bundleItems: [],
 };

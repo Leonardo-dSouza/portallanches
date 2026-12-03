@@ -263,29 +263,23 @@ function InvoiceSheet({
   );
 }
 
+/**
+ * Cabeçalho numa linha (2026-12-02: a grade de 4 campos ocupava meia janela antes dos itens);
+ * o mercado já é o título da janela.
+ */
 function InvoiceFacts({ invoice }: { invoice: InvoiceView }) {
+  const facts = [
+    `nº ${invoice.number}, série ${invoice.series}`,
+    formatIssuedAt(invoice.issuedAt),
+    invoice.paymentLabel ?? 'Pagamento não informado',
+  ];
   return (
-    <dl className="invoice-facts">
-      <div>
-        <dt>Emitente</dt>
-        <dd>
-          {invoice.legalName}
-          <small>CNPJ {formatCnpj(invoice.issuerCnpj)}</small>
-        </dd>
-      </div>
-      <div>
-        <dt>Nota</dt>
-        <dd>{`nº ${invoice.number}, série ${invoice.series}`}</dd>
-      </div>
-      <div>
-        <dt>Emissão</dt>
-        <dd>{formatIssuedAt(invoice.issuedAt)}</dd>
-      </div>
-      <div>
-        <dt>Pagamento</dt>
-        <dd>{invoice.paymentLabel ?? 'Não informado'}</dd>
-      </div>
-    </dl>
+    <div className="invoice-facts">
+      <p className="invoice-facts-line">{facts.join(' · ')}</p>
+      <p className="invoice-facts-issuer">
+        {`${invoice.legalName} · CNPJ ${formatCnpj(invoice.issuerCnpj)}`}
+      </p>
+    </div>
   );
 }
 

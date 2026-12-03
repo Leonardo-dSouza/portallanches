@@ -4,16 +4,14 @@ import { createCostApi, type CostApi } from '../api/cost-api';
 import type { CostHistoryRow, CostSupply } from '../api/cost-types';
 import { errorMessage } from '../api/error-message';
 import { formatMoney } from '../api/money';
-import { Dialog } from '../components/Dialog';
 import { SupplyPriceHistory } from '../purchases/SupplyPriceHistory';
 import { formatMovementDateTime } from '../stock/movement-format';
 import { formatChoiceLabel, formatUnitCost } from './base-price-values';
 
-/** Propriedades do diálogo de histórico de preços base e custos de um insumo. */
-export interface CostHistoryDialogProps {
+/** Propriedades do histórico de preço base, custo e compras de um insumo. */
+export interface CostHistorySectionsProps {
   supply: CostSupply;
   costApi?: CostApi;
-  onClose(): void;
 }
 
 function formatBasePriceChange(row: CostHistoryRow, countUnit: string): string {
@@ -133,19 +131,19 @@ function useResolvedCostApi(explicitApi?: CostApi) {
 }
 
 /**
- * Diálogo modal com o histórico de alterações de preço base e custo unitário de um insumo.
+ * O histórico de um insumo: as mudanças de preço base e custo, e as compras (nota ou gasto).
+ * Mora no painel do insumo em Custos (2026-12-02; antes era um diálogo só de histórico).
  *
- * @example <CostHistoryDialog supply={supply} onClose={close} />
+ * @example <CostHistorySections supply={supply} />
  */
-export function CostHistoryDialog({
+export function CostHistorySections({
   supply,
   costApi: explicitCostApi,
-  onClose,
-}: CostHistoryDialogProps) {
+}: CostHistorySectionsProps) {
   const costApi = useResolvedCostApi(explicitCostApi);
   const { rows, loading, error } = useCostHistory(costApi, supply.id);
   return (
-    <Dialog title={`Histórico: ${supply.name}`} onClose={onClose} wide>
+    <>
       <div className="cost-section">
         <h3>Preço base e custo</h3>
         <HistoryDialogBody
@@ -155,10 +153,10 @@ export function CostHistoryDialog({
           countUnit={supply.countUnit}
         />
       </div>
-      <div className="cost-section mt-6">
-        <h3>Compras na nota</h3>
+      <div className="cost-section">
+        <h3>Compras</h3>
         <SupplyPriceHistory supplyId={supply.id} />
       </div>
-    </Dialog>
+    </>
   );
 }

@@ -6,6 +6,7 @@ import {
   itemCountLabel,
   sefazInvoiceUrl,
   formatBaseDiff,
+  formatBaseDiffWords,
   baseDiffTone,
 } from './invoice-format';
 
@@ -69,5 +70,14 @@ describe('formatBaseDiff e baseDiffTone', () => {
       'success',
     );
     expect(baseDiffTone({ diffPercent: null, above: false })).toBe('muted');
+  });
+});
+
+describe('formatBaseDiffWords', () => {
+  it('diz se pagou acima ou abaixo da base', () => {
+    expect(formatBaseDiffWords('2.2')).toBe('2,2% acima da base');
+    expect(formatBaseDiffWords('-17.6')).toBe('17,6% abaixo da base');
+    expect(formatBaseDiffWords('0.0')).toBe('igual à base');
+    expect(formatBaseDiffWords(null)).toBe('sem base');
   });
 });

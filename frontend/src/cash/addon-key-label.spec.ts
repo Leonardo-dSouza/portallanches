@@ -16,6 +16,7 @@ function makeMenuItem(overrides: Partial<MenuItem> = {}): MenuItem {
     salePrice: '10.00',
     ifoodPrice: null,
     stockLeft: null,
+    stockSupplies: [],
     removables: [],
     bundleItems: [],
     ...overrides,

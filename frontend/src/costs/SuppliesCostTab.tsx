@@ -21,7 +21,7 @@ import {
   type BasePriceChoice,
   type SupplyGroup,
 } from './base-price-values';
-import { CostHistoryDialog } from './CostHistoryDialog';
+import { SupplyCostPanel } from './SupplyCostPanel';
 import { SectionRows } from './SupplyCostRow';
 import type { CostDraft } from './use-cost-draft';
 
@@ -31,50 +31,104 @@ export interface SuppliesCostTabProps {
   draft: CostDraft;
 }
 
-function SuppliesToolbar(props: {
+/** Filtros da lista: busca, seção do estoque e os dois atalhos (2026-12-02). */
+export interface SuppliesFilter {
   query: string;
+  /** Chave da seção ("1", "none" = sem seção) ou null = todas. */
+  section: string | null;
+  onlyAbove: boolean;
   onlyChanged: boolean;
-  onQueryChange(value: string): void;
-  onToggleOnlyChanged(): void;
+}
+
+const EMPTY_FILTER: SuppliesFilter = {
+  query: '',
+  section: null,
+  onlyAbove: false,
+  onlyChanged: false,
+};
+
+function sectionKey(id: number | null): string {
+  return id === null ? 'none' : String(id);
+}
+
+function FilterChip(props: {
+  pressed: boolean;
+  label: string;
+  onClick(): void;
 }) {
-  const { query, onlyChanged, onQueryChange, onToggleOnlyChanged } = props;
-  const chipClass = `toggle-key toggle-key-sm ${onlyChanged ? 'toggle-key-brand' : ''}`;
+  return (
+    <button
+      type="button"
+      className={`toggle-key toggle-key-sm ${props.pressed ? 'toggle-key-brand' : ''}`}
+      aria-pressed={props.pressed}
+      onClick={props.onClick}
+    >
+      {props.label}
+    </button>
+  );
+}
+
+function SuppliesToolbar(props: {
+  filter: SuppliesFilter;
+  groups: SupplyGroup[];
+  hasChanges: boolean;
+  onChange(next: SuppliesFilter): void;
+}) {
+  const { filter, groups, hasChanges, onChange } = props;
+  const set = (patch: Partial<SuppliesFilter>) =>
+    onChange({ ...filter, ...patch });
   return (
     <div className="supplies-cost-toolbar">
-      <p className="supplies-cost-why">
-        O preço que você paga na compra vira o custo de cada unidade. Esse custo
-        entra em todos os lanches que usam o insumo.
-      </p>
       <SearchField
         label="Buscar insumo"
         placeholder="Nome do insumo"
-        value={query}
-        onChange={onQueryChange}
+        value={filter.query}
+        onChange={(query) => set({ query })}
       />
-      <button
-        type="button"
-        className={chipClass}
-        aria-pressed={onlyChanged}
-        onClick={onToggleOnlyChanged}
-      >
-        Só os mudados
-      </button>
+      <div className="supplies-cost-chips" role="group" aria-label="Seção">
+        <FilterChip
+          pressed={filter.section === null}
+          label="Todas"
+          onClick={() => set({ section: null })}
+        />
+        {groups.map((group) => (
+          <FilterChip
+            key={sectionKey(group.id)}
+            pressed={filter.section === sectionKey(group.id)}
+            label={group.name}
+            onClick={() => set({ section: sectionKey(group.id) })}
+          />
+        ))}
+      </div>
+      <FilterChip
+        pressed={filter.onlyAbove}
+        label="Pagando mais que a base"
+        onClick={() => set({ onlyAbove: !filter.onlyAbove })}
+      />
+      {(hasChanges || filter.onlyChanged) && (
+        <FilterChip
+          pressed={filter.onlyChanged}
+          label="Só os mudados"
+          onClick={() => set({ onlyChanged: !filter.onlyChanged })}
+        />
+      )}
     </div>
   );
 }
 
 function filterSupplies(
   supplies: CostSupply[],
-  onlyChanged: boolean,
-  query: string,
+  filter: SuppliesFilter,
+  lastPrices: SupplyLastPricesMap,
   draft: CostDraft,
   view: CostSheetView,
 ): CostSupply[] {
   let list = supplies;
-  if (onlyChanged) {
+  if (filter.onlyChanged) {
     list = list.filter((s) => isSupplyChanged(s.id, draft, view));
   }
-  const trimmed = query.trim().toLowerCase();
+  if (filter.onlyAbove) list = list.filter((s) => lastPrices[s.id]?.above);
+  const trimmed = filter.query.trim().toLowerCase();
   if (trimmed === '') return list;
   return list.filter((s) => s.name.toLowerCase().includes(trimmed));
 }
@@ -184,13 +238,8 @@ interface SuppliesTableProps {
   groups: SupplyGroup[];
   view: CostSheetView;
   draft: CostDraft;
-  localValues: Record<number, string>;
-  errors: Record<number, string>;
-  selectedChoices: Record<number, BasePriceChoice>;
   lastPrices: SupplyLastPricesMap;
   onSelectSupply(supply: CostSupply): void;
-  onPriceChange(supply: CostSupply, typed: string): void;
-  onPackageChange(supply: CostSupply, choice: BasePriceChoice): void;
 }
 
 function SuppliesTableHeader() {
@@ -200,28 +249,26 @@ function SuppliesTableHeader() {
         <th>Insumo</th>
         <th>Como você compra</th>
         <th>Custo de 1 unidade</th>
-        <th>Última nota</th>
-        {/* relative: o sr-only absoluto ficava fora da rolagem da tabela e alargava a página no celular. */}
-        <th className="relative">
-          <span className="sr-only">Histórico</span>
-        </th>
+        <th>Última compra</th>
       </tr>
     </thead>
   );
 }
 
 function SuppliesTable(props: SuppliesTableProps) {
+  if (props.groups.length === 0) {
+    return <p className="page-message">Nenhum insumo com esse filtro.</p>;
+  }
   return (
     <div className="card card-flush">
       <div className="table-scroll">
-        <table className="table">
+        <table className="table supplies-cost-table">
           <SuppliesTableHeader />
           <tbody>
             {props.groups.map((group) => (
               <SectionRows
                 key={group.id ?? 'unassigned'}
                 {...props}
-                lastPrices={props.lastPrices}
                 group={group}
               />
             ))}
@@ -233,16 +280,30 @@ function SuppliesTable(props: SuppliesTableProps) {
 }
 
 function useSuppliesTabState() {
-  const [filter, setFilter] = useState({ query: '', onlyChanged: false });
-  const [historySupply, setHistorySupply] = useState<CostSupply | null>(null);
+  const [filter, setFilter] = useState<SuppliesFilter>(EMPTY_FILTER);
+  const [openSupplyId, setOpenSupplyId] = useState<number | null>(null);
   const [localValues, setLocalValues] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [choices, setChoices] = useState<Record<number, BasePriceChoice>>({});
+  /** Ao fechar o painel, o digitado some: o que vale é o rascunho (só guarda valor válido). */
+  const closePanel = () => {
+    if (openSupplyId !== null) {
+      const drop = <T,>(prev: Record<number, T>) => {
+        const next = { ...prev };
+        delete next[openSupplyId];
+        return next;
+      };
+      setLocalValues(drop);
+      setErrors(drop);
+    }
+    setOpenSupplyId(null);
+  };
   return {
     filter,
     setFilter,
-    historySupply,
-    setHistorySupply,
+    openSupplyId,
+    setOpenSupplyId,
+    closePanel,
     localValues,
     setLocalValues,
     errors,
@@ -252,8 +313,35 @@ function useSuppliesTabState() {
   };
 }
 
+function useFilteredGroups(
+  view: CostSheetView,
+  draft: CostDraft,
+  sections: SupplySection[],
+  lastPrices: SupplyLastPricesMap,
+  filter: SuppliesFilter,
+) {
+  const allGroups = useMemo(
+    () => groupSuppliesBySection(view.snapshot.supplies, sections),
+    [view, sections],
+  );
+  const groups = useMemo(() => {
+    const supplies = filterSupplies(
+      view.snapshot.supplies,
+      filter,
+      lastPrices,
+      draft,
+      view,
+    );
+    return groupSuppliesBySection(supplies, sections).filter(
+      (g) => filter.section === null || sectionKey(g.id) === filter.section,
+    );
+  }, [view, draft, sections, lastPrices, filter]);
+  return { allGroups, groups };
+}
+
 /**
- * Aba de Insumos da planilha de custos com edição de preço base, embalagens e histórico.
+ * Aba de Insumos da planilha de custos: lista só para ler, com filtros; clicar num insumo abre o
+ * painel com a embalagem, o preço base, o histórico e os lanches que o usam (2026-12-02).
  *
  * @example <SuppliesCostTab view={view} draft={draft} />
  */
@@ -262,31 +350,15 @@ export function SuppliesCostTab({ view, draft }: SuppliesCostTabProps) {
   const { sections, loaded } = useSupplySections(api);
   const lastPrices = useSupplyLastPrices(api);
   const s = useSuppliesTabState();
-  const onPrice = (sp: CostSupply, t: string) =>
-    handlePriceInput(sp, t, s.choices, draft, s.setLocalValues, s.setErrors);
-  const onPack = (sp: CostSupply, c: BasePriceChoice) =>
-    handlePackageSelect(
-      sp,
-      c,
-      draft,
-      s.localValues[sp.id],
-      s.setChoices,
-      s.setErrors,
-    );
-  const supplies = useMemo(
-    () =>
-      filterSupplies(
-        view.snapshot.supplies,
-        s.filter.onlyChanged,
-        s.filter.query,
-        draft,
-        view,
-      ),
-    [view, s.filter, draft],
+  const { allGroups, groups } = useFilteredGroups(
+    view,
+    draft,
+    sections,
+    lastPrices,
+    s.filter,
   );
-  const groups = useMemo(
-    () => groupSuppliesBySection(supplies, sections),
-    [supplies, sections],
+  const openSupply = view.snapshot.supplies.find(
+    (sp) => sp.id === s.openSupplyId,
   );
   if (!loaded)
     return (
@@ -296,30 +368,53 @@ export function SuppliesCostTab({ view, draft }: SuppliesCostTabProps) {
     );
   return (
     <div className="supplies-cost-tab">
+      <p className="supplies-cost-why">
+        O preço que você paga na compra vira o custo de cada unidade. Esse custo
+        entra em todos os lanches que usam o insumo. Clique num insumo para
+        mudar o preço ou ver o histórico.
+      </p>
       <SuppliesToolbar
-        query={s.filter.query}
-        onlyChanged={s.filter.onlyChanged}
-        onQueryChange={(q) => s.setFilter((p) => ({ ...p, query: q }))}
-        onToggleOnlyChanged={() =>
-          s.setFilter((p) => ({ ...p, onlyChanged: !p.onlyChanged }))
-        }
+        filter={s.filter}
+        groups={allGroups}
+        hasChanges={draft.changeCount > 0}
+        onChange={s.setFilter}
       />
       <SuppliesTable
         groups={groups}
         view={view}
         draft={draft}
-        localValues={s.localValues}
-        errors={s.errors}
-        selectedChoices={s.choices}
         lastPrices={lastPrices}
-        onSelectSupply={s.setHistorySupply}
-        onPriceChange={onPrice}
-        onPackageChange={onPack}
+        onSelectSupply={(sp) => s.setOpenSupplyId(sp.id)}
       />
-      {s.historySupply && (
-        <CostHistoryDialog
-          supply={s.historySupply}
-          onClose={() => s.setHistorySupply(null)}
+      {openSupply && (
+        <SupplyCostPanel
+          supply={openSupply}
+          view={view}
+          draft={draft}
+          localValue={s.localValues[openSupply.id]}
+          error={s.errors[openSupply.id]}
+          selectedChoice={s.choices[openSupply.id]}
+          onPriceChange={(sp, t) =>
+            handlePriceInput(
+              sp,
+              t,
+              s.choices,
+              draft,
+              s.setLocalValues,
+              s.setErrors,
+            )
+          }
+          onPackageChange={(sp, c) =>
+            handlePackageSelect(
+              sp,
+              c,
+              draft,
+              s.localValues[sp.id],
+              s.setChoices,
+              s.setErrors,
+            )
+          }
+          onClose={s.closePanel}
         />
       )}
     </div>

@@ -1,5 +1,6 @@
 import type { ItemLinkInput } from './item-link-input.js';
 import type {
+  ExpensePurchaseRow,
   IssuedRange,
   ItemLinkRecord,
   LinkProduct,
@@ -32,6 +33,11 @@ export interface VendorRecord {
 export interface PurchaseRepository {
   /** Notas do período, da mais nova para a mais antiga. */
   listInvoices(range: IssuedRange): Promise<PurchaseInvoiceRow[]>;
+  /** Gastos ativos, sem nota e com itens no período, por noite desc e createdAt desc. */
+  listExpensePurchases(range: {
+    from: string;
+    to: string;
+  }): Promise<ExpensePurchaseRow[]>;
   listItemPrices(range: IssuedRange): Promise<ItemPriceRow[]>;
   /** Compras ligadas a insumo no período (quadro Por insumo). */
   listLinkedPurchases(range: IssuedRange): Promise<LinkedPurchase[]>;

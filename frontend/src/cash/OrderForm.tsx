@@ -11,6 +11,7 @@ import type { CashApi } from '../api/cash-api';
 import { formatMoney } from '../api/money';
 import { createStockApi, type StockApi } from '../api/stock-api';
 import type { CashShortcuts, Order } from '../api/types';
+import type { MenuItem } from './menu-lookup';
 import { Clock, Printer } from 'lucide-react';
 import { SwitchField } from '../components/SwitchField';
 import { usePrinter } from '../print/printer-context';
@@ -50,6 +51,7 @@ interface OrderFormProps {
   /** Modo acrescentar item (card 8, 2026-11-08): comanda só com as linhas novas. */
   adding?: Order | null;
   onSaved(): void;
+  onReloadMenu?: () => Promise<MenuItem[] | null>;
   onCancelEdit(): void;
   /** Ref para o card da OrderList: o celular rola até ele após salvar. */
   orderListRef?: RefObject<HTMLElement | null>;
@@ -130,6 +132,7 @@ function OrderFormDialogs({
         <StockOutDialog
           items={form.stockOut.items}
           stock={stock}
+          mode={form.stockOut.mode}
           onRetrySave={form.stockOut.retrySave}
           onCancel={form.stockOut.dismiss}
         />
@@ -152,6 +155,7 @@ export function OrderForm({
   editing,
   adding,
   onSaved,
+  onReloadMenu,
   onCancelEdit,
   orderListRef,
   matchMediaFn,
@@ -201,6 +205,7 @@ export function OrderForm({
     editing,
     adding,
     onSaved: handleSaved,
+    onReloadMenu,
     focus: { entry: focusEntry, customerName: customerNameRef },
   });
   const clear = useConfirmTwice(form.clearAll);

@@ -54,3 +54,13 @@ export function belowTargetCount(
   ).length;
   return count > 0 ? count : undefined;
 }
+
+/**
+ * Lanches de todas as categorias abaixo da meta, para o número da aba Cardápio; 0 some da aba.
+ *
+ * @example totalBelowTarget(view) // 3
+ */
+export function totalBelowTarget(view: CostSheetView): number | undefined {
+  const count = view.products.filter((p) => p.belowTarget).length;
+  return count > 0 ? count : undefined;
+}

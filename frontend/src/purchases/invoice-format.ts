@@ -87,6 +87,21 @@ export function formatBaseDiff(diffPercent: string | null): string {
 }
 
 /**
+ * A diferença sobre a base em palavras (2026-12-02: "-27,6%" verde solto não dizia se pagou mais
+ * ou menos). Sem base na data, "sem base".
+ *
+ * @example formatBaseDiffWords('-17.6') // '17,6% abaixo da base'
+ */
+export function formatBaseDiffWords(diffPercent: string | null): string {
+  if (diffPercent === null) return 'sem base';
+  if (Number(diffPercent) === 0) return 'igual à base';
+  const size = `${diffPercent.replace('-', '').replace('.', ',')}%`;
+  return diffPercent.startsWith('-')
+    ? `${size} abaixo da base`
+    : `${size} acima da base`;
+}
+
+/**
  * Cor da diferença sobre a base: vermelho acima, verde abaixo, neutro sem base na data.
  *
  * @example baseDiffTone({ diffPercent: '2.2', above: true }) // 'danger'

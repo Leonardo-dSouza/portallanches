@@ -200,6 +200,7 @@ export interface SupplyPriceRow {
 
 /** Preço e variação da compra mais recente de um insumo. */
 export interface SupplyLastPrice {
+  source: 'invoice' | 'expense';
   issuedAt: string;
   vendorName: string;
   paidPerUnit: string;
@@ -268,3 +269,34 @@ export interface SupplyPriceBoardRow {
 
 /** Mapa da última compra ligada de cada insumo indexado pelo supplyId. */
 export type SupplyLastPricesMap = Record<number, SupplyLastPrice>;
+
+/** Item de um gasto sem nota exibido na aba Compras. */
+export interface ExpensePurchaseItemRow {
+  position: number;
+  supplyId: number;
+  supplyName: string;
+  /** Quantidade na unidade do insumo, 3 casas. */
+  quantity: string;
+  unit: string;
+  packageName: string | null;
+  amount: string | null;
+  expiresOn: string | null;
+  enterStock: boolean;
+}
+
+/** Gasto sem nota com itens exibido na aba Compras. */
+export interface ExpensePurchaseRow {
+  expenseId: number;
+  /** Noite do caixa (YYYY-MM-DD). */
+  businessDate: string;
+  createdAt: string;
+  /** Nome do "Fornecedor ou conta" (o tipo do gasto). */
+  vendorLabel: string;
+  amount: string;
+  itemCount: number;
+  /** Itens com enterStock = true. */
+  stockItemCount: number;
+  /** Mesmo cálculo do "Preço a conferir" do gasto (`priceReviewOf`). */
+  priceReview: boolean;
+  items: ExpensePurchaseItemRow[];
+}

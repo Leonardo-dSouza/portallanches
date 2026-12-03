@@ -402,6 +402,16 @@ export interface ProductComponent extends ProductComponentInput {
 }
 
 /** Produto do cardápio; CMV calculado no servidor com o custo atual dos insumos. */
+/** Insumo com baixa de um item no aviso do caixa: saldo atual e gasto por unidade. */
+export interface SaleStockSupply {
+  supplyId: number;
+  supplyName: string;
+  /** Saldo no sistema, quantidade com 3 casas ("0", "2.5"). */
+  available: string;
+  /** Quanto uma unidade do item gasta do insumo ("1", "0.25"). */
+  perUnit: string;
+}
+
 /**
  * Item que o caixa pode lançar no dia escolhido (`GET /products/for-sale?date=`): ativo naquele
  * dia e com o preço daquele dia (caixa atrasado lançado depois do reajuste usa o preço antigo).
@@ -424,6 +434,8 @@ export interface SaleMenuItem {
   ifoodPrice: string | null;
   /** Unidades que o saldo do sistema ainda cobre, só abaixo do aviso (padrão 6); null = não mostrar. */
   stockLeft: number | null;
+  /** Insumos do aviso ao lançar; vazio quando stockLeft === null. */
+  stockSupplies: SaleStockSupply[];
   /** O que o caixa pode tirar do lanche; vazio nos outros itens. */
   removables: SaleRemovable[];
   /** Itens do combo na ordem gravada, para a comanda abrir o combo; vazio fora de combo. */

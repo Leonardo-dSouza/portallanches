@@ -1,5 +1,8 @@
 import type { HttpMethod } from '../api/api-client';
+import { fromMilli, toMilli } from '../api/quantity';
 import type {
+  AppSettings,
+  SaleMenuItem,
   StockCountItem,
   StockItem,
   StockOutItem,
@@ -16,6 +19,8 @@ import { assertNameFree } from './fake-payments';
 export interface FakeStockStore {
   stockItems: StockItem[];
   stockOutItems?: StockOutItem[];
+  saleMenus?: Record<string, SaleMenuItem[]>;
+  settings?: AppSettings;
   stockMovementsReports: Map<number, SupplyMovementsReport>;
   supplies: Supply[];
   supplySections: SupplySection[];
@@ -24,6 +29,39 @@ export interface FakeStockStore {
 }
 
 type Body = Record<string, unknown>;
+
+function updateSaleMenusAfterCount(
+  store: FakeStockStore,
+  counted: StockCountItem[],
+): void {
+  if (!store.saleMenus) return;
+  const bySupply = new Map(counted.map((c) => [c.supplyId, c.quantity]));
+  const warnBelow = store.settings?.lowStockWarning ?? 6;
+  for (const menu of Object.values(store.saleMenus)) {
+    for (const item of menu) {
+      if (!item.stockSupplies.some((s) => bySupply.has(s.supplyId))) continue;
+      const updated = item.stockSupplies.map((s) => ({
+        ...s,
+        available: bySupply.get(s.supplyId) ?? s.available,
+      }));
+      const units = Math.min(
+        ...updated.map((s) =>
+          Number(toMilli(s.available) / toMilli(s.perUnit)),
+        ),
+      );
+      if (units < warnBelow) {
+        item.stockLeft = units;
+        item.stockSupplies = updated.map((s) => ({
+          ...s,
+          available: fromMilli(toMilli(s.available)),
+        }));
+      } else {
+        item.stockLeft = null;
+        item.stockSupplies = [];
+      }
+    }
+  }
+}
 
 export function fakeStockRoute(
   store: FakeStockStore,
@@ -46,6 +84,7 @@ export function fakeStockRoute(
         return Number(counted.quantity) < Number(out.needed);
       });
     }
+    updateSaleMenusAfterCount(store, items);
     return undefined;
   }
   if (key === 'GET /supplies/sections') return store.supplySections;

@@ -66,10 +66,41 @@
 /* Aba Insumos (2026-11-18): cada linha é uma frase, "compra caixa de 36 por R$ 44,80 = R$ 1,24
    por un", para o dono ver de onde sai o custo que entra nos lanches. */
 .supplies-cost-toolbar {
-  @apply mb-4 flex flex-wrap items-center gap-3;
+  @apply mb-4 flex flex-wrap items-center gap-2;
 }
 .supplies-cost-why {
-  @apply mr-auto max-w-[40rem] text-sm text-muted;
+  @apply mb-3 max-w-[48rem] text-sm text-muted;
+}
+.supplies-cost-chips {
+  @apply flex flex-wrap gap-1.5;
+}
+/* Lista só de leitura (2026-12-02): a linha inteira abre o painel do insumo. */
+.supply-cost-row {
+  @apply cursor-pointer hover:bg-sunken;
+}
+.supply-cost-row .cell-was {
+  @apply ml-2 text-xs text-muted;
+}
+.supply-cost-row .tag {
+  @apply ml-2;
+}
+.supply-last-price {
+  @apply whitespace-nowrap text-sm;
+}
+.supply-last-price > span {
+  @apply block;
+}
+.supply-panel-cost {
+  @apply mt-2 text-sm text-muted;
+}
+.supply-panel-cost strong {
+  @apply font-display text-lg text-ink tabular-nums;
+}
+.supply-panel-usage {
+  @apply m-0 flex list-none flex-wrap gap-1.5 p-0;
+}
+.supply-panel-usage li {
+  @apply rounded-full bg-sunken px-2.5 py-0.5 text-sm text-ink;
 }
 .supply-name-cell {
   @apply min-w-40;
@@ -132,4 +163,7 @@
 }
 .production-example strong {
   @apply font-display text-base;
+}
+.tag.tag-brand {
+  @apply bg-brand-soft text-brand-strong;
 }

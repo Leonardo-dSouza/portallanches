@@ -46,9 +46,7 @@ describe('StockOutDialog', () => {
       name: 'Sem estoque no sistema',
     });
     expect(
-      within(dialog).getByText(
-        'Coca-Cola Zero 600ml — tem 0, o pedido pede 1',
-      ),
+      within(dialog).getByText('Coca-Cola Zero 600ml — tem 0, o pedido pede 1'),
     ).toBeInTheDocument();
 
     await userEvent.click(
@@ -84,5 +82,45 @@ describe('StockOutDialog', () => {
       { supplyId: 176, status: 'COUNTED', quantity: '2' },
     ]);
     expect(onRetrySave).toHaveBeenCalledOnce();
+  });
+
+  it('no modo "ao lançar" mostra "Salvar saldo e continuar" e Esc chama onCancel', async () => {
+    const stock = fakeStock();
+    const onContinue = vi.fn(async () => {});
+    const onCancel = vi.fn();
+    const { rerender } = render(
+      <StockOutDialog
+        items={ITEMS}
+        stock={stock}
+        mode="add"
+        onRetrySave={onContinue}
+        onCancel={onCancel}
+      />,
+    );
+
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledOnce();
+
+    rerender(
+      <StockOutDialog
+        items={ITEMS}
+        stock={stock}
+        mode="add"
+        onRetrySave={onContinue}
+        onCancel={onCancel}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Corrigir saldo' }),
+    );
+    await userEvent.type(
+      screen.getByLabelText('Quanto tem de verdade?'),
+      '3{Enter}',
+    );
+
+    expect(stock.counts).toEqual([
+      { supplyId: 176, status: 'COUNTED', quantity: '3' },
+    ]);
+    expect(onContinue).toHaveBeenCalledOnce();
   });
 });

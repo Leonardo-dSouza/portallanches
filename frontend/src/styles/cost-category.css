@@ -412,3 +412,37 @@
     @apply hidden;
   }
 }
+
+/* Aba Cardápio (2026-12-02): categorias numa lista ao lado, no lugar de 15 abas numa linha. */
+.cost-menu {
+  @apply grid items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)];
+}
+.cost-menu-nav {
+  @apply flex gap-1.5 overflow-x-auto pb-1 md:sticky md:top-4 md:flex-col md:overflow-visible md:pb-0;
+}
+.cost-menu-nav button {
+  @apply grid shrink-0 cursor-pointer grid-cols-[1fr_auto] items-center gap-x-2 rounded-xl border border-line bg-surface px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-sunken;
+}
+.cost-menu-nav button[aria-current='true'] {
+  @apply border-ink bg-ink text-surface hover:bg-ink;
+}
+.cost-menu-nav-name {
+  @apply font-semibold whitespace-nowrap;
+}
+.cost-menu-nav-count {
+  @apply col-start-1 text-xs whitespace-nowrap opacity-70;
+}
+.cost-menu-nav-below {
+  @apply col-start-2 row-span-2 row-start-1 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger;
+}
+.cost-menu-panel {
+  @apply min-w-0;
+}
+/* Ao lado da lista de categorias falta largura para a régua e o "Preço sugerido" lado a lado:
+   empilha, com a regra embaixo. */
+.cost-menu-panel .ruler {
+  @apply grid-cols-1;
+}
+.cost-menu-panel .ruler-rule {
+  @apply border-t pt-4 lg:border-l-0 lg:pl-0;
+}

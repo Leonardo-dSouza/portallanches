@@ -21,6 +21,7 @@ const ITEM: MenuItem = {
   salePrice: '17.80',
   ifoodPrice: null,
   stockLeft: null,
+  stockSupplies: [],
   removables: [],
   bundleItems: [],
 };

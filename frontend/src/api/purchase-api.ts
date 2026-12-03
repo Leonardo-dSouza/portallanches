@@ -1,5 +1,6 @@
 import type { ApiClient } from './api-client';
 import type {
+  ExpensePurchaseRow,
   ItemLinkInput,
   LinkProduct,
   OutsideItemsResult,
@@ -17,6 +18,8 @@ import type { DateRange } from './types';
 /** Aba Compras (só admin): tudo pelo período da emissão da nota e ligações a insumos. */
 export interface PurchaseApi {
   invoices(range: DateRange): Promise<PurchaseInvoiceRow[]>;
+  /** Gastos ativos, sem nota e com itens no período. */
+  expensePurchases(range: DateRange): Promise<ExpensePurchaseRow[]>;
   products(range: DateRange): Promise<ProductPriceSummary[]>;
   productHistory(
     product: ProductKey,
@@ -52,6 +55,8 @@ export function createPurchaseApi(api: ApiClient): PurchaseApi {
   return {
     invoices: (range) =>
       api.request('GET', `/purchases/invoices?${periodQuery(range)}`),
+    expensePurchases: (range) =>
+      api.request('GET', `/purchases/expense-purchases?${periodQuery(range)}`),
     products: (range) =>
       api.request('GET', `/purchases/products?${periodQuery(range)}`),
     productHistory: ({ vendorId, code }, range) => {

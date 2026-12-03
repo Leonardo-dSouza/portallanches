@@ -15,6 +15,7 @@ import { Roles } from '../auth/auth-decorators.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { SessionUser } from '../auth/session-user.js';
 import type {
+  ExpensePurchaseRow,
   ItemLinkRecord,
   LinkProduct,
   OutsideItemsResult,
@@ -44,6 +45,16 @@ export class PurchasesController {
     @Query('to') to?: string,
   ): Promise<PurchaseInvoiceRow[]> {
     return this.purchases.listInvoices(from, to);
+  }
+
+  /** Ex.: `GET /purchases/expense-purchases?from=2026-10-01&to=2026-10-31`. */
+  @Roles('ADMIN')
+  @Get('expense-purchases')
+  listExpensePurchases(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ): Promise<ExpensePurchaseRow[]> {
+    return this.purchases.listExpensePurchases(from, to);
   }
 
   @Get('products')

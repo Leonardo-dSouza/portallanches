@@ -712,6 +712,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
     it('last-prices traz só a compra ligada mais recente de cada insumo', async () => {
       const repo = new FakePurchaseRepository();
       repo.lastPricesMap.set(10, {
+        source: 'invoice',
         issuedAt: '2026-11-14T10:00:00.000Z',
         vendorName: 'Atacadão',
         paidPerUnit: '1.2778',
@@ -719,6 +720,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
         above: true,
       });
       repo.lastPricesMap.set(20, {
+        source: 'expense',
         issuedAt: '2026-11-12T10:00:00.000Z',
         vendorName: 'Assaí',
         paidPerUnit: '36.5',
@@ -729,6 +731,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
       const lastPrices = await service.lastPrices();
       expect(lastPrices).toEqual({
         10: {
+          source: 'invoice',
           issuedAt: '2026-11-14T10:00:00.000Z',
           vendorName: 'Atacadão',
           paidPerUnit: '1.2778',
@@ -736,6 +739,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
           above: true,
         },
         20: {
+          source: 'expense',
           issuedAt: '2026-11-12T10:00:00.000Z',
           vendorName: 'Assaí',
           paidPerUnit: '36.5',
@@ -743,6 +747,75 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
           above: false,
         },
       });
+    });
+  });
+
+  describe('listExpensePurchases', () => {
+    it('devolve os gastos com itens do período ordenados por noite desc e criação desc', async () => {
+      const repo = new FakePurchaseRepository();
+      repo.expensePurchases.push(
+        {
+          expenseId: 10,
+          businessDate: '2026-11-10',
+          createdAt: '2026-11-10T22:00:00.000Z',
+          vendorLabel: 'Pães e Cia',
+          amount: '69.60',
+          itemCount: 1,
+          stockItemCount: 1,
+          priceReview: false,
+          items: [
+            {
+              position: 1,
+              supplyId: 10,
+              supplyName: 'Pão',
+              quantity: '48',
+              unit: 'un',
+              packageName: null,
+              amount: '69.60',
+              expiresOn: null,
+              enterStock: true,
+            },
+          ],
+        },
+        {
+          expenseId: 11,
+          businessDate: '2026-11-12',
+          createdAt: '2026-11-12T20:00:00.000Z',
+          vendorLabel: 'Hortifruti',
+          amount: '40.00',
+          itemCount: 1,
+          stockItemCount: 0,
+          priceReview: false,
+          items: [
+            {
+              position: 1,
+              supplyId: 11,
+              supplyName: 'Alface',
+              quantity: '5',
+              unit: 'un',
+              packageName: null,
+              amount: '40.00',
+              expiresOn: null,
+              enterStock: false,
+            },
+          ],
+        },
+      );
+      const rows = await new PurchaseService(repo).listExpensePurchases(
+        '2026-11-01',
+        '2026-11-30',
+      );
+      expect(rows.map((r) => r.expenseId)).toEqual([11, 10]);
+    });
+
+    it('período inválido lança 400 com o valor recebido', async () => {
+      const service = new PurchaseService(new FakePurchaseRepository());
+      await expect(
+        service.listExpensePurchases('invalida', '2026-11-30'),
+      ).rejects.toThrow('invalida');
+      await expect(
+        service.listExpensePurchases('2026-11-30', '2026-11-01'),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

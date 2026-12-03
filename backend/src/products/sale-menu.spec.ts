@@ -22,7 +22,11 @@ const entry = (overrides: Partial<DatedMenuEntry>): DatedMenuEntry => ({
   ...overrides,
 });
 
-const LATA = { supplyId: 30, milli: 1000 };
+const LATA = {
+  supplyId: 30,
+  supplyName: 'Coca-Cola Lata 350ml',
+  milli: 1000,
+};
 
 describe('saleMenuOn', () => {
   it('devolve o item com o preço que valia no dia', () => {
@@ -40,6 +44,7 @@ describe('saleMenuOn', () => {
         salePrice: '17.80',
         ifoodPrice: null,
         stockLeft: null,
+        stockSupplies: [],
         removables: [],
         bundleItems: [],
       },
@@ -88,6 +93,61 @@ describe('saleMenuOn: saldo no caixa', () => {
     const stock = { balances: new Map<number, number>(), warnBelow: 6 };
     const menu = saleMenuOn([coca, entry({ id: 9 })], DAY, stock);
     expect(menu.map((item) => item.stockLeft)).toEqual([0, null]);
+  });
+
+  it('item com stockLeft 0 traz stockSupplies com available e perUnit; saldo bom traz []', () => {
+    const empty = { balances: new Map<number, number>(), warnBelow: 6 };
+    const [outOfStock] = saleMenuOn([coca], DAY, empty);
+    expect(outOfStock.stockSupplies).toEqual([
+      {
+        supplyId: 30,
+        supplyName: 'Coca-Cola Lata 350ml',
+        available: '0',
+        perUnit: '1',
+      },
+    ]);
+
+    const ok = { balances: new Map([[30, 6000]]), warnBelow: 6 };
+    const [healthy] = saleMenuOn([coca], DAY, ok);
+    expect(healthy.stockSupplies).toEqual([]);
+  });
+
+  it('combo com stockLeft baixo traz os insumos dos itens com 3 casas sem zeros', () => {
+    const combo = entry({
+      id: 90,
+      name: 'Combo Casal',
+      stockComponents: [
+        { supplyId: 30, supplyName: 'Coca-Cola Lata 350ml', milli: 2000 },
+        { supplyId: 31, supplyName: 'Batata palha', milli: 250 },
+      ],
+      bundleItems: [
+        { name: 'X Salada', quantity: 2, addon: false },
+        { name: 'Coca Lata', quantity: 2, addon: false },
+      ],
+    });
+    const stock = {
+      balances: new Map([
+        [30, 2000],
+        [31, 2500],
+      ]),
+      warnBelow: 6,
+    };
+    const [item] = saleMenuOn([combo], DAY, stock);
+    expect(item.stockLeft).toBe(1);
+    expect(item.stockSupplies).toEqual([
+      {
+        supplyId: 30,
+        supplyName: 'Coca-Cola Lata 350ml',
+        available: '2',
+        perUnit: '2',
+      },
+      {
+        supplyId: 31,
+        supplyName: 'Batata palha',
+        available: '2.5',
+        perUnit: '0.25',
+      },
+    ]);
   });
 
   it('leva os ingredientes que o caixa pode tirar', () => {

@@ -43,15 +43,19 @@ async function openTab(name: string) {
   await userEvent.click(await screen.findByRole('tab', { name }));
 }
 
-describe('PurchasesPage → Notas', () => {
+describe('PurchasesPage → Compras', () => {
   // 2026-11-14: sem os atalhos de período; abre com todas as notas dos últimos 12 meses.
-  it('abre com as notas dos últimos 12 meses, sem escolher período', async () => {
+  it('abre com as compras dos últimos 12 meses, sem escolher período', async () => {
     const api = renderPurchases();
     expect(await screen.findByText('MERCADO DOIS LTDA')).toBeInTheDocument();
     expect(api.lines).toContain(
       'GET /purchases/invoices?from=2025-09-22&to=2026-09-22',
     );
-    expect(screen.getByText('R$ 266,22')).toBeInTheDocument();
+    expect(api.lines).toContain(
+      'GET /purchases/expense-purchases?from=2025-09-22&to=2026-09-22',
+    );
+    expect(screen.getByText('R$ 261,31')).toBeInTheDocument();
+    expect(screen.getByText('Nota R$ 64,91')).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Este mês' })).toBeNull();
   });
 
@@ -59,7 +63,7 @@ describe('PurchasesPage → Notas', () => {
     renderPurchases();
     await screen.findByText('MERCADO DOIS LTDA');
     await userEvent.type(
-      screen.getByRole('searchbox', { name: 'Buscar nota' }),
+      screen.getByRole('searchbox', { name: 'Buscar compra' }),
       '15/09',
     );
     expect(screen.getByText('MERCADO DOIS LTDA')).toBeInTheDocument();
@@ -69,7 +73,7 @@ describe('PurchasesPage → Notas', () => {
   it('a busca acha a nota pelo mercado ou pelo número', async () => {
     renderPurchases();
     await screen.findByText('MERCADO DOIS LTDA');
-    const search = screen.getByRole('searchbox', { name: 'Buscar nota' });
+    const search = screen.getByRole('searchbox', { name: 'Buscar compra' });
     await userEvent.type(search, 'dois');
     expect(screen.queryByText('Exemplo')).toBeNull();
     await userEvent.clear(search);

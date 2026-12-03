@@ -3,6 +3,7 @@ import type { ProductCostView, TargetStatus } from '../api/cost-types';
 import { costTabSheet } from '../test-support/cost-tab-fixture';
 import {
   belowTargetCount,
+  totalBelowTarget,
   countByStatus,
   filterByStatus,
 } from './status-filter';
@@ -65,5 +66,18 @@ describe('belowTargetCount', () => {
     const sheet = costTabSheet();
     expect(belowTargetCount(sheet, 1)).toBe(1);
     expect(belowTargetCount(sheet, 2)).toBeUndefined();
+  });
+});
+
+describe('totalBelowTarget', () => {
+  it('soma o abaixo da meta de todas as categorias; zero não aparece', () => {
+    const sheet = costTabSheet();
+    expect(totalBelowTarget(sheet)).toBe(1);
+    expect(
+      totalBelowTarget({
+        ...sheet,
+        products: sheet.products.map((p) => ({ ...p, belowTarget: false })),
+      }),
+    ).toBeUndefined();
   });
 });

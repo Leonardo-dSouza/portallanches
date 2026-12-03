@@ -3,6 +3,7 @@ import type { ExpenseInvoiceDetail } from '../api/invoice-types';
 import { centsToMoney, moneyToCents } from '../api/money';
 import { calculateInvoiceSplit } from '../purchases/outside-items';
 import type {
+  ExpensePurchaseRow,
   ItemSupplyLink,
   OutsideItemsResult,
   ProductPriceSummary,
@@ -18,6 +19,7 @@ import type {
 /** O que a aba Compras do fake devolve (o backend é quem filtra o período e agrega). */
 export class FakePurchaseData {
   invoices: PurchaseInvoiceRow[] = [];
+  expensePurchases: ExpensePurchaseRow[] = [];
   products: ProductPriceSummary[] = [];
   /** Histórico por produto, na chave `vendorId|código`. */
   history: Record<string, ProductPurchase[]> = {};
@@ -198,6 +200,7 @@ export function fakePurchaseRoute(
   if (path.endsWith('/outside-items')) return markedOutside(details, id, body);
   if (method === 'PUT') return renamed(data, id, body);
   if (path === '/purchases/invoices') return data.invoices;
+  if (path === '/purchases/expense-purchases') return data.expensePurchases;
   if (path === '/purchases/products') return data.products;
   if (path === '/purchases/vendors') return data.vendors;
   const params = new URLSearchParams(query);

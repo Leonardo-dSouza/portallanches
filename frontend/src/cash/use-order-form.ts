@@ -1,6 +1,5 @@
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { ApiError } from '../api/api-client';
 import type { CashApi } from '../api/cash-api';
 import { errorMessage } from '../api/error-message';
 import type {
@@ -10,7 +9,6 @@ import type {
   OrderType,
   PaymentMethod,
   SavedOrder,
-  StockOutItem,
 } from '../api/types';
 import { menuForType, repricedLines, samePriceList } from './menu-price-list';
 import {
@@ -56,6 +54,11 @@ import {
   type ResolvedCustomer,
 } from './use-customer-lookup';
 import { useOrderItems, type OrderItemsState } from './use-order-items';
+import {
+  stockOutItemsOf,
+  useOrderStockOut,
+  type OrderStockOutState,
+} from './use-order-stock-out';
 import { useStreetSuggestions } from './use-street-suggestions';
 import { useStreetZones } from './use-street-zones';
 
@@ -78,6 +81,7 @@ interface UseOrderFormArgs {
   /** Modo acrescentar item (card 8, 2026-11-08): junta linhas antigas no envio. */
   adding?: Order | null;
   onSaved(): void;
+  onReloadMenu?: () => Promise<MenuItem[] | null>;
   focus: OrderFocusRefs;
   printer: ReceiptPrinter;
   /** "Imprimir a comanda ao salvar" deste PC (ver `useAutoPrint`). */
@@ -136,23 +140,10 @@ export interface OrderFormState {
   retry: ManagerRetry;
   /** A janela "mudou de endereço ou é outra pessoa?" do cliente achado pelo nome (S5-11). */
   homonym: HomonymQuestion;
-  /** Diálogo 409 `STOCK_OUT`: aberto só ao salvar um pedido ao vivo sem saldo. */
-  stockOut: {
-    items: StockOutItem[];
-    retrySave(): Promise<void>;
-    dismiss(): void;
-  } | null;
+  /** Diálogo "Sem estoque no sistema": ao lançar um item ou ao salvar com 409 `STOCK_OUT`. */
+  stockOut: OrderStockOutState | null;
   /** O pagamento dividido (card 2, 2026-11-08). */
   split: SplitFormState;
-}
-
-function stockOutItemsOf(failure: unknown): StockOutItem[] | null {
-  if (!(failure instanceof ApiError)) return null;
-  if (failure.status !== 409 || failure.code !== 'STOCK_OUT') return null;
-  const items = (failure.details as { items?: unknown } | undefined)?.items;
-  return Array.isArray(items) && items.length > 0
-    ? (items as StockOutItem[])
-    : null;
 }
 
 export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
@@ -177,19 +168,28 @@ export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
     () => menuForType(args.menu, values.type),
     [args.menu, values.type],
   );
-  const items = useOrderItems(menu, savedLines);
+  const [error, setError] = useState<string | null>(null);
+  const itemsRef = useRef<OrderItemsState | null>(null);
+  const stockOutManager = useOrderStockOut({
+    cash,
+    onReloadMenu: args.onReloadMenu,
+    orderType: values.type,
+    savedLines,
+    itemsRef,
+    focusEntry: focus.entry,
+    onError: setError,
+  });
+  const items = useOrderItems(menu, savedLines, stockOutManager.openAdd);
+  useEffect(() => {
+    itemsRef.current = items;
+  });
   /** Entre listas de preço (iFood ⇄ balcão/entrega), as linhas digitadas vão para o preço novo. */
   const repriceFor = (next: OrderType) => {
     if (samePriceList(values.type, next)) return;
     items.reset(repricedLines(items.lines, menuForType(args.menu, next)));
   };
-  const [error, setError] = useState<string | null>(null);
   const retry = useManagerRetry(setError);
   const homonym = useHomonymQuestion();
-  const [stockOutState, setStockOutState] = useState<{
-    items: StockOutItem[];
-    retrySave: () => Promise<void>;
-  } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Trava síncrona contra duplo envio antes do próximo render do React.
@@ -413,7 +413,7 @@ export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
           request,
           managerPassword,
         );
-        setStockOutState(null);
+        stockOutManager.clear();
         // A venda sai mesmo além do saldo; o aviso fica até o próximo pedido salvo.
         setNotice(shortfallNotice(saved.stockShortfalls));
         // Próxima comanda do monte: tudo limpo (inclusive o pagamento, para não herdar o
@@ -422,21 +422,9 @@ export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
         onSaved();
         printAfterSave(saved);
       } catch (failure) {
-        const items = stockOutItemsOf(failure);
-        if (!items) throw failure;
-        setStockOutState({
-          items,
-          retrySave: async () => {
-            try {
-              await persist(managerPassword);
-            } catch (retryFailure) {
-              if (!stockOutItemsOf(retryFailure)) {
-                setStockOutState(null);
-                setError(errorMessage(retryFailure));
-              }
-            }
-          },
-        });
+        const shortfall = stockOutItemsOf(failure);
+        if (!shortfall) throw failure;
+        stockOutManager.openSave(shortfall, () => persist(managerPassword));
       }
     };
     // Fora da trava, baixar o valor ou trocar a forma pede a senha do admin (2026-10-15).
@@ -488,12 +476,7 @@ export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
     savedLines,
     retry,
     homonym,
-    stockOut: stockOutState
-      ? {
-          ...stockOutState,
-          dismiss: () => setStockOutState(null),
-        }
-      : null,
+    stockOut: stockOutManager.stockOut,
     split,
   };
 }

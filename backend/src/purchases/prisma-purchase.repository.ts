@@ -7,6 +7,7 @@ import { replaceOutsideMarks } from '../expenses/prisma-outside-marks.js';
 import { vendorDisplayName } from '../expenses/vendor-display.js';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
+import { listExpensePurchases } from './expense-purchases.js';
 import type { ItemLinkInput } from './item-link-input.js';
 import {
   buildHistoryMap,
@@ -16,6 +17,7 @@ import {
 import { listLinkedPurchases } from './prisma-price-board.js';
 import { listLastPrices, listSupplyPrices } from './prisma-supply-prices.js';
 import type {
+  ExpensePurchaseRow,
   IssuedRange,
   ItemLinkRecord,
   LinkProduct,
@@ -165,6 +167,13 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
     if (rows.length === 0) return [];
     const { links, histories } = await this.loadLinksAndHistories(rows);
     return rows.map((row) => toInvoiceRowWithAlerts(row, links, histories));
+  }
+
+  listExpensePurchases(range: {
+    from: string;
+    to: string;
+  }): Promise<ExpensePurchaseRow[]> {
+    return listExpensePurchases(this.prisma, range);
   }
 
   async findInvoice(id: number): Promise<PurchaseInvoiceRow | null> {

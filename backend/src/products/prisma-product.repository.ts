@@ -100,7 +100,11 @@ const MENU_ORDER = [
 
 const STOCK_COMPONENTS = {
   where: { supply: { deductOnSale: true } },
-  select: { supplyId: true, quantity: true },
+  select: {
+    supplyId: true,
+    quantity: true,
+    supply: { select: { name: true } },
+  },
 } as const;
 
 // Todos os insumos do item: os com baixa vão para o aviso e os ingredientes, para a retirada.
@@ -152,12 +156,33 @@ type DatedMenuRow = Prisma.ProductGetPayload<{
   select: ReturnType<typeof datedMenuSelect>;
 }>;
 
-type StockComponentRow = { supplyId: number; quantity: Prisma.Decimal };
+type StockComponentRow = {
+  supplyId: number;
+  quantity: Prisma.Decimal;
+  supply: { name: string };
+};
 
-const toStockComponent = (c: StockComponentRow, times: number) => ({
+const toStockComponent = (
+  c: StockComponentRow,
+  times: number,
+): StockComponent => ({
   supplyId: c.supplyId,
+  supplyName: c.supply.name,
   milli: toMilli(c.quantity.toString()) * times,
 });
+
+function mergeStockComponents(items: StockComponent[]): StockComponent[] {
+  const bySupply = new Map<number, StockComponent>();
+  for (const item of items) {
+    const existing = bySupply.get(item.supplyId);
+    if (existing) {
+      existing.milli += item.milli;
+    } else {
+      bySupply.set(item.supplyId, { ...item });
+    }
+  }
+  return [...bySupply.values()];
+}
 
 /** Insumos com baixa por unidade do item; combo: os dos itens vezes a quantidade de cada. */
 function stockComponentsOf(row: DatedMenuRow): StockComponent[] {
@@ -167,7 +192,7 @@ function stockComponentsOf(row: DatedMenuRow): StockComponent[] {
   const bundled = row.bundleItems.flatMap((b) =>
     b.item.components.map((c) => toStockComponent(c, b.quantity)),
   );
-  return [...own, ...bundled];
+  return mergeStockComponents([...own, ...bundled]);
 }
 
 const toDatedMenuEntry = (row: DatedMenuRow): DatedMenuEntry => ({

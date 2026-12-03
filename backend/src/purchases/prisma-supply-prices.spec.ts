@@ -131,11 +131,13 @@ describe('listLastPrices sem OR por ligação', () => {
     const lastPrices = await listLastPrices(fake.asPrisma());
 
     expect(lastPrices[10]).toMatchObject({
+      source: 'expense',
       issuedAt: '2026-11-20T10:00:00.000Z',
       vendorName: 'Pães e Cia',
       paidPerUnit: '1.45',
     });
     expect(lastPrices[20]).toMatchObject({
+      source: 'invoice',
       issuedAt: '2026-11-25T10:00:00.000Z',
       vendorName: 'Fornecedor 1',
     });
@@ -290,6 +292,7 @@ describe('prisma-supply-prices', () => {
     const lastPrices = await listLastPrices(prisma);
     expect(lastPrices).toEqual({
       10: {
+        source: 'invoice',
         issuedAt: '2026-11-14T10:00:00.000Z',
         vendorName: 'SENDAS DISTRIBUIDORA',
         paidPerUnit: '1.2469',

@@ -1,3 +1,4 @@
+import { fromMilli } from '../common/quantity.js';
 import { priceOnDate, type DatedProduct } from './dated-price.js';
 import type { SaleRemovable } from './removable-supplies.js';
 import { stockLeftOf, type StockComponent } from './stock-left.js';
@@ -8,6 +9,16 @@ export interface SaleBundleItem {
   name: string;
   quantity: number;
   addon: boolean;
+}
+
+/** Insumo com baixa de um item no aviso do caixa: saldo atual e gasto por unidade. */
+export interface SaleStockSupply {
+  supplyId: number;
+  supplyName: string;
+  /** Saldo no sistema, quantidade com 3 casas ("0", "2.5"). */
+  available: string;
+  /** Quanto uma unidade do item gasta do insumo ("1", "0.25"). */
+  perUnit: string;
 }
 
 export interface SaleMenuItem {
@@ -31,6 +42,8 @@ export interface SaleMenuItem {
    * não mexe no estoque).
    */
   stockLeft: number | null;
+  /** Insumos do aviso ao lançar; vazio quando stockLeft === null. */
+  stockSupplies: SaleStockSupply[];
   /** O que o caixa pode tirar do lanche; vazio nos outros itens. */
   removables: SaleRemovable[];
   /** Itens do combo na ordem gravada, para a comanda abrir o combo; vazio fora de combo. */
@@ -72,6 +85,20 @@ function stockLeftShown(
   return units !== null && units < stock.warnBelow ? units : null;
 }
 
+function stockSuppliesOf(
+  components: StockComponent[],
+  stock: MenuStock | null,
+  stockLeft: number | null,
+): SaleStockSupply[] {
+  if (!stock || stockLeft === null) return [];
+  return components.map((c) => ({
+    supplyId: c.supplyId,
+    supplyName: c.supplyName,
+    available: fromMilli(stock.balances.get(c.supplyId) ?? 0),
+    perUnit: fromMilli(c.milli),
+  }));
+}
+
 /**
  * Cardápio do caixa num dia de negócio: só o que vendia naquele dia e tinha preço, com o preço
  * da época (caixa atrasado lançado depois do reajuste) e o saldo baixo das bebidas. Mantém a
@@ -90,12 +117,21 @@ export function saleMenuOn(
     const { id, name, menuNumber, categoryId, categoryName } = entry;
     const { addonCategoryId, choiceCategoryId, sortOrder, removables } = entry;
     const stockLeft = stockLeftShown(entry, stock);
+    const stockSupplies = stockSuppliesOf(entry.stockComponents, stock, stockLeft);
     const item = { id, name, menuNumber, categoryId, categoryName };
     const links = { addonCategoryId, choiceCategoryId, sortOrder };
     const { bundleItems, ifoodPrice } = entry;
     const prices = { salePrice, ifoodPrice };
     return [
-      { ...item, ...links, ...prices, stockLeft, removables, bundleItems },
+      {
+        ...item,
+        ...links,
+        ...prices,
+        stockLeft,
+        stockSupplies,
+        removables,
+        bundleItems,
+      },
     ];
   });
 }

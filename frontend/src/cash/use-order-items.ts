@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { StockOutItem } from '../api/types';
 import {
   choicePreview,
   lineToAsk,
@@ -6,7 +7,12 @@ import {
 } from './choice-prompt';
 import { parseItemCommand } from './item-command';
 import { applyEnter, applyPick, type EnterResult } from './item-enter';
-import { previewOf, type ItemPreview } from './item-preview';
+import {
+  chosenItem,
+  optionsOf,
+  previewOf,
+  type ItemPreview,
+} from './item-preview';
 import { changeAddon, setNote } from './line-addons';
 import {
   choiceOptions,
@@ -18,12 +24,23 @@ import {
 import { toggleRemoval } from './line-removals';
 import type { MenuItem } from './menu-lookup';
 import {
-  adjustLast,
+  addLine,
   changeQuantity,
   restoreSavedLine,
   type DraftLine,
 } from './order-lines';
 import type { RemovalChoice } from './removal-lookup';
+import { stockShortfallOnAdd, unitsOfProduct } from './stock-precheck';
+
+export type PendingStockAdd =
+  | { kind: 'pick'; item: MenuItem; quantity: number }
+  | { kind: 'delta'; lineId: number; item: MenuItem; delta: number }
+  | { kind: 'restore'; line: DraftLine; item: MenuItem };
+
+export type OnStockShortfall = (
+  items: StockOutItem[],
+  pending: PendingStockAdd,
+) => void;
 
 export interface OrderItemsState {
   lines: DraftLine[];
@@ -62,6 +79,8 @@ export interface OrderItemsState {
   skipChoice(): void;
   /** Abre a pergunta da 1ª linha pendente e devolve o aviso; null = nada falta. */
   askPending(): string | null;
+  confirmPendingAdd(pending: PendingStockAdd): void;
+  clearInput(): void;
   reset(lines: DraftLine[]): void;
 }
 
@@ -90,6 +109,7 @@ function lastOption(preview: ItemPreview): number {
 export function useOrderItems(
   menu: MenuItem[],
   initial: DraftLine[],
+  onShortfall?: OnStockShortfall,
 ): OrderItemsState {
   const [lines, setLines] = useState(initial);
   const [quantity, setQuantityState] = useState('');
@@ -134,7 +154,69 @@ export function useOrderItems(
     setProblem(null);
   };
 
+  const blocksForStock = (
+    item: MenuItem | undefined,
+    adding: number,
+    pending: PendingStockAdd,
+  ): boolean => {
+    if (!onShortfall || !item || adding <= 0) return false;
+    const shortfalls = stockShortfallOnAdd(
+      item,
+      adding,
+      unitsOfProduct(lines, item.id),
+      unitsOfProduct(initial, item.id),
+    );
+    if (shortfalls.length === 0) return false;
+    onShortfall(shortfalls, pending);
+    return true;
+  };
+
+  const confirmPendingAdd = (pending: PendingStockAdd) => {
+    if (pending.kind === 'pick') {
+      commitLines(addLine(lines, pending.item, pending.quantity));
+      clearText();
+      return;
+    }
+    if (pending.kind === 'delta') {
+      setLines((current) =>
+        changeQuantity(current, pending.lineId, pending.delta),
+      );
+      clearText();
+      return;
+    }
+    setLines((current) => restoreSavedLine(current, pending.line));
+  };
+
   const enter = (): EnterResult => {
+    if (command.kind === 'adjust' && command.delta > 0) {
+      const last = lines.at(-1);
+      const item = last && menu.find((m) => m.id === last.productId);
+      if (
+        last &&
+        item &&
+        blocksForStock(item, command.delta, {
+          kind: 'delta',
+          lineId: last.id,
+          item,
+          delta: command.delta,
+        })
+      ) {
+        return 'problem';
+      }
+    }
+    const picked = chosenItem(preview);
+    if (picked && preview.kind !== 'addons') {
+      const qty = optionsOf(preview)?.quantity ?? 1;
+      if (
+        blocksForStock(picked, qty, {
+          kind: 'pick',
+          item: picked,
+          quantity: qty,
+        })
+      ) {
+        return 'problem';
+      }
+    }
     const outcome = applyEnter(command, preview, lines);
     if (outcome.result === 'problem') {
       setProblem(outcome.problem);
@@ -155,6 +237,21 @@ export function useOrderItems(
     setActive(0);
     setProblem(null);
     return true;
+  };
+
+  const tryChangeQuantity = (lineId: number, delta: number) => {
+    if (delta > 0) {
+      const line = lines.find((l) => l.id === lineId);
+      const item = line && menu.find((m) => m.id === line.productId);
+      if (
+        line &&
+        item &&
+        blocksForStock(item, delta, { kind: 'delta', lineId, item, delta })
+      ) {
+        return;
+      }
+    }
+    setLines((current) => changeQuantity(current, lineId, delta));
   };
 
   return {
@@ -182,6 +279,13 @@ export function useOrderItems(
     },
     enter,
     pick: (item) => {
+      const qty = optionsOf(preview)?.quantity ?? 1;
+      if (
+        preview.kind !== 'addons' &&
+        blocksForStock(item, qty, { kind: 'pick', item, quantity: qty })
+      ) {
+        return;
+      }
       commitLines(applyPick(preview, item, lines));
       clearText();
     },
@@ -190,17 +294,28 @@ export function useOrderItems(
         setLines((current) => toggleRemoval(current, preview.line.id, choice));
       clearText();
     },
-    adjustLast: (delta) => setLines((current) => adjustLast(current, delta)),
-    changeQuantity: (lineId, delta) =>
-      setLines((current) => changeQuantity(current, lineId, delta)),
+    adjustLast: (delta) => {
+      const last = lines.at(-1);
+      if (!last) return;
+      tryChangeQuantity(last.id, delta);
+    },
+    changeQuantity: tryChangeQuantity,
     changeAddon: (lineId, item, delta) =>
       setLines((current) => changeAddon(current, lineId, item, delta)),
     setNote: (lineId, text) =>
       setLines((current) => setNote(current, lineId, text)),
     toggleRemoval: (lineId, choice) =>
       setLines((current) => toggleRemoval(current, lineId, choice)),
-    restoreLine: (line) =>
-      setLines((current) => restoreSavedLine(current, line)),
+    restoreLine: (line) => {
+      const item = menu.find((m) => m.id === line.productId);
+      if (
+        item &&
+        blocksForStock(item, line.quantity, { kind: 'restore', line, item })
+      ) {
+        return;
+      }
+      setLines((current) => restoreSavedLine(current, line));
+    },
     choose,
     chooseFor: (lineId, option) => {
       setLines((current) => setChoice(current, lineId, option));
@@ -212,6 +327,8 @@ export function useOrderItems(
       setActive(0);
     },
     askPending,
+    confirmPendingAdd,
+    clearInput: clearText,
     reset: (next) => {
       setLines(next);
       setAskingId(null);

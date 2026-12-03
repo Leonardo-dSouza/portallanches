@@ -259,6 +259,7 @@ export async function listSupplyPrices(
 }
 
 interface LastPriceCandidate {
+  source: 'invoice' | 'expense';
   issuedAt: Date;
   vendorName: string;
   unitPrice: string;
@@ -309,6 +310,7 @@ async function latestFromInvoices(
     const link = linkByKey.get(`${item.invoice.vendorId}|${item.code}`);
     if (!link || latest.has(link.supplyId)) continue;
     latest.set(link.supplyId, {
+      source: 'invoice',
       issuedAt: item.invoice.issuedAt,
       vendorName: vendorDisplayName(item.invoice.vendor),
       unitPrice: item.unitPrice.toString(),
@@ -342,6 +344,7 @@ async function latestFromExpenses(
   for (const row of rows) {
     if (latest.has(row.supplyId) || row.amount === null) continue;
     latest.set(row.supplyId, {
+      source: 'expense',
       issuedAt: row.expense.createdAt,
       vendorName: row.expense.expenseType.name,
       unitPrice: row.amount.toFixed(2),
@@ -381,6 +384,7 @@ function formatLastPrice(
     baseCost,
   );
   return {
+    source: candidate.source,
     issuedAt: candidate.issuedAt.toISOString(),
     vendorName: candidate.vendorName,
     paidPerUnit:

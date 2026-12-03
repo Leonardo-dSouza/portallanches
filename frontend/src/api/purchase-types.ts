@@ -102,6 +102,8 @@ export interface SupplyPriceRecord {
 
 /** Último preço pago de um insumo nas compras (`GET /purchases/supplies/last-prices`). */
 export interface SupplyLastPrice {
+  /** De onde veio o último preço: nota fiscal ou gasto sem nota (2026-12-02). */
+  source: 'invoice' | 'expense';
   issuedAt: string;
   vendorName: string;
   paidPerUnit: string;
@@ -207,4 +209,30 @@ export interface SupplyPriceBoardRow {
   spent: string;
   purchaseCount: number;
   products: BoardProduct[];
+}
+
+/** Item de um gasto sem nota exibido na aba Compras. */
+export interface ExpensePurchaseItemRow {
+  position: number;
+  supplyId: number;
+  supplyName: string;
+  quantity: string;
+  unit: string;
+  packageName: string | null;
+  amount: Money | null;
+  expiresOn: string | null;
+  enterStock: boolean;
+}
+
+/** Gasto sem nota com itens exibido na aba Compras (`GET /purchases/expense-purchases`). */
+export interface ExpensePurchaseRow {
+  expenseId: number;
+  businessDate: string;
+  createdAt: string;
+  vendorLabel: string;
+  amount: Money;
+  itemCount: number;
+  stockItemCount: number;
+  priceReview: boolean;
+  items: ExpensePurchaseItemRow[];
 }

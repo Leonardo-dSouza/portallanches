@@ -105,6 +105,7 @@ export function fakeMenuForSale(
             salePrice: p.salePrice,
             ifoodPrice: p.ifoodPrice,
             stockLeft: null,
+            stockSupplies: [],
             removables: fakeRemovables(p),
             bundleItems: p.bundleItems.map((item) => ({
               name: item.productName,

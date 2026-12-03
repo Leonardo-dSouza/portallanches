@@ -42,10 +42,11 @@ describe('SuppliesCostTab', () => {
     );
 
     // Seções Geladeira (id 1) e Refrigerantes (id 3) mais "Sem seção" (Hambúrguer artesanal)
-    expect(await screen.findByText('Geladeira')).toBeInTheDocument();
-    expect(screen.getByText('Refrigerantes')).toBeInTheDocument();
-    expect(screen.getByText('Sem seção')).toBeInTheDocument();
-    expect(screen.getByText('Acém')).toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('Geladeira')).toBeInTheDocument();
+    expect(within(table).getByText('Refrigerantes')).toBeInTheDocument();
+    expect(within(table).getByText('Sem seção')).toBeInTheDocument();
+    expect(within(table).getByText('Acém')).toBeInTheDocument();
   });
 
   it('digitar 45,00 no acém chama setBasePrice com "45.00"', async () => {
@@ -59,6 +60,7 @@ describe('SuppliesCostTab', () => {
       </ApiContext.Provider>,
     );
 
+    await user.click(await screen.findByRole('button', { name: 'Acém' }));
     const input = await screen.findByLabelText(/preço base do acém/i);
     await user.clear(input);
     await user.type(input, '45,00');
@@ -88,6 +90,7 @@ describe('SuppliesCostTab', () => {
       </ApiContext.Provider>,
     );
 
+    await user.click(await screen.findByRole('button', { name: 'Acém' }));
     const select = await screen.findByLabelText(/embalagem de compra do acém/i);
     await user.selectOptions(select, 'peça');
 
@@ -147,6 +150,7 @@ describe('SuppliesCostTab', () => {
     const user = userEvent.setup();
     const client = new FakeApiClient();
     const draft = createMockDraft({
+      changeCount: 1,
       changes: {
         ...createEmptyCostChanges(),
         basePrices: [
@@ -176,7 +180,7 @@ describe('SuppliesCostTab', () => {
     expect(screen.queryByText('Pão de hambúrguer')).toBeNull();
   });
 
-  it('clique no nome abre o histórico com as linhas do fake', async () => {
+  it('clique no insumo abre o painel com o histórico do fake', async () => {
     const user = userEvent.setup();
     const client = new FakeApiClient();
     client.costs.historyRows = [
@@ -205,12 +209,12 @@ describe('SuppliesCostTab', () => {
     await user.click(supplyNameButton);
 
     expect(
-      await screen.findByRole('heading', { name: 'Histórico: Acém' }),
+      await screen.findByRole('dialog', { name: 'Acém' }),
     ).toBeInTheDocument();
     expect(screen.getByText('gerente')).toBeInTheDocument();
   });
 
-  it('valor inválido na célula exibe aria-invalid e não chama setBasePrice', async () => {
+  it('valor inválido no painel exibe aria-invalid e não chama setBasePrice', async () => {
     const user = userEvent.setup();
     const client = new FakeApiClient();
     const draft = createMockDraft();
@@ -221,6 +225,7 @@ describe('SuppliesCostTab', () => {
       </ApiContext.Provider>,
     );
 
+    await user.click(await screen.findByRole('button', { name: 'Acém' }));
     const input = await screen.findByLabelText(/preço base do acém/i);
     await user.clear(input);
     vi.mocked(draft.setBasePrice).mockClear();
@@ -230,10 +235,11 @@ describe('SuppliesCostTab', () => {
     expect(draft.setBasePrice).not.toHaveBeenCalled();
   });
 
-  it('exibe coluna Última nota com dados do last-prices', async () => {
+  it('exibe coluna Última compra com dados do last-prices', async () => {
     const client = new FakeApiClient();
     client.purchases.lastPrices = {
       1: {
+        source: 'invoice',
         issuedAt: '2026-10-30T14:20:00.000Z',
         vendorName: 'Faroeste',
         paidPerUnit: '1.2719',
@@ -249,14 +255,14 @@ describe('SuppliesCostTab', () => {
       </ApiContext.Provider>,
     );
 
-    expect(await screen.findByText('Última nota')).toBeInTheDocument();
+    expect(await screen.findByText('Última compra')).toBeInTheDocument();
     expect(
       await screen.findByText(/1,2719 · Faroeste · 30\/10/),
     ).toBeInTheDocument();
-    expect(screen.getByText('+2,2%')).toHaveClass('tag-danger');
+    expect(screen.getByText('2,2% acima da base')).toHaveClass('text-danger');
   });
 
-  it('diálogo do insumo contém o histórico do preço base e as compras na nota', async () => {
+  it('painel do insumo contém o histórico do preço base e as compras', async () => {
     const user = userEvent.setup();
     const client = new FakeApiClient();
     client.costs.historyRows = [
@@ -303,17 +309,106 @@ describe('SuppliesCostTab', () => {
     });
     await user.click(supplyNameButton);
 
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Histórico: Acém',
-    });
+    const dialog = await screen.findByRole('dialog', { name: 'Acém' });
 
     // Primeira parte: Preço base e custo
     expect(within(dialog).getByText('Preço base e custo')).toBeInTheDocument();
     expect(within(dialog).getByText('gerente')).toBeInTheDocument();
 
-    // Segunda parte: Compras na nota
-    expect(within(dialog).getByText('Compras na nota')).toBeInTheDocument();
+    // Segunda parte: Compras (nota ou gasto)
+    expect(within(dialog).getByText('Compras')).toBeInTheDocument();
     expect(within(dialog).getByText('ACEM BOV KG')).toBeInTheDocument();
     expect(within(dialog).getByText('Faroeste')).toBeInTheDocument();
+  });
+
+  it('"Só os mudados" só aparece quando há rascunho', async () => {
+    const client = new FakeApiClient();
+    const draft = createMockDraft();
+
+    render(
+      <ApiContext.Provider value={client}>
+        <SuppliesCostTab view={draft.sheet!} draft={draft} />
+      </ApiContext.Provider>,
+    );
+
+    expect(await screen.findByText('Acém')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Só os mudados' })).toBeNull();
+  });
+
+  it('a tecla da seção mostra só os insumos dela', async () => {
+    const user = userEvent.setup();
+    const client = new FakeApiClient();
+    const draft = createMockDraft();
+
+    render(
+      <ApiContext.Provider value={client}>
+        <SuppliesCostTab view={draft.sheet!} draft={draft} />
+      </ApiContext.Provider>,
+    );
+
+    const chips = await screen.findByRole('group', { name: 'Seção' });
+    await user.click(
+      within(chips).getByRole('button', { name: 'Refrigerantes' }),
+    );
+
+    expect(screen.queryByText('Acém')).toBeNull();
+    expect(
+      within(chips).getByRole('button', { name: 'Refrigerantes' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(chips).getByRole('button', { name: 'Todas' }));
+    expect(screen.getByText('Acém')).toBeInTheDocument();
+  });
+
+  it('"Pagando mais que a base" deixa só os insumos com a última compra acima', async () => {
+    const user = userEvent.setup();
+    const client = new FakeApiClient();
+    client.purchases.lastPrices = {
+      1: {
+        source: 'invoice',
+        issuedAt: '2026-10-30T14:20:00.000Z',
+        vendorName: 'Faroeste',
+        paidPerUnit: '46.0000',
+        diffPercent: '2.2',
+        above: true,
+      },
+    };
+    const draft = createMockDraft();
+
+    render(
+      <ApiContext.Provider value={client}>
+        <SuppliesCostTab view={draft.sheet!} draft={draft} />
+      </ApiContext.Provider>,
+    );
+
+    expect(await screen.findByText(/46,0000 · Faroeste/)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Pagando mais que a base' }),
+    );
+    expect(screen.getByText('Acém')).toBeInTheDocument();
+    expect(screen.queryByText('Pão de hambúrguer')).toBeNull();
+  });
+
+  it('fechar o painel com valor inválido descarta o digitado; o rascunho não muda', async () => {
+    const user = userEvent.setup();
+    const client = new FakeApiClient();
+    const draft = createMockDraft();
+
+    render(
+      <ApiContext.Provider value={client}>
+        <SuppliesCostTab view={draft.sheet!} draft={draft} />
+      </ApiContext.Provider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Acém' }));
+    const input = await screen.findByLabelText(/preço base do acém/i);
+    await user.clear(input);
+    vi.mocked(draft.setBasePrice).mockClear();
+    await user.type(input, 'abc');
+    await user.click(screen.getByRole('button', { name: 'Fechar' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Acém' })).toBeNull();
+    expect(draft.setBasePrice).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Acém' }));
+    expect(screen.getByLabelText(/preço base do acém/i)).toHaveValue('39,90');
   });
 });

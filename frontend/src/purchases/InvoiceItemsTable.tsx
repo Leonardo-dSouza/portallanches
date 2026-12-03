@@ -1,12 +1,12 @@
 import type { InvoiceItem } from '../api/invoice-types';
 import { formatAmount } from '../api/money';
-import type { ItemSupplyLink } from '../api/purchase-types';
+import type { ItemSupplyLink, PriceAlert } from '../api/purchase-types';
 import { formatQuantity } from '../api/quantity';
 import {
   groupInvoiceItems,
   type InvoiceItemGroup,
 } from './invoice-item-groups';
-import { formatBaseDiff } from './invoice-format';
+import { formatBaseDiffWords, itemCountLabel } from './invoice-format';
 
 interface InvoiceItemsTableProps {
   items: InvoiceItem[];
@@ -33,6 +33,20 @@ export function InvoiceItemsTable({
   onToggle,
   onLink,
 }: InvoiceItemsTableProps) {
+  const groups = groupInvoiceItems(items, outside);
+  const outsideGroups = groups.filter((g) => outside.has(g.positions[0]));
+  const businessGroups = groups.filter((g) => !outside.has(g.positions[0]));
+  const columns = onToggle ? 5 : 4;
+  const rowOf = (group: InvoiceItemGroup) => (
+    <InvoiceItemRow
+      key={group.key}
+      group={group}
+      isOutside={outside.has(group.positions[0])}
+      highlighted={group.code === highlightCode}
+      onToggle={onToggle}
+      onLink={onLink}
+    />
+  );
   return (
     <div className="table-scroll">
       <table className="items-table invoice-items table-stack">
@@ -46,19 +60,50 @@ export function InvoiceItemsTable({
           </tr>
         </thead>
         <tbody>
-          {groupInvoiceItems(items, outside).map((group) => (
-            <InvoiceItemRow
-              key={group.key}
-              group={group}
-              isOutside={outside.has(group.positions[0])}
-              highlighted={group.code === highlightCode}
-              onToggle={onToggle}
-              onLink={onLink}
+          {outsideGroups.length > 0 && (
+            <BlockHeading
+              title="Da lanchonete"
+              groups={businessGroups}
+              columns={columns}
             />
-          ))}
+          )}
+          {businessGroups.map(rowOf)}
         </tbody>
+        {outsideGroups.length > 0 && (
+          <tbody className="invoice-outside-block">
+            <BlockHeading
+              title="Fora (compra de casa)"
+              groups={outsideGroups}
+              columns={columns}
+            />
+            {outsideGroups.map(rowOf)}
+          </tbody>
+        )}
       </table>
     </div>
+  );
+}
+
+/**
+ * Título de um bloco da nota (2026-12-02: a lista longa misturava a lanchonete com a compra de
+ * casa). Só aparece quando há item de fora; sem ele a nota é um bloco só.
+ */
+function BlockHeading({
+  title,
+  groups,
+  columns,
+}: {
+  title: string;
+  groups: InvoiceItemGroup[];
+  columns: number;
+}) {
+  // Sem soma aqui: os totais de baixo já dizem quanto é de fora e quanto é da lanchonete.
+  return (
+    <tr className="invoice-block-heading">
+      <th colSpan={columns} scope="rowgroup">
+        {`${title} · ${itemCountLabel(groups.length)}`}
+      </th>
+    </tr>
   );
 }
 
@@ -82,63 +127,64 @@ function formatLinkChoice(link: ItemSupplyLink): string {
   return link.label;
 }
 
-function ItemLinkAndAlert({
+function LinkAction({
   group,
   onLink,
 }: {
   group: InvoiceItemGroup;
   onLink?(group: InvoiceItemGroup): void;
 }) {
-  const { link, alert } = group;
+  const { link } = group;
+  if (!link && !onLink) return null;
+  const text = link
+    ? `→ ${link.supplyName} · ${formatLinkChoice(link)}`
+    : 'Ligar a insumo';
+  if (!onLink) return <span className="invoice-link-tag">{text}</span>;
   return (
-    <div className="invoice-item-link-box mt-1 text-xs">
-      {link ? (
-        onLink ? (
-          <button
-            type="button"
-            className="button-ghost p-0 font-medium text-brand hover:underline"
-            onClick={(e) => {
-              e.stopPropagation();
-              onLink(group);
-            }}
-          >
-            {`${link.supplyName} · ${formatLinkChoice(link)}`}
-          </button>
-        ) : (
-          <span className="font-medium text-ink">
-            {`${link.supplyName} · ${formatLinkChoice(link)}`}
-          </span>
-        )
-      ) : onLink ? (
-        <button
-          type="button"
-          className="button button-secondary button-sm py-0.5 px-2 text-xs"
-          onClick={(e) => {
-            e.stopPropagation();
-            onLink(group);
-          }}
-        >
-          Ligar a insumo
-        </button>
-      ) : null}
-      {alert && (
-        <div className="invoice-alert-row mt-0.5 text-muted">
-          <span>{`Pago: ${alert.paidPerUnit.replace('.', ',')}`}</span>
-          <span> · </span>
-          <span>{`Base: ${alert.basePerUnit.replace('.', ',')}`}</span>
-          <span> · </span>
-          <span
-            className={
-              alert.above
-                ? 'text-danger font-semibold'
-                : 'text-success font-semibold'
-            }
-          >
-            {formatBaseDiff(alert.diffPercent)}
-          </span>
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      className={link ? 'invoice-link-tag' : 'invoice-link-action'}
+      onClick={(event) => {
+        // Na nota de Compras a linha marca "fora"; ligar não pode marcar junto.
+        event.stopPropagation();
+        onLink(group);
+      }}
+    >
+      {text}
+    </button>
+  );
+}
+
+/** Pago acima/abaixo da base, em palavras; "pago · base" fica de detalhe ao lado. */
+function PriceAlertNote({ alert }: { alert: PriceAlert }) {
+  const tone = alert.above ? 'text-danger' : 'text-success';
+  return (
+    <span className="invoice-alert-note">
+      <span className={`${tone} font-semibold`}>
+        {formatBaseDiffWords(alert.diffPercent)}
+      </span>
+      <span className="text-muted">
+        {` (pago ${alert.paidPerUnit.replace('.', ',')}, base ${alert.basePerUnit.replace('.', ',')})`}
+      </span>
+    </span>
+  );
+}
+
+function ItemMeta({
+  group,
+  isOutside,
+  onLink,
+}: {
+  group: InvoiceItemGroup;
+  isOutside: boolean;
+  onLink?(group: InvoiceItemGroup): void;
+}) {
+  return (
+    <span className="invoice-item-meta">
+      <span>{`cód. ${group.code}`}</span>
+      {!isOutside && <LinkAction group={group} onLink={onLink} />}
+      {!isOutside && group.alert && <PriceAlertNote alert={group.alert} />}
+    </span>
   );
 }
 
@@ -181,10 +227,7 @@ function InvoiceItemRow({
       <td data-label="Produto">
         {group.description}
         {isOutside && <span className="invoice-outside-tag">Fora</span>}
-        <small>cód. {group.code}</small>
-        {!isOutside && (group.link || onLink) && (
-          <ItemLinkAndAlert group={group} onLink={onLink} />
-        )}
+        <ItemMeta group={group} isOutside={isOutside} onLink={onLink} />
       </td>
       <td className="num" data-label="Unit.">
         {formatAmount(group.unitPrice)}

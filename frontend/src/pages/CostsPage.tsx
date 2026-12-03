@@ -3,11 +3,11 @@ import { useApi } from '../api/api-context';
 import { createCostApi } from '../api/cost-api';
 import type { CostSheetView } from '../api/cost-types';
 import { SubSections } from '../components/SubSections';
-import { CategoryCostTab } from '../costs/CategoryCostTab';
 import { DraftBar } from '../costs/DraftBar';
+import { MenuCostTab } from '../costs/MenuCostTab';
 import { ProductionTab } from '../costs/ProductionTab';
 import { SaveCostsDialog } from '../costs/SaveCostsDialog';
-import { belowTargetCount } from '../costs/status-filter';
+import { totalBelowTarget } from '../costs/status-filter';
 import { SuppliesCostTab } from '../costs/SuppliesCostTab';
 import { useCostDraft, type CostDraft } from '../costs/use-cost-draft';
 
@@ -69,18 +69,12 @@ export function CostsPage() {
               label: 'Produção',
               render: () => <ProductionTab view={view} draft={draft} />,
             },
-            ...view.snapshot.categories.map((category) => ({
-              id: `category-${category.id}`,
-              label: category.name,
-              count: belowTargetCount(view, category.id),
-              render: () => (
-                <CategoryCostTab
-                  category={category}
-                  view={view}
-                  draft={draft}
-                />
-              ),
-            })),
+            {
+              id: 'menu',
+              label: 'Cardápio',
+              count: totalBelowTarget(view),
+              render: () => <MenuCostTab view={view} draft={draft} />,
+            },
           ]}
         />
       ) : (

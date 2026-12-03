@@ -34,10 +34,29 @@ export function formatQuantity(apiQuantity: string): string {
   return apiQuantity.replace('.', ',');
 }
 
-const toMilli = (quantity: string): bigint => {
+/**
+ * Quantidade normalizada em milésimos inteiros (BigInt), para somar e comparar sem float.
+ *
+ * @example toMilli('2.5') // 2500n
+ */
+export const toMilli = (quantity: string): bigint => {
   const [integerPart, decimals = ''] = quantity.split('.');
   return BigInt(integerPart) * 1000n + BigInt(decimals.padEnd(3, '0'));
 };
+
+/**
+ * Milésimos de volta ao texto normalizado (sem zeros à direita).
+ *
+ * @example fromMilli(2500n) // '2.5'
+ */
+export function fromMilli(milli: bigint | number): string {
+  const value = typeof milli === 'bigint' ? milli : BigInt(milli);
+  const decimals = String(value % 1000n)
+    .padStart(3, '0')
+    .replace(/0+$/, '');
+  const integerPart = String(value / 1000n);
+  return decimals ? `${integerPart}.${decimals}` : integerPart;
+}
 
 /**
  * Multiplica quantidades da API sem float (mesma regra do backend); null se passar de 3 casas.
@@ -48,12 +67,7 @@ const toMilli = (quantity: string): bigint => {
 export function multiplyQuantities(a: string, b: string): string | null {
   const product = toMilli(a) * toMilli(b);
   if (product % 1000n !== 0n) return null;
-  const milli = product / 1000n;
-  const decimals = String(milli % 1000n)
-    .padStart(3, '0')
-    .replace(/0+$/, '');
-  const integerPart = String(milli / 1000n);
-  return decimals ? `${integerPart}.${decimals}` : integerPart;
+  return fromMilli(product / 1000n);
 }
 
 // Quatro casas, como a coluna da nota (`purchase_invoice_items.quantity`).

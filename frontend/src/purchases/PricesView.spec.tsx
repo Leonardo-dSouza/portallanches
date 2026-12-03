@@ -43,6 +43,7 @@ function setupApi() {
   api.supplies = SUPPLIES;
   api.purchases.lastPrices = {
     10: {
+      source: 'invoice',
       issuedAt: '2026-09-22T20:14:11.000Z',
       vendorName: 'Faroeste',
       paidPerUnit: '1.2719',

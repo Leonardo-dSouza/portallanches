@@ -12,6 +12,7 @@ interface TabProps {
   cash: CashApi;
   day: CashDay;
   onChanged(): void;
+  onReloadDay?: () => Promise<CashDay | null>;
   filter: OrderFilter;
   onFilterChange(filter: OrderFilter): void;
 }
@@ -20,6 +21,7 @@ export function OrdersTab({
   cash,
   day,
   onChanged,
+  onReloadDay,
   filter,
   onFilterChange,
 }: TabProps) {
@@ -66,6 +68,11 @@ export function OrdersTab({
           editing={editing}
           adding={adding}
           onSaved={saved}
+          onReloadMenu={
+            onReloadDay
+              ? async () => (await onReloadDay())?.menu ?? null
+              : undefined
+          }
           onCancelEdit={cancelForm}
           orderListRef={orderListRef}
         />

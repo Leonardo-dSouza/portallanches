@@ -18,6 +18,7 @@ const item = (
   salePrice,
   ifoodPrice: null,
   stockLeft: null,
+  stockSupplies: [],
   removables: [],
   bundleItems: [],
 });

@@ -127,9 +127,10 @@ describe('Avisos de preço e ligação de item em Compras → Notas', () => {
     expect(
       within(dialog).getByText(/Hambúrguer 56g · caixa de 36/),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText(/Pago: 1,2719/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Base: 1,2444/)).toBeInTheDocument();
-    const diff = within(dialog).getByText('+2,2%');
+    expect(
+      within(dialog).getByText('(pago 1,2719, base 1,2444)', { exact: false }),
+    ).toBeInTheDocument();
+    const diff = within(dialog).getByText('2,2% acima da base');
     expect(diff).toHaveClass('text-danger');
 
     // Item 2 (fora da lanchonete): não mostra botão de ligar nem alerta
@@ -137,7 +138,7 @@ describe('Avisos de preço e ligação de item em Compras → Notas', () => {
       .getByText('REF COLA 350ML')
       .closest('tr') as HTMLElement;
     expect(within(colaRow).queryByText('Ligar a insumo')).toBeNull();
-    expect(within(colaRow).queryByText(/Pago:/)).toBeNull();
+    expect(within(colaRow).queryByText(/acima da base/)).toBeNull();
   });
 
   it('permite ligar item a insumo gravando PUT e desvincular com DELETE', async () => {

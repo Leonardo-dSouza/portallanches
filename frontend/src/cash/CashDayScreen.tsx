@@ -111,6 +111,7 @@ export function CashDayScreen({ date, today, onPickDate }: CashDayScreenProps) {
         {tab === 'orders' && (
           <OrdersTab
             {...props}
+            onReloadDay={reload}
             filter={orderFilter}
             onFilterChange={setOrderFilter}
           />

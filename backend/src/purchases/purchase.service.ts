@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { parseDateRange } from '../closing/business-date.js';
 import {
   assertOutsidePositions,
   outsideGrossCentsOf,
@@ -20,6 +21,7 @@ import {
   parseVendorNickname,
 } from './purchase-input.js';
 import type {
+  ExpensePurchaseRow,
   ItemLinkRecord,
   LinkProduct,
   OutsideItemsResult,
@@ -54,6 +56,18 @@ export class PurchaseService {
     rawTo?: string,
   ): Promise<PurchaseInvoiceRow[]> {
     return this.purchases.listInvoices(parseIssuedRange(rawFrom, rawTo));
+  }
+
+  /**
+   * Gastos ativos, sem nota e com itens lançados no período (`?from&to` pela noite do caixa).
+   *
+   * @example await service.listExpensePurchases('2026-11-01', '2026-11-30')
+   */
+  async listExpensePurchases(
+    rawFrom?: string,
+    rawTo?: string,
+  ): Promise<ExpensePurchaseRow[]> {
+    return this.purchases.listExpensePurchases(parseDateRange(rawFrom, rawTo));
   }
 
   /**

@@ -41,7 +41,7 @@ export interface CashDay {
 export interface CashDayState {
   day: CashDay | null;
   error: string | null;
-  reload(): Promise<void>;
+  reload(): Promise<CashDay | null>;
 }
 
 async function loadCatalogs(cash: CashApi) {
@@ -98,7 +98,7 @@ export function useCashDay(cash: CashApi): CashDayState {
   // descartando respostas lentas que chegam depois de um reload mais novo (2026-11-05).
   const reqCounterRef = useRef(0);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (): Promise<CashDay | null> => {
     reqCounterRef.current += 1;
     const reqId = reqCounterRef.current;
     try {
@@ -106,11 +106,14 @@ export function useCashDay(cash: CashApi): CashDayState {
       if (reqId === reqCounterRef.current) {
         setDay(loaded);
         setError(null);
+        return loaded;
       }
+      return null;
     } catch (failure) {
       if (reqId === reqCounterRef.current) {
         setError(errorMessage(failure));
       }
+      return null;
     }
   }, [cash]);
 

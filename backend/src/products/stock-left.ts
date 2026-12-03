@@ -1,6 +1,7 @@
 /** Insumo com baixa de um item do cardápio e quanto vai em uma unidade do item (milésimos). */
 export interface StockComponent {
   supplyId: number;
+  supplyName: string;
   milli: number;
 }
 
@@ -8,7 +9,7 @@ export interface StockComponent {
  * Quantas unidades do item o saldo do sistema ainda cobre: o insumo com baixa que acaba primeiro
  * manda (combo: os dos itens). Null = o item não tem insumo com baixa (lanches, açaí).
  *
- * @example stockLeftOf([{ supplyId: 30, milli: 1000 }], new Map([[30, 5000]])) // 5
+ * @example stockLeftOf([{ supplyId: 30, supplyName: 'Coca', milli: 1000 }], new Map([[30, 5000]])) // 5
  */
 export function stockLeftOf(
   components: StockComponent[],

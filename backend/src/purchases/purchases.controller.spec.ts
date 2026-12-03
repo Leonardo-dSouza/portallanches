@@ -98,6 +98,21 @@ describe('PurchasesController', () => {
     expect(methodRoles('lastPrices') ?? effectiveClassRoles).toEqual(['ADMIN']);
   });
 
+  it('GET /purchases/expense-purchases é protegida por @Roles ADMIN e delega para o serviço', async () => {
+    const effectiveClassRoles = classRoles();
+    expect(effectiveClassRoles).toEqual(['ADMIN']);
+    expect(
+      methodRoles('listExpensePurchases') ?? effectiveClassRoles,
+    ).toEqual(['ADMIN']);
+
+    const { controller } = build();
+    const list = await controller.listExpensePurchases(
+      '2026-11-01',
+      '2026-11-30',
+    );
+    expect(Array.isArray(list)).toBe(true);
+  });
+
   it('rotas de preços delegam para o PurchaseService', async () => {
     const { controller } = build();
     const prices = await controller.supplyPrices(10);

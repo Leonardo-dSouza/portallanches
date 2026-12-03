@@ -69,8 +69,8 @@ describe('useCashDay', () => {
     expect(result.current.day?.orders).toEqual([]);
 
     // Dispara reload 1 (lento) e reload 2 (rápido)
-    let reload1Promise!: Promise<void>;
-    let reload2Promise!: Promise<void>;
+    let reload1Promise!: Promise<unknown>;
+    let reload2Promise!: Promise<unknown>;
     act(() => {
       reload1Promise = result.current.reload();
       reload2Promise = result.current.reload();
@@ -105,8 +105,8 @@ describe('useCashDay', () => {
       client.deferredOrders[0].resolve([]);
     });
 
-    let reload1Promise!: Promise<void>;
-    let reload2Promise!: Promise<void>;
+    let reload1Promise!: Promise<unknown>;
+    let reload2Promise!: Promise<unknown>;
     act(() => {
       reload1Promise = result.current.reload();
       reload2Promise = result.current.reload();

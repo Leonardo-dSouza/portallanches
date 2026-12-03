@@ -1,4 +1,4 @@
-/* Estoque: lista única com alertas como etiquetas, clique no insumo para movimentações e Ajustar. */
+/* Estoque: lista única com alertas como etiquetas, clique na linha para movimentações e Ajustar. */
 
 .form-success {
   @apply mb-4 rounded-control bg-success-soft px-3 py-2 text-sm text-success;
@@ -10,8 +10,20 @@
   @apply m-0 mb-2;
 }
 
-.stock-name-button {
-  @apply cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-ink underline-offset-4 hover:text-brand-strong hover:underline focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+.stock-name {
+  @apply font-semibold text-ink;
+}
+.table tr[data-clickable='true'] {
+  @apply cursor-pointer transition-colors duration-150;
+}
+.table tr[data-clickable='true']:hover td {
+  @apply bg-sunken/70;
+}
+.table tr[data-clickable='true']:hover .stock-name {
+  @apply text-brand-strong;
+}
+.table tr[data-clickable='true']:focus-visible {
+  @apply outline-2 -outline-offset-2 outline-focus;
 }
 
 .adjust-form .hint {

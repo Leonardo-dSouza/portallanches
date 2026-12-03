@@ -6,6 +6,7 @@ import {
 import type { ItemLinkInput } from './item-link-input.js';
 import { priceAlert } from './price-alert.js';
 import type {
+  ExpensePurchaseRow,
   IssuedRange,
   ItemLinkRecord,
   LinkProduct,
@@ -52,6 +53,7 @@ export class FakePurchaseRepository implements PurchaseRepository {
   readonly linkedRanges: IssuedRange[] = [];
   readonly supplyCostHistories = new Map<number, UnitCostHistoryPoint[]>();
   readonly invoices = new Map<number, PurchaseInvoiceRow>();
+  readonly expensePurchases: ExpensePurchaseRow[] = [];
   readonly supplyPrices = new Map<number, SupplyPriceRow[]>();
   readonly lastPricesMap = new Map<number, SupplyLastPrice>();
 
@@ -60,6 +62,21 @@ export class FakePurchaseRepository implements PurchaseRepository {
       inRange(new Date(row.issuedAt), range),
     );
     return list.map((inv) => this.enrichInvoice(inv));
+  }
+
+  async listExpensePurchases(range: {
+    from: string;
+    to: string;
+  }): Promise<ExpensePurchaseRow[]> {
+    return this.expensePurchases
+      .filter(
+        (row) => row.businessDate >= range.from && row.businessDate <= range.to,
+      )
+      .sort(
+        (a, b) =>
+          b.businessDate.localeCompare(a.businessDate) ||
+          b.createdAt.localeCompare(a.createdAt),
+      );
   }
 
   async findInvoice(id: number): Promise<PurchaseInvoiceRow | null> {

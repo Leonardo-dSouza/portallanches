@@ -38,6 +38,8 @@ class FakeOrderItems implements OrderItemsState {
     this.removalsToggled.push({ lineId, choice });
   };
   restoreLine = () => {};
+  confirmPendingAdd = () => {};
+  clearInput = () => {};
   choose = () => false;
   chooseFor = (lineId: number, option: MenuItem) => {
     this.choicesSet.push({ lineId, option });
@@ -60,6 +62,7 @@ function makeMenuItem(overrides: Partial<MenuItem> = {}): MenuItem {
     salePrice: '10.00',
     ifoodPrice: null,
     stockLeft: null,
+    stockSupplies: [],
     removables: [],
     bundleItems: [],
     ...overrides,

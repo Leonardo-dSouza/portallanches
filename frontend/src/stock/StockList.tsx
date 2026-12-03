@@ -1,5 +1,5 @@
 import { SlidersHorizontal, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { formatQuantity } from '../api/quantity';
 import type { StockApi } from '../api/stock-api';
 import type { StockItem, SupplySection } from '../api/types';
@@ -25,6 +25,30 @@ interface StockListProps {
   onAdjusted(): void;
 }
 
+function activateRowOnKey(
+  event: KeyboardEvent<HTMLTableRowElement>,
+  onOpen: () => void,
+) {
+  if (event.target !== event.currentTarget) return;
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  onOpen();
+}
+
+function StockAlertsCell({ alerts }: { alerts: ReturnType<typeof alertsOf> }) {
+  return (
+    <td data-label={alerts.length > 0 ? 'Alerta' : undefined}>
+      <div className="alert-tags">
+        {alerts.map((alert) => (
+          <span key={alert.label} className="tag" data-tone={alert.tone}>
+            {alert.label}
+          </span>
+        ))}
+      </div>
+    </td>
+  );
+}
+
 function StockRow({
   item,
   today,
@@ -38,15 +62,16 @@ function StockRow({
 }) {
   const alerts = alertsOf(item, today);
   return (
-    <tr data-critical={alerts.length > 0}>
+    <tr
+      tabIndex={0}
+      aria-label={`Movimentações de ${item.name}`}
+      data-clickable="true"
+      data-critical={alerts.length > 0}
+      onClick={() => onSelect(item)}
+      onKeyDown={(event) => activateRowOnKey(event, () => onSelect(item))}
+    >
       <td>
-        <button
-          type="button"
-          className="stock-name-button"
-          onClick={() => onSelect(item)}
-        >
-          {item.name}
-        </button>
+        <span className="stock-name">{item.name}</span>
       </td>
       <td className="num strong" data-label="Saldo">
         {formatQuantity(item.quantity)} {item.countUnit}
@@ -55,20 +80,15 @@ function StockRow({
       <td className="muted-cell" data-label="Última movimentação">
         {formatLastMovement(item, today)}
       </td>
-      <td data-label={alerts.length > 0 ? 'Alerta' : undefined}>
-        <div className="alert-tags">
-          {alerts.map((alert) => (
-            <span key={alert.label} className="tag" data-tone={alert.tone}>
-              {alert.label}
-            </span>
-          ))}
-        </div>
-      </td>
+      <StockAlertsCell alerts={alerts} />
       <td className="row-actions">
         <button
           type="button"
           className="button button-secondary button-sm"
-          onClick={() => onAdjust(item)}
+          onClick={(event) => {
+            event.stopPropagation();
+            onAdjust(item);
+          }}
         >
           <SlidersHorizontal aria-hidden />
           Ajustar

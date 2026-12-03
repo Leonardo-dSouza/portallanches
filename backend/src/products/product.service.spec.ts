@@ -19,7 +19,7 @@ const COCA_LATA = {
   active: true,
   deactivatedOn: null,
   supersededPrice: null,
-  stockComponents: [{ supplyId: 30, milli: 1000 }],
+  stockComponents: [{ supplyId: 30, supplyName: 'Coca lata', milli: 1000 }],
   removables: [],
   bundleItems: [],
 };
