@@ -194,21 +194,21 @@
 .board-detail {
   @apply flex flex-col items-start gap-3 border-t border-brand-edge/40 bg-sunken p-4;
 }
-.board-product {
-  @apply w-full rounded-control border border-line bg-surface p-3;
+/* Detalhe (2026-12-02): uma tabela só, da compra mais recente para a mais antiga. */
+.board-offers {
+  @apply w-full rounded-control border border-line bg-surface;
 }
-.board-product h4 {
-  @apply mb-1.5 text-sm font-semibold text-ink;
+.board-offers td strong {
+  @apply font-display tabular-nums;
 }
-.board-product li {
-  @apply grid items-baseline gap-x-4 py-1 text-sm;
-  grid-template-columns: minmax(7rem, 12rem) 7rem max-content max-content;
+.board-offers tr[data-stale='true'] td {
+  @apply text-muted;
 }
-.board-product li > span:nth-child(3) {
-  @apply text-xs text-muted;
+.board-offers td .tag + .tag {
+  @apply ml-1.5;
 }
-.board-product li.is-cheapest strong {
-  @apply text-success;
+.board-order {
+  @apply flex gap-1.5;
 }
 .history-filter {
   @apply mb-3 flex flex-wrap gap-2;
@@ -255,8 +255,5 @@
   }
   .board-chevron {
     grid-area: chevron;
-  }
-  .board-product li {
-    grid-template-columns: 1fr auto;
   }
 }

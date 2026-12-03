@@ -1,11 +1,7 @@
 import { ChevronDown, ChevronRight, History } from 'lucide-react';
 import { useState } from 'react';
 import { formatMoney } from '../api/money';
-import type {
-  BoardMarket,
-  BoardProduct,
-  SupplyPriceBoardRow,
-} from '../api/purchase-types';
+import type { BoardOffer, SupplyPriceBoardRow } from '../api/purchase-types';
 import type { DateRange } from '../api/types';
 import { EmptyState } from '../components/EmptyState';
 import { SearchField } from '../components/SearchField';
@@ -31,7 +27,8 @@ function BoardFigure(props: { label: string; value: string; detail: string }) {
     <span className="board-figure">
       <span className="board-label">{props.label}</span>
       <strong>{props.value}</strong>
-      <span>{props.detail}</span>
+      {/* Texto longo corta com "…": o title mostra inteiro ao passar o mouse. */}
+      <span title={props.detail}>{props.detail}</span>
     </span>
   );
 }
@@ -59,7 +56,8 @@ function BoardRowButton(props: {
       <BoardFigure
         label="mais barato"
         value={perUnit(row.cheapest.paidPerUnit, row.countUnit)}
-        detail={`${row.cheapest.productName} no ${row.cheapest.vendorName}`}
+        // Com a data: o mais barato pode ser de meses atrás (Bacon Rezende de agosto, 2026-12-02).
+        detail={`${row.cheapest.productName} no ${row.cheapest.vendorName}, ${dayOf(row.cheapest.issuedAt)}`}
       />
       <BoardFigure
         label="gasto no período"
@@ -71,44 +69,75 @@ function BoardRowButton(props: {
   );
 }
 
-function MarketLine({
-  market,
-  countUnit,
-  compared,
-}: {
-  market: BoardMarket;
+/** Preço de mais de 90 dias antes da última compra do insumo: serve de referência, não de cotação. */
+const STALE_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function isStale(offer: BoardOffer, lastIssuedAt: string): boolean {
+  const gap = Date.parse(lastIssuedAt) - Date.parse(offer.issuedAt);
+  return gap > STALE_DAYS * DAY_MS;
+}
+
+function OfferRow(props: {
+  offer: BoardOffer;
   countUnit: string;
-  /** A marca tem mais de um mercado: só aí o "mais barato" diz alguma coisa. */
+  stale: boolean;
+  /** Mais de uma oferta: só aí o "mais barato" diz alguma coisa. */
   compared: boolean;
 }) {
+  const { offer, stale } = props;
   return (
-    <li className={market.cheapest ? 'is-cheapest' : undefined}>
-      <span className="board-market">{market.vendorName}</span>
-      <strong>{perUnit(market.paidPerUnit, countUnit)}</strong>
-      <span>{`${dayOf(market.issuedAt)}, ${purchasesText(market.purchaseCount)}`}</span>
-      {compared && market.cheapest && (
-        <span className="tag tag-success">mais barato</span>
-      )}
-    </li>
+    <tr data-stale={stale}>
+      <td>{dayOf(offer.issuedAt)}</td>
+      <td>{offer.productName}</td>
+      <td>{offer.vendorName}</td>
+      <td className="num">
+        <strong>{perUnit(offer.paidPerUnit, props.countUnit)}</strong>
+      </td>
+      <td className="num">{purchasesText(offer.purchaseCount)}</td>
+      <td>
+        {props.compared && offer.cheapest && (
+          <span className="tag tag-success">mais barato</span>
+        )}
+        {stale && <span className="tag tag-muted">preço antigo</span>}
+      </td>
+    </tr>
   );
 }
 
-function ProductMarkets(props: { product: BoardProduct; countUnit: string }) {
-  const { product, countUnit } = props;
+/**
+ * O último preço de cada marca em cada mercado, da compra mais recente para a mais antiga
+ * (2026-12-02: por marca e do mais barato primeiro, o preço de agosto vinha antes do de ontem).
+ */
+function OffersTable({ row }: { row: SupplyPriceBoardRow }) {
   return (
-    <section className="board-product" aria-label={product.productName}>
-      <h4>{product.productName}</h4>
-      <ul>
-        {product.markets.map((market) => (
-          <MarketLine
-            key={market.vendorName}
-            market={market}
-            countUnit={countUnit}
-            compared={product.markets.length > 1}
-          />
-        ))}
-      </ul>
-    </section>
+    <div className="table-scroll board-offers">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Última compra</th>
+            <th>Marca</th>
+            <th>Mercado</th>
+            <th className="num">{`Por ${row.countUnit}`}</th>
+            <th className="num">Compras</th>
+            <th>
+              <span className="sr-only">Situação</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {row.offers.map((offer) => (
+            <OfferRow
+              key={`${offer.productName}|${offer.vendorName}|${offer.issuedAt}`}
+              offer={offer}
+              countUnit={row.countUnit}
+              stale={isStale(offer, row.last.issuedAt)}
+              compared={row.offers.length > 1}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -116,13 +145,7 @@ function BoardDetail(props: { row: SupplyPriceBoardRow; onHistory(): void }) {
   const { row } = props;
   return (
     <div className="board-detail">
-      {row.products.map((product) => (
-        <ProductMarkets
-          key={product.productName}
-          product={product}
-          countUnit={row.countUnit}
-        />
-      ))}
+      <OffersTable row={row} />
       <button
         type="button"
         className="button button-secondary button-sm"
@@ -136,11 +159,50 @@ function BoardDetail(props: { row: SupplyPriceBoardRow; onHistory(): void }) {
   );
 }
 
+type BoardOrder = 'name' | 'recent';
+
+/** Ordem da lista: por nome (padrão) ou o comprado por último primeiro. */
+function sortBoard(
+  rows: SupplyPriceBoardRow[],
+  order: BoardOrder,
+): SupplyPriceBoardRow[] {
+  if (order === 'name') return rows;
+  return [...rows].sort((a, b) =>
+    b.last.issuedAt.localeCompare(a.last.issuedAt),
+  );
+}
+
+function OrderChips(props: {
+  order: BoardOrder;
+  onChange(o: BoardOrder): void;
+}) {
+  const chip = (value: BoardOrder, label: string) => (
+    <button
+      type="button"
+      className={`toggle-key toggle-key-sm ${props.order === value ? 'toggle-key-brand' : ''}`}
+      aria-pressed={props.order === value}
+      onClick={() => props.onChange(value)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="board-order" role="group" aria-label="Ordem">
+      {chip('name', 'Nome')}
+      {chip('recent', 'Comprado por último')}
+    </div>
+  );
+}
+
 function BoardList({ rows }: { rows: SupplyPriceBoardRow[] }) {
   const [query, setQuery] = useState('');
+  const [order, setOrder] = useState<BoardOrder>('name');
   const [openId, setOpenId] = useState<number | null>(null);
   const [history, setHistory] = useState<SupplyPriceBoardRow | null>(null);
-  const shown = rows.filter((row) => matchesSearch(query, row.supplyName));
+  const shown = sortBoard(
+    rows.filter((row) => matchesSearch(query, row.supplyName)),
+    order,
+  );
   const toggle = (id: number) =>
     setOpenId((current) => (current === id ? null : id));
   return (
@@ -152,9 +214,10 @@ function BoardList({ rows }: { rows: SupplyPriceBoardRow[] }) {
           value={query}
           onChange={setQuery}
         />
+        <OrderChips order={order} onChange={setOrder} />
         <p className="hint">
-          Preços por unidade do insumo. Abra o insumo para comparar as marcas e
-          os mercados.
+          Preços por unidade do insumo. Abra o insumo para ver o último preço de
+          cada marca em cada mercado, do mais recente ao mais antigo.
         </p>
       </div>
       <ul className="card card-flush board-list">
@@ -182,8 +245,8 @@ function BoardList({ rows }: { rows: SupplyPriceBoardRow[] }) {
 }
 
 /**
- * Compras → Preços → Por insumo (2026-11-18): quanto pagou, onde foi mais barato e, por marca, o
- * último preço de cada mercado; o histórico do insumo abre daqui.
+ * Compras → Preços → Por insumo (2026-11-18): quanto pagou, onde foi mais barato e o último preço de
+ * cada marca em cada mercado, do mais recente ao mais antigo; o histórico do insumo abre daqui.
  *
  * @example <SupplyPriceBoard range={range} />
  */

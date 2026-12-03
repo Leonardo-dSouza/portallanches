@@ -69,28 +69,87 @@ describe('SupplyPriceBoard', () => {
     // Pagou por último e mais barato no mesmo preço (Seara no Assaí).
     expect(within(row).getAllByText('R$ 36,90/kg')).toHaveLength(2);
     expect(within(row).getByText('Assaí, 11/11/2026')).toBeVisible();
-    expect(within(row).getByText('Bacon Seara kg no Assaí')).toBeVisible();
+    expect(
+      within(row).getByText('Bacon Seara kg no Assaí, 11/11/2026'),
+    ).toBeVisible();
     expect(within(row).getByText('R$ 230,70')).toBeVisible();
     expect(within(row).getByText('4 compras')).toBeVisible();
   });
 
-  it('abrir o insumo mostra as marcas com o último preço de cada mercado', async () => {
+  // 2026-12-02: o dono esperava a compra mais recente primeiro, não a mais barata.
+  it('abrir o insumo mostra o último preço de cada marca em cada mercado, o mais recente primeiro', async () => {
     renderBoard(apiWithBacon());
 
     await userEvent.click(await baconRow());
 
-    const seara = screen.getByRole('region', { name: 'Bacon Seara kg' });
-    const markets = within(seara).getAllByRole('listitem');
-    expect(markets[0]).toHaveTextContent('Assaí');
-    expect(markets[0]).toHaveTextContent('mais barato');
-    expect(markets[1]).toHaveTextContent('Spani');
-    expect(markets[1]).toHaveTextContent('R$ 38,50/kg');
-    const aurora = screen.getByRole('region', {
-      name: 'Bacon Aurora manta kg',
-    });
-    expect(aurora).toHaveTextContent('Frios & Cia');
-    // Um mercado só: sem com quem comparar, sem o selo.
-    expect(aurora).not.toHaveTextContent('mais barato');
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringMatching(
+        /^11\/11\/2026Bacon Seara kgAssaíR\$ 36,90\/kg2 comprasmais barato$/,
+      ),
+      expect.stringMatching(
+        /^05\/11\/2026Bacon Aurora manta kgFrios & CiaR\$ 41,90\/kg1 compra$/,
+      ),
+      expect.stringMatching(
+        /^28\/10\/2026Bacon Seara kgSpaniR\$ 38,50\/kg1 compra$/,
+      ),
+    ]);
+  });
+
+  it('preço de mais de 90 dias antes da última compra fica marcado como antigo', async () => {
+    const api = apiWithBacon();
+    api.purchases.priceBoard = [
+      {
+        ...BACON_BOARD,
+        offers: [
+          ...BACON_BOARD.offers,
+          {
+            productName: 'Bacon Rezende kg',
+            vendorName: 'Assaí',
+            paidPerUnit: '26.9',
+            issuedAt: '2026-07-29T12:00:00.000Z',
+            purchaseCount: 1,
+            cheapest: false,
+          },
+        ],
+      },
+    ];
+    renderBoard(api);
+
+    await userEvent.click(await baconRow());
+
+    const rezende = screen.getByText('Bacon Rezende kg').closest('tr')!;
+    expect(rezende).toHaveAttribute('data-stale', 'true');
+    expect(within(rezende).getByText('preço antigo')).toBeVisible();
+    const spani = screen.getByText('Spani').closest('tr')!;
+    expect(spani).toHaveAttribute('data-stale', 'false');
+  });
+
+  it('a ordem "Comprado por último" põe o insumo comprado mais recentemente primeiro', async () => {
+    const user = userEvent.setup();
+    const api = apiWithBacon();
+    api.purchases.priceBoard = [
+      {
+        ...BACON_BOARD,
+        supplyId: 3,
+        supplyName: 'Acém',
+        last: { ...BACON_BOARD.last, issuedAt: '2026-10-01T12:00:00.000Z' },
+      },
+      BACON_BOARD,
+    ];
+    renderBoard(api);
+
+    const names = () =>
+      screen
+        .getAllByRole('button', { expanded: false })
+        .map((b) => b.querySelector('.board-name')?.textContent)
+        .filter(Boolean);
+    expect(await screen.findByText('Acém')).toBeVisible();
+    expect(names()).toEqual(['Acém', 'Bacon']);
+    await user.click(
+      screen.getByRole('button', { name: 'Comprado por último' }),
+    );
+    expect(names()).toEqual(['Bacon', 'Acém']);
   });
 
   it('o histórico mostra o produto de cada compra e filtra por produto', async () => {

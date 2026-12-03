@@ -83,42 +83,54 @@ describe('buildPriceBoard', () => {
     expect(burgerRow.last.paidPerUnit).toBe('1.0806');
   });
 
-  it('marcas com o último preço de cada mercado, o mais barato da marca marcado', () => {
+  // 2026-12-02: o dono esperava a compra mais recente primeiro, não a mais barata.
+  it('ofertas (marca + mercado) com o último preço, da mais recente à mais antiga; o mais barato marcado', () => {
     const [baconRow] = buildPriceBoard(PURCHASES);
 
-    expect(baconRow.products).toEqual([
+    expect(baconRow.offers).toEqual([
       {
         productName: 'Bacon Seara kg',
-        markets: [
-          {
-            vendorName: 'Assaí',
-            paidPerUnit: '36.9',
-            issuedAt: '2026-11-11T12:00:00.000Z',
-            purchaseCount: 2,
-            cheapest: true,
-          },
-          {
-            vendorName: 'Spani',
-            paidPerUnit: '38.5',
-            issuedAt: '2026-10-28T12:00:00.000Z',
-            purchaseCount: 1,
-            cheapest: false,
-          },
-        ],
+        vendorName: 'Assaí',
+        paidPerUnit: '36.9',
+        issuedAt: '2026-11-11T12:00:00.000Z',
+        purchaseCount: 2,
+        cheapest: true,
       },
       {
         productName: 'Bacon Aurora manta kg',
-        markets: [
-          {
-            vendorName: 'Frios & Cia',
-            paidPerUnit: '41.9',
-            issuedAt: '2026-11-05T12:00:00.000Z',
-            purchaseCount: 1,
-            cheapest: true,
-          },
-        ],
+        vendorName: 'Frios & Cia',
+        paidPerUnit: '41.9',
+        issuedAt: '2026-11-05T12:00:00.000Z',
+        purchaseCount: 1,
+        cheapest: false,
+      },
+      {
+        productName: 'bacon seara KG',
+        vendorName: 'Spani',
+        paidPerUnit: '38.5',
+        issuedAt: '2026-10-28T12:00:00.000Z',
+        purchaseCount: 1,
+        cheapest: false,
       },
     ]);
+  });
+
+  it('o mais barato antigo continua marcado, mas não sobe para o topo da lista', () => {
+    const [row] = buildPriceBoard([
+      bacon({ purchaseKey: 'n9', unitPrice: '29.90' }),
+      bacon({
+        purchaseKey: 'n2',
+        productName: 'Bacon Rezende kg',
+        issuedAt: new Date('2026-08-29T12:00:00Z'),
+        unitPrice: '26.90',
+      }),
+    ]);
+
+    expect(row.offers.map((o) => [o.productName, o.cheapest])).toEqual([
+      ['Bacon Seara kg', false],
+      ['Bacon Rezende kg', true],
+    ]);
+    expect(row.cheapest.productName).toBe('Bacon Rezende kg');
   });
 
   it('preço empatado entre mercados: o mais barato é o da compra mais recente', () => {
@@ -138,7 +150,7 @@ describe('buildPriceBoard', () => {
     ]);
 
     expect(row.purchaseCount).toBe(2);
-    expect(row.products[0].markets[0].purchaseCount).toBe(2);
+    expect(row.offers[0].purchaseCount).toBe(2);
     expect(row.spent).toBe('71.90');
   });
 
@@ -158,7 +170,7 @@ describe('buildPriceBoard', () => {
       }),
     ]);
 
-    expect(row.products[0].markets).toHaveLength(2);
+    expect(row.offers).toHaveLength(2);
     expect(row.cheapest.paidPerUnit).toBe('30');
   });
 
@@ -175,7 +187,7 @@ describe('buildPriceBoard', () => {
 
     expect(inOrder.last.paidPerUnit).toBe('39.9');
     expect(reversed.last.paidPerUnit).toBe('39.9');
-    expect(reversed.products[0].markets[0].paidPerUnit).toBe('39.9');
+    expect(reversed.offers[0].paidPerUnit).toBe('39.9');
   });
 
   it('sem compras ligadas, quadro vazio', () => {

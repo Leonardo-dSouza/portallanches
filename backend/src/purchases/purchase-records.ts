@@ -238,20 +238,19 @@ export interface BoardPrice {
   issuedAt: string;
 }
 
-/** Último preço de um produto num mercado. */
-export interface BoardMarket {
+/**
+ * Último preço de uma marca num mercado ou fornecedor. Lista única, da compra mais recente para a
+ * mais antiga (2026-12-02: por marca e do mais barato primeiro, o preço de agosto vinha antes do
+ * de ontem).
+ */
+export interface BoardOffer {
+  productName: string;
   vendorName: string;
   paidPerUnit: string;
   issuedAt: string;
   purchaseCount: number;
-  /** O mais barato da marca. */
+  /** O mais barato do insumo: o mesmo do `cheapest` da linha. */
   cheapest: boolean;
-}
-
-/** Uma marca do insumo com os mercados, do mais barato ao mais caro. */
-export interface BoardProduct {
-  productName: string;
-  markets: BoardMarket[];
 }
 
 /** Linha do quadro Compras → Preços → Por insumo. */
@@ -264,7 +263,7 @@ export interface SupplyPriceBoardRow {
   /** Gasto no período (soma dos totais das linhas), 2 casas. */
   spent: string;
   purchaseCount: number;
-  products: BoardProduct[];
+  offers: BoardOffer[];
 }
 
 /** Mapa da última compra ligada de cada insumo indexado pelo supplyId. */

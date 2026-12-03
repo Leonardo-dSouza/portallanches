@@ -2,17 +2,17 @@ import { formatCents, toCents } from '../common/money.js';
 import { toNeighborhoodKey } from '../delivery/neighborhood-key.js';
 import { paidUnitCost } from './price-alert.js';
 import type {
-  BoardMarket,
+  BoardOffer,
   BoardPrice,
-  BoardProduct,
   LinkedPurchase,
   SupplyPriceBoardRow,
 } from './purchase-records.js';
 
 /*
  * Quadro de Compras → Preços → Por insumo (2026-11-18): por insumo, quanto pagou por último, onde
- * saiu mais barato e, por marca, o último preço de cada mercado. Tudo por unidade do insumo
- * (preço da nota ÷ quantidade da embalagem da ligação, ou valor do item do gasto ÷ quantidade).
+ * saiu mais barato e o último preço de cada marca em cada mercado, do mais recente ao mais antigo
+ * (2026-12-02). Tudo por unidade do insumo (preço da nota ÷ quantidade da embalagem da ligação, ou
+ * valor do item do gasto ÷ quantidade).
  */
 
 interface PricedPurchase extends LinkedPurchase {
@@ -53,59 +53,46 @@ const toBoardPrice = (p: PricedPurchase): BoardPrice => ({
 });
 
 /**
- * Último preço de cada mercado/fornecedor da marca (compras já da mais nova para a mais antiga).
- * Agrupa por `marketKey`: mercado de nota (`v*`) e fornecedor de gasto (`t*`) não se juntam.
+ * Compras de cada oferta (marca + mercado/fornecedor), a mais nova primeiro. A marca junta o nome
+ * sem acento e sem maiúscula; mercado de nota (`v*`) e fornecedor de gasto (`t*`) não se juntam.
+ * Como as compras já vêm da mais nova para a mais antiga, as ofertas saem nessa ordem também.
  */
-function marketsOf(purchases: PricedPurchase[]): BoardMarket[] {
-  const latest = groupBy(purchases, (p) => p.marketKey)
-    .map((group) => ({
-      purchase: group[0],
-      purchaseCount: purchaseCountOf(group),
-    }))
-    .sort((a, b) => cheapestFirst(a.purchase, b.purchase));
-  return latest.map(({ purchase, purchaseCount }, index) => ({
-    vendorName: purchase.vendorName,
-    paidPerUnit: purchase.paidPerUnit,
-    issuedAt: purchase.issuedAt.toISOString(),
-    purchaseCount,
-    cheapest: index === 0,
-  }));
-}
-
-/** Marcas do insumo: o nome sem acento e sem maiúscula junta; mostra o nome da compra mais nova. */
-function productsOf(purchases: PricedPurchase[]): BoardProduct[] {
-  return groupBy(purchases, (p) => toNeighborhoodKey(p.productName))
-    .map((group) => ({
-      productName: group[0].productName,
-      markets: marketsOf(group),
-    }))
-    .sort(
-      (a, b) =>
-        Number(a.markets[0].paidPerUnit) - Number(b.markets[0].paidPerUnit),
-    );
-}
-
-/** O mais barato entre o último preço de cada marca em cada mercado/fornecedor. */
-function cheapestOf(purchases: PricedPurchase[]): PricedPurchase {
-  const latestPerOffer = groupBy(
+const offerGroupsOf = (purchases: PricedPurchase[]): PricedPurchase[][] =>
+  groupBy(
     purchases,
     (p) => `${toNeighborhoodKey(p.productName)}|${p.marketKey}`,
-  ).map((group) => group[0]);
-  return [...latestPerOffer].sort(cheapestFirst)[0];
+  );
+
+/** O mais barato entre o último preço de cada oferta; no empate, o mais recente. */
+function cheapestOf(groups: PricedPurchase[][]): PricedPurchase {
+  return groups.map((group) => group[0]).sort(cheapestFirst)[0];
+}
+
+function offersOf(
+  groups: PricedPurchase[][],
+  cheapest: PricedPurchase,
+): BoardOffer[] {
+  return groups.map((group) => ({
+    ...toBoardPrice(group[0]),
+    purchaseCount: purchaseCountOf(group),
+    cheapest: group[0] === cheapest,
+  }));
 }
 
 function boardRowOf(purchases: PricedPurchase[]): SupplyPriceBoardRow {
   const [last] = purchases;
   const spentCents = purchases.reduce((sum, p) => sum + toCents(p.total), 0);
+  const groups = offerGroupsOf(purchases);
+  const cheapest = cheapestOf(groups);
   return {
     supplyId: last.supplyId,
     supplyName: last.supplyName,
     countUnit: last.countUnit,
     last: toBoardPrice(last),
-    cheapest: toBoardPrice(cheapestOf(purchases)),
+    cheapest: toBoardPrice(cheapest),
     spent: formatCents(spentCents),
     purchaseCount: purchaseCountOf(purchases),
-    products: productsOf(purchases),
+    offers: offersOf(groups, cheapest),
   };
 }
 
