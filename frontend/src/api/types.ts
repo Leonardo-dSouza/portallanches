@@ -1,9 +1,5 @@
 import type { OrderFiado } from './fiado-types';
 import type { OrderItem, OrderItemInput } from './order-types';
-import type {
-  ExpenseInvoiceSummary,
-  InvoiceStockChoice,
-} from './invoice-types';
 export type {
   ExpenseInvoiceDetail,
   ExpenseInvoiceSummary,
@@ -94,12 +90,14 @@ export interface StreetZoneCount {
   customers: number;
 }
 
-export interface ExpenseType {
-  id: number;
-  name: string;
-  nameKey: string;
-  active: boolean;
-}
+// Gastos (tipo, itens digitados e o gasto) em expense-types.ts (2026-12-02); reexportados aqui.
+export type {
+  Expense,
+  ExpenseInput,
+  ExpenseItemInput,
+  ExpenseItemRecord,
+  ExpenseType,
+} from './expense-types';
 
 // Relatório da noite e do período em report-types.ts (2026-10-26); reexportados aqui.
 export type {
@@ -262,61 +260,6 @@ export interface Customer extends CustomerInput {
   id: number;
 }
 
-export interface ExpenseItemInput {
-  supplyId: number;
-  typedAmount: string;
-  packageName: string | null;
-  expiresOn: string | null;
-  enterStock: boolean;
-  amount?: Money | null;
-}
-
-export interface ExpenseItemRecord {
-  id: number;
-  position: number;
-  supplyId: number;
-  supplyName: string;
-  countUnit: string;
-  typedAmount: string;
-  packageName: string | null;
-  quantity: string;
-  /** Só vem para o admin; ausente para o CAIXA. */
-  amount?: Money | null;
-  expiresOn: string | null;
-  enterStock: boolean;
-}
-
-export interface Expense {
-  id: number;
-  expenseTypeId: number;
-  description: string | null;
-  amount: Money;
-  invoice: ExpenseInvoiceSummary | null;
-  items?: ExpenseItemRecord[];
-  /** Só vem para o admin; true se algum item ficou sem preço ou a soma difere do gasto. */
-  priceReview?: boolean;
-  canceledAt?: string | null;
-  canceledById?: number | null;
-}
-
-export interface ExpenseInput {
-  expenseTypeId: number;
-  description?: string;
-  amount: Money;
-  /** Nota fiscal: texto = ler e prender; null = tirar; ausente = manter. */
-  invoiceCode?: string | null;
-  /** HTML salvo da nota, junto de `invoiceCode`. */
-  invoicePage?: string;
-  /** Itens da nota fora da lanchonete (2026-10-25): lista = trocar; ausente = manter. */
-  outsidePositions?: number[];
-  /** Quanto do desconto da nota é da lanchonete (2026-11-08). */
-  businessDiscount?: Money;
-  /** Itens digitados num gasto sem nota. */
-  items?: ExpenseItemInput[];
-  /** Itens da nota marcados para entrar no estoque ao salvar. */
-  invoiceStock?: InvoiceStockChoice[];
-}
-
 export interface Closing {
   id: number;
   businessDate: string;
@@ -434,7 +377,7 @@ export interface SaleMenuItem {
   ifoodPrice: string | null;
   /** Unidades que o saldo do sistema ainda cobre, só abaixo do aviso (padrão 6); null = não mostrar. */
   stockLeft: number | null;
-  /** Insumos do aviso ao lançar; vazio quando stockLeft === null. */
+  /** Insumos do aviso ao lançar, com o saldo; vazio só no item sem baixa ou no dia sem estoque. */
   stockSupplies: SaleStockSupply[];
   /** O que o caixa pode tirar do lanche; vazio nos outros itens. */
   removables: SaleRemovable[];

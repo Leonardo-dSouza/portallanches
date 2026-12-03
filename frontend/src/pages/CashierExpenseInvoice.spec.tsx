@@ -264,6 +264,42 @@ describe('Caixa → Gastos com a nota fiscal', () => {
     expect(put?.body).toMatchObject({ invoiceCode: null });
   });
 
+  // Revisão de 2026-12-02: sem `items: []` o back mantinha os itens digitados junto da nota.
+  it('prender a nota num gasto com itens digitados manda tirar os itens', async () => {
+    const api = new FakeApiClient();
+    api.expenses = [
+      {
+        id: 8,
+        expenseTypeId: 1,
+        description: 'Padeiro',
+        amount: '64.91',
+        invoice: null,
+        items: [
+          {
+            id: 1,
+            position: 1,
+            supplyId: 11,
+            supplyName: 'Pão de Hot Dog',
+            countUnit: 'un',
+            typedAmount: '40',
+            packageName: null,
+            quantity: '40',
+            amount: '64.91',
+            expiresOn: null,
+            enterStock: false,
+          },
+        ],
+      },
+    ];
+    await openExpenses(api);
+    await click('Editar');
+    await readNote();
+    await screen.findByRole('group', { name: 'Nota fiscal lida' });
+    await click('Salvar alterações');
+    const put = api.calls.find((c) => c.method === 'PUT');
+    expect(put?.body).toMatchObject({ invoiceCode: INVOICE_LINK, items: [] });
+  });
+
   it('na lista, o selo da nota abre a nota salva com o valor lançado', async () => {
     const api = new FakeApiClient();
     api.expenses = [

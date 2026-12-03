@@ -22,18 +22,44 @@ const signedMilli = (quantity: Prisma.Decimal): number =>
     ? -toMilli(quantity.abs().toString())
     : toMilli(quantity.toString());
 
+/** Quanto o dono já tinha por insumo (baixado + vendido além do saldo), em milésimos. */
+export type HeldBySupply = Map<number, number>;
+
+function addHeld(held: HeldBySupply, supplyId: number, milli: number) {
+  held.set(supplyId, (held.get(supplyId) ?? 0) + milli);
+}
+
+/** Tira a venda além do saldo pendente do dono e devolve quanto era, por insumo. */
+async function dropOversales(tx: Tx, owner: SaleOwner): Promise<HeldBySupply> {
+  const rows = await tx.stockOversale.findMany({
+    where: owner,
+    select: { supplyId: true, quantity: true },
+  });
+  await tx.stockOversale.deleteMany({ where: owner });
+  const held: HeldBySupply = new Map();
+  for (const row of rows)
+    addHeld(held, row.supplyId, toMilli(row.quantity.toString()));
+  return held;
+}
+
 /**
  * Devolve a cada lote o que as vendas do dono tiraram e ainda não voltou; a venda além do
- * saldo que ainda estava pendente some junto (o pedido mudou ou saiu).
+ * saldo que ainda estava pendente some junto (o pedido mudou ou saiu). Devolve quanto o dono
+ * tinha por insumo, para a edição só barrar o que cresceu.
  */
-async function returnSale(tx: Tx, owner: SaleOwner, userId: number) {
-  await tx.stockOversale.deleteMany({ where: owner });
+async function returnSale(
+  tx: Tx,
+  owner: SaleOwner,
+  userId: number,
+): Promise<HeldBySupply> {
+  const held = await dropOversales(tx, owner);
   const moves = await tx.stockMovement.findMany({
     where: { ...owner, kind: { in: ['SALE', 'SALE_RETURN'] } },
     select: { lotId: true, supplyId: true, quantity: true },
   });
   const signed = moves.map((m) => ({ ...m, milli: signedMilli(m.quantity) }));
   for (const back of netTakenByLot(signed)) {
+    addHeld(held, back.supplyId, back.milli);
     const quantity = fromMilli(back.milli);
     await tx.stockLot.update({
       where: { id: back.lotId },
@@ -50,6 +76,7 @@ async function returnSale(tx: Tx, owner: SaleOwner, userId: number) {
       },
     });
   }
+  return held;
 }
 
 /** Lotes com saldo do insumo, travados até o fim da transação. */
@@ -129,6 +156,16 @@ async function planNeeds(tx: Tx, needs: SaleNeed[]): Promise<PlannedSale[]> {
   return planned;
 }
 
+/**
+ * Falta saldo e o dono pede mais do que já tinha. Na edição que não aumenta o insumo (trocar o
+ * pagamento), a falta antiga não barra: volta a ser venda além do saldo, como antes (revisão
+ * de 2026-12-02: uma contagem ou um pedido antigo com "Conferir" davam 409 ao trocar o pagamento).
+ */
+function grewPastStock(planned: PlannedSale, held: HeldBySupply): boolean {
+  if (planned.plan.missingMilli <= 0) return false;
+  return planned.need.milli > (held.get(planned.need.supplyId) ?? 0);
+}
+
 async function buildStockOutItems(
   tx: Tx,
   missing: PlannedSale[],
@@ -176,11 +213,11 @@ export class PrismaSaleStock implements OrderStockWriter {
     needs: SaleNeed[],
     policy: SalePolicy,
   ): Promise<SaleShortfall[]> {
-    await returnSale(tx, owner, userId);
+    const held = await returnSale(tx, owner, userId);
     const planned = await planNeeds(tx, needs);
-    const missing = planned.filter((p) => p.plan.missingMilli > 0);
-    if (policy === 'block' && missing.length > 0) {
-      throw stockOutError(await buildStockOutItems(tx, missing));
+    const blocked = planned.filter((p) => grewPastStock(p, held));
+    if (policy === 'block' && blocked.length > 0) {
+      throw stockOutError(await buildStockOutItems(tx, blocked));
     }
     return applyPlannedSales(tx, owner, userId, planned);
   }

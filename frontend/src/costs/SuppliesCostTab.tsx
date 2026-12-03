@@ -262,7 +262,7 @@ function SuppliesTable(props: SuppliesTableProps) {
   return (
     <div className="card card-flush">
       <div className="table-scroll">
-        <table className="table supplies-cost-table">
+        <table className="table table-cards supplies-cost-table">
           <SuppliesTableHeader />
           <tbody>
             {props.groups.map((group) => (

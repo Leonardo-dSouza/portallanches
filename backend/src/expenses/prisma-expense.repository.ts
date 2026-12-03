@@ -21,6 +21,10 @@ import type {
   ResolvedExpenseItem,
 } from './expense-repository.js';
 import {
+  restoreExpenseLots,
+  reverseExpenseLots,
+} from './prisma-expense-lots.js';
+import {
   listExpenseEvents,
   writeExpenseEvent,
 } from './prisma-expense-events.js';
@@ -30,7 +34,6 @@ import {
   createItemAndLot,
   enterInvoiceLots,
   invoiceCreate,
-  reverseExpenseLots,
   syncItemsOnUpdate,
   toExpenseRecord,
 } from './prisma-expense-helpers.js';
@@ -226,6 +229,12 @@ export class PrismaExpenseRepository implements ExpenseRepository {
 
   async restore(id: number, event: ExpenseEventInput): Promise<ExpenseRecord> {
     return this.prisma.$transaction(async (tx) => {
+      const { canceledAt } = await tx.expense.findUniqueOrThrow({
+        where: { id },
+        select: { canceledAt: true },
+      });
+      if (canceledAt)
+        await restoreExpenseLots(tx, id, canceledAt, event.userId);
       await writeExpenseEvent(tx, id, event);
       const row = await tx.expense.update({
         where: { id },

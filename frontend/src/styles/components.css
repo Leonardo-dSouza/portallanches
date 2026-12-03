@@ -254,6 +254,27 @@
 .table tbody tr:last-child td {
   @apply border-b-0;
 }
+/* Celular (2026-12-02): tabela larga demais vira uma lista de cartões; cada tela diz, com
+   `grid-template-areas`, onde fica cada célula. Antes o preço/total ficava fora da tela. */
+@media (max-width: 47.99rem) {
+  .table.table-cards thead {
+    @apply hidden;
+  }
+  .table.table-cards,
+  .table.table-cards tbody {
+    @apply block;
+  }
+  .table.table-cards tbody tr {
+    @apply grid items-baseline gap-x-3 gap-y-1 border-b border-line px-3 py-2.5;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .table.table-cards tbody tr:last-child {
+    @apply border-b-0;
+  }
+  .table.table-cards td {
+    @apply border-0 p-0 whitespace-normal;
+  }
+}
 .tag {
   @apply rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-muted;
 }

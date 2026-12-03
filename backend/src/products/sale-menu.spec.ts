@@ -95,7 +95,7 @@ describe('saleMenuOn: saldo no caixa', () => {
     expect(menu.map((item) => item.stockLeft)).toEqual([0, null]);
   });
 
-  it('item com stockLeft 0 traz stockSupplies com available e perUnit; saldo bom traz []', () => {
+  it('item com baixa traz stockSupplies com available e perUnit, mesmo com o saldo bom', () => {
     const empty = { balances: new Map<number, number>(), warnBelow: 6 };
     const [outOfStock] = saleMenuOn([coca], DAY, empty);
     expect(outOfStock.stockSupplies).toEqual([
@@ -109,7 +109,18 @@ describe('saleMenuOn: saldo no caixa', () => {
 
     const ok = { balances: new Map([[30, 6000]]), warnBelow: 6 };
     const [healthy] = saleMenuOn([coca], DAY, ok);
-    expect(healthy.stockSupplies).toEqual([]);
+    expect(healthy.stockLeft).toBeNull();
+    // Revisão de 2026-12-02: sem isto, 10 Coca com 6 no saldo só caíam no 409 ao salvar.
+    expect(healthy.stockSupplies).toEqual([
+      {
+        supplyId: 30,
+        supplyName: 'Coca-Cola Lata 350ml',
+        available: '6',
+        perUnit: '1',
+      },
+    ]);
+    const [noStockDay] = saleMenuOn([coca], DAY, null);
+    expect(noStockDay.stockSupplies).toEqual([]);
   });
 
   it('combo com stockLeft baixo traz os insumos dos itens com 3 casas sem zeros', () => {

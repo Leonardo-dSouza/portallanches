@@ -49,16 +49,12 @@ function updateSaleMenusAfterCount(
           Number(toMilli(s.available) / toMilli(s.perUnit)),
         ),
       );
-      if (units < warnBelow) {
-        item.stockLeft = units;
-        item.stockSupplies = updated.map((s) => ({
-          ...s,
-          available: fromMilli(toMilli(s.available)),
-        }));
-      } else {
-        item.stockLeft = null;
-        item.stockSupplies = [];
-      }
+      // Como o back (2026-12-02): os insumos vêm sempre; só o stockLeft some com o saldo bom.
+      item.stockLeft = units < warnBelow ? units : null;
+      item.stockSupplies = updated.map((s) => ({
+        ...s,
+        available: fromMilli(toMilli(s.available)),
+      }));
     }
   }
 }

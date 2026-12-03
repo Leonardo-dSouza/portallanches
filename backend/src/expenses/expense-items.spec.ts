@@ -167,7 +167,7 @@ describe('Gastos com itens digitados (sem nota)', () => {
     expect(repo.lots[0].unitCost).toBe('1.5');
   });
 
-  it('cancelar estorna apenas o saldo restante dos lotes do gasto; restaurar não recria lote', async () => {
+  it('cancelar estorna apenas o saldo restante dos lotes do gasto; restaurar devolve ao mesmo lote', async () => {
     const { service, repo } = build();
     const created = await service.create(CAIXA, {
       expenseTypeId: 1,
@@ -187,9 +187,34 @@ describe('Gastos com itens digitados (sem nota)', () => {
       quantity: '-38',
     });
 
+    // Revisão de 2026-12-02: antes o gasto voltava e o estoque ficava 38 a menos.
     await service.restore(ADMIN, created.id);
     expect(repo.lots).toHaveLength(1);
+    expect(repo.lots[0].remaining).toBe('38');
+    expect(repo.lots[0].reversedAt).toBeNull();
+    expect(repo.movements.at(-1)).toMatchObject({
+      lotId: repo.lots[0].id,
+      kind: 'ENTRY',
+      quantity: '38',
+      createdById: ADMIN.id,
+    });
+  });
+
+  it('restaurar não devolve o lote estornado antes, fora daquele cancelamento', async () => {
+    const { service, repo } = build();
+    const created = await service.create(CAIXA, {
+      expenseTypeId: 1,
+      amount: '69.60',
+      items: [{ supplyId: 10, typedAmount: 48, enterStock: true }],
+    });
+    repo.lots[0].remaining = '0';
+    repo.lots[0].reversedAt = new Date('2026-11-01T12:00:00Z');
+
+    await service.cancel(CAIXA, created.id);
+    await service.restore(ADMIN, created.id);
+
     expect(repo.lots[0].remaining).toBe('0');
+    expect(repo.lots[0].reversedAt).not.toBeNull();
   });
 
   it('GET de gastos como CAIXA omite amount dos itens e priceReview; ADMIN vê tudo', async () => {

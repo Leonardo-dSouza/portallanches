@@ -195,8 +195,9 @@
   @apply flex flex-col items-start gap-3 border-t border-brand-edge/40 bg-sunken p-4;
 }
 /* Detalhe (2026-12-02): uma tabela só, da compra mais recente para a mais antiga. */
+/* relative: o "Situação" (sr-only, absoluto) ficava fora do recorte e alargava a página no celular. */
 .board-offers {
-  @apply w-full rounded-control border border-line bg-surface;
+  @apply relative w-full rounded-control border border-line bg-surface;
 }
 .board-offers td strong {
   @apply font-display tabular-nums;
@@ -233,6 +234,67 @@
 }
 
 @media (max-width: 47.99rem) {
+  /* Cartão da oferta: marca e preço, mercado e compras, data e selos. */
+  .board-offers tr {
+    grid-template-areas:
+      'brand price'
+      'market count'
+      'date tags';
+  }
+  .board-offers td:nth-child(1) {
+    grid-area: date;
+    @apply text-xs text-muted;
+  }
+  .board-offers td:nth-child(2) {
+    grid-area: brand;
+    @apply font-medium;
+  }
+  .board-offers td:nth-child(3) {
+    grid-area: market;
+    @apply text-xs text-muted;
+  }
+  .board-offers td:nth-child(4) {
+    grid-area: price;
+  }
+  .board-offers td:nth-child(5) {
+    grid-area: count;
+    @apply text-xs text-muted;
+  }
+  .board-offers td:nth-child(6) {
+    grid-area: tags;
+    @apply text-right;
+  }
+  /* Cartão da compra: quem e quanto, quando e itens, situação e Ver (a noite fica no Ver). */
+  .purchases-table tbody tr {
+    grid-template-areas:
+      'vendor total'
+      'date items'
+      'status actions';
+  }
+  .purchases-table td:nth-child(1) {
+    grid-area: date;
+    @apply text-xs text-muted;
+  }
+  .purchases-table td:nth-child(2) {
+    grid-area: vendor;
+    @apply font-medium;
+  }
+  .purchases-table td:nth-child(3) {
+    grid-area: items;
+    @apply text-xs text-muted;
+  }
+  .purchases-table td:nth-child(4) {
+    grid-area: status;
+  }
+  .purchases-table td:nth-child(5) {
+    grid-area: total;
+  }
+  .purchases-table td:nth-child(6) {
+    @apply hidden;
+  }
+  .purchases-table td:nth-child(7) {
+    grid-area: actions;
+  }
   .board-row {
     @apply gap-y-2 px-3;
     grid-template-columns: 1fr 1fr 1rem;

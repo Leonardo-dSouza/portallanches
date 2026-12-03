@@ -178,12 +178,24 @@ function startOperation(row: RawStockMovementRecord): GroupedStockMovement {
  *
  * @example groupMovementsByOperation(rows) // venda FEFO de 2 lotes vira 1 linha
  */
+/**
+ * O gasto do lote só é a origem da entrada e do estorno dele. A venda, a devolução e a contagem
+ * que mexem num lote de gasto continuam do pedido/da contagem (revisão de 2026-12-02: uma venda
+ * FEFO em lotes de dois gastos virava duas linhas, e a contagem ganhava link de "Gasto #40").
+ */
+function withOwnExpenseOnly(
+  row: RawStockMovementRecord,
+): RawStockMovementRecord {
+  const ownsExpense = row.kind === 'ENTRY' || row.kind === 'REVERSAL';
+  return ownsExpense || row.expense === null ? row : { ...row, expense: null };
+}
+
 export function groupMovementsByOperation(
-  rows: RawStockMovementRecord[],
+  rawRows: RawStockMovementRecord[],
 ): GroupedStockMovement[] {
   const groups: GroupedStockMovement[] = [];
   let previous: RawStockMovementRecord | undefined;
-  for (const row of rows) {
+  for (const row of rawRows.map(withOwnExpenseOnly)) {
     const current = groups.at(-1);
     if (current && continuesOperation(previous, row))
       current.quantityMilli += signedMilliOf(row.quantity);

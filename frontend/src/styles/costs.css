@@ -167,3 +167,37 @@
 .tag.tag-brand {
   @apply bg-brand-soft text-brand-strong;
 }
+
+.supply-panel-usage li.supply-panel-more {
+  @apply bg-transparent p-0;
+}
+.supply-panel-more button {
+  @apply cursor-pointer rounded-full border border-line px-2.5 py-0.5 text-sm font-medium text-ink hover:bg-sunken;
+}
+
+/* Celular (2026-12-02): o insumo vira cartão; nome e custo de 1 unidade em cima, depois como
+   compra e a última compra. A seção fica numa faixa só. */
+@media (max-width: 47.99rem) {
+  .supplies-cost-table tr.section-group {
+    @apply block;
+  }
+  .supplies-cost-table tr.supply-cost-row {
+    grid-template-areas:
+      'name unit'
+      'purchase purchase'
+      'last last';
+  }
+  .supply-cost-row td:nth-child(1) {
+    grid-area: name;
+  }
+  .supply-cost-row td:nth-child(2) {
+    grid-area: purchase;
+  }
+  .supply-cost-row td:nth-child(3) {
+    grid-area: unit;
+    @apply text-right;
+  }
+  .supply-cost-row td:nth-child(4) {
+    grid-area: last;
+  }
+}

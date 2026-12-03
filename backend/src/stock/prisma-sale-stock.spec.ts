@@ -107,6 +107,21 @@ class FakeSaleTx {
   };
 
   readonly stockOversale = {
+    findMany: async (args: {
+      where: { orderId?: number; staffConsumptionId?: number };
+    }) =>
+      this.oversales
+        .filter(
+          (o) =>
+            (args.where.orderId === undefined ||
+              o.orderId === args.where.orderId) &&
+            (args.where.staffConsumptionId === undefined ||
+              o.staffConsumptionId === args.where.staffConsumptionId),
+        )
+        .map((o) => ({
+          supplyId: o.supplyId,
+          quantity: new Prisma.Decimal(o.quantity),
+        })),
     deleteMany: async (args: {
       where: { orderId?: number; staffConsumptionId?: number };
     }) => {
@@ -189,6 +204,58 @@ describe('PrismaSaleStock.syncSale (política block vs allow)', () => {
       'SALE_RETURN',
       'SALE',
     ]);
+  });
+
+  // Revisão de 2026-12-02: pedido com venda além do saldo ("Conferir") dava 409 ao trocar só o pagamento.
+  it('block em edição sem aumentar o insumo não barra a falta antiga: refaz a venda além do saldo', async () => {
+    const tx = new FakeSaleTx();
+    tx.supplies.set(176, 'Coca-Cola Zero 600ml');
+    tx.oversales.push({
+      supplyId: 176,
+      orderId: 10,
+      staffConsumptionId: null,
+      quantity: '1',
+    });
+    const saleStock = new PrismaSaleStock();
+
+    const shortfalls = await saleStock.syncSale(
+      tx as unknown as Prisma.TransactionClient,
+      { orderId: 10 },
+      2,
+      [{ supplyId: 176, milli: 1000 }],
+      'block',
+    );
+
+    expect(shortfalls).toEqual([
+      { supplyId: 176, supplyName: 'Coca-Cola Zero 600ml', missing: '1' },
+    ]);
+    expect(tx.oversales).toHaveLength(1);
+  });
+
+  it('block em edição que aumenta o insumo além do saldo barra com 409', async () => {
+    const tx = new FakeSaleTx();
+    tx.supplies.set(176, 'Coca-Cola Zero 600ml');
+    tx.lots.push({ id: 1, supplyId: 176, remaining: 0, expiresOn: null });
+    tx.movements.push({
+      supplyId: 176,
+      lotId: 1,
+      orderId: 10,
+      staffConsumptionId: null,
+      kind: 'SALE',
+      quantity: new Prisma.Decimal('-1'),
+      createdById: 2,
+    });
+    const saleStock = new PrismaSaleStock();
+
+    await expect(
+      saleStock.syncSale(
+        tx as unknown as Prisma.TransactionClient,
+        { orderId: 10 },
+        2,
+        [{ supplyId: 176, milli: 2000 }],
+        'block',
+      ),
+    ).rejects.toThrow(ConflictException);
   });
 
   it('block com dois insumos faltando lança um único erro listando os dois', async () => {

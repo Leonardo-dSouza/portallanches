@@ -226,7 +226,7 @@ function PurchasesTable({
       </div>
       <div className="card card-flush">
         <div className="table-scroll">
-          <table className="table purchases-table">
+          <table className="table table-cards purchases-table">
             <thead>
               <tr>
                 <th>Data</th>

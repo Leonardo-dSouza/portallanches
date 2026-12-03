@@ -38,11 +38,13 @@ import {
   type ExpenseRecord,
   type ExpenseRepository,
   type ExpenseSupply,
+  type InvoiceStockTargetData,
   type ResolvedExpenseItem,
 } from './expense-repository.js';
 import {
   afterSnapshot,
   assertEnteredItemsUnchanged,
+  assertEnteredInvoiceKept,
   assertNoItemsWithInvoice,
   convertExpenseItem,
   createdSnapshot,
@@ -160,10 +162,10 @@ export class ExpenseService {
       { invoiceCode, invoicePage, outsidePositions, businessDiscount },
       existing,
     );
+    assertEnteredInvoiceKept(existing, change);
     // `items` ausente = manter os itens (como a nota); só a lista enviada troca os itens.
     const nextItems = items ?? [];
-    if (items !== undefined)
-      assertNoItemsWithInvoice(nextItems, existing, change);
+    assertNoItemsWithInvoice(items ?? existing.items, existing, change);
     const invoiceStockLots = await this.planUpdatedInvoiceStock(
       existing,
       change,
@@ -276,12 +278,27 @@ export class ExpenseService {
     if (choices.length === 0) return [];
     if (change.kind === 'attach')
       return this.planNewInvoiceStock(change, choices);
-    if (change.kind === 'remove' || !existing.invoice) {
-      throw new BadRequestException(
-        'Campo "invoiceStock" inválido: esperado gasto com nota fiscal',
-      );
-    }
-    const target = await this.expenses.findInvoiceStockData(existing.id);
+    const target = await this.keptInvoiceStockTarget(existing, change);
+    const effectiveOutside =
+      outsidePositions ??
+      target.items.filter((i) => i.outsideBusiness).map((i) => i.position);
+    return this.planInvoiceLots(
+      target.cnpjRoot,
+      target.items,
+      effectiveOutside,
+      choices,
+    );
+  }
+
+  /** A nota mantida no gasto, ainda fora do estoque: 400 sem nota, 409 se já entrou. */
+  private async keptInvoiceStockTarget(
+    existing: ExpenseRecord,
+    change: ExpenseInvoiceChange,
+  ): Promise<InvoiceStockTargetData> {
+    const target =
+      change.kind === 'remove' || !existing.invoice
+        ? null
+        : await this.expenses.findInvoiceStockData(existing.id);
     if (!target) {
       throw new BadRequestException(
         'Campo "invoiceStock" inválido: esperado gasto com nota fiscal',
@@ -292,15 +309,7 @@ export class ExpenseService {
         `Nota fiscal ${target.invoiceId} já foi lançada no estoque`,
       );
     }
-    const effectiveOutside =
-      outsidePositions ??
-      target.items.filter((i) => i.outsideBusiness).map((i) => i.position);
-    return this.planInvoiceLots(
-      target.cnpjRoot,
-      target.items,
-      effectiveOutside,
-      choices,
-    );
+    return target;
   }
 
   private async planInvoiceLots(

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CostSheetView, CostSupply } from '../api/cost-types';
 import { Dialog } from '../components/Dialog';
 import {
@@ -25,15 +26,27 @@ function UnitCostLine({ supply }: { supply: CostSupply }) {
   );
 }
 
+/** Lanches mostrados antes do "mais N": a mussarela entra em 33 e empurrava o histórico. */
+const USAGE_PREVIEW = 12;
+
 function UsageList({ names }: { names: string[] }) {
+  const [showAll, setShowAll] = useState(false);
   if (names.length === 0) {
     return <p className="hint">Não entra em nenhum lanche.</p>;
   }
+  const hidden = showAll ? 0 : Math.max(0, names.length - USAGE_PREVIEW);
   return (
     <ul className="supply-panel-usage">
-      {names.map((name) => (
+      {names.slice(0, names.length - hidden).map((name) => (
         <li key={name}>{name}</li>
       ))}
+      {hidden > 0 && (
+        <li className="supply-panel-more">
+          <button type="button" onClick={() => setShowAll(true)}>
+            {`mais ${hidden}`}
+          </button>
+        </li>
+      )}
     </ul>
   );
 }

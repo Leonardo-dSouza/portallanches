@@ -93,8 +93,14 @@ export function keepPreviousAmounts(
   });
 }
 
+/**
+ * Gasto com nota não leva itens digitados. Na edição sem `items`, valem os itens salvos: prender
+ * a nota num gasto com itens exige mandar `items: []` (revisão de 2026-12-02: ficavam os dois).
+ *
+ * @example assertNoItemsWithInvoice(input.items ?? existing.items, existing, change)
+ */
 export function assertNoItemsWithInvoice(
-  items: ExpenseItemInput[],
+  items: readonly unknown[],
   existing: ExpenseRecord,
   change: ExpenseInvoiceChange,
 ): void {
@@ -105,6 +111,23 @@ export function assertNoItemsWithInvoice(
       'Gasto com nota não leva itens digitados: esperado um dos dois',
     );
   }
+}
+
+/**
+ * A nota que já entrou no estoque fica no gasto. Tirar ou trocar soltava os lotes (o
+ * `invoice_item_id` vira null), o cancelamento não os estornava e a nota podia entrar de novo
+ * (revisão de 2026-12-02).
+ *
+ * @example assertEnteredInvoiceKept(existing, { kind: 'remove' }) // 409 se a nota entrou
+ */
+export function assertEnteredInvoiceKept(
+  existing: ExpenseRecord,
+  change: ExpenseInvoiceChange,
+): void {
+  if (change.kind === 'keep' || !existing.invoice?.stockEnteredAt) return;
+  throw new ConflictException(
+    `Nota do gasto #${existing.id} já entrou no estoque: esperado manter a nota (para desfazer, cancele o gasto ou ajuste no Estoque)`,
+  );
 }
 
 export function assertEnteredItemsUnchanged(

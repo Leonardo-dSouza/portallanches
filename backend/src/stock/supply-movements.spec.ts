@@ -96,6 +96,59 @@ describe('groupMovementsByOperation', () => {
     expect(groupMovementsByOperation(rows)).toHaveLength(2);
   });
 
+  it('venda FEFO em lotes de dois gastos é uma linha só, sem o gasto como origem', () => {
+    const time = new Date('2026-11-05T20:00:00.000Z');
+    const fromExpense = (id: number) => ({
+      id,
+      expenseTypeName: 'Mercado',
+      businessDate: '2026-11-04',
+    });
+    const grouped = groupMovementsByOperation([
+      rawRow({
+        id: 1,
+        lotId: 101,
+        kind: 'SALE',
+        quantity: '-1',
+        orderId: 12,
+        createdAt: time,
+        expense: fromExpense(40),
+      }),
+      rawRow({
+        id: 2,
+        lotId: 102,
+        kind: 'SALE',
+        quantity: '-2',
+        orderId: 12,
+        createdAt: time,
+        expense: fromExpense(41),
+      }),
+    ]);
+
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].quantityMilli).toBe(-3000);
+    expect(grouped[0].expense).toBeNull();
+  });
+
+  it('entrada e estorno continuam com o gasto do lote', () => {
+    const expense = {
+      id: 40,
+      expenseTypeName: 'Mercado',
+      businessDate: '2026-11-04',
+    };
+    const grouped = groupMovementsByOperation([
+      rawRow({ id: 1, kind: 'ENTRY', expense }),
+      rawRow({
+        id: 2,
+        kind: 'REVERSAL',
+        quantity: '-10',
+        expense,
+        createdAt: new Date('2026-11-02T12:00:00.000Z'),
+      }),
+    ]);
+
+    expect(grouped.map((g) => g.expense?.id)).toEqual([40, 40]);
+  });
+
   it('mantém separadas operações com instantes, tipos ou donos diferentes', () => {
     const rows: RawStockMovementRecord[] = [
       rawRow({

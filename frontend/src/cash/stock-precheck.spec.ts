@@ -39,6 +39,30 @@ describe('stockShortfallOnAdd', () => {
     ]);
   });
 
+  // Revisão de 2026-12-02: com o saldo bom (sem stockLeft) o aviso também vem ao lançar.
+  it('avisa com o saldo bom quando a quantidade lançada passa do saldo', () => {
+    const healthy = item({
+      stockLeft: null,
+      stockSupplies: [
+        {
+          supplyId: 176,
+          supplyName: 'Coca Cola 2l',
+          available: '5',
+          perUnit: '1',
+        },
+      ],
+    });
+    expect(stockShortfallOnAdd(healthy, 10, 0, 0)).toEqual([
+      {
+        supplyId: 176,
+        supplyName: 'Coca Cola 2l',
+        available: '5',
+        needed: '10',
+      },
+    ]);
+    expect(stockShortfallOnAdd(healthy, 5, 0, 0)).toEqual([]);
+  });
+
   it('devolve vazio quando stockSupplies é vazio ou saldo cobre', () => {
     expect(
       stockShortfallOnAdd(

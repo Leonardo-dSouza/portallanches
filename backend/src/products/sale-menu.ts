@@ -42,7 +42,11 @@ export interface SaleMenuItem {
    * não mexe no estoque).
    */
   stockLeft: number | null;
-  /** Insumos do aviso ao lançar; vazio quando stockLeft === null. */
+  /**
+   * Insumos do aviso ao lançar, com o saldo; vazio só no item sem baixa ou no dia que não mexe
+   * no estoque. Vem mesmo com o saldo bom (revisão de 2026-12-02): 10 Coca com 5 no saldo só
+   * caíam no 409 ao salvar, depois do pedido inteiro digitado.
+   */
   stockSupplies: SaleStockSupply[];
   /** O que o caixa pode tirar do lanche; vazio nos outros itens. */
   removables: SaleRemovable[];
@@ -88,9 +92,8 @@ function stockLeftShown(
 function stockSuppliesOf(
   components: StockComponent[],
   stock: MenuStock | null,
-  stockLeft: number | null,
 ): SaleStockSupply[] {
-  if (!stock || stockLeft === null) return [];
+  if (!stock) return [];
   return components.map((c) => ({
     supplyId: c.supplyId,
     supplyName: c.supplyName,
@@ -117,7 +120,7 @@ export function saleMenuOn(
     const { id, name, menuNumber, categoryId, categoryName } = entry;
     const { addonCategoryId, choiceCategoryId, sortOrder, removables } = entry;
     const stockLeft = stockLeftShown(entry, stock);
-    const stockSupplies = stockSuppliesOf(entry.stockComponents, stock, stockLeft);
+    const stockSupplies = stockSuppliesOf(entry.stockComponents, stock);
     const item = { id, name, menuNumber, categoryId, categoryName };
     const links = { addonCategoryId, choiceCategoryId, sortOrder };
     const { bundleItems, ifoodPrice } = entry;

@@ -212,6 +212,102 @@ describe('Nota do gasto entra no estoque (Task 6)', () => {
     ).rejects.toThrow(ConflictException);
   });
 
+  // Revisão de 2026-12-02: tirar/trocar a nota soltava os lotes do gasto (invoice_item_id vira
+  // null), o cancelamento não os estornava mais e a mesma nota podia entrar de novo.
+  it('tirar ou trocar a nota que já entrou no estoque devolve 409 e não mexe nos lotes', async () => {
+    const { expenses, repo } = build();
+    linkCocaAndBacon(repo);
+    const created = await expenses.create(CAIXA, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      invoiceCode: KEY,
+      invoiceStock: [{ position: 1, expiresOn: null }],
+    });
+    const edit = (invoiceCode: string | null) =>
+      expenses.replace(ADMIN, created.id, {
+        expenseTypeId: 3,
+        amount: '91.12',
+        invoiceCode,
+      });
+
+    await expect(edit(null)).rejects.toThrow(ConflictException);
+    await expect(edit(OTHER_KEY)).rejects.toThrow(/já entrou no estoque/);
+    expect(repo.lots).toHaveLength(1);
+    expect(repo.lots[0].invoiceItemId).toBeGreaterThan(0);
+  });
+
+  it('nota ainda fora do estoque pode sair do gasto normalmente', async () => {
+    const { expenses } = build();
+    const created = await expenses.create(CAIXA, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      invoiceCode: KEY,
+    });
+
+    const edited = await expenses.replace(ADMIN, created.id, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      invoiceCode: null,
+    });
+
+    expect(edited.invoice).toBeNull();
+  });
+
+  // Revisão de 2026-12-02: o front não manda `items` com a nota, e o gasto ficava com os dois.
+  it('prender nota em gasto com itens digitados sem mandar items devolve 400', async () => {
+    const { expenses } = build();
+    const created = await expenses.create(CAIXA, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      items: [{ supplyId: 11, typedAmount: 40, enterStock: false }],
+    });
+
+    await expect(
+      expenses.replace(CAIXA, created.id, {
+        expenseTypeId: 3,
+        amount: '91.12',
+        invoiceCode: KEY,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('prender nota mandando items vazio troca os itens pela nota', async () => {
+    const { expenses } = build();
+    const created = await expenses.create(CAIXA, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      items: [{ supplyId: 11, typedAmount: 40, enterStock: false }],
+    });
+
+    const edited = await expenses.replace(CAIXA, created.id, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      invoiceCode: KEY,
+      items: [],
+    });
+
+    expect(edited.items).toEqual([]);
+    expect(edited.invoice).not.toBeNull();
+  });
+
+  it('prender nota no lugar de itens que já entraram no estoque devolve 409', async () => {
+    const { expenses } = build();
+    const created = await expenses.create(CAIXA, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      items: [{ supplyId: 11, typedAmount: 40, enterStock: true }],
+    });
+
+    await expect(
+      expenses.replace(CAIXA, created.id, {
+        expenseTypeId: 3,
+        amount: '91.12',
+        invoiceCode: KEY,
+        items: [],
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
   it('cancelar o gasto estorna o saldo restante dos lotes nascidos da nota', async () => {
     const { expenses, repo } = build();
     linkCocaAndBacon(repo);

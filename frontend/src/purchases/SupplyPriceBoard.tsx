@@ -112,7 +112,7 @@ function OfferRow(props: {
 function OffersTable({ row }: { row: SupplyPriceBoardRow }) {
   return (
     <div className="table-scroll board-offers">
-      <table className="table">
+      <table className="table table-cards">
         <thead>
           <tr>
             <th>Última compra</th>

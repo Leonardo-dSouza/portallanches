@@ -56,8 +56,7 @@ export interface ExpenseRequest {
 }
 
 export type BuildExpenseResult =
-  | { ok: true; request: ExpenseRequest }
-  | { ok: false; error: string };
+  { ok: true; request: ExpenseRequest } | { ok: false; error: string };
 
 export const EMPTY_EXPENSE_FORM: ExpenseFormValues = {
   typeName: '',
@@ -112,7 +111,9 @@ export function emptyExpenseItemDraft(
 }
 
 /** Converte os itens já salvos do gasto para o estado editável do formulário, na mesma ordem. */
-export function expenseItemDraftsOf(expense: Expense | null): ExpenseItemDraft[] {
+export function expenseItemDraftsOf(
+  expense: Expense | null,
+): ExpenseItemDraft[] {
   if (!expense?.items) return [];
   return expense.items.map((item) => ({
     supplyId: item.supplyId,
@@ -206,6 +207,58 @@ export type BuildExpenseItemsResult =
   | { ok: true; items: ExpenseItemInput[]; confirmEntries: StockConfirmEntry[] }
   | { ok: false; error: string };
 
+type BuiltRow =
+  | { ok: true; item: ExpenseItemInput; confirm: StockConfirmEntry | null }
+  | { ok: false; error: string };
+
+/** Uma linha digitada virando item do gasto (e a entrada da confirmação, se entra no estoque). */
+function buildExpenseItem(
+  row: ExpenseItemDraft,
+  index: number,
+  supplies: readonly Supply[],
+  roles: { isAdmin: boolean; isEditing: boolean },
+): BuiltRow {
+  const supply = resolveSupplyForRow(row, supplies);
+  if (!supply)
+    return {
+      ok: false,
+      error: `Item ${index + 1}: escolha um insumo ativo da lista`,
+    };
+  const qty = toApiQuantity(row.typedAmount);
+  if (qty === null || !/[1-9]/.test(qty)) {
+    return {
+      ok: false,
+      error: `Quantidade inválida "${row.typedAmount}" para "${supply.name}"`,
+    };
+  }
+  const parsedAmount = parseRowAmount(
+    row,
+    supply.name,
+    roles.isAdmin,
+    roles.isEditing,
+  );
+  if (!parsedAmount.ok) return parsedAmount;
+  const packageName = row.packageName || null;
+  const enterStock = supply.deductOnSale ? row.enterStock : false;
+  const item: ExpenseItemInput = {
+    supplyId: supply.id,
+    typedAmount: qty,
+    packageName,
+    expiresOn: supply.deductOnSale && row.expiresOn ? row.expiresOn : null,
+    enterStock,
+    ...(parsedAmount.amount !== undefined
+      ? { amount: parsedAmount.amount }
+      : {}),
+  };
+  if (!enterStock || row.lockedStock) return { ok: true, item, confirm: null };
+  const unitQty = convertedQuantity(qty, packageName, supply);
+  return {
+    ok: true,
+    item,
+    confirm: { label: `${formatQuantity(unitQty)} ${supply.name}` },
+  };
+}
+
 /**
  * Valida e converte os itens digitados do gasto na ordem em que estão, e lista os itens novos
  * que vão entrar no estoque para a confirmação rápida.
@@ -218,42 +271,17 @@ export function buildExpenseItems(
   isAdmin: boolean,
   isEditing: boolean,
 ): BuildExpenseItemsResult {
-  const nonEmpty = drafts.filter((d) => !isBlankDraft(d));
   const items: ExpenseItemInput[] = [];
   const confirmEntries: StockConfirmEntry[] = [];
-  for (let i = 0; i < nonEmpty.length; i++) {
-    const row = nonEmpty[i];
-    const supply = resolveSupplyForRow(row, supplies);
-    if (!supply) {
-      return {
-        ok: false,
-        error: `Item ${i + 1}: escolha um insumo ativo da lista`,
-      };
-    }
-    const qty = toApiQuantity(row.typedAmount);
-    if (qty === null || !/[1-9]/.test(qty)) {
-      return {
-        ok: false,
-        error: `Quantidade inválida "${row.typedAmount}" para "${supply.name}"`,
-      };
-    }
-    const parsedAmount = parseRowAmount(row, supply.name, isAdmin, isEditing);
-    if (!parsedAmount.ok) return parsedAmount;
-    const packageName = row.packageName || null;
-    const enterStock = supply.deductOnSale ? row.enterStock : false;
-    const expiresOn = supply.deductOnSale && row.expiresOn ? row.expiresOn : null;
-    items.push({
-      supplyId: supply.id,
-      typedAmount: qty,
-      packageName,
-      expiresOn,
-      enterStock,
-      ...(parsedAmount.amount !== undefined ? { amount: parsedAmount.amount } : {}),
+  const rows = drafts.filter((d) => !isBlankDraft(d));
+  for (const [index, row] of rows.entries()) {
+    const built = buildExpenseItem(row, index, supplies, {
+      isAdmin,
+      isEditing,
     });
-    if (enterStock && !row.lockedStock) {
-      const unitQty = convertedQuantity(qty, packageName, supply);
-      confirmEntries.push({ label: `${formatQuantity(unitQty)} ${supply.name}` });
-    }
+    if (!built.ok) return built;
+    items.push(built.item);
+    if (built.confirm) confirmEntries.push(built.confirm);
   }
   return { ok: true, items, confirmEntries };
 }

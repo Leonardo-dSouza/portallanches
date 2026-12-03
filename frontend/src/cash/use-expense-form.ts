@@ -2,12 +2,7 @@ import { useState, type RefObject } from 'react';
 import type { CashApi } from '../api/cash-api';
 import { errorMessage } from '../api/error-message';
 import type { InvoicePreview } from '../api/invoice-types';
-import type {
-  Expense,
-  ExpenseInput,
-  ExpenseType,
-  Supply,
-} from '../api/types';
+import type { Expense, ExpenseInput, ExpenseType, Supply } from '../api/types';
 import type { StockConfirmEntry } from './ExpenseStockConfirm';
 import { fillFromInvoice } from './expense-invoice-draft';
 import {
@@ -111,8 +106,11 @@ export function useExpenseForm(args: UseExpenseFormArgs): ExpenseFormState {
     }
     if (hasInvoice) {
       setError(null);
+      // Nota no lugar de itens digitados: `items: []` tira os itens (sem ele o back mantinha os
+      // dois; revisão de 2026-12-02). Item que já entrou no estoque volta 409 com o nome.
+      const dropItems = editing?.items?.length ? { items: [] } : {};
       return {
-        request: { ...built.request, ...invoiceFields },
+        request: { ...built.request, ...invoiceFields, ...dropItems },
         confirmEntries: invoiceConfirmEntries,
       };
     }

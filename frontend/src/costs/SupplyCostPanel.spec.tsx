@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiContext } from '../api/api-context';
 import { FakeApiClient } from '../test-support/fake-api-client';
@@ -79,6 +80,26 @@ describe('SupplyCostPanel', () => {
       screen.getByLabelText(/preço base do pão de hambúrguer/i),
     ).toBeInTheDocument();
     expect(screen.getByText('X Salada')).toBeInTheDocument();
+  });
+
+  // 2026-12-02: a mussarela entra em 33 lanches e a lista empurrava o histórico para baixo.
+  it('mais de 12 lanches: mostra 12 e "mais N" abre o resto', async () => {
+    const draft = createMockDraft();
+    const products = draft.sheet!.snapshot.products;
+    const withBread = products.find((p) =>
+      p.components.some((c) => c.supplyId === 3),
+    )!;
+    for (let n = 1; n <= 14; n++)
+      products.push({ ...withBread, id: 900 + n, name: `Lanche ${n}` });
+    renderPanel(3, draft);
+
+    const usage = screen.getByText('Lanche 1').closest('ul')!;
+    expect(usage.querySelectorAll('li:not(.supply-panel-more)')).toHaveLength(
+      12,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'mais 3' }));
+    expect(screen.getByText('Lanche 14')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^mais/ })).toBeNull();
   });
 
   it('insumo de ficha não tem editor de preço', () => {

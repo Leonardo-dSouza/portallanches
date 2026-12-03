@@ -1,17 +1,8 @@
-import type { SessionUser } from '../auth/session-user.js';
-import type { ClosingLookup } from '../closing/closing-lookup.js';
-import {
-  assertCanEditClosing,
-  assertCanSelectDate,
-} from '../closing/closing-access.js';
-import type { ClosingRecord } from '../closing/closing-repository.js';
-import { formatCents, toCents } from '../common/money.js';
-import { fromMilli, toMilli } from '../common/quantity.js';
+import { toCents } from '../common/money.js';
 import { FakeNfcePageSource } from '../nfce/nfce-fakes.fixture.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import { NfceReaderService } from '../nfce/nfce-reader.service.js';
 import { unitCostFromPaid } from '../stock/entry-cost.js';
-import { settleOversales } from '../stock/oversale.js';
 import type {
   InvoiceSupplyLink,
   PlannedInvoiceStockLot,
@@ -38,49 +29,29 @@ import type {
   InvoiceStockTargetData,
   ResolvedExpenseItem,
 } from './expense-repository.js';
+import {
+  FakeExpenseStock,
+  type FakeExpenseLot,
+} from './expense-stock-fakes.fixture.js';
+import {
+  ADMIN,
+  closingDate,
+  FAKE_EXPENSE_SUPPLIES,
+  outsideTotalOf,
+  type StoredInvoice,
+} from './expense-support-fakes.fixture.js';
 import { priceReviewOf } from './item-prices.js';
 import type { OutsideDecision } from './outside-items.js';
 import { cnpjRootOf, vendorDisplayName } from './vendor-display.js';
-import type {
-  ExpenseTypeData,
-  ExpenseTypeRecord,
-  ExpenseTypeRepository,
-} from './expense-type-repository.js';
 
-export const CAIXA: SessionUser = { id: 2, name: 'caixa', role: 'CAIXA' };
-export const ADMIN: SessionUser = { id: 1, name: 'admin', role: 'ADMIN' };
-export const TODAY_CLOSING_ID = 10;
-
-interface StoredInvoice {
-  id: number;
-  expenseId: number;
-  invoice: NfceInvoice;
-  /** Posições dos itens fora da lanchonete (2026-10-25). */
-  outside: Set<number>;
-  businessDiscount: string;
-  stockEnteredAt: Date | null;
-  itemIds: Map<number, number>;
-}
-
-export interface FakeExpenseLot {
-  id: number;
-  supplyId: number;
-  expenseItemId: number | null;
-  invoiceItemId: number | null;
-  quantity: string;
-  remaining: string;
-  expiresOn: string | null;
-  unitCost: string | null;
-  reversedAt: Date | null;
-}
-
-export interface FakeExpenseMovement {
-  lotId: number;
-  supplyId: number;
-  kind: 'ENTRY' | 'SALE' | 'REVERSAL';
-  quantity: string;
-  createdById: number;
-}
+// Usuários, fechamento e tipos de gasto falsos em expense-support-fakes.fixture.ts; reexportados.
+export {
+  ADMIN,
+  CAIXA,
+  FakeClosingLookup,
+  FakeExpenseTypeRepository,
+  TODAY_CLOSING_ID,
+} from './expense-support-fakes.fixture.js';
 
 /**
  * Gastos e notas em memória, com o estado dividido como no banco: a nota fica numa tabela
@@ -93,54 +64,21 @@ export class FakeExpenseRepository
     [];
   readonly invoices: StoredInvoice[] = [];
   readonly items: (ExpenseItemRecord & { expenseId: number })[] = [];
-  readonly lots: FakeExpenseLot[] = [];
-  readonly movements: FakeExpenseMovement[] = [];
-  readonly oversales: { supplyId: number; quantity: string }[] = [];
+  /** Lotes, movimentos e oversale; `lots`/`movements`/`oversales` ficam à mão dos testes. */
+  readonly stock = new FakeExpenseStock();
+  readonly lots = this.stock.lots;
+  readonly movements = this.stock.movements;
+  readonly oversales = this.stock.oversales;
   readonly stockLinks: (InvoiceSupplyLink & { cnpjRoot: string })[] = [];
-  readonly supplies: ExpenseSupply[] = [
-    {
-      id: 10,
-      name: 'Pão de Hambúrguer',
-      countUnit: 'un',
-      active: true,
-      deductOnSale: true,
-      unitCost: '1.45',
-      packages: [{ name: 'pacote', quantity: '12' }],
-    },
-    {
-      id: 11,
-      name: 'Pão de Hot Dog',
-      countUnit: 'un',
-      active: true,
-      deductOnSale: true,
-      unitCost: '1.44',
-      packages: [],
-    },
-    {
-      id: 12,
-      name: 'Batata Palito',
-      countUnit: 'kg',
-      active: true,
-      deductOnSale: false,
-      unitCost: '11.00',
-      packages: [{ name: 'caixa', quantity: '1' }],
-    },
-    {
-      id: 20,
-      name: 'Tomate',
-      countUnit: 'kg',
-      active: true,
-      deductOnSale: false,
-      unitCost: null,
-      packages: [],
-    },
-  ];
+  /** Cópia por teste: um teste que desativa um insumo não vaza para o próximo. */
+  readonly supplies: ExpenseSupply[] = FAKE_EXPENSE_SUPPLIES.map((s) => ({
+    ...s,
+  }));
   readonly nicknames = new Map<string, string>();
   readonly events = new Map<number, ExpenseEventRecord[]>();
   private nextInvoiceId = 101;
   private nextInvoiceItemId = 1;
   private nextItemId = 1;
-  private nextLotId = 1;
 
   async findStockLinks(
     cnpjRoot: string,
@@ -250,7 +188,7 @@ export class FakeExpenseRepository
     at: Date,
     event: ExpenseEventInput,
   ): Promise<ExpenseRecord> {
-    this.reverseExpenseLots(id, canceledById, at);
+    this.stock.reverse(this.ownsLot(id), canceledById, at);
     const index = this.records.findIndex((r) => r.id === id);
     this.records[index] = {
       ...this.records[index],
@@ -263,6 +201,8 @@ export class FakeExpenseRepository
 
   async restore(id: number, event: ExpenseEventInput): Promise<ExpenseRecord> {
     const index = this.records.findIndex((r) => r.id === id);
+    const { canceledAt } = this.records[index];
+    if (canceledAt) this.stock.restore(canceledAt, event.userId);
     this.records[index] = {
       ...this.records[index],
       canceledAt: null,
@@ -284,56 +224,21 @@ export class FakeExpenseRepository
     const itemId = this.nextItemId++;
     this.items.push({ ...item, id: itemId, expenseId });
     if (!item.enterStock) return;
-    const lotId = this.nextLotId++;
     const unitCost =
       item.amount !== null
         ? unitCostFromPaid(item.amount, item.quantity)
         : null;
-    const lot: FakeExpenseLot = {
-      id: lotId,
-      supplyId: item.supplyId,
-      expenseItemId: itemId,
-      invoiceItemId: null,
-      quantity: item.quantity,
-      remaining: item.quantity,
-      expiresOn: item.expiresOn,
-      unitCost,
-      reversedAt: null,
-    };
-    this.lots.push(lot);
-    this.movements.push({
-      lotId,
-      supplyId: item.supplyId,
-      kind: 'ENTRY',
-      quantity: item.quantity,
-      createdById: userId,
-    });
-    this.settleOversalesForLot(lot, userId);
-  }
-
-  private settleOversalesForLot(lot: FakeExpenseLot, userId: number): void {
-    const pending = this.oversales
-      .map((o, idx) => ({
-        id: idx,
-        supplyId: o.supplyId,
-        milli: toMilli(o.quantity),
-      }))
-      .filter((o) => o.supplyId === lot.supplyId);
-    for (const cover of settleOversales(pending, toMilli(lot.remaining))) {
-      lot.remaining = fromMilli(toMilli(lot.remaining) - cover.milli);
-      this.movements.push({
-        lotId: lot.id,
-        supplyId: lot.supplyId,
-        kind: 'SALE',
-        quantity: `-${fromMilli(cover.milli)}`,
-        createdById: userId,
-      });
-      this.oversales[cover.id].quantity = fromMilli(cover.leftMilli);
-    }
-    for (let i = this.oversales.length - 1; i >= 0; i--) {
-      if (toMilli(this.oversales[i].quantity) === 0)
-        this.oversales.splice(i, 1);
-    }
+    this.stock.enterLot(
+      {
+        supplyId: item.supplyId,
+        expenseItemId: itemId,
+        invoiceItemId: null,
+        quantity: item.quantity,
+        expiresOn: item.expiresOn,
+        unitCost,
+      },
+      userId,
+    );
   }
 
   private syncItems(
@@ -377,59 +282,30 @@ export class FakeExpenseRepository
     if (!stored) return;
     stored.stockEnteredAt = new Date();
     for (const planned of lots) {
-      const lotId = this.nextLotId++;
-      const invoiceItemId = stored.itemIds.get(planned.position) ?? null;
-      const lot: FakeExpenseLot = {
-        id: lotId,
-        supplyId: planned.supplyId,
-        expenseItemId: null,
-        invoiceItemId,
-        quantity: planned.quantity,
-        remaining: planned.quantity,
-        expiresOn: planned.expiresOn,
-        unitCost: planned.unitCost,
-        reversedAt: null,
-      };
-      this.lots.push(lot);
-      this.movements.push({
-        lotId,
-        supplyId: planned.supplyId,
-        kind: 'ENTRY',
-        quantity: planned.quantity,
-        createdById: userId,
-      });
-      this.settleOversalesForLot(lot, userId);
+      this.stock.enterLot(
+        {
+          supplyId: planned.supplyId,
+          expenseItemId: null,
+          invoiceItemId: stored.itemIds.get(planned.position) ?? null,
+          quantity: planned.quantity,
+          expiresOn: planned.expiresOn,
+          unitCost: planned.unitCost,
+        },
+        userId,
+      );
     }
   }
 
-  private reverseExpenseLots(
-    expenseId: number,
-    canceledById: number,
-    at: Date,
-  ): void {
+  /** Os lotes nascidos do gasto: dos itens digitados ou dos itens da nota dele. */
+  private ownsLot(expenseId: number): (lot: FakeExpenseLot) => boolean {
     const itemIds = new Set(
       this.items.filter((i) => i.expenseId === expenseId).map((i) => i.id),
     );
     const stored = this.invoices.find((s) => s.expenseId === expenseId);
     const invoiceItemIds = new Set(stored?.itemIds.values() ?? []);
-    for (const lot of this.lots) {
-      const fromItem =
-        lot.expenseItemId !== null && itemIds.has(lot.expenseItemId);
-      const fromInvoice =
-        lot.invoiceItemId !== null && invoiceItemIds.has(lot.invoiceItemId);
-      if (!fromItem && !fromInvoice) continue;
-      if (toMilli(lot.remaining) <= 0) continue;
-      const qty = lot.remaining;
-      lot.remaining = '0';
-      lot.reversedAt = at;
-      this.movements.push({
-        lotId: lot.id,
-        supplyId: lot.supplyId,
-        kind: 'REVERSAL',
-        quantity: `-${qty}`,
-        createdById: canceledById,
-      });
-    }
+    return (lot) =>
+      (lot.expenseItemId !== null && itemIds.has(lot.expenseItemId)) ||
+      (lot.invoiceItemId !== null && invoiceItemIds.has(lot.invoiceItemId));
   }
 
   private applyInvoiceChange(id: number, change: ExpenseInvoiceChange): void {
@@ -606,99 +482,6 @@ export class FakeExpenseRepository
         outsideBusiness: stored.outside.has(item.position),
       })),
     };
-  }
-}
-
-export class FakeExpenseTypeRepository implements ExpenseTypeRepository {
-  readonly records: ExpenseTypeRecord[] = [
-    { id: 1, name: 'Gás', nameKey: 'gas', active: true },
-    { id: 2, name: 'Velho', nameKey: 'velho', active: false },
-    { id: 3, name: 'Mercado', nameKey: 'mercado', active: true },
-  ];
-
-  async list(): Promise<ExpenseTypeRecord[]> {
-    return this.records;
-  }
-
-  async findById(id: number): Promise<ExpenseTypeRecord | null> {
-    return this.records.find((r) => r.id === id) ?? null;
-  }
-
-  async create(data: ExpenseTypeData): Promise<ExpenseTypeRecord> {
-    throw new Error(`não usado neste teste: ${data.name}`);
-  }
-
-  async update(id: number): Promise<ExpenseTypeRecord> {
-    throw new Error(`não usado neste teste: ${id}`);
-  }
-}
-
-/** Soma das linhas de fora da nota guardada, como o Prisma (centavos, sem float). */
-function outsideTotalOf(stored: StoredInvoice): string {
-  const cents = stored.invoice.items
-    .filter((item) => stored.outside.has(item.position))
-    .reduce((sum, item) => sum + toCents(item.total), 0);
-  if (cents === 0) return '0.00';
-  const discountCents = toCents(stored.invoice.discount);
-  const businessDiscountCents = toCents(stored.businessDiscount);
-  const netCents = cents - (discountCents - businessDiscountCents);
-  return formatCents(netCents);
-}
-
-/** Noite do fechamento: o de hoje (id 10) é 22/09; qualquer outro, um dia antigo. */
-function closingDate(closingId: number): string {
-  return closingId === TODAY_CLOSING_ID ? '2026-09-22' : '2026-08-01';
-}
-
-export class FakeClosingLookup implements ClosingLookup {
-  today: ClosingRecord = {
-    id: TODAY_CLOSING_ID,
-    businessDate: closingDate(TODAY_CLOSING_ID),
-    status: 'OPEN',
-    motoboyDailyRate: '40.00',
-    closedById: null,
-    closedAt: null,
-    reopenedById: null,
-    reopenedAt: null,
-    notes: null,
-    openingCash: null,
-    openedById: null,
-    openedAt: null,
-    countedById: null,
-    countedAt: null,
-  };
-
-  askedDates: (string | undefined)[] = [];
-
-  async getFor(_user: SessionUser, rawDate?: string): Promise<ClosingRecord> {
-    this.askedDates.push(rawDate);
-    return this.today;
-  }
-
-  async getOrCreateFor(
-    _user: SessionUser,
-    rawDate?: string,
-  ): Promise<ClosingRecord> {
-    this.askedDates.push(rawDate);
-    return this.today;
-  }
-
-  /** Id diferente do de hoje = fechamento antigo, fora da noite em andamento do caixa. */
-  async getById(id: number): Promise<ClosingRecord> {
-    if (id === this.today.id) return this.today;
-    return { ...this.today, id, businessDate: closingDate(id) };
-  }
-
-  assertEditable(user: SessionUser, closing: ClosingRecord): void {
-    assertCanEditClosing(user, closing, [this.today.businessDate]);
-  }
-
-  assertViewable(user: SessionUser, closing: ClosingRecord): void {
-    assertCanSelectDate(user, closing.businessDate, [this.today.businessDate]);
-  }
-
-  async getByDate(): Promise<ClosingRecord> {
-    return this.today;
   }
 }
 

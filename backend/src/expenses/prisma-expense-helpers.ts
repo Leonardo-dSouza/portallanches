@@ -187,6 +187,22 @@ export async function createItemAndLot(
   });
 }
 
+/** Item que já entrou no estoque: só o valor muda, e o custo do lote acompanha. */
+async function repriceEnteredItem(
+  tx: Tx,
+  itemId: number,
+  item: ResolvedExpenseItem,
+): Promise<void> {
+  await tx.expenseItem.update({
+    where: { id: itemId },
+    data: { amount: item.amount },
+  });
+  await tx.stockLot.updateMany({
+    where: { expenseItemId: itemId },
+    data: { unitCost: lotUnitCostOf(item) },
+  });
+}
+
 export async function syncItemsOnUpdate(
   tx: Tx,
   expenseId: number,
@@ -201,61 +217,9 @@ export async function syncItemsOnUpdate(
   await tx.expenseItem.deleteMany({ where: { expenseId, enterStock: false } });
   for (const item of items) {
     const existingId = enteredByPos.get(item.position);
-    if (existingId !== undefined) {
-      await tx.expenseItem.update({
-        where: { id: existingId },
-        data: { amount: item.amount },
-      });
-      await tx.stockLot.updateMany({
-        where: { expenseItemId: existingId },
-        data: { unitCost: lotUnitCostOf(item) },
-      });
-    } else {
-      await createItemAndLot(tx, expenseId, item, userId);
-    }
-  }
-}
-
-export async function reverseExpenseLots(
-  tx: Tx,
-  expenseId: number,
-  canceledById: number,
-  at: Date,
-): Promise<void> {
-  const where = {
-    remaining: { gt: 0 },
-    OR: [
-      { expenseItem: { expenseId } },
-      { invoiceItem: { invoice: { expenseId } } },
-    ],
-  } satisfies Prisma.StockLotWhereInput;
-  const candidates = await tx.stockLot.findMany({
-    where,
-    select: { id: true },
-  });
-  if (candidates.length === 0) return;
-  // Mesma trava da venda (`prisma-sale-stock.ts`): uma venda ao mesmo tempo não tira do saldo
-  // que o estorno está zerando; o saldo é relido depois da trava.
-  const ids = candidates.map((lot) => lot.id);
-  await tx.$queryRaw`SELECT id FROM stock_lots WHERE id = ANY(${ids}) FOR UPDATE`;
-  const lots = await tx.stockLot.findMany({
-    where: { ...where, id: { in: ids } },
-    select: { id: true, supplyId: true, remaining: true },
-  });
-  for (const lot of lots) {
-    await tx.stockLot.update({
-      where: { id: lot.id },
-      data: { remaining: 0, reversedAt: at },
-    });
-    await tx.stockMovement.create({
-      data: {
-        supplyId: lot.supplyId,
-        lotId: lot.id,
-        kind: 'REVERSAL',
-        quantity: lot.remaining.negated(),
-        createdById: canceledById,
-      },
-    });
+    if (existingId !== undefined)
+      await repriceEnteredItem(tx, existingId, item);
+    else await createItemAndLot(tx, expenseId, item, userId);
   }
 }
 
