@@ -75,7 +75,12 @@ export function SupplyCostPanel(props: SupplyCostPanelProps) {
     (b) => b.supplyId === supply.id,
   );
   return (
-    <Dialog title={supply.name} onClose={onClose} wide>
+    <Dialog
+      title={supply.name}
+      onClose={onClose}
+      wide
+      className="supply-history-dialog"
+    >
       <div className="cost-section">
         <h3>Como você compra</h3>
         {produced ? (

@@ -59,10 +59,12 @@ function HistoryRowItem({
 }) {
   return (
     <tr>
-      <td>{formatMovementDateTime(row.createdAt)}</td>
-      <td>{row.userName}</td>
-      <td>{formatBasePriceChange(row, countUnit)}</td>
-      <td className="num">{formatUnitCostChange(row, countUnit)}</td>
+      <td data-label="Data e hora">{formatMovementDateTime(row.createdAt)}</td>
+      <td data-label="Quem">{row.userName}</td>
+      <td data-label="Preço base">{formatBasePriceChange(row, countUnit)}</td>
+      <td className="num" data-label="Custo por unidade">
+        {formatUnitCostChange(row, countUnit)}
+      </td>
     </tr>
   );
 }
@@ -88,7 +90,7 @@ interface HistoryRowsProps {
 function HistoryRows({ rows, countUnit }: HistoryRowsProps) {
   return (
     <div className="table-scroll">
-      <table className="table">
+      <table className="table table-stack">
         <HistoryTableHeader />
         <tbody>
           {rows.map((row, i) => (

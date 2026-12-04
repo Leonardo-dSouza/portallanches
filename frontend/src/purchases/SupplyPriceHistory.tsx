@@ -51,22 +51,31 @@ function HistoryRowItem({ row }: { row: SupplyPriceRecord }) {
   const diffClass = BASE_DIFF_TEXT_CLASS[baseDiffTone(row)];
   return (
     <tr>
-      <td className="purchases-date">{formatIssuedAt(row.issuedAt)}</td>
-      <td>
+      <td className="purchases-date" data-label="Data">
+        {formatIssuedAt(row.issuedAt)}
+      </td>
+      <td data-label="Origem">
         <span className="tag">
           {row.source === 'expense' ? 'Gasto' : 'Nota'}
         </span>
       </td>
-      <td>{row.vendorName}</td>
-      <td>{row.productName}</td>
-      <td>{row.description}</td>
-      <td className="num">{`${formatQuantity(row.quantity)} ${row.unit}`}</td>
-      <td className="num">{formatAmount(row.unitPrice)}</td>
-      <td className="num">{formatAmount(row.paidPerUnit)}</td>
-      <td className="num">
+      <td data-label="Mercado">{row.vendorName}</td>
+      <td data-label="Produto">{row.productName}</td>
+      <td data-label="Descrição">{row.description}</td>
+      <td
+        className="num"
+        data-label="Qtd"
+      >{`${formatQuantity(row.quantity)} ${row.unit}`}</td>
+      <td className="num" data-label="Pago embalagem">
+        {formatAmount(row.unitPrice)}
+      </td>
+      <td className="num" data-label="Pago/un">
+        {formatAmount(row.paidPerUnit)}
+      </td>
+      <td className="num" data-label="Base/un">
         {row.basePerUnit === null ? '—' : formatAmount(row.basePerUnit)}
       </td>
-      <td className="num">
+      <td className="num" data-label="Diferença %">
         <span className={diffClass}>{formatBaseDiff(row.diffPercent)}</span>
       </td>
     </tr>
@@ -95,7 +104,7 @@ function HistoryTableHeader() {
 function HistoryTable({ rows }: { rows: SupplyPriceRecord[] }) {
   return (
     <div className="table-scroll">
-      <table className="table purchases-table">
+      <table className="table table-stack purchases-table">
         <HistoryTableHeader />
         <tbody>
           {rows.map((row, index) => (
