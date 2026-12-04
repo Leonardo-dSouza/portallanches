@@ -4,6 +4,7 @@ import type {
   Expense,
   ExpenseItemInput,
   ExpenseItemRecord,
+  InvoiceStockCandidate,
   InvoiceStockChoice,
   UserRole,
 } from '../api/types';
@@ -14,7 +15,8 @@ import {
 } from './fake-expense-invoices';
 import { savedInto } from './fake-lists';
 
-const ACTION_ROUTE = /^\/expenses\/(\d+)\/(cancel|restore|events)$/;
+const ACTION_ROUTE =
+  /^\/expenses\/(\d+)\/(cancel|restore|events|invoice-stock-candidates)$/;
 const CANCELED_AT = '2026-11-08T13:00:00Z';
 
 function snapshotOf(expense: Expense): ExpenseSnapshot {
@@ -88,6 +90,18 @@ function handleEvents(store: FakeExpenseStore, id: number): ExpenseEvent[] {
   return store.expenseEvents?.[id] ?? [];
 }
 
+/** Como o backend: nota já lançada ou gasto sem nota não tem candidato. */
+function handleStockCandidates(
+  store: FakeExpenseStore,
+  id: number,
+): { stockCandidates: InvoiceStockCandidate[] } {
+  const expense = store.expenses.find((e) => e.id === id);
+  if (!expense) throw new ApiError(404, `Gasto ${id} não encontrado`);
+  if (!expense.invoice || expense.invoice.stockEnteredAt)
+    return { stockCandidates: [] };
+  return { stockCandidates: store.invoiceStockCandidates?.[id] ?? [] };
+}
+
 /**
  * `/expenses` do fake: lista, cancela, restaura, histórico e grava como o backend.
  *
@@ -107,6 +121,8 @@ export function fakeExpenseRoute(
     if (op === 'cancel') return handleCancel(store, actionId);
     if (op === 'restore') return handleRestore(store, actionId);
     if (op === 'events') return handleEvents(store, actionId);
+    if (op === 'invoice-stock-candidates')
+      return handleStockCandidates(store, actionId);
   }
   if (method === 'GET')
     return store.expenses.map((e) => expenseViewFor(store.role, e));

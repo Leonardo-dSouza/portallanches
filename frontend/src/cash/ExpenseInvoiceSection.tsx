@@ -1,4 +1,4 @@
-import { FileUp, Receipt } from 'lucide-react';
+import { FileUp, PackagePlus, Receipt } from 'lucide-react';
 import { useState } from 'react';
 import type { InvoiceStockCandidate } from '../api/invoice-types';
 import { formatMoney } from '../api/money';
@@ -37,13 +37,50 @@ interface ExpenseInvoiceSectionProps {
   isLive?: boolean;
   businessDate?: string;
   today?: string;
+  /** Itens que podem entrar no estoque (`stockCandidatesOf`). */
+  stockCandidates?: InvoiceStockCandidate[];
+  /** Nota mantida sem estoque: a tecla "Lançar no estoque" busca os itens (2026-12-04). */
+  keptStock?: KeptStockKey;
 }
 
-function eligibleCandidates(draft: InvoiceDraft): InvoiceStockCandidate[] {
-  if (draft.kind !== 'read') return [];
-  const candidates = draft.preview.stockCandidates ?? [];
-  const outside = new Set(draft.outside.positions);
-  return candidates.filter((c) => !outside.has(c.position));
+export interface KeptStockKey {
+  loaded: boolean;
+  loading: boolean;
+  error: string | null;
+  onLoad(): void;
+}
+
+function KeptStockEntry({
+  keptStock,
+  isEmpty,
+}: {
+  keptStock: KeptStockKey;
+  isEmpty: boolean;
+}) {
+  return (
+    <>
+      {!keptStock.loaded && (
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={keptStock.onLoad}
+          disabled={keptStock.loading}
+          aria-busy={keptStock.loading}
+        >
+          <PackagePlus aria-hidden />
+          Lançar no estoque
+        </button>
+      )}
+      {keptStock.loaded && isEmpty && (
+        <p className="hint">Nenhum item da nota controla estoque.</p>
+      )}
+      {keptStock.error && (
+        <p className="form-error" role="alert">
+          {keptStock.error}
+        </p>
+      )}
+    </>
+  );
 }
 
 function InvoiceStockCandidates({
@@ -118,9 +155,10 @@ export function ExpenseInvoiceSection({
   isLive = true,
   businessDate = '',
   today = '',
+  stockCandidates: candidates = [],
+  keptStock,
 }: ExpenseInvoiceSectionProps) {
   const card = invoiceCardOf(reader.draft);
-  const candidates = eligibleCandidates(reader.draft);
   return (
     <div className="invoice-reader">
       {!card && !reader.importing && (
@@ -149,6 +187,12 @@ export function ExpenseInvoiceSection({
       )}
       {reader.draft.kind === 'kept' && reader.draft.summary.stockEnteredAt && (
         <p className="hint">Itens da nota já lançados no estoque.</p>
+      )}
+      {keptStock && (
+        <KeptStockEntry
+          keptStock={keptStock}
+          isEmpty={candidates.length === 0}
+        />
       )}
       {candidates.length > 0 && onStockChange && (
         <InvoiceStockCandidates

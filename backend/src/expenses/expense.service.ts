@@ -14,6 +14,8 @@ import {
 import { CLOCK, type Clock } from '../common/clock.js';
 import { toCents } from '../common/money.js';
 import {
+  buildStockCandidates,
+  type InvoiceStockCandidate,
   planExpenseInvoiceStock,
   type InvoiceStockChoice,
   type PlannedInvoiceStockLot,
@@ -239,6 +241,31 @@ export class ExpenseService {
     const existing = await this.expenses.findById(id);
     if (!existing) throw new NotFoundException(`Gasto ${id} não encontrado`);
     return this.expenses.listEvents(id);
+  }
+
+  /**
+   * Itens da nota de um gasto salvo que ainda podem entrar no estoque, para lançar a nota
+   * depois (o gasto foi salvo sem estoque). Nota já lançada ou gasto sem nota: lista vazia.
+   *
+   * @example await service.invoiceStockCandidates(user, 12) // [{ position: 2, supplyName: 'Pão', … }]
+   */
+  async invoiceStockCandidates(
+    user: SessionUser,
+    id: number,
+  ): Promise<InvoiceStockCandidate[]> {
+    const existing = await this.findEditable(user, id);
+    if (!existing.invoice) return [];
+    const target = await this.expenses.findInvoiceStockData(existing.id);
+    if (!target || target.stockEnteredAt !== null) return [];
+    const codes = [...new Set(target.items.map((i) => i.code))];
+    const links = await this.expenses.findInvoiceStockLinks(
+      target.cnpjRoot,
+      codes,
+    );
+    const outside = target.items
+      .filter((i) => i.outsideBusiness)
+      .map((i) => i.position);
+    return buildStockCandidates(target.items, outside, links);
   }
 
   async listFor(user: SessionUser, rawDate?: string): Promise<ExpenseRecord[]> {
