@@ -6,6 +6,7 @@ import { OptionalDateField } from '../calendar/OptionalDateField';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { formatDayMonth } from '../history/date-keys';
+import { priceReviewHint } from './price-review-hint';
 import {
   emptyExpenseItemDraft,
   findActiveSupply,
@@ -21,6 +22,8 @@ interface ExpenseItemsSectionProps {
   businessDate: string;
   today: string;
   onChange(items: ExpenseItemDraft[]): void;
+  /** Valor digitado do gasto: o admin vê se a soma das linhas bate (2026-12-04). */
+  totalAmount?: string;
 }
 
 function updateAt(
@@ -199,6 +202,28 @@ function EditableItemRow({
   );
 }
 
+function PriceReviewNotice({
+  items,
+  totalAmount,
+}: {
+  items: readonly ExpenseItemDraft[];
+  totalAmount: string;
+}) {
+  const hint = priceReviewHint(
+    items.map((i) => i.amount),
+    totalAmount,
+  );
+  if (!hint) return null;
+  return (
+    <p className="form-notice" role="status">
+      <span className="tag" data-tone="warning">
+        Preço a conferir
+      </span>{' '}
+      {hint}
+    </p>
+  );
+}
+
 /**
  * Seção "Itens (opcional)" para gastos sem nota: busca insumos ativos, converte por
  * embalagem, permite múltiplas validades e trava a estrutura quando algum item já entrou
@@ -213,6 +238,7 @@ export function ExpenseItemsSection({
   businessDate,
   today,
   onChange,
+  totalAmount = '',
 }: ExpenseItemsSectionProps) {
   const datalistId = useId();
   const activeSupplies = supplies.filter((s) => s.active);
@@ -233,6 +259,9 @@ export function ExpenseItemsSection({
   return (
     <fieldset className="expense-items-section">
       <legend>Itens (opcional)</legend>
+      {isAdmin && isEditing && (
+        <PriceReviewNotice items={items} totalAmount={totalAmount} />
+      )}
       <datalist id={datalistId}>
         {activeSupplies.map((supply) => (
           <option key={supply.id} value={supply.name} />

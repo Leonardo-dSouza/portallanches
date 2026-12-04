@@ -1,3 +1,4 @@
+import { PriceReviewLink } from './PriceReviewLink';
 import { Receipt } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -68,9 +69,10 @@ function ExpenseStatusCell({ expense }: { expense: ExpensePurchaseRow }) {
         {`Sem nota · ${expense.stockItemCount} no estoque`}
       </small>
       {expense.priceReview && (
-        <span className="tag text-xs" data-tone="warning">
-          Preço a conferir
-        </span>
+        <PriceReviewLink
+          businessDate={expense.businessDate}
+          expenseId={expense.expenseId}
+        />
       )}
     </div>
   );

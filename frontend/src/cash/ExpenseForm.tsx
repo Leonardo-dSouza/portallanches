@@ -259,6 +259,7 @@ export function ExpenseForm({
             businessDate={day.closing.businessDate}
             today={effectiveToday}
             onChange={form.setItems}
+            totalAmount={form.values.amount}
           />
         )}
         {form.error && (

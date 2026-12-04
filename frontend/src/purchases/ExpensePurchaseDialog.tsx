@@ -1,3 +1,4 @@
+import { PriceReviewLink } from './PriceReviewLink';
 import { Link } from 'react-router-dom';
 import { formatMoney } from '../api/money';
 import type {
@@ -58,9 +59,10 @@ export function ExpensePurchaseDialog({
         <span>{itemCountLabel(expense.itemCount)}</span>
         <strong>{formatMoney(expense.amount)}</strong>
         {expense.priceReview && (
-          <span className="tag text-xs" data-tone="warning">
-            Preço a conferir
-          </span>
+          <PriceReviewLink
+            businessDate={expense.businessDate}
+            expenseId={expense.expenseId}
+          />
         )}
         <Link
           className="purchases-night"

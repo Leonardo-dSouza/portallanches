@@ -51,3 +51,34 @@ export function weekdayLinkLabel(weekday: number): string {
   const { plural, masculine } = WEEKDAY_PLURALS[weekday];
   return `Ver ${masculine ? 'os' : 'as'} ${plural} em Noites`;
 }
+
+/**
+ * Link para o Caixa da noite já com o gasto aberto em edição: é onde se confere o
+ * "Preço a conferir" (2026-12-04).
+ *
+ * @example expenseEditLink('2026-12-04', 31) // '/caixa?data=2026-12-04&gasto=31'
+ */
+export function expenseEditLink(
+  businessDate: string,
+  expenseId: number,
+): string {
+  return `/caixa?data=${businessDate}&gasto=${expenseId}`;
+}
+
+/**
+ * A noite e o gasto do link; a data de hoje vira null (o "hoje" do servidor, ao vivo).
+ *
+ * @example linkedExpense(new URLSearchParams('data=2026-12-03&gasto=31'), '2026-12-04') // { date: '2026-12-03', expenseId: 31 }
+ */
+export function linkedExpense(
+  params: URLSearchParams,
+  todayKey: string,
+): { date: string | null; expenseId: number | null } {
+  const rawDate = params.get('data');
+  const date = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+  const id = Number(params.get('gasto'));
+  return {
+    date: date === todayKey ? null : date,
+    expenseId: Number.isInteger(id) && id > 0 ? id : null,
+  };
+}

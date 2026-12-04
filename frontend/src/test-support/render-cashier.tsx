@@ -1,6 +1,7 @@
 /** Apoio dos specs da página do Caixa (pedidos e o resto), divididos por tamanho. */
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { ApiContext } from '../api/api-context';
 import type { Product } from '../api/types';
 import { CashierPage } from '../pages/CashierPage';
@@ -57,26 +58,30 @@ export async function renderCashier(
   api = new FakeApiClient(),
   printer: ReceiptPrinter = new FakeReceiptPrinter(),
   textExport: TextExport = new FakeTextExport(),
+  /** Rota inicial, ex. o link do "Preço a conferir" (`/caixa?data=…&gasto=…`). */
+  route = '/caixa',
 ) {
   if (api.products.length === 0) api.products = MENU;
   const fakeStream = new FakeEventStream();
   render(
-    <ApiContext.Provider value={api}>
-      <EventStreamContext.Provider value={fakeStream.opener}>
-        <PrinterContext.Provider value={printer}>
-          <TextExportContext.Provider value={textExport}>
-            <FakeAuth role={api.role}>
-              {/* Como no AppShell: a marca e as abreviações vêm do `/settings` do fake. */}
-              <AppSettingsProvider settings={createSettingsApi(api)}>
-                <CashierPage today="2026-09-22" />
-              </AppSettingsProvider>
-            </FakeAuth>
-          </TextExportContext.Provider>
-        </PrinterContext.Provider>
-      </EventStreamContext.Provider>
-    </ApiContext.Provider>,
+    <MemoryRouter initialEntries={[route]}>
+      <ApiContext.Provider value={api}>
+        <EventStreamContext.Provider value={fakeStream.opener}>
+          <PrinterContext.Provider value={printer}>
+            <TextExportContext.Provider value={textExport}>
+              <FakeAuth role={api.role}>
+                {/* Como no AppShell: a marca e as abreviações vêm do `/settings` do fake. */}
+                <AppSettingsProvider settings={createSettingsApi(api)}>
+                  <CashierPage today="2026-09-22" />
+                </AppSettingsProvider>
+              </FakeAuth>
+            </TextExportContext.Provider>
+          </PrinterContext.Provider>
+        </EventStreamContext.Provider>
+      </ApiContext.Provider>
+    </MemoryRouter>,
   );
-  await screen.findByRole('heading', { name: 'Caixa de 22/09/2026 - Terça' });
+  await screen.findByRole('heading', { name: /^Caixa de / });
   return api;
 }
 

@@ -1,5 +1,7 @@
 import {
   dayAnalyticsLink,
+  expenseEditLink,
+  linkedExpense,
   nightsLink,
   parseWeekdayParam,
   weekdayLinkLabel,
@@ -42,5 +44,28 @@ describe('rótulos do dia da semana no plural', () => {
     expect(weekdayTotalLabel(6)).toBe('Total dos sábados');
     expect(weekdayLinkLabel(5)).toBe('Ver as sextas em Noites');
     expect(weekdayLinkLabel(0)).toBe('Ver os domingos em Noites');
+  });
+});
+
+describe('expenseEditLink / linkedExpense', () => {
+  it('ida e volta: a noite passada e o gasto', () => {
+    const link = expenseEditLink('2026-12-03', 31);
+    expect(link).toBe('/caixa?data=2026-12-03&gasto=31');
+    const params = new URLSearchParams(link.split('?')[1]);
+    expect(linkedExpense(params, '2026-12-04')).toEqual({
+      date: '2026-12-03',
+      expenseId: 31,
+    });
+  });
+
+  it('hoje vira null e valores ruins são ignorados', () => {
+    const params = new URLSearchParams('data=2026-12-04&gasto=abc');
+    expect(linkedExpense(params, '2026-12-04')).toEqual({
+      date: null,
+      expenseId: null,
+    });
+    expect(
+      linkedExpense(new URLSearchParams('data=ontem&gasto=-1'), '2026-12-04'),
+    ).toEqual({ date: null, expenseId: null });
   });
 });

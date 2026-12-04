@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { Supply } from '../api/types';
+import type { Expense, Supply } from '../api/types';
 import { FakeApiClient } from '../test-support/fake-api-client';
 import { INVOICE_LINK, INVOICE_PREVIEW } from '../test-support/invoice-fixture';
 import {
@@ -50,6 +50,46 @@ function setupSuppliesApi(role: 'CAIXA' | 'ADMIN' = 'CAIXA') {
     { id: 2, name: 'Pães e Cia', nameKey: 'paes e cia', active: true },
   ];
   return api;
+}
+
+/** Padeiro com estoque lançado: a linha da Batata Palha ficou sem valor (Preço a conferir). */
+function padeiroExpense(): Expense {
+  return {
+    id: 20,
+    expenseTypeId: 2,
+    description: 'Padeiro',
+    amount: '160.20',
+    invoice: null,
+    priceReview: true,
+    items: [
+      {
+        id: 1,
+        position: 1,
+        supplyId: 10,
+        supplyName: 'Pão de Hambúrguer',
+        countUnit: 'un',
+        typedAmount: '48',
+        packageName: null,
+        quantity: '48',
+        amount: '69.60',
+        expiresOn: null,
+        enterStock: true,
+      },
+      {
+        id: 2,
+        position: 2,
+        supplyId: 12,
+        supplyName: 'Batata Palha',
+        countUnit: 'pct',
+        typedAmount: '3',
+        packageName: null,
+        quantity: '3',
+        amount: null,
+        expiresOn: null,
+        enterStock: false,
+      },
+    ],
+  };
 }
 
 describe('Caixa → Gastos: itens, estoque e confirmação', () => {
@@ -225,44 +265,7 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
 
   it('admin vê "Preço a conferir" e edita o valor das linhas com estoque já lançado (itens só leitura)', async () => {
     const api = setupSuppliesApi('ADMIN');
-    api.expenses = [
-      {
-        id: 20,
-        expenseTypeId: 2,
-        description: 'Padeiro',
-        amount: '160.20',
-        invoice: null,
-        priceReview: true,
-        items: [
-          {
-            id: 1,
-            position: 1,
-            supplyId: 10,
-            supplyName: 'Pão de Hambúrguer',
-            countUnit: 'un',
-            typedAmount: '48',
-            packageName: null,
-            quantity: '48',
-            amount: '69.60',
-            expiresOn: null,
-            enterStock: true,
-          },
-          {
-            id: 2,
-            position: 2,
-            supplyId: 12,
-            supplyName: 'Batata Palha',
-            countUnit: 'pct',
-            typedAmount: '3',
-            packageName: null,
-            quantity: '3',
-            amount: null,
-            expiresOn: null,
-            enterStock: false,
-          },
-        ],
-      },
-    ];
+    api.expenses = [padeiroExpense()];
     await renderCashier(api);
     await userEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
 
@@ -367,5 +370,26 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
       'Pão de Hambúrguer',
     );
     expect(within(rows[1]).getByLabelText('Entra no estoque')).toBeChecked();
+  });
+
+  it('link do "Preço a conferir" abre o gasto em edição e diz o que falta', async () => {
+    const api = setupSuppliesApi('ADMIN');
+    api.expenses = [padeiroExpense()];
+    await renderCashier(
+      api,
+      undefined,
+      undefined,
+      '/caixa?data=2026-09-22&gasto=20',
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Editar gasto #20' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Falta o valor de 1 item/)).toBeInTheDocument();
+
+    const [, batata] = screen.getAllByLabelText('Valor do item');
+    await userEvent.type(batata, '90,60');
+    expect(screen.queryByText(/Falta o valor de 1 item/)).toBeNull();
+    expect(screen.queryByText(/não bate com o gasto/)).toBeNull();
   });
 });

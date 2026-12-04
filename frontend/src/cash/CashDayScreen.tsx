@@ -24,6 +24,8 @@ interface CashDayScreenProps {
   /** Hoje (`YYYY-MM-DD`), para o calendário marcar o dia e limitar a janela do caixa. */
   today: string;
   onPickDate(date: string | null): void;
+  /** Gasto a abrir em edição (link do "Preço a conferir"): começa na aba Gastos. */
+  editExpenseId?: number | null;
 }
 
 function LoadFailure({
@@ -48,11 +50,18 @@ function LoadFailure({
 }
 
 /** Um dia do caixa (pedidos, gastos, relatório); remontado a cada data para não misturar dias. */
-export function CashDayScreen({ date, today, onPickDate }: CashDayScreenProps) {
+export function CashDayScreen({
+  date,
+  today,
+  onPickDate,
+  editExpenseId = null,
+}: CashDayScreenProps) {
   const api = useApi();
   const cash = useMemo(() => createCashApi(api, date), [api, date]);
   const { day, error, reload } = useCashDay(cash);
-  const [tab, setTab] = useState<TabId>('orders');
+  const [tab, setTab] = useState<TabId>(
+    editExpenseId === null ? 'orders' : 'expenses',
+  );
   // O filtro da lista mora aqui (card 8): o "A pagar" do topo troca a aba e o filtro juntos.
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
   const showOpenAccounts = () => {
@@ -121,6 +130,7 @@ export function CashDayScreen({ date, today, onPickDate }: CashDayScreenProps) {
             {...props}
             isLive={date === null || date === today}
             today={today}
+            initialEditId={editExpenseId}
           />
         )}
         {tab === 'staff' && <StaffConsumptionTab {...props} />}

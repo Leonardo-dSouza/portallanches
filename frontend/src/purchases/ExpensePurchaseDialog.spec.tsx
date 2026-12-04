@@ -49,7 +49,12 @@ describe('ExpensePurchaseDialog', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Pães e Cia' });
     expect(within(dialog).getByText('R$ 109,60')).toBeInTheDocument();
-    expect(within(dialog).getByText('Preço a conferir')).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('link', { name: 'Preço a conferir' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/caixa\?data=\d{4}-\d{2}-\d{2}&gasto=\d+$/),
+    );
 
     const paoRow = within(dialog)
       .getByText('Pão Brioche')

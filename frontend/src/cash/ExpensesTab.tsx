@@ -13,6 +13,8 @@ interface TabProps {
   isLive?: boolean;
   today?: string;
   onChanged(): void;
+  /** Gasto que abre em edição (link do "Preço a conferir" em Compras). */
+  initialEditId?: number | null;
 }
 
 export function ExpensesTab({
@@ -21,8 +23,11 @@ export function ExpensesTab({
   isLive = true,
   today,
   onChanged,
+  initialEditId = null,
 }: TabProps) {
-  const [editing, setEditing] = useState<Expense | null>(null);
+  const [editing, setEditing] = useState<Expense | null>(
+    () => day.expenses.find((e) => e.id === initialEditId) ?? null,
+  );
   const locked = day.closing.status === 'CLOSED';
   const saved = () => {
     setEditing(null);
