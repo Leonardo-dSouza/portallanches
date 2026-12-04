@@ -1,13 +1,6 @@
 import { formatQuantity } from '../api/quantity';
-import type { StockItem, StockLastMovement } from '../api/types';
-import {
-  addDays,
-  formatDate,
-  formatDayMonth,
-  parseDateKey,
-  toDateKey,
-} from '../history/date-keys';
-import { formatMovementQuantity } from './movement-format';
+import type { StockItem } from '../api/types';
+import { formatDate, formatDayMonth, parseDateKey } from '../history/date-keys';
 
 export type AlertTone = 'danger' | 'warning';
 
@@ -17,33 +10,12 @@ export interface StockAlert {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const TIME_ZONE = 'America/Sao_Paulo';
-
-const DATE_IN_TZ = new Intl.DateTimeFormat('en-CA', {
-  timeZone: TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-const TIME_IN_TZ = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: TIME_ZONE,
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
 
 function toMilli(quantity: string): bigint {
   const [integerPart, decimals = ''] = quantity.split('.');
   return (
     BigInt(integerPart) * 1000n + BigInt(decimals.padEnd(3, '0').slice(0, 3))
   );
-}
-
-function toSignedMilli(quantity: string): bigint {
-  return quantity.startsWith('-')
-    ? -toMilli(quantity.slice(1))
-    : toMilli(quantity);
 }
 
 function fromMilli(milli: bigint): string {
@@ -115,56 +87,6 @@ export function formatNextExpiry(item: StockItem): string {
     .reduce((sum, lot) => sum + toMilli(lot.remaining), 0n);
   if (totalMilli <= 0n) return dateLabel;
   return `${dateLabel} · ${formatQuantity(fromMilli(totalMilli))} ${item.countUnit}`;
-}
-
-function movementWhen(iso: string, today: string): string {
-  const date = new Date(iso);
-  const dateKey = DATE_IN_TZ.format(date);
-  if (dateKey === today) {
-    const time = TIME_IN_TZ.format(date).replace(':', 'h');
-    return `hoje ${time}`;
-  }
-  const todayDate = parseDateKey(today);
-  if (todayDate && dateKey === toDateKey(addDays(todayDate, -1)))
-    return 'ontem';
-  return formatDayMonth(dateKey);
-}
-
-function movementAction(
-  movement: StockLastMovement,
-  currentQuantity: string,
-): string {
-  const abs = movement.quantity.startsWith('-')
-    ? movement.quantity.slice(1)
-    : movement.quantity;
-  const qty = formatQuantity(abs);
-  switch (movement.kind) {
-    case 'SALE':
-      return `vendeu ${qty}`;
-    case 'ENTRY':
-      return `entrou ${qty}`;
-    case 'SALE_RETURN':
-      return `devolveu ${qty}`;
-    case 'REVERSAL':
-      return `estornou ${qty}`;
-    case 'COUNT': {
-      const beforeMilli =
-        toMilli(currentQuantity) - toSignedMilli(movement.quantity);
-      if (beforeMilli < 0n)
-        return `ajuste ${formatMovementQuantity(movement.quantity)}`;
-      return `ajuste ${formatQuantity(fromMilli(beforeMilli))} → ${formatQuantity(currentQuantity)}`;
-    }
-  }
-}
-
-/**
- * Última movimentação em texto curto ("vendeu 1 · hoje 22h10", "entrou 48 · ontem", "ajuste 40 → 36 · 28/11").
- *
- * @example formatLastMovement(item, '2026-09-25') // 'vendeu 1 · hoje 22h10'
- */
-export function formatLastMovement(item: StockItem, today: string): string {
-  if (!item.lastMovement) return '—';
-  return `${movementAction(item.lastMovement, item.quantity)} · ${movementWhen(item.lastMovement.at, today)}`;
 }
 
 /**

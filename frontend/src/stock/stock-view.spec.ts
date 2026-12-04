@@ -3,7 +3,6 @@ import {
   adjustPreview,
   alertsOf,
   expiryLabel,
-  formatLastMovement,
   formatNextExpiry,
   isCritical,
 } from './stock-view';
@@ -103,58 +102,6 @@ describe('formatNextExpiry', () => {
         }),
       ),
     ).toBe('05/12 · 6 un');
-  });
-});
-
-describe('formatLastMovement', () => {
-  it('retorna traço quando nunca movimentou', () => {
-    expect(formatLastMovement(item({ lastMovement: null }), TODAY)).toBe('—');
-  });
-
-  it('formata venda de hoje com horário de Brasília', () => {
-    expect(
-      formatLastMovement(
-        item({
-          lastMovement: {
-            kind: 'SALE',
-            quantity: '-1',
-            at: '2026-09-26T01:10:00.000Z',
-          },
-        }),
-        TODAY,
-      ),
-    ).toBe('vendeu 1 · hoje 22h10');
-  });
-
-  it('formata entrada de ontem', () => {
-    expect(
-      formatLastMovement(
-        item({
-          lastMovement: {
-            kind: 'ENTRY',
-            quantity: '48',
-            at: '2026-09-24T15:00:00.000Z',
-          },
-        }),
-        TODAY,
-      ),
-    ).toBe('entrou 48 · ontem');
-  });
-
-  it('formata ajuste anterior com antes → depois e dia/mês', () => {
-    expect(
-      formatLastMovement(
-        item({
-          quantity: '36',
-          lastMovement: {
-            kind: 'COUNT',
-            quantity: '-4',
-            at: '2026-09-20T18:00:00.000Z',
-          },
-        }),
-        TODAY,
-      ),
-    ).toBe('ajuste 40 → 36 · 20/09');
   });
 });
 

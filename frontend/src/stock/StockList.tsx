@@ -8,12 +8,7 @@ import { SwitchField } from '../components/SwitchField';
 import { AdjustStockDialog } from './AdjustStockDialog';
 import { SectionedRows } from './SectionedRows';
 import { SectionFilterBar } from './SectionFilterBar';
-import {
-  alertsOf,
-  formatLastMovement,
-  formatNextExpiry,
-  isCritical,
-} from './stock-view';
+import { alertsOf, formatNextExpiry, isCritical } from './stock-view';
 import { SupplyMovementsDialog } from './SupplyMovementsDialog';
 import { useSectionFilter } from './use-section-filter';
 
@@ -77,9 +72,6 @@ function StockRow({
         {formatQuantity(item.quantity)} {item.countUnit}
       </td>
       <td data-label="Vence">{formatNextExpiry(item)}</td>
-      <td className="muted-cell" data-label="Última movimentação">
-        {formatLastMovement(item, today)}
-      </td>
       <StockAlertsCell alerts={alerts} />
       <td className="row-actions">
         <button
@@ -116,7 +108,7 @@ function OnlyAlertToggle(props: {
 
 /**
  * Lista única dos insumos que controlam estoque, com saldo, próxima validade,
- * última movimentação, alertas, diálogo de movimentações ao clicar no nome e botão Ajustar.
+ * alertas, diálogo de movimentações ao clicar no nome e botão Ajustar.
  *
  * @example <StockList stock={stock} items={items} sections={sections} today="2026-09-25" onAdjusted={reload} />
  */
@@ -165,14 +157,13 @@ export function StockList({
                 <th>Insumo</th>
                 <th className="num">Saldo</th>
                 <th>Vence</th>
-                <th>Última movimentação</th>
                 <th>Alerta</th>
                 <th />
               </tr>
             </thead>
             <SectionedRows
               groups={view.groups}
-              columnCount={6}
+              columnCount={5}
               renderRow={(item) => (
                 <StockRow
                   key={item.supplyId}
