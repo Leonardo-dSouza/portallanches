@@ -136,6 +136,49 @@ describe('Nota do gasto entra no estoque (Task 6)', () => {
     expect(repo.lots[0].invoiceItemId).toBeGreaterThan(0);
   });
 
+  it('candidatos da nota de um gasto salvo sem estoque, sem preço; vazio depois de lançar', async () => {
+    const { expenses, repo } = build();
+    linkCocaAndBacon(repo);
+    const created = await expenses.create(CAIXA, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      invoiceCode: KEY,
+    });
+
+    const before = await expenses.invoiceStockCandidates(CAIXA, created.id);
+    expect(before.map((c) => c.position)).toEqual([1]);
+    expect(costKeysIn([before])).toEqual([]);
+
+    await expenses.replace(CAIXA, created.id, {
+      expenseTypeId: 3,
+      amount: '91.12',
+      invoiceStock: [{ position: 1, expiresOn: null }],
+    });
+    expect(await expenses.invoiceStockCandidates(CAIXA, created.id)).toEqual(
+      [],
+    );
+  });
+
+  it('candidatos ignoram item marcado como fora e gasto sem nota', async () => {
+    const { expenses, repo } = build();
+    linkCocaAndBacon(repo);
+    const withOutside = await expenses.create(CAIXA, {
+      expenseTypeId: 3,
+      amount: '49.24',
+      invoiceCode: KEY,
+      outsidePositions: [1],
+    });
+    const plain = await expenses.create(CAIXA, {
+      expenseTypeId: 3,
+      amount: '10.00',
+    });
+
+    expect(
+      await expenses.invoiceStockCandidates(CAIXA, withOutside.id),
+    ).toEqual([]);
+    expect(await expenses.invoiceStockCandidates(CAIXA, plain.id)).toEqual([]);
+  });
+
   it('editar gasto com nota ainda sem stockEnteredAt lança lotes ao salvar', async () => {
     const { expenses, repo } = build();
     linkCocaAndBacon(repo);

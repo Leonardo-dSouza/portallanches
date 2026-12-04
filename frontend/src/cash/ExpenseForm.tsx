@@ -3,7 +3,10 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useApi } from '../api/api-context';
 import type { CashApi } from '../api/cash-api';
 import { createInvoiceApi } from '../api/invoice-api';
-import type { InvoicePreview } from '../api/invoice-types';
+import type {
+  InvoicePreview,
+  InvoiceStockCandidate,
+} from '../api/invoice-types';
 import { formatQuantity } from '../api/quantity';
 import { createSupplyApi } from '../api/supply-api';
 import type { Expense, InvoiceStockChoice, Supply } from '../api/types';
@@ -15,7 +18,6 @@ import {
   invoiceCardOf,
   invoiceFields,
   outsideCentsOf,
-  type InvoiceDraft,
 } from './expense-invoice-draft';
 import type { ExpenseRequest } from './expense-form-values';
 import {
@@ -31,6 +33,11 @@ import {
 import type { CashDay } from './use-cash-day';
 import { useExpenseForm } from './use-expense-form';
 import { useInvoiceReader } from './use-invoice-reader';
+import {
+  canEnterKeptInvoice,
+  stockCandidatesOf,
+  useKeptInvoiceStock,
+} from './kept-invoice-stock';
 
 interface ExpenseFormProps {
   cash: CashApi;
@@ -65,29 +72,24 @@ function useActiveSupplies() {
 }
 
 function initialInvoiceStockMap(
-  preview: InvoicePreview,
+  candidates: readonly InvoiceStockCandidate[],
   defaultChecked: boolean,
 ): InvoiceStockMap {
   const map: InvoiceStockMap = {};
-  for (const candidate of preview.stockCandidates ?? []) {
+  for (const candidate of candidates) {
     map[candidate.position] = { checked: defaultChecked, expiresOn: '' };
   }
   return map;
 }
 
 function selectedInvoiceStock(
-  draft: InvoiceDraft,
+  eligible: InvoiceStockCandidate[],
   choices: InvoiceStockMap,
   defaultChecked: boolean,
 ): {
   invoiceStock?: InvoiceStockChoice[];
   confirmEntries: StockConfirmEntry[];
 } {
-  if (draft.kind !== 'read') return { confirmEntries: [] };
-  const outside = new Set(draft.outside.positions);
-  const eligible = (draft.preview.stockCandidates ?? []).filter(
-    (c) => !outside.has(c.position),
-  );
   const chosen = eligible.filter(
     (c) => (choices[c.position]?.checked ?? defaultChecked) === true,
   );
@@ -137,7 +139,9 @@ export function ExpenseForm({
   });
   const onInvoiceRead = (preview: InvoicePreview) => {
     form.fillFromInvoice(preview);
-    setStockChoices(initialInvoiceStockMap(preview, isLive));
+    setStockChoices(
+      initialInvoiceStockMap(preview.stockCandidates ?? [], isLive),
+    );
     // Lida a nota, o caixa confere o valor e o Enter já salva.
     amountRef.current?.focus();
   };
@@ -145,6 +149,12 @@ export function ExpenseForm({
 
   const card = invoiceCardOf(reader.draft);
   const hasInvoice = card !== null;
+  const keptStock = useKeptInvoiceStock(cash, editing);
+  const stockCandidates = stockCandidatesOf(reader.draft, keptStock.candidates);
+  const loadKeptStock = async () => {
+    const found = await keptStock.load();
+    if (found) setStockChoices(initialInvoiceStockMap(found, isLive));
+  };
 
   const commitRequest = async (request: ExpenseRequest) => {
     const saved = await form.commit(request);
@@ -159,7 +169,7 @@ export function ExpenseForm({
     event.preventDefault();
     if (reader.blockUnreadCode()) return;
     const invoiceStockSelection = selectedInvoiceStock(
-      reader.draft,
+      stockCandidates,
       stockChoices,
       isLive,
     );
@@ -215,6 +225,17 @@ export function ExpenseForm({
           isLive={isLive}
           businessDate={day.closing.businessDate}
           today={effectiveToday}
+          stockCandidates={stockCandidates}
+          keptStock={
+            canEnterKeptInvoice(reader.draft)
+              ? {
+                  loaded: keptStock.candidates !== null,
+                  loading: keptStock.loading,
+                  error: keptStock.error,
+                  onLoad: () => void loadKeptStock(),
+                }
+              : undefined
+          }
         />
         <TextField
           label="Fornecedor ou conta"

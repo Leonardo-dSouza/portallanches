@@ -1,3 +1,4 @@
+import type { InvoiceStockCandidate } from '../purchases/invoice-stock-entry.js';
 import {
   Body,
   Controller,
@@ -77,6 +78,19 @@ export class ExpensesController {
   ): Promise<ExpenseView> {
     const updated = await this.expenses.replace(user, id, body);
     return expenseViewFor(user, updated);
+  }
+
+  /** Lançar no estoque a nota de um gasto salvo sem estoque (2026-12-04). */
+  @Get('expenses/:id/invoice-stock-candidates')
+  async invoiceStockCandidates(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<{ stockCandidates: InvoiceStockCandidate[] }> {
+    const stockCandidates = await this.expenses.invoiceStockCandidates(
+      user,
+      id,
+    );
+    return { stockCandidates };
   }
 
   /** Cancelar no lugar do antigo DELETE (decisão de 2026-11-08). */

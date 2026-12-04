@@ -1,3 +1,4 @@
+import type { InvoiceStockCandidate } from './invoice-types';
 import type { ApiClient } from './api-client';
 import type {
   Closing,
@@ -76,6 +77,8 @@ export interface CashApi extends FiadoCalls {
   cancelExpense(id: number): Promise<Expense>;
   restoreExpense(id: number): Promise<Expense>;
   listExpenseEvents(id: number): Promise<ExpenseEvent[]>;
+  /** Itens da nota de um gasto salvo sem estoque que podem entrar nele (2026-12-04). */
+  listInvoiceStockCandidates(id: number): Promise<InvoiceStockCandidate[]>;
   listPaymentMethods(): Promise<PaymentMethod[]>;
   listDeliveryZones(): Promise<DeliveryZone[]>;
   createDeliveryZone(neighborhood: string, fee: string): Promise<DeliveryZone>;
@@ -148,6 +151,11 @@ export function createCashApi(
     cancelExpense: (id) => api.request('POST', `/expenses/${id}/cancel`),
     restoreExpense: (id) => api.request('POST', `/expenses/${id}/restore`),
     listExpenseEvents: (id) => api.request('GET', `/expenses/${id}/events`),
+    listInvoiceStockCandidates: async (id) => {
+      const found: { stockCandidates: InvoiceStockCandidate[] } =
+        await api.request('GET', `/expenses/${id}/invoice-stock-candidates`);
+      return found.stockCandidates;
+    },
     listStaffConsumptions: () =>
       api.request('GET', withDate('/staff-consumptions/today', date)),
     saveStaffConsumption: (id, input) => save('/staff-consumptions', id, input),

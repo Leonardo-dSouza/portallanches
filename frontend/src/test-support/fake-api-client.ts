@@ -41,6 +41,7 @@ import { FAKE_USERS, fakeUsersRoute } from './fake-users';
 import type {
   ExpenseInvoiceDetail,
   InvoicePreview,
+  InvoiceStockCandidate,
 } from '../api/invoice-types';
 import {
   fakeExpenseInvoiceRoute,
@@ -185,6 +186,7 @@ export class FakeApiClient
   expenseEvents: Record<number, ExpenseEvent[]> = {};
   invoicePreviews: Record<string, InvoicePreview | ApiError> = {};
   invoiceDetails: Record<number, ExpenseInvoiceDetail> = {};
+  invoiceStockCandidates: Record<number, InvoiceStockCandidate[]> = {};
   purchases = new FakePurchaseData();
   costs = new FakeCostData();
   fiado = new FakeFiadoData();

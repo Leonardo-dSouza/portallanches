@@ -4,6 +4,7 @@ import type {
   ExpenseInvoiceSummary,
   InvoiceItem,
   InvoicePreview,
+  InvoiceStockCandidate,
 } from '../api/invoice-types';
 import { centsToMoney } from '../api/money';
 import type { Expense, Supply, UserRole } from '../api/types';
@@ -19,6 +20,8 @@ export interface FakeExpenseStore {
   invoiceDetails: Record<number, ExpenseInvoiceDetail>;
   role?: UserRole;
   expenseEvents?: Record<number, ExpenseEvent[]>;
+  /** Por gasto: itens da nota salva sem estoque que podem entrar nele. */
+  invoiceStockCandidates?: Record<number, InvoiceStockCandidate[]>;
   takeId(): number;
 }
 
