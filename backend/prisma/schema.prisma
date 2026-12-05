@@ -424,6 +424,7 @@ model Supply {
   name         String
   // Mesma normalização do bairro (minúsculas, sem acento) para unicidade.
   nameKey      String   @unique @map("name_key")
+  // Só "un", "kg" ou "L" (CHECK no banco, 2026-12-05); g e ml entram convertidos na embalagem.
   countUnit    String   @map("count_unit")
   // Abaixo disso o insumo aparece como crítico; nulo = sem alerta. Na unidade de contagem.
   minStock     Decimal? @map("min_stock") @db.Decimal(10, 3)

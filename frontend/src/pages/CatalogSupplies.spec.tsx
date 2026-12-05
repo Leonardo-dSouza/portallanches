@@ -72,6 +72,20 @@ describe('CatalogPage: insumos', () => {
     expect(screen.getByLabelText('Nome do insumo')).toHaveValue('');
   });
 
+  it('unidade de contagem é escolhida numa lista fixa: unidade, quilo ou litro', async () => {
+    const api = await openSupplies();
+    const unit = screen.getByLabelText('Unidade de contagem');
+    expect(
+      within(unit)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['unidade (un)', 'quilo (kg)', 'litro (L)']);
+    await type('Nome do insumo', 'Maionese');
+    await userEvent.selectOptions(unit, 'kg');
+    await click('Adicionar insumo');
+    expect(bodiesOf(api, 'POST')[0]).toMatchObject({ countUnit: 'kg' });
+  });
+
   it('edita pelo painel e troca a quantidade da embalagem sem enviar unitCost', async () => {
     const api = new FakeApiClient();
     api.supplies = [SODA];

@@ -7,17 +7,15 @@ import { parseSalePrice } from './product-form-values';
 /** Mesmo limite do backend para unidade e nome de embalagem. */
 const MAX_UNIT_LENGTH = 20;
 
-/** Sugestões do campo "Unidade de contagem"; o campo aceita qualquer texto. */
-export const COUNT_UNIT_SUGGESTIONS = [
-  'un',
-  'kg',
-  'g',
-  'L',
-  'ml',
-  'bandeja',
-  'pacote',
-  'fatia',
-] as const;
+/** Unidades de contagem (2026-12-05, igual ao backend): g e ml entram como kg e L na embalagem. */
+export const COUNT_UNITS = ['un', 'kg', 'L'] as const;
+
+/** Nome por extenso de cada unidade, para quem não conhece as siglas. */
+export const COUNT_UNIT_LABELS: Record<(typeof COUNT_UNITS)[number], string> = {
+  un: 'unidade (un)',
+  kg: 'quilo (kg)',
+  L: 'litro (L)',
+};
 
 /** Embalagem como digitada: nome e quantidade em texto. */
 export interface PackageRowValues {
@@ -67,11 +65,11 @@ export function supplyFormValuesOf(supply: Supply): SupplyFormValues {
 }
 
 function parseCountUnit(text: string): Parsed<string> {
-  const unit = text.trim();
-  if (unit && unit.length <= MAX_UNIT_LENGTH) return { ok: true, value: unit };
+  const unit = COUNT_UNITS.find((option) => option === text.trim());
+  if (unit) return { ok: true, value: unit };
   return {
     ok: false,
-    error: `Unidade de contagem inválida "${text}": esperado texto de 1 a ${MAX_UNIT_LENGTH} caracteres (ex.: un, kg)`,
+    error: `Unidade de contagem inválida "${text}": esperado un, kg ou L`,
   };
 }
 
