@@ -58,6 +58,7 @@ describe('createPurchaseApi', () => {
       baseQuantity: '1',
       label: 'caixa',
       productName: 'Hambúrguer Seara 56g',
+      unit: 'CX',
     });
     expect(api.calls).toEqual([
       {
@@ -70,6 +71,7 @@ describe('createPurchaseApi', () => {
           baseQuantity: '1',
           label: 'caixa',
           productName: 'Hambúrguer Seara 56g',
+          unit: 'CX',
         },
       },
     ]);

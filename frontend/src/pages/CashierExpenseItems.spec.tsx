@@ -263,6 +263,77 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
     ]);
   });
 
+  // Nota do Assaí (2026-12-05): cada garrafa numa linha; a tela repetia "Coca-Cola 600ml (1 un)".
+  const cocaLines = [
+    { position: 2, quantity: '1' },
+    { position: 3, quantity: '4' },
+  ].map((line) => ({
+    ...line,
+    supplyId: 13,
+    supplyName: 'Coca Cola 2L',
+    countUnit: 'un',
+  }));
+
+  it('linhas da nota do mesmo insumo aparecem e confirmam como uma só', async () => {
+    const api = setupSuppliesApi('CAIXA');
+    api.invoicePreviews[INVOICE_LINK] = {
+      ...INVOICE_PREVIEW,
+      stockCandidates: cocaLines,
+    };
+    await renderCashier(api);
+    await userEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
+    await click('Importar nota fiscal');
+    await type('Colar link ou chave', `${INVOICE_LINK}{Enter}`);
+
+    await screen.findByRole('group', { name: 'Nota fiscal lida' });
+    expect(
+      screen.getAllByRole('checkbox', { name: /Coca Cola 2L/ }),
+    ).toHaveLength(1);
+    expect(screen.getByLabelText('Coca Cola 2L (5 un)')).toBeChecked();
+
+    await type('Fornecedor ou conta', 'Gás');
+    await click('Adicionar gasto');
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Vai entrar no estoque',
+    });
+    expect(
+      within(confirm).getByText(
+        'Vai entrar no estoque: 5 Coca Cola 2L. Confirma?',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(confirm).getByRole('button', { name: 'Confirmar' }),
+    );
+
+    expect(postedBodies(api, '/expenses')[0]).toMatchObject({
+      invoiceStock: [
+        { position: 2, expiresOn: null },
+        { position: 3, expiresOn: null },
+      ],
+    });
+  });
+
+  it('desmarcar o insumo agrupado tira todas as linhas dele do estoque', async () => {
+    const api = setupSuppliesApi('CAIXA');
+    api.invoicePreviews[INVOICE_LINK] = {
+      ...INVOICE_PREVIEW,
+      stockCandidates: cocaLines,
+    };
+    await renderCashier(api);
+    await userEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
+    await click('Importar nota fiscal');
+    await type('Colar link ou chave', `${INVOICE_LINK}{Enter}`);
+
+    await userEvent.click(await screen.findByLabelText('Coca Cola 2L (5 un)'));
+    await type('Fornecedor ou conta', 'Gás');
+    await click('Adicionar gasto');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(postedBodies(api, '/expenses')[0]).not.toHaveProperty(
+      'invoiceStock',
+    );
+  });
+
   it('admin vê "Preço a conferir" e edita o valor das linhas com estoque já lançado (itens só leitura)', async () => {
     const api = setupSuppliesApi('ADMIN');
     api.expenses = [padeiroExpense()];

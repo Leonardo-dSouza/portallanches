@@ -226,6 +226,7 @@ describe('Avisos de preço e ligação de item em Compras → Notas', () => {
         label: 'caixa',
         // Sugestão pela descrição da nota ("BACON EXEMPLO kg").
         productName: 'Bacon Exemplo Kg',
+        unit: 'Kg',
       },
     });
   });

@@ -11,6 +11,8 @@ interface ItemLinkFormInput {
   code: string;
   /** Descrição do item na nota: base da sugestão do produto com a marca. */
   description: string;
+  /** Unidade da linha na nota ("FD"): a ligação vale só para ela (fardo × avulso, 2026-12-05). */
+  unit: string;
   link: ItemSupplyLink | null | undefined;
   supplies: Supply[];
   onSaved(): void;
@@ -130,6 +132,7 @@ export function useItemLinkForm(input: ItemLinkFormInput) {
         baseQuantity: choice.quantity,
         label: choice.label,
         productName,
+        unit: input.unit,
       }),
     );
   };

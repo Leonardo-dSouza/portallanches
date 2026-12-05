@@ -114,6 +114,7 @@ function LinkForm({
     vendorId,
     code: item.code,
     description: item.description,
+    unit: item.unit,
     link: item.link,
     supplies,
     onSaved,

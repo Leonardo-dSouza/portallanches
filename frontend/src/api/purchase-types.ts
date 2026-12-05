@@ -77,6 +77,8 @@ export interface ItemLinkInput {
   label: string | null;
   /** Produto com a marca: junta o mesmo produto de mercados diferentes no insumo. */
   productName: string;
+  /** Unidade da linha ligada ("FD"); em outra unidade a linha conta avulso. */
+  unit: string;
 }
 
 /** Uma compra no histórico de preços do insumo (`GET /purchases/supplies/:id/prices`). */

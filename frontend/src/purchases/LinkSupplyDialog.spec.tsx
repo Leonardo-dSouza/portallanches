@@ -118,6 +118,7 @@ describe('LinkSupplyDialog', () => {
         baseQuantity: '36',
         label: 'caixa',
         productName: 'Hamburguer Bov 56g Cx36',
+        unit: 'CX',
       },
     });
     expect(onSaved).toHaveBeenCalled();
