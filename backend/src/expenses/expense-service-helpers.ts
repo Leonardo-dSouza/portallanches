@@ -31,8 +31,9 @@ export function convertExpenseItem(
   supply: ExpenseSupply,
   position: number,
   user: SessionUser,
+  alreadyEntered = false,
 ): ResolvedExpenseItem {
-  if (input.enterStock && !supply.deductOnSale) {
+  if (input.enterStock && !alreadyEntered && !supply.deductOnSale) {
     throw new BadRequestException(
       `Insumo "${supply.name}" não controla estoque: esperado insumo com controla estoque ligado para entrar no estoque`,
     );
@@ -127,6 +128,27 @@ export function assertEnteredInvoiceKept(
   if (change.kind === 'keep' || !existing.invoice?.stockEnteredAt) return;
   throw new ConflictException(
     `Nota do gasto #${existing.id} já entrou no estoque: esperado manter a nota (para desfazer, cancele o gasto ou ajuste no Estoque)`,
+  );
+}
+
+/**
+ * Item que já entrou no estoque e volta igual na edição (mesma posição e insumo): não se
+ * confere de novo se o insumo está ativo ou controla estoque. Desativar o insumo depois
+ * travava a edição do gasto, até para conferir o preço (achado 7 da revisão de 2026-12-02).
+ *
+ * @example isAlreadyEntered(input, 1, existing.items) // true se a linha 1 entrou com o mesmo insumo
+ */
+export function isAlreadyEntered(
+  input: ExpenseItemInput,
+  position: number,
+  previous: readonly ExpenseItemRecord[],
+): boolean {
+  if (!input.enterStock) return false;
+  return previous.some(
+    (old) =>
+      old.enterStock &&
+      old.position === position &&
+      old.supplyId === input.supplyId,
   );
 }
 

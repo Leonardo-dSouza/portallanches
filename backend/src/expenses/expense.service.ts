@@ -50,6 +50,7 @@ import {
   assertNoItemsWithInvoice,
   convertExpenseItem,
   createdSnapshot,
+  isAlreadyEntered,
   keepPreviousAmounts,
   keptInvoice,
   sourceOf,
@@ -357,12 +358,22 @@ export class ExpenseService {
     previous: readonly ExpenseItemRecord[] = [],
   ): Promise<ResolvedExpenseItem[]> {
     if (inputs.length === 0) return [];
+    const entered = inputs.map((item, idx) =>
+      isAlreadyEntered(item, idx + 1, previous),
+    );
     const supplies = await this.loadActiveSupplies(
       inputs.map((i) => i.supplyId),
+      inputs.filter((_, idx) => !entered[idx]).map((i) => i.supplyId),
     );
     const converted = keepPreviousAmounts(
       inputs.map((item, idx) =>
-        convertExpenseItem(item, supplies.get(item.supplyId)!, idx + 1, user),
+        convertExpenseItem(
+          item,
+          supplies.get(item.supplyId)!,
+          idx + 1,
+          user,
+          entered[idx],
+        ),
       ),
       previous,
       user,
@@ -380,15 +391,18 @@ export class ExpenseService {
     return converted.map((item, idx) => ({ ...item, amount: amounts[idx] }));
   }
 
+  /** `mustBeActive`: os insumos das linhas novas ou trocadas (as que já entraram no estoque passam). */
   private async loadActiveSupplies(
     ids: number[],
+    mustBeActive: number[] = ids,
   ): Promise<Map<number, ExpenseSupply>> {
     const found = await this.expenses.findExpenseSupplies([...new Set(ids)]);
     const byId = new Map(found.map((s) => [s.id, s]));
     const missing = ids.find((id) => !byId.has(id));
     if (missing !== undefined)
       throw new NotFoundException(`Insumo ${missing} não encontrado`);
-    const inactive = found.find((s) => !s.active);
+    const required = new Set(mustBeActive);
+    const inactive = found.find((s) => !s.active && required.has(s.id));
     if (inactive)
       throw new BadRequestException(
         `Insumo "${inactive.name}" (${inactive.id}) está inativo: reative em Cadastros → Insumos`,

@@ -124,6 +124,39 @@ describe('Gastos com itens digitados (sem nota)', () => {
     });
   });
 
+  it('edita gasto cujo insumo já entrou no estoque e depois foi desativado ou deixou de controlar estoque (achado 7)', async () => {
+    const { service, repo } = build();
+    const created = await service.create(CAIXA, {
+      expenseTypeId: 1,
+      amount: '100.00',
+      items: [{ supplyId: 10, typedAmount: 48, enterStock: true }],
+    });
+    const pao = repo.supplies.find((s) => s.id === 10)!;
+    pao.active = false;
+    pao.deductOnSale = false;
+
+    const edited = await service.replace(ADMIN, created.id, {
+      expenseTypeId: 1,
+      amount: '100.00',
+      description: 'Padeiro',
+      items: [
+        { supplyId: 10, typedAmount: 48, enterStock: true, amount: '100.00' },
+      ],
+    });
+    expect(edited.description).toBe('Padeiro');
+
+    await expect(
+      service.replace(ADMIN, created.id, {
+        expenseTypeId: 1,
+        amount: '130.00',
+        items: [
+          { supplyId: 10, typedAmount: 48, enterStock: true },
+          { supplyId: 10, typedAmount: 12, enterStock: false },
+        ],
+      }),
+    ).rejects.toThrow(/inativo/);
+  });
+
   it('bloqueia edição de quantidade, insumo ou enterStock de item que já entrou, mas deixa admin mudar o amount', async () => {
     const { service, repo } = build();
     const created = await service.create(CAIXA, {
