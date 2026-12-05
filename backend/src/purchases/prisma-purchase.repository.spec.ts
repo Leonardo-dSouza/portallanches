@@ -133,6 +133,7 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
         baseQuantity: '36',
         label: null,
         productName: 'Hambúrguer Seara 56g',
+        unit: null,
       }),
     ).rejects.toThrow(
       new UnprocessableEntityException('Mercado 999 não encontrado'),
@@ -150,6 +151,7 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
         baseQuantity: '36',
         label: null,
         productName: 'Hambúrguer Seara 56g',
+        unit: null,
       }),
     ).rejects.toThrow(
       new UnprocessableEntityException('Insumo 888 não encontrado'),
@@ -166,6 +168,7 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
       baseQuantity: '36',
       label: 'cx 36',
       productName: 'Hambúrguer Seara 56g',
+      unit: 'CX',
     });
     expect(saved).toEqual({
       id: 1,
@@ -177,6 +180,8 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
     });
     expect(fake.lastUpsertArgs).toMatchObject({
       where: { vendorId_code: { vendorId: 1, code: '1128810' } },
+      create: { unit: 'CX' },
+      update: { unit: 'CX' },
     });
   });
 

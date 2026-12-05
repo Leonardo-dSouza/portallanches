@@ -7,6 +7,7 @@ const MAX_CODE_LENGTH = 60;
 const MAX_LABEL_LENGTH = 60;
 const MAX_PRODUCT_NAME_LENGTH = 60;
 const MIN_PRODUCT_NAME_LENGTH = 2;
+const MAX_UNIT_LENGTH = 10;
 
 /** Dados validados para vincular um item da nota fiscal a um insumo do estoque. */
 export interface ItemLinkInput {
@@ -17,13 +18,19 @@ export interface ItemLinkInput {
   label: string | null;
   /** Produto com a marca ("Bacon Seara kg"), que junta mercados diferentes no insumo. */
   productName: string;
+  /** Unidade da linha ligada ("FD"); null = vale para qualquer unidade (2026-12-05). */
+  unit: string | null;
 }
 
-/** Trata o rótulo opcional da embalagem da nota (vazio ou omitido vira null). */
-function parseOptionalLabel(raw: unknown): string | null {
+/** Texto opcional (vazio ou omitido vira null), aparado e com tamanho máximo. */
+function parseOptionalText(
+  raw: unknown,
+  field: string,
+  maxLength: number,
+): string | null {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'string' && raw.trim() === '') return null;
-  return parseText(raw, 'label', MAX_LABEL_LENGTH);
+  return parseText(raw, field, maxLength);
 }
 
 /** Produto com a marca, obrigatório: 2 a 60 caracteres depois de aparar. */
@@ -50,7 +57,8 @@ export function parseItemLinkInput(body: unknown): ItemLinkInput {
     'baseQuantity',
     false,
   );
-  const label = parseOptionalLabel(fields.label);
+  const label = parseOptionalText(fields.label, 'label', MAX_LABEL_LENGTH);
   const productName = parseProductName(fields.productName);
-  return { vendorId, code, supplyId, baseQuantity, label, productName };
+  const unit = parseOptionalText(fields.unit, 'unit', MAX_UNIT_LENGTH);
+  return { vendorId, code, supplyId, baseQuantity, label, productName, unit };
 }

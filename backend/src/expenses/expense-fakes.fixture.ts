@@ -109,6 +109,7 @@ export class FakeExpenseRepository
         position: i.position,
         code: i.code,
         quantity: i.quantity,
+        unit: i.unit,
         unitPrice: i.unitPrice,
         outsideBusiness: stored.outside.has(i.position),
       })),

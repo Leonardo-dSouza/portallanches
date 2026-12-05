@@ -582,6 +582,9 @@ model VendorItemLink {
   // Produto com a marca ("Bacon Seara kg"): junta o mesmo produto de mercados diferentes dentro do
   // insumo (2026-11-18). Nulo = ligação antiga, mostrada com a descrição da nota.
   productName  String?  @map("product_name") @db.VarChar(60)
+  // Unidade da linha da nota na hora de ligar ("FD"): linha do mesmo código em outra unidade ("UN")
+  // conta avulso, base 1 (Amstel da Spani, 2026-12-05). Nulo = vale para qualquer unidade.
+  unit         String?  @db.VarChar(10)
   // Usuário que cadastrou ou alterou a ligação do item.
   createdById  Int      @map("created_by_id")
   // Data e hora em que a ligação foi cadastrada ou alterada.

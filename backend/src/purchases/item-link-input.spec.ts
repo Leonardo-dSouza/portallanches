@@ -27,7 +27,23 @@ describe('parseItemLinkInput', () => {
       baseQuantity: '36',
       label: 'Caixa 36',
       productName: 'Bacon Seara kg',
+      unit: null,
     });
+  });
+
+  it('guarda a unidade da linha ligada, aparada (fardo × avulso)', () => {
+    expect(parseItemLinkInput({ ...BACON, unit: ' FD ' }).unit).toBe('FD');
+  });
+
+  it('unidade ausente ou vazia vira null (ligação vale para qualquer unidade)', () => {
+    expect(parseItemLinkInput(BACON).unit).toBeNull();
+    expect(parseItemLinkInput({ ...BACON, unit: '' }).unit).toBeNull();
+  });
+
+  it('rejeita unidade com mais de 10 caracteres', () => {
+    expect(() => parseItemLinkInput({ ...BACON, unit: 'UNIDADES123' })).toThrow(
+      BadRequestException,
+    );
   });
 
   it('aceita label nulo ou ausente', () => {

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { fromMilli, multiplyQuantities, toMilli } from '../common/quantity.js';
+import { linkPackageForLine } from './link-unit.js';
 import { paidUnitCost } from './price-alert.js';
 
 /** Ligação de um código de nota ao insumo do estoque para entrada pela nota do gasto. */
@@ -9,6 +10,8 @@ export interface InvoiceSupplyLink {
   supplyName: string;
   countUnit: string;
   baseQuantity: string;
+  /** Unidade da linha em que a ligação foi gravada; nulo = vale para qualquer unidade. */
+  unit: string | null;
   deductOnSale: boolean;
 }
 
@@ -17,6 +20,8 @@ export interface StockInvoiceItem {
   position: number;
   code: string;
   quantity: string;
+  /** Unidade da linha na nota ("UN", "FD", "Kg"). */
+  unit: string;
   unitPrice: string;
 }
 
@@ -67,18 +72,24 @@ function candidateEntry(
   candidate: InvoiceStockCandidate;
   link: InvoiceSupplyLink;
   item: StockInvoiceItem;
+  baseQuantity: string;
 } | null {
   if (outside.has(item.position)) return null;
   const link = linksByCode.get(item.code);
   if (!link || !link.deductOnSale) return null;
+  const { baseQuantity } = linkPackageForLine(
+    { ...link, label: null },
+    item.unit,
+  );
   return {
     item,
     link,
+    baseQuantity,
     candidate: {
       position: item.position,
       supplyId: link.supplyId,
       supplyName: link.supplyName,
-      quantity: calculateLotQuantity(item.quantity, link.baseQuantity),
+      quantity: calculateLotQuantity(item.quantity, baseQuantity),
       countUnit: link.countUnit,
     },
   };
@@ -137,7 +148,7 @@ export function planExpenseInvoiceStock(
       supplyId: found.link.supplyId,
       quantity: found.candidate.quantity,
       expiresOn: choice.expiresOn,
-      unitCost: paidUnitCost(found.item.unitPrice, found.link.baseQuantity),
+      unitCost: paidUnitCost(found.item.unitPrice, found.baseQuantity),
     };
   });
 }

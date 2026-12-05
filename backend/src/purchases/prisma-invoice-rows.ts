@@ -5,6 +5,7 @@ import {
 import { fromDbDate } from '../common/db-date.js';
 import { vendorDisplayName } from '../expenses/vendor-display.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { linkPackageForLine } from './link-unit.js';
 import { priceAlert, type PriceAlert } from './price-alert.js';
 import type {
   ItemSupplyLink,
@@ -18,6 +19,8 @@ export interface EnrichedLink {
   baseQuantity: string;
   label: string | null;
   productName: string | null;
+  /** Unidade da linha em que a ligação foi gravada; nulo = qualquer unidade. */
+  unit: string | null;
   unitCost: string | null;
   deductOnSale: boolean;
 }
@@ -61,6 +64,7 @@ export function buildLinksMap(
     baseQuantity: Prisma.Decimal;
     label: string | null;
     productName: string | null;
+    unit: string | null;
     supply: {
       id: number;
       name: string;
@@ -77,6 +81,7 @@ export function buildLinksMap(
       baseQuantity: link.baseQuantity.toString(),
       label: link.label,
       productName: link.productName,
+      unit: link.unit,
       unitCost: link.supply.unitCost ? link.supply.unitCost.toString() : null,
       deductOnSale: link.supply.deductOnSale,
     });
@@ -118,6 +123,14 @@ function buildItemAlert(
   return priceAlert(item.unitPrice.toString(), link.baseQuantity, baseCost);
 }
 
+/** A ligação com a embalagem que vale para a unidade desta linha (fardo × avulso). */
+function linkForLine(
+  link: EnrichedLink | null,
+  lineUnit: string,
+): EnrichedLink | null {
+  return link ? { ...link, ...linkPackageForLine(link, lineUnit) } : null;
+}
+
 function buildInvoiceItemRow(
   item: RawInvoiceRow['items'][number],
   vendorId: number,
@@ -125,7 +138,10 @@ function buildInvoiceItemRow(
   links: LinksByCode,
   histories: SupplyHistories,
 ): PurchaseInvoiceItemRow {
-  const linkData = links.get(`${vendorId}|${item.code}`) ?? null;
+  const linkData = linkForLine(
+    links.get(`${vendorId}|${item.code}`) ?? null,
+    item.unit,
+  );
   const link: ItemSupplyLink | null = linkData
     ? {
         supplyId: linkData.supplyId,

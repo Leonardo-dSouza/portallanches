@@ -1,5 +1,6 @@
 import { vendorDisplayName } from '../expenses/vendor-display.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { linkPackageForLine } from './link-unit.js';
 import { linkedItemKeys } from './linked-item-keys.js';
 import type { IssuedRange, LinkedPurchase } from './purchase-records.js';
 
@@ -8,6 +9,7 @@ const LINK_SELECT = {
   code: true,
   productName: true,
   baseQuantity: true,
+  unit: true,
   supply: { select: { id: true, name: true, countUnit: true } },
 } as const;
 
@@ -15,6 +17,7 @@ const ITEM_SELECT = {
   code: true,
   description: true,
   position: true,
+  unit: true,
   unitPrice: true,
   total: true,
   invoice: {
@@ -47,6 +50,8 @@ type LinkRow = {
   code: string;
   productName: string | null;
   baseQuantity: { toString(): string };
+  /** Unidade da linha em que a ligação foi gravada; nulo = qualquer unidade. */
+  unit: string | null;
   supply: { id: number; name: string; countUnit: string };
 };
 
@@ -54,6 +59,7 @@ type ItemRow = {
   code: string;
   description: string;
   position: number;
+  unit: string;
   unitPrice: { toString(): string };
   total: { toString(): string };
   invoice: {
@@ -89,7 +95,15 @@ function toLinkedPurchase(item: ItemRow, link: LinkRow): LinkedPurchase {
     issuedAt: item.invoice.issuedAt,
     position: item.position,
     unitPrice: item.unitPrice.toString(),
-    baseQuantity: link.baseQuantity.toString(),
+    // Fardo × lata avulsa do mesmo código (2026-12-05): a embalagem vale só na unidade da ligação.
+    baseQuantity: linkPackageForLine(
+      {
+        baseQuantity: link.baseQuantity.toString(),
+        label: null,
+        unit: link.unit,
+      },
+      item.unit,
+    ).baseQuantity,
     total: item.total.toString(),
   };
 }

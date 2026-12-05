@@ -5,6 +5,7 @@ import type {
   InvoiceSupplyLink,
   PlannedInvoiceStockLot,
 } from '../purchases/invoice-stock-entry.js';
+import { findInvoiceSupplyLinks } from '../purchases/invoice-supply-links.js';
 import { unitCostFromPaid } from '../stock/entry-cost.js';
 import type {
   ExpenseEventInput,
@@ -93,24 +94,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     cnpjRoot: string,
     codes: string[],
   ): Promise<InvoiceSupplyLink[]> {
-    if (codes.length === 0) return [];
-    const rows = await this.prisma.vendorItemLink.findMany({
-      where: { vendor: { cnpjRoot }, code: { in: codes } },
-      select: {
-        code: true,
-        supplyId: true,
-        baseQuantity: true,
-        supply: { select: { name: true, countUnit: true, deductOnSale: true } },
-      },
-    });
-    return rows.map((r) => ({
-      code: r.code,
-      supplyId: r.supplyId,
-      supplyName: r.supply.name,
-      countUnit: r.supply.countUnit,
-      baseQuantity: r.baseQuantity.toString(),
-      deductOnSale: r.supply.deductOnSale,
-    }));
+    return findInvoiceSupplyLinks(this.prisma, cnpjRoot, codes);
   }
 
   async findInvoiceStockData(
@@ -128,6 +112,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
             position: true,
             code: true,
             quantity: true,
+            unit: true,
             unitPrice: true,
             outsideBusiness: true,
           },
@@ -143,6 +128,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
         position: i.position,
         code: i.code,
         quantity: i.quantity.toString(),
+        unit: i.unit,
         unitPrice: i.unitPrice.toString(),
         outsideBusiness: i.outsideBusiness,
       })),
