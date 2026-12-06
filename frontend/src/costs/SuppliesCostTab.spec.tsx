@@ -91,14 +91,45 @@ describe('SuppliesCostTab', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Acém' }));
-    const select = await screen.findByLabelText(/embalagem de compra do acém/i);
-    await user.selectOptions(select, 'peça');
+    await user.click(
+      await screen.findByRole('button', { name: 'peça de 5 kg' }),
+    );
 
     expect(draft.setBasePrice).toHaveBeenCalledWith(
       expect.objectContaining({
         supplyId: 1,
         baseQuantity: '5',
         baseLabel: 'peça',
+      }),
+    );
+  });
+
+  // 2026-12-05: a maionese bag 1,6 kg não cabia em nenhuma embalagem cadastrada.
+  it('digitar a quantidade em gramas muda baseQuantity em kg, sem nome de embalagem', async () => {
+    const user = userEvent.setup();
+    const client = new FakeApiClient();
+    const draft = createMockDraft();
+
+    render(
+      <ApiContext.Provider value={client}>
+        <SuppliesCostTab view={draft.sheet!} draft={draft} />
+      </ApiContext.Provider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Acém' }));
+    const row = screen.getByRole('group', {
+      name: 'Embalagem de compra do acém',
+    });
+    await user.selectOptions(within(row).getByLabelText('Medida'), 'g');
+    await user.clear(within(row).getByLabelText('Quantidade'));
+    await user.type(within(row).getByLabelText('Quantidade'), '500');
+
+    expect(draft.setBasePrice).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        supplyId: 1,
+        basePrice: '39.90',
+        baseQuantity: '0.5',
+        baseLabel: null,
       }),
     );
   });

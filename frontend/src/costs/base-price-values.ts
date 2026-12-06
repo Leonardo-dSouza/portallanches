@@ -120,6 +120,9 @@ export function formatChoiceLabel(
   countUnit: string,
 ): string {
   if (choice.label === null) {
+    // Quantidade digitada na linha de medida (2026-12-05): "1,6 kg".
+    if (Number(choice.quantity) !== 1)
+      return `${formatQuantity(choice.quantity)} ${countUnit}`;
     return `unidade (${countUnit})`;
   }
   if (choice.label === countUnit) {

@@ -208,7 +208,7 @@ describe('Avisos de preço e ligação de item em Compras → Notas', () => {
       await within(linkDialog).findByRole('radio', { name: /Hambúrguer 56g/ }),
     );
     await user.click(
-      within(linkDialog).getByRole('radio', { name: 'caixa de 36 un' }),
+      within(linkDialog).getByRole('button', { name: 'caixa de 36 un' }),
     );
 
     await user.click(

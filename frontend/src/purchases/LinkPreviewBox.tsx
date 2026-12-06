@@ -10,7 +10,7 @@ import {
   baseDiffTone,
   formatBaseDiff,
 } from './invoice-format';
-import { linkPreview } from './item-link-values';
+import { farFromBase, linkPreview } from './item-link-values';
 
 interface LinkPreviewBoxProps {
   unitPrice: string;
@@ -50,6 +50,11 @@ export function LinkPreviewBox({
       ) : (
         <p>
           Insumo sem preço base em Custos: este item fica sem alerta de preço.
+        </p>
+      )}
+      {farFromBase(preview) && (
+        <p className="link-preview-warning">
+          {`Confira a quantidade: o preço por ${count} ficou longe da base.`}
         </p>
       )}
     </section>

@@ -1,47 +1,10 @@
 import { useMemo } from 'react';
 import type { CostSupply } from '../api/cost-types';
 import { typedMoney } from '../api/money';
-import {
-  formatChoiceLabel,
-  packageChoices,
-  type BasePriceChoice,
-} from './base-price-values';
+import { packageChoices, type BasePriceChoice } from './base-price-values';
+import { MeasureRow, MeasureValue } from './MeasureRow';
 import { activeChoiceOf } from './supply-cost-values';
 import type { CostDraft } from './use-cost-draft';
-
-interface PackageSelectProps {
-  supply: CostSupply;
-  activeChoice: BasePriceChoice;
-  choices: BasePriceChoice[];
-  onChange(choice: BasePriceChoice): void;
-}
-
-function onSelectOption(
-  e: React.ChangeEvent<HTMLSelectElement>,
-  choices: BasePriceChoice[],
-  onChange: (c: BasePriceChoice) => void,
-) {
-  const found = choices.find((c) => (c.label ?? '__unit__') === e.target.value);
-  onChange(found ?? choices[0]);
-}
-
-function PackageSelect(props: PackageSelectProps) {
-  const { supply, activeChoice, choices, onChange } = props;
-  return (
-    <select
-      className="cell-select rounded-control border border-line bg-surface px-2 py-1 text-sm text-ink"
-      aria-label={`Embalagem de compra do ${supply.name.toLowerCase()}`}
-      value={activeChoice.label ?? '__unit__'}
-      onChange={(e) => onSelectOption(e, choices, onChange)}
-    >
-      {choices.map((c) => (
-        <option key={c.label ?? '__unit__'} value={c.label ?? '__unit__'}>
-          {formatChoiceLabel(c, supply.countUnit)}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 function resolveDisplayPrice(
   hasChange: boolean,
@@ -100,8 +63,9 @@ export interface SupplyPriceEditorProps {
 }
 
 /**
- * "Caixa de 36 un por R$ 44,80": a embalagem e o preço base de um insumo comprado. Mora no painel
- * do insumo (2026-12-02: a lista de Custos → Insumos virou só consulta).
+ * "[36] [un] por R$ [44,80]": a quantidade, a medida e o preço base de um insumo comprado, na
+ * linha de medida (2026-12-05), com as embalagens como atalho. Mora no painel do insumo
+ * (2026-12-02: a lista de Custos → Insumos virou só consulta).
  *
  * @example <SupplyPriceEditor supply={acem} draft={draft} {...editState} />
  */
@@ -117,21 +81,25 @@ export function SupplyPriceEditor(props: SupplyPriceEditorProps) {
     supply,
   );
   return (
-    <div className="supply-purchase">
-      <PackageSelect
-        supply={supply}
-        activeChoice={activeChoice}
-        choices={choices}
-        onChange={(c) => props.onPackageChange(supply, c)}
-      />
-      <span className="supply-por">por R$</span>
-      <PriceInput
-        supply={supply}
-        draftPrice={draftChange?.basePrice}
-        localValue={props.localValue}
-        error={props.error}
-        onChange={(t) => props.onPriceChange(supply, t)}
-      />
-    </div>
+    <MeasureRow
+      key={supply.id}
+      legend={`Embalagem de compra do ${supply.name.toLowerCase()}`}
+      hideLegend
+      countUnit={supply.countUnit}
+      initial={activeChoice}
+      shortcuts={choices}
+      // Quantidade inválida: o aviso fica na linha e o rascunho guarda a última que valia.
+      onChoice={(choice) => choice && props.onPackageChange(supply, choice)}
+    >
+      <MeasureValue label="Valor (R$)">
+        <PriceInput
+          supply={supply}
+          draftPrice={draftChange?.basePrice}
+          localValue={props.localValue}
+          error={props.error}
+          onChange={(t) => props.onPriceChange(supply, t)}
+        />
+      </MeasureValue>
+    </MeasureRow>
   );
 }
