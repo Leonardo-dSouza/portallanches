@@ -313,6 +313,41 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
     });
   });
 
+  // Review Focus 3 do plano de 2026-12-05: uma validade por insumo, mandada para todas as linhas.
+  it('a validade do insumo agrupado vale para todas as linhas dele', async () => {
+    const api = setupSuppliesApi('CAIXA');
+    api.invoicePreviews[INVOICE_LINK] = {
+      ...INVOICE_PREVIEW,
+      stockCandidates: cocaLines,
+    };
+    await renderCashier(api);
+    await userEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
+    await click('Importar nota fiscal');
+    await type('Colar link ou chave', `${INVOICE_LINK}{Enter}`);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Vence Coca Cola 2L/ }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /^[a-zçáéíóú-]+, 15 de / }),
+    );
+    await type('Fornecedor ou conta', 'Gás');
+    await click('Adicionar gasto');
+    await userEvent.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Vai entrar no estoque' }),
+      ).getByRole('button', { name: 'Confirmar' }),
+    );
+
+    const [first, second] = (
+      postedBodies(api, '/expenses')[0] as {
+        invoiceStock: { position: number; expiresOn: string | null }[];
+      }
+    ).invoiceStock;
+    expect(first.expiresOn).toMatch(/-15$/);
+    expect(second).toEqual({ position: 3, expiresOn: first.expiresOn });
+  });
+
   it('desmarcar o insumo agrupado tira todas as linhas dele do estoque', async () => {
     const api = setupSuppliesApi('CAIXA');
     api.invoicePreviews[INVOICE_LINK] = {
