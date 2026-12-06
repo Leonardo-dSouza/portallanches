@@ -89,6 +89,20 @@ describe('SupplyPriceHistory', () => {
     expect(diffAbove).toHaveClass('text-danger');
   });
 
+  it('linhas iguais da mesma nota aparecem uma vez com a quantidade somada', async () => {
+    const api = new FakeApiClient();
+    api.purchases.supplyPrices[10] = [SAMPLE_PRICES[0], SAMPLE_PRICES[0]];
+
+    render(
+      <ApiContext.Provider value={api}>
+        <SupplyPriceHistory supplyId={10} />
+      </ApiContext.Provider>,
+    );
+
+    expect(await screen.findByText('4 CX')).toBeInTheDocument();
+    expect(screen.getAllByText('HB ARTESANAL 56G CX 36')).toHaveLength(1);
+  });
+
   it('SupplyPriceHistoryDialog exibe o histórico dentro de um diálogo modal', async () => {
     const api = new FakeApiClient();
     api.purchases.supplyPrices[10] = SAMPLE_PRICES;

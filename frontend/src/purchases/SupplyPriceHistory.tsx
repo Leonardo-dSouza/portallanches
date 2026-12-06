@@ -3,6 +3,7 @@ import { useApi } from '../api/api-context';
 import { toNeighborhoodKey } from '../cash/neighborhood-key';
 import { formatAmount } from '../api/money';
 import { createPurchaseApi } from '../api/purchase-api';
+import { mergeSameInvoiceLines } from './supply-price-rows';
 import type { SupplyPriceRecord } from '../api/purchase-types';
 import { formatQuantity } from '../api/quantity';
 import { Dialog } from '../components/Dialog';
@@ -188,7 +189,8 @@ function ProductFilter(props: {
   );
 }
 
-function FilteredHistory({ rows }: { rows: SupplyPriceRecord[] }) {
+function FilteredHistory(props: { rows: SupplyPriceRecord[] }) {
+  const rows = useMemo(() => mergeSameInvoiceLines(props.rows), [props.rows]);
   const [product, setProduct] = useState<string | null>(null);
   const products = productGroups(rows);
   const shown =
