@@ -371,6 +371,7 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
         baseQuantity: input.baseQuantity,
         label: input.label,
         productName: input.productName,
+        unit: input.unit,
         createdById: userId,
       },
       update: {
@@ -378,6 +379,7 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
         baseQuantity: input.baseQuantity,
         label: input.label,
         productName: input.productName,
+        unit: input.unit,
         createdById: userId,
         createdAt: new Date(),
       },
@@ -390,6 +392,7 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
       baseQuantity: row.baseQuantity.toString(),
       label: row.label,
       productName: row.productName,
+      unit: row.unit,
     };
   }
 

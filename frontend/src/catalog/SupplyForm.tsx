@@ -6,7 +6,7 @@ import type { SaleProduct, Supply, SupplySection } from '../api/types';
 import { SelectField } from '../components/SelectField';
 import { SwitchField } from '../components/SwitchField';
 import { TextField } from '../components/TextField';
-import { COUNT_UNIT_SUGGESTIONS } from './supply-form-values';
+import { COUNT_UNIT_LABELS, COUNT_UNITS } from './supply-form-values';
 import type { RowContext } from './use-row-action';
 import { useSupplyForm, type SupplyFormState } from './use-supply-form';
 
@@ -103,19 +103,16 @@ function SupplyMainFields({ form, sections, editing }: SupplyMainFieldsProps) {
         options={sections.map((s) => ({ value: String(s.id), label: s.name }))}
         onChange={(value) => form.setField('sectionId', value)}
       />
-      <TextField
+      <SelectField
         label="Unidade de contagem"
-        list="count-units"
-        // Vem preenchido com "un": ao entrar no campo, digitar substitui em vez de somar.
-        onFocus={(event) => event.target.select()}
+        emptyLabel={null}
         value={form.values.countUnit}
+        options={COUNT_UNITS.map((unit) => ({
+          value: unit,
+          label: COUNT_UNIT_LABELS[unit],
+        }))}
         onChange={(value) => form.setField('countUnit', value)}
       />
-      <datalist id="count-units">
-        {COUNT_UNIT_SUGGESTIONS.map((unit) => (
-          <option key={unit} value={unit} />
-        ))}
-      </datalist>
       <TextField
         label="Estoque mínimo (opcional)"
         inputMode="decimal"

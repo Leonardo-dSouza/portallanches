@@ -26,6 +26,19 @@ describe('parseSupplyInput', () => {
     });
   });
 
+  // 2026-12-05: unidade em lista fixa; g e ml viram kg e L na hora de digitar a embalagem.
+  it.each(['un', 'kg', 'L'])('aceita a unidade %s', (countUnit) => {
+    expect(parseSupplyInput({ ...BURGER, countUnit }).countUnit).toBe(
+      countUnit,
+    );
+  });
+
+  it('rejeita unidade fora da lista dizendo as aceitas', () => {
+    expect(() => parseSupplyInput({ ...BURGER, countUnit: 'pé' })).toThrow(
+      /"countUnit".*"pé".*"un" ou "kg" ou "L"/,
+    );
+  });
+
   it('lê o "contar todo dia" (ausente = não)', () => {
     expect(parseSupplyInput({ ...BURGER, dailyCount: true }).dailyCount).toBe(
       true,

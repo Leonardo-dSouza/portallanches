@@ -16,6 +16,7 @@ describe('prisma-invoice-rows', () => {
         baseQuantity: new Prisma.Decimal('36'),
         label: 'cx 36',
         productName: 'Hambúrguer Seara 56g',
+        unit: 'CX',
         supply: {
           id: 10,
           name: 'Hambúrguer',
@@ -30,6 +31,7 @@ describe('prisma-invoice-rows', () => {
       baseQuantity: '36',
       label: 'cx 36',
       productName: 'Hambúrguer Seara 56g',
+      unit: 'CX',
       unitCost: '1.2444',
       deductOnSale: true,
     });
@@ -102,5 +104,61 @@ describe('prisma-invoice-rows', () => {
     };
     const res = toInvoiceRowWithAlerts(row, new Map(), new Map());
     expect(res.items[0]).toMatchObject({ id: 77, position: 3 });
+  });
+
+  it('linha avulsa (UN) de código ligado como fardo (FD) mostra base 1 e o preço da lata', () => {
+    const links = buildLinksMap([
+      {
+        vendorId: 3,
+        code: '16809',
+        baseQuantity: new Prisma.Decimal('12'),
+        label: 'fardo 12',
+        productName: 'Amstel lata 350 ml',
+        unit: 'FD',
+        supply: {
+          id: 85,
+          name: 'Amstel Lata 350ml',
+          unitCost: new Prisma.Decimal('3.39'),
+          deductOnSale: true,
+        },
+      },
+    ]);
+    const row: RawInvoiceRow = {
+      id: 86,
+      expenseId: 114,
+      vendorId: 3,
+      number: 1,
+      series: 1,
+      issuedAt: new Date('2026-12-05T21:55:00Z'),
+      amountDue: new Prisma.Decimal('37.08'),
+      stockEnteredAt: null,
+      stockEnteredBy: null,
+      vendor: { legalName: 'Mercado S/A', nickname: 'Mercado' },
+      expense: {
+        amount: new Prisma.Decimal('37.08'),
+        closing: { businessDate: new Date('2026-12-05T00:00:00Z') },
+      },
+      items: [
+        {
+          id: 851,
+          position: 11,
+          code: '16809',
+          description: 'CERV AMSTEL LT 350ML',
+          quantity: new Prisma.Decimal('12'),
+          unit: 'UN',
+          unitPrice: new Prisma.Decimal('3.09'),
+          total: new Prisma.Decimal('37.08'),
+          outsideBusiness: false,
+        },
+      ],
+    };
+    const [item] = toInvoiceRowWithAlerts(row, links, new Map()).items;
+    // A unidade da ligação vai junto: o "Ligar a insumo" não deixa regravar pela linha UN.
+    expect(item.link).toMatchObject({
+      baseQuantity: '1',
+      label: null,
+      unit: 'FD',
+    });
+    expect(item.alert?.paidPerUnit).toBe('3.09');
   });
 });

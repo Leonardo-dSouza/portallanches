@@ -424,6 +424,7 @@ model Supply {
   name         String
   // Mesma normalização do bairro (minúsculas, sem acento) para unicidade.
   nameKey      String   @unique @map("name_key")
+  // Só "un", "kg" ou "L" (CHECK no banco, 2026-12-05); g e ml entram convertidos na embalagem.
   countUnit    String   @map("count_unit")
   // Abaixo disso o insumo aparece como crítico; nulo = sem alerta. Na unidade de contagem.
   minStock     Decimal? @map("min_stock") @db.Decimal(10, 3)
@@ -582,6 +583,9 @@ model VendorItemLink {
   // Produto com a marca ("Bacon Seara kg"): junta o mesmo produto de mercados diferentes dentro do
   // insumo (2026-11-18). Nulo = ligação antiga, mostrada com a descrição da nota.
   productName  String?  @map("product_name") @db.VarChar(60)
+  // Unidade da linha da nota na hora de ligar ("FD"): linha do mesmo código em outra unidade ("UN")
+  // conta avulso, base 1 (Amstel da Spani, 2026-12-05). Nulo = vale para qualquer unidade.
+  unit         String?  @db.VarChar(10)
   // Usuário que cadastrou ou alterou a ligação do item.
   createdById  Int      @map("created_by_id")
   // Data e hora em que a ligação foi cadastrada ou alterada.

@@ -114,6 +114,11 @@ describe('buildSupplyInput', () => {
   it.each([
     [{ name: ' ' }, /nome do insumo/],
     [{ countUnit: '' }, /Unidade de contagem inválida/],
+    // 2026-12-05: lista fixa; o "pé" da alface virou "un".
+    [
+      { countUnit: 'pé' },
+      /Unidade de contagem inválida "pé": esperado un, kg ou L/,
+    ],
     [{ minStock: 'pouco' }, /Estoque mínimo inválido "pouco"/],
     [{ packages: [{ name: 'fardo', quantity: '0' }] }, /embalagem "fardo"/],
     [{ packages: [{ name: '', quantity: '6' }] }, /Nome de embalagem/],

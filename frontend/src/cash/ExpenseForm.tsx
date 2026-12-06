@@ -7,7 +7,7 @@ import type {
   InvoicePreview,
   InvoiceStockCandidate,
 } from '../api/invoice-types';
-import { formatQuantity } from '../api/quantity';
+import { stockConfirmLabels } from './invoice-stock-groups';
 import { createSupplyApi } from '../api/supply-api';
 import type { Expense, InvoiceStockChoice, Supply } from '../api/types';
 import { useAuth } from '../auth/auth-context';
@@ -99,9 +99,7 @@ function selectedInvoiceStock(
       position: c.position,
       expiresOn: choices[c.position]?.expiresOn || null,
     })),
-    confirmEntries: chosen.map((c) => ({
-      label: `${formatQuantity(c.quantity)} ${c.supplyName}`,
-    })),
+    confirmEntries: stockConfirmLabels(chosen),
   };
 }
 

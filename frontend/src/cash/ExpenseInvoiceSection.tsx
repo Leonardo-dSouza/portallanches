@@ -16,6 +16,7 @@ import {
   type InvoiceDraft,
 } from './expense-invoice-draft';
 import { InvoiceImportOptions } from './InvoiceImportOptions';
+import { groupStockCandidates } from './invoice-stock-groups';
 import type { InvoiceReaderState } from './use-invoice-reader';
 
 export interface InvoiceStockChoiceState {
@@ -106,34 +107,31 @@ function InvoiceStockCandidates({
           {`Gasto de ${formatDayMonth(businessDate)}: a mercadoria já está no estoque? Marque para somar agora.`}
         </p>
       )}
-      {candidates.map((candidate) => {
-        const state = choices[candidate.position] ?? {
-          checked: isLive,
-          expiresOn: '',
-        };
+      {groupStockCandidates(candidates).map((group) => {
+        const first = group.positions[0];
+        const state = choices[first] ?? { checked: isLive, expiresOn: '' };
+        // Uma marca e uma validade por insumo: valem para todas as linhas dele na nota.
+        const changeGroup = (patch: Partial<InvoiceStockChoiceState>) =>
+          group.positions.forEach((position) => onChange(position, patch));
         return (
-          <div key={candidate.position} className="invoice-stock-row">
+          <div key={group.supplyId} className="invoice-stock-row">
             <label className="expense-item-check">
               <input
                 type="checkbox"
                 checked={state.checked}
                 onChange={(event) =>
-                  onChange(candidate.position, {
-                    checked: event.target.checked,
-                  })
+                  changeGroup({ checked: event.target.checked })
                 }
               />
-              {`${candidate.supplyName} (${formatQuantity(candidate.quantity)} ${candidate.countUnit})`}
+              {`${group.supplyName} (${formatQuantity(group.quantity)} ${group.countUnit})`}
             </label>
             <OptionalDateField
-              label={`Vence ${candidate.supplyName}`}
+              label={`Vence ${group.supplyName}`}
               hideLabel
               emptyText="Sem validade"
               value={state.expiresOn}
               today={today}
-              onChange={(date) =>
-                onChange(candidate.position, { expiresOn: date })
-              }
+              onChange={(date) => changeGroup({ expiresOn: date })}
             />
           </div>
         );

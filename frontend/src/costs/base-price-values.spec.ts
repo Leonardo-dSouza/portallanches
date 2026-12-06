@@ -157,6 +157,13 @@ describe('base-price-values', () => {
       );
     });
 
+    // 2026-12-05: quantidade digitada na linha de medida, sem embalagem cadastrada.
+    it('sem rótulo e quantidade diferente de 1 mostra a quantidade e a unidade', () => {
+      expect(formatChoiceLabel({ label: null, quantity: '1.6' }, 'kg')).toBe(
+        '1,6 kg',
+      );
+    });
+
     it('resume rótulo quando coincide com a unidade de contagem', () => {
       expect(formatChoiceLabel({ label: 'kg', quantity: '1' }, 'kg')).toBe(
         'kg',

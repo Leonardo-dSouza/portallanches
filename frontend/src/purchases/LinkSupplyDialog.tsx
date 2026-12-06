@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useApi } from '../api/api-context';
 import { errorMessage } from '../api/error-message';
-import { formatAmount } from '../api/money';
+import { formatAmount, formatMoney } from '../api/money';
 import type { ItemSupplyLink, LinkProduct } from '../api/purchase-types';
 import { formatQuantity } from '../api/quantity';
 import { createSupplyApi } from '../api/supply-api';
@@ -10,11 +10,13 @@ import type { Supply } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { Skeleton } from '../components/Skeleton';
 import { TextField } from '../components/TextField';
+import type { BasePriceChoice } from '../costs/base-price-values';
+import { MeasureRow, MeasureValue } from '../costs/MeasureRow';
 import {
-  formatChoiceLabel,
-  type BasePriceChoice,
-} from '../costs/base-price-values';
-import { linkChoices, MAX_PRODUCT_NAME } from './item-link-values';
+  linkChoices,
+  linkedByOtherUnit,
+  MAX_PRODUCT_NAME,
+} from './item-link-values';
 import { LinkPreviewBox } from './LinkPreviewBox';
 import { supplyCandidates } from './supply-suggestion';
 import { SupplyPickList } from './SupplyPickList';
@@ -114,12 +116,14 @@ function LinkForm({
     vendorId,
     code: item.code,
     description: item.description,
+    unit: item.unit,
     link: item.link,
     supplies,
     onSaved,
     onClose,
   });
   const candidates = supplyCandidates(supplies, query, item.description);
+  const otherUnit = linkedByOtherUnit(item.link, item.unit);
   return (
     <>
       <SupplyPickList
@@ -136,10 +140,18 @@ function LinkForm({
           onChange={form.setProductName}
         />
       )}
-      {form.supply && form.choice && (
+      {otherUnit && (
+        <OtherUnitNotice
+          linkUnit={otherUnit}
+          lineUnit={item.unit}
+          countUnit={form.supply?.countUnit ?? 'un'}
+        />
+      )}
+      {!otherUnit && form.supply && form.start && (
         <PackageAndPreview
           item={item}
           supply={form.supply}
+          start={form.start}
           choice={form.choice}
           onChoice={form.setChoice}
         />
@@ -151,7 +163,7 @@ function LinkForm({
       )}
       <LinkActions
         hasLink={Boolean(item.link)}
-        canSave={Boolean(form.supply && form.choice)}
+        canSave={!otherUnit && Boolean(form.supply && form.choice)}
         saving={form.saving}
         onUnlink={form.unlink}
         onCancel={onClose}
@@ -191,16 +203,36 @@ function ProductNameField(props: {
   );
 }
 
+/** A ligação é de outra unidade da nota: esta linha conta 1 a 1 e não regrava a ligação. */
+function OtherUnitNotice(props: {
+  linkUnit: string;
+  lineUnit: string;
+  countUnit: string;
+}) {
+  const { linkUnit, lineUnit, countUnit } = props;
+  return (
+    <p className="form-notice">
+      {`Este código está ligado pela unidade ${linkUnit} da nota. Nesta linha em ${lineUnit}, cada 1 conta como 1 ${countUnit}. Para mudar a ligação, abra uma linha em ${linkUnit}.`}
+    </p>
+  );
+}
+
+/**
+ * "Na nota, 1 Un é [1,6] [kg]": a linha de medida (2026-12-05), com as embalagens do insumo
+ * como atalho, e a conta contra a base logo abaixo.
+ */
 function PackageAndPreview({
   item,
   supply,
+  start,
   choice,
   onChoice,
 }: {
   item: LinkableItem;
   supply: Supply;
-  choice: BasePriceChoice;
-  onChoice(choice: BasePriceChoice): void;
+  start: BasePriceChoice;
+  choice: BasePriceChoice | null;
+  onChoice(choice: BasePriceChoice | null): void;
 }) {
   const saved =
     item.link?.supplyId === supply.id
@@ -208,29 +240,26 @@ function PackageAndPreview({
       : null;
   return (
     <>
-      <fieldset className="choice link-packages">
-        <legend>{`Na nota, 1 ${item.unit} é`}</legend>
-        {linkChoices(supply, saved).map((option) => (
-          <label key={`${option.label}|${option.quantity}`}>
-            <input
-              type="radio"
-              name="link-package"
-              checked={
-                option.label === choice.label &&
-                Number(option.quantity) === Number(choice.quantity)
-              }
-              onChange={() => onChoice(option)}
-            />
-            {formatChoiceLabel(option, supply.countUnit)}
-          </label>
-        ))}
-      </fieldset>
-      <LinkPreviewBox
-        unitPrice={item.unitPrice}
-        unit={item.unit}
-        supply={supply}
-        choice={choice}
-      />
+      <MeasureRow
+        key={supply.id}
+        legend={`Na nota, 1 ${item.unit} é`}
+        countUnit={supply.countUnit}
+        initial={start}
+        shortcuts={linkChoices(supply, saved)}
+        onChoice={onChoice}
+      >
+        <MeasureValue label="Valor na nota">
+          <span className="measure-fixed">{formatMoney(item.unitPrice)}</span>
+        </MeasureValue>
+      </MeasureRow>
+      {choice && (
+        <LinkPreviewBox
+          unitPrice={item.unitPrice}
+          unit={item.unit}
+          supply={supply}
+          choice={choice}
+        />
+      )}
     </>
   );
 }

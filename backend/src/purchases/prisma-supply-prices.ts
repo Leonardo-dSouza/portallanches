@@ -4,6 +4,7 @@ import {
 } from '../costs/base-on-date.js';
 import { vendorDisplayName } from '../expenses/vendor-display.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { linkPackageForLine } from './link-unit.js';
 import { linkedItemKeys } from './linked-item-keys.js';
 import { paidUnitCost, priceAlert } from './price-alert.js';
 import { buildHistoryMap } from './prisma-invoice-rows.js';
@@ -19,6 +20,8 @@ type RawLink = {
   label: string | null;
   productName: string | null;
   baseQuantity: { toString(): string };
+  /** Unidade da linha em que a ligação foi gravada; nulo = qualquer unidade. */
+  unit: string | null;
   supply: { unitCost: { toString(): string } | null };
 };
 
@@ -87,11 +90,24 @@ function buildPriceRow(
   };
 }
 
+/** Embalagem da ligação que vale para a unidade da linha (fardo × lata avulsa). */
+function packageOfLine(link: RawLink, lineUnit: string) {
+  return linkPackageForLine(
+    {
+      baseQuantity: link.baseQuantity.toString(),
+      label: link.label,
+      unit: link.unit,
+    },
+    lineUnit,
+  );
+}
+
 function invoiceRowToSupplyPrice(
   item: RawInvoiceItem,
   link: RawLink,
   baseCost: string | null,
 ): SupplyPriceRow {
+  const pkg = packageOfLine(link, item.unit);
   return buildPriceRow(
     {
       source: 'invoice',
@@ -103,8 +119,8 @@ function invoiceRowToSupplyPrice(
       quantity: item.quantity.toString(),
       unit: item.unit,
       unitPrice: item.unitPrice.toString(),
-      label: link.label,
-      baseQuantity: link.baseQuantity.toString(),
+      label: pkg.label,
+      baseQuantity: pkg.baseQuantity,
     },
     baseCost,
   );
@@ -278,6 +294,7 @@ async function latestFromInvoices(
       baseQuantity: true,
       label: true,
       productName: true,
+      unit: true,
       supply: { select: { unitCost: true } },
     },
   });
@@ -296,6 +313,7 @@ async function latestFromInvoices(
     orderBy: [{ invoice: { issuedAt: 'desc' } }, { invoiceId: 'desc' }],
     select: {
       code: true,
+      unit: true,
       unitPrice: true,
       invoice: {
         select: {
@@ -314,7 +332,7 @@ async function latestFromInvoices(
       issuedAt: item.invoice.issuedAt,
       vendorName: vendorDisplayName(item.invoice.vendor),
       unitPrice: item.unitPrice.toString(),
-      baseQuantity: link.baseQuantity.toString(),
+      baseQuantity: packageOfLine(link, item.unit).baseQuantity,
       currentCost: link.supply.unitCost?.toString() ?? null,
     });
   }

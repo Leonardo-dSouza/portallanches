@@ -101,7 +101,9 @@ describe('LinkSupplyDialog', () => {
     await user.click(
       await screen.findByRole('radio', { name: /Hambúrguer 56g/ }),
     );
-    expect(screen.getByRole('radio', { name: 'caixa de 36 un' })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'caixa de 36 un' }),
+    ).toHaveAttribute('aria-pressed', 'true');
     const preview = screen.getByRole('region', { name: 'Conta' });
     expect(preview).toHaveTextContent('45,79 por CX ÷ 36 un = 1,2719 /un');
     expect(preview).toHaveTextContent('Base hoje: 1,2444 /un +2,2%');
@@ -118,6 +120,7 @@ describe('LinkSupplyDialog', () => {
         baseQuantity: '36',
         label: 'caixa',
         productName: 'Hamburguer Bov 56g Cx36',
+        unit: 'CX',
       },
     });
     expect(onSaved).toHaveBeenCalled();
@@ -130,10 +133,94 @@ describe('LinkSupplyDialog', () => {
     await user.click(
       await screen.findByRole('radio', { name: /Hambúrguer 56g/ }),
     );
-    await user.click(screen.getByRole('radio', { name: 'unidade (un)' }));
-    expect(screen.getByRole('region', { name: 'Conta' })).toHaveTextContent(
-      '45,79 por CX ÷ 1 un = 45,7900 /un',
+    await user.click(screen.getByRole('button', { name: 'unidade (un)' }));
+    const preview = screen.getByRole('region', { name: 'Conta' });
+    expect(preview).toHaveTextContent('45,79 por CX ÷ 1 un = 45,7900 /un');
+    // Pente fino de 2026-12-05: base 1 numa caixa de 36 paga 36 vezes a base.
+    expect(preview).toHaveTextContent(
+      'Confira a quantidade: o preço por un ficou longe da base.',
     );
+  });
+
+  it('a caixa certa não mostra o aviso de conferir', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await user.click(
+      await screen.findByRole('radio', { name: /Hambúrguer 56g/ }),
+    );
+    expect(screen.getByRole('region', { name: 'Conta' })).not.toHaveTextContent(
+      'Confira a quantidade',
+    );
+  });
+
+  // 2026-12-05: "seria bom colocar a forma de medida, a quantidade e o valor, tipo um excel".
+  const CHEESE_ITEM: LinkableItem = {
+    code: 'QJ-1',
+    description: 'QUEIJO PRATO FATIADO 500G',
+    quantity: '1',
+    unit: 'PC',
+    unitPrice: '24.90',
+  };
+
+  it('sem ligação, a quantidade vem da descrição e grava na unidade do insumo', async () => {
+    const user = userEvent.setup();
+    const { api } = renderDialog(CHEESE_ITEM);
+    await user.click(
+      await screen.findByRole('radio', { name: /Queijo Prato/ }),
+    );
+    const row = screen.getByRole('group', { name: 'Na nota, 1 PC é' });
+    expect(within(row).getByLabelText('Quantidade')).toHaveValue('500');
+    expect(within(row).getByLabelText('Medida')).toHaveValue('g');
+    expect(within(row).getByText('R$ 24,90')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Gravar' }));
+
+    expect(api.calls).toContainEqual(
+      expect.objectContaining({
+        method: 'PUT',
+        path: '/purchases/item-links',
+        body: expect.objectContaining({
+          supplyId: 20,
+          baseQuantity: '0.5',
+          label: null,
+          unit: 'PC',
+        }),
+      }),
+    );
+  });
+
+  it('a quantidade digitada em kg vai para a conta e para a gravação', async () => {
+    const user = userEvent.setup();
+    const { api } = renderDialog(CHEESE_ITEM);
+    await user.click(
+      await screen.findByRole('radio', { name: /Queijo Prato/ }),
+    );
+    await user.selectOptions(screen.getByLabelText('Medida'), 'kg');
+    await user.clear(screen.getByLabelText('Quantidade'));
+    await user.type(screen.getByLabelText('Quantidade'), '1,6');
+    expect(screen.getByRole('region', { name: 'Conta' })).toHaveTextContent(
+      '24,90 por PC ÷ 1,6 kg = 15,5625 /kg',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Gravar' }));
+
+    expect(api.calls).toContainEqual(
+      expect.objectContaining({
+        body: expect.objectContaining({ baseQuantity: '1.6', label: null }),
+      }),
+    );
+  });
+
+  it('quantidade zero não deixa gravar', async () => {
+    const user = userEvent.setup();
+    renderDialog(CHEESE_ITEM);
+    await user.click(
+      await screen.findByRole('radio', { name: /Queijo Prato/ }),
+    );
+    await user.clear(screen.getByLabelText('Quantidade'));
+    await user.type(screen.getByLabelText('Quantidade'), '0');
+    expect(screen.getByRole('button', { name: 'Gravar' })).toBeDisabled();
+    expect(screen.queryByRole('region', { name: 'Conta' })).toBeNull();
   });
 
   it('insumo sem preço base avisa que fica sem alerta', async () => {
@@ -178,7 +265,9 @@ describe('LinkSupplyDialog', () => {
     expect(
       await screen.findByRole('radio', { name: /Hambúrguer 56g/ }),
     ).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'caixa de 36 un' })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'caixa de 36 un' }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(screen.getByRole('button', { name: 'Desligar' }));
 
@@ -189,6 +278,22 @@ describe('LinkSupplyDialog', () => {
     });
     expect(onSaved).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  // Amstel (2026-12-05): gravar pela linha avulsa desfaria a ligação do fardo.
+  it('ligação gravada por outra unidade avisa e não deixa gravar por esta linha', async () => {
+    renderDialog({
+      ...BURGER_ITEM,
+      unit: 'UN',
+      link: { ...SAVED_LINK, unit: 'CX', baseQuantity: '1', label: null },
+    });
+    expect(
+      await screen.findByText(
+        'Este código está ligado pela unidade CX da nota. Nesta linha em UN, cada 1 conta como 1 un. Para mudar a ligação, abra uma linha em CX.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gravar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Desligar' })).toBeEnabled();
   });
 
   it('Cancelar fecha sem gravar', async () => {

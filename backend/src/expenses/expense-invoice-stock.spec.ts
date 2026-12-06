@@ -66,6 +66,7 @@ function linkCocaAndBacon(repo: FakeExpenseRepository) {
       supplyName: 'Coca-Cola 2L',
       countUnit: 'un',
       baseQuantity: '6',
+      unit: null,
       deductOnSale: true,
     },
     {
@@ -75,6 +76,7 @@ function linkCocaAndBacon(repo: FakeExpenseRepository) {
       supplyName: 'Bacon',
       countUnit: 'kg',
       baseQuantity: '1',
+      unit: null,
       deductOnSale: false,
     },
   );

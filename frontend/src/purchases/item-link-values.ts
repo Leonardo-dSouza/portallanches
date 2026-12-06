@@ -1,8 +1,10 @@
 import type { ItemSupplyLink, LinkProduct } from '../api/purchase-types';
+import { toMilli } from '../api/quantity';
 import {
   packageChoices,
   type BasePriceChoice,
 } from '../costs/base-price-values';
+import { sizeFromDescription, toCountQuantity } from '../costs/measure-units';
 import { allWordsMatch, suggestionScore } from './supply-suggestion';
 
 /** A conta do "Ligar a insumo": o preço da nota por unidade do insumo, contra a base de hoje. */
@@ -47,6 +49,26 @@ export function linkPreview(
   };
 }
 
+/**
+ * Fora disto, a quantidade da embalagem provavelmente está errada. Acima, 1,4 e não o 1,6 do pente
+ * fino: a maionese bag 1,6 kg ligada como 1 kg dava +47% sobre a base da planilha (14,90) e
+ * passaria. Abaixo, 0,6: o ovo do Assaí sai de verdade 32,5% abaixo da base (2026-12-05).
+ */
+const FAR_BELOW = 0.6;
+const FAR_ABOVE = 1.4;
+
+/**
+ * Pago por unidade fora de 0,6×–1,4× da base (que vem da planilha): a quantidade escolhida
+ * provavelmente está errada.
+ *
+ * @example farFromBase(linkPreview('3.09', '12', '3.09')) // true
+ */
+export function farFromBase(preview: LinkPreview): boolean {
+  if (!preview.basePerUnit) return false;
+  const ratio = Number(preview.paidPerUnit) / Number(preview.basePerUnit);
+  return ratio < FAR_BELOW || ratio > FAR_ABOVE;
+}
+
 const sameChoice = (a: BasePriceChoice, b: BasePriceChoice) =>
   a.label === b.label && Number(a.quantity) === Number(b.quantity);
 
@@ -67,18 +89,55 @@ export function linkChoices(
 }
 
 /**
- * Embalagem marcada ao escolher o insumo: a da ligação gravada, se for o mesmo insumo; senão,
- * a primeira do insumo.
+ * Unidade da ligação gravada quando ela é de outra unidade da nota ("FD" numa linha "UN"); null se
+ * é a mesma, se a ligação é antiga (sem unidade) ou se não há ligação. Compara sem maiúsculas e
+ * sem espaços, como o backend (`link-unit.ts`). Gravar por essa linha desfaria a ligação do fardo
+ * (Amstel da Spani, 2026-12-05).
  *
- * @example initialChoice(null, { packages: [{ name: 'caixa', quantity: '36' }] }) // { label: 'caixa', quantity: '36' }
+ * @example linkedByOtherUnit({ unit: 'FD' }, 'UN') // 'FD'
+ */
+export function linkedByOtherUnit(
+  link: { unit?: string | null } | null | undefined,
+  lineUnit: string,
+): string | null {
+  const unit = link?.unit;
+  if (!unit) return null;
+  const same = unit.trim().toUpperCase() === lineUnit.trim().toUpperCase();
+  return same ? null : unit;
+}
+
+/** O tamanho escrito na nota, com o nome da embalagem do insumo que tem esse tamanho. */
+function describedChoice(
+  description: string,
+  countUnit: string,
+  choices: BasePriceChoice[],
+): BasePriceChoice | null {
+  const size = sizeFromDescription(description, countUnit);
+  const quantity = size && toCountQuantity(size.quantity, size.measure);
+  if (!quantity) return null;
+  const same = choices.find((c) => toMilli(c.quantity) === toMilli(quantity));
+  return same ?? { label: null, quantity };
+}
+
+/**
+ * Embalagem ao escolher o insumo: a da ligação gravada, se for o mesmo insumo; senão o tamanho
+ * escrito na descrição da nota (2026-12-05); senão a primeira do insumo.
+ *
+ * @example initialChoice(null, { id: 36, countUnit: 'kg', packages: [] }, 'HELLMANNS BAG 1,6kg') // { label: null, quantity: '1.6' }
  */
 export function initialChoice(
   link: ItemSupplyLink | null | undefined,
-  supply: { id: number; packages: { name: string; quantity: string }[] },
+  supply: {
+    id: number;
+    countUnit: string;
+    packages: { name: string; quantity: string }[];
+  },
+  description: string,
 ): BasePriceChoice {
   if (link && link.supplyId === supply.id)
     return { label: link.label, quantity: link.baseQuantity };
-  return packageChoices(supply)[0];
+  const choices = packageChoices(supply);
+  return describedChoice(description, supply.countUnit, choices) ?? choices[0];
 }
 
 /** Corta no limite sem partir palavra: "… Aprox 3kg Congelado" → "… Aprox 3kg". */

@@ -143,6 +143,30 @@ describe('listLastPrices sem OR por ligação', () => {
     });
   });
 
+  it('listLastPrices: lata avulsa (UN) de código ligado como fardo (FD) custa o preço da lata', async () => {
+    const fake = new RecordingPurchasePrisma({
+      links: [
+        {
+          ...lastPriceLink(3, '16809', 85),
+          baseQuantity: decimal('12'),
+          label: 'fardo 12',
+          unit: 'FD',
+        },
+      ],
+      items: [
+        {
+          ...lastPriceItem(3, '16809', '2026-12-05T21:55:00Z'),
+          unit: 'UN',
+          unitPrice: decimal('3.09'),
+        },
+      ],
+    });
+
+    const lastPrices = await listLastPrices(fake.asPrisma());
+
+    expect(lastPrices[85].paidPerUnit).toBe('3.09');
+  });
+
   it('listLastPrices sem ligação não lê as notas', async () => {
     const fake = new RecordingPurchasePrisma({ links: [], items: [] });
 
@@ -354,6 +378,60 @@ describe('prisma-supply-prices', () => {
       basePerUnit: null,
       diffPercent: null,
       above: false,
+    });
+  });
+
+  it('listSupplyPrices: lata avulsa (UN) de ligação de fardo (FD) mostra base 1 e o preço da lata', async () => {
+    const prisma = {
+      supply: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 85,
+          name: 'Amstel Lata 350ml',
+          countUnit: 'un',
+          unitCost: decimal('3.39'),
+        }),
+      },
+      vendorItemLink: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            vendorId: 3,
+            code: '16809',
+            supplyId: 85,
+            baseQuantity: decimal('12'),
+            label: 'fardo 12',
+            productName: 'Amstel lata 350 ml',
+            unit: 'FD',
+            supply: { unitCost: decimal('3.39') },
+          },
+        ]),
+      },
+      supplyCostHistory: { findMany: vi.fn().mockResolvedValue([]) },
+      purchaseInvoiceItem: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            description: 'CERV AMSTEL LT 350ML',
+            quantity: decimal('12'),
+            unit: 'UN',
+            unitPrice: decimal('3.09'),
+            code: '16809',
+            invoice: {
+              id: 86,
+              issuedAt: new Date('2026-12-05T21:55:00Z'),
+              vendorId: 3,
+              vendor: { nickname: 'Mercado', legalName: 'RAZAO' },
+            },
+          },
+        ]),
+      },
+      expenseItem: { findMany: vi.fn().mockResolvedValue([]) },
+    } as unknown as PrismaClient;
+
+    const [row] = await listSupplyPrices(prisma, 85);
+
+    expect(row).toMatchObject({
+      baseQuantity: '1',
+      label: null,
+      paidPerUnit: '3.09',
     });
   });
 });

@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import {
   firstRepeated,
   parseBoolean,
+  parseChoice,
   parseId,
   parseObject,
   parseText,
@@ -14,6 +15,8 @@ import { describeReceived } from '../common/received-value.js';
 
 const MAX_NAME_LENGTH = 80;
 const MAX_UNIT_LENGTH = 20;
+/** Unidades de contagem (2026-12-05): g e ml entram como kg e L ao digitar a embalagem. */
+export const COUNT_UNITS = ['un', 'kg', 'L'] as const;
 const MAX_PACKAGES = 10;
 
 /** Embalagem de compra: `quantity` unidades de contagem do insumo (ex.: fardo = 6). */
@@ -105,7 +108,7 @@ export function parseSupplyInput(body: unknown): SupplyInput {
         : parseUnitCost(fields.unitCost, 'unitCost');
   return {
     name: parseText(fields.name, 'name', MAX_NAME_LENGTH),
-    countUnit: parseText(fields.countUnit, 'countUnit', MAX_UNIT_LENGTH),
+    countUnit: parseChoice(fields.countUnit, 'countUnit', COUNT_UNITS),
     minStock: absent(fields.minStock)
       ? null
       : parseQuantity(fields.minStock, 'minStock', true),

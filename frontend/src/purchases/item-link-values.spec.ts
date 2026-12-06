@@ -1,4 +1,6 @@
 import {
+  farFromBase,
+  linkedByOtherUnit,
   initialChoice,
   linkChoices,
   linkPreview,
@@ -37,7 +39,52 @@ describe('linkPreview', () => {
   });
 });
 
-const BURGER = { id: 10, packages: [{ name: 'caixa', quantity: '36' }] };
+describe('farFromBase', () => {
+  // 2026-12-05: a maionese bag 1,6 kg ligada como 1 kg pagava 21,90/kg contra a base 14,90 da
+  // planilha (+47%); o ovo de verdade varia de -32,5% a +26% e não pode avisar.
+  it.each([
+    ['21.90', '1', '14.90', true],
+    ['3.09', '12', '3.09', true],
+    ['9.90', '20', '0.7333', false],
+    ['18.49', '20', '0.7333', false],
+    ['20.80', '1', '14.90', false],
+    ['9.00', '1', '14.90', false],
+    ['8.90', '1', '14.90', true],
+  ])(
+    'pago %s ÷ %s contra base %s: longe = %s',
+    (price, quantity, base, far) => {
+      const preview = linkPreview(price, quantity, base);
+      expect(preview && farFromBase(preview)).toBe(far);
+    },
+  );
+
+  it('sem base não avisa', () => {
+    const preview = linkPreview('3.99', '1', null);
+    expect(preview && farFromBase(preview)).toBe(false);
+  });
+});
+
+describe('linkedByOtherUnit', () => {
+  // Amstel da Spani (2026-12-05): o código vem como 1 FD e como 12 UN; a ligação é do fardo.
+  it.each([
+    ['FD', 'UN', 'FD'],
+    ['FD', 'fd ', null],
+    [null, 'UN', null],
+    [undefined, 'UN', null],
+  ] as const)('ligação %s, linha %s → %s', (linkUnit, lineUnit, expected) => {
+    expect(linkedByOtherUnit({ unit: linkUnit }, lineUnit)).toBe(expected);
+  });
+
+  it('sem ligação não há outra unidade', () => {
+    expect(linkedByOtherUnit(null, 'UN')).toBeNull();
+  });
+});
+
+const BURGER = {
+  id: 10,
+  countUnit: 'un',
+  packages: [{ name: 'caixa', quantity: '36' }],
+};
 
 describe('linkChoices', () => {
   it('as embalagens do insumo e a unidade', () => {
@@ -73,16 +120,40 @@ describe('initialChoice', () => {
   };
 
   it('a da ligação gravada, no mesmo insumo', () => {
-    expect(initialChoice(link, BURGER)).toEqual({
+    expect(initialChoice(link, BURGER, 'HAMB FAROESTE 36X56G')).toEqual({
       label: 'fardo',
       quantity: '56',
     });
   });
 
-  it('a primeira do insumo, quando troca de insumo', () => {
-    expect(initialChoice(link, { ...BURGER, id: 11 })).toEqual({
+  it('a primeira do insumo, quando troca de insumo e a descrição não diz o tamanho', () => {
+    expect(initialChoice(link, { ...BURGER, id: 11 }, 'HAMBURGUER')).toEqual({
       label: 'caixa',
       quantity: '36',
+    });
+  });
+
+  // 2026-12-05: sem ligação gravada, o tamanho vem da descrição da nota.
+  it('sem ligação, o tamanho da descrição na unidade do insumo', () => {
+    const mayo = { id: 36, countUnit: 'kg', packages: [] };
+    expect(initialChoice(null, mayo, 'HELLMANNS BAG 1,6kg')).toEqual({
+      label: null,
+      quantity: '1.6',
+    });
+  });
+
+  it('o tamanho da descrição que bate com uma embalagem usa o nome dela', () => {
+    const egg = {
+      id: 31,
+      countUnit: 'un',
+      packages: [
+        { name: 'bandeja', quantity: '30' },
+        { name: 'bandeja de 20', quantity: '20' },
+      ],
+    };
+    expect(initialChoice(null, egg, 'OVOS IANA EXTRA CLASSE A C20')).toEqual({
+      label: 'bandeja de 20',
+      quantity: '20',
     });
   });
 });

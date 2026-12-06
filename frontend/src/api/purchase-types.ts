@@ -10,6 +10,8 @@ export interface ItemSupplyLink {
   productName: string | null;
   /** Insumo com Controla estoque ligado: entra pela confirmação do gasto. */
   deductOnSale: boolean;
+  /** Unidade da nota com que a ligação foi gravada ("FD"); null ou ausente = vale para todas. */
+  unit?: string | null;
 }
 
 /** Produto com a marca já usado num insumo (`GET /purchases/item-links/products`). */
@@ -77,6 +79,8 @@ export interface ItemLinkInput {
   label: string | null;
   /** Produto com a marca: junta o mesmo produto de mercados diferentes no insumo. */
   productName: string;
+  /** Unidade da linha ligada ("FD"); em outra unidade a linha conta avulso. */
+  unit: string;
 }
 
 /** Uma compra no histórico de preços do insumo (`GET /purchases/supplies/:id/prices`). */

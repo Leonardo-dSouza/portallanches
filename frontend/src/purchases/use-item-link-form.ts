@@ -11,6 +11,8 @@ interface ItemLinkFormInput {
   code: string;
   /** Descrição do item na nota: base da sugestão do produto com a marca. */
   description: string;
+  /** Unidade da linha na nota ("FD"): a ligação vale só para ela (fardo × avulso, 2026-12-05). */
+  unit: string;
   link: ItemSupplyLink | null | undefined;
   supplies: Supply[];
   onSaved(): void;
@@ -84,20 +86,22 @@ function useProductName(input: ItemLinkFormInput, supplyId: number | null) {
   return { productName, setProductName, productOptions: options };
 }
 
-/** Insumo escolhido e a embalagem, que volta à do insumo ao trocar de insumo. */
+/**
+ * Insumo escolhido e a embalagem, que volta à do insumo ao trocar de insumo. `start` é o valor
+ * de partida da linha de medida; `choice` fica null enquanto a quantidade digitada não vale.
+ */
 function useSupplyChoice(input: ItemLinkFormInput) {
-  const { link, supplies } = input;
+  const { link, supplies, description } = input;
   const [supplyId, setSupplyId] = useState(link?.supplyId ?? null);
   const supply = supplies.find((s) => s.id === supplyId) ?? null;
-  const [choice, setChoice] = useState<BasePriceChoice | null>(() =>
-    supply ? initialChoice(link, supply) : null,
-  );
+  const start = supply ? initialChoice(link, supply, description) : null;
+  const [choice, setChoice] = useState<BasePriceChoice | null>(start);
   const selectSupply = (id: number) => {
     const next = supplies.find((s) => s.id === id);
     setSupplyId(id);
-    setChoice(next ? initialChoice(link, next) : null);
+    setChoice(next ? initialChoice(link, next, description) : null);
   };
-  return { supply, choice, setChoice, selectSupply };
+  return { supply, start, choice, setChoice, selectSupply };
 }
 
 /**
@@ -130,6 +134,7 @@ export function useItemLinkForm(input: ItemLinkFormInput) {
         baseQuantity: choice.quantity,
         label: choice.label,
         productName,
+        unit: input.unit,
       }),
     );
   };

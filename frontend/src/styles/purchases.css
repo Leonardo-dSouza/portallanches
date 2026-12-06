@@ -319,3 +319,8 @@
     grid-area: chevron;
   }
 }
+
+/* Pago por unidade fora de 0,6×–1,6× da base: quantidade provavelmente errada (2026-12-05). */
+.link-preview p.link-preview-warning {
+  @apply mt-2 font-semibold text-danger;
+}

@@ -537,6 +537,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
         baseQuantity: '36',
         label: 'cx 36',
         productName: 'Hambúrguer Seara 56g',
+        unit: null,
       });
       repo.invoices.set(1, {
         id: 1,
@@ -582,6 +583,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
         label: 'cx 36',
         productName: 'Hambúrguer Seara 56g',
         deductOnSale: true,
+        unit: null,
       });
       expect(invoice.items[0].alert).toEqual({
         paidPerUnit: '1.2719',
@@ -613,6 +615,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
         baseQuantity: '36',
         label: 'cx 36',
         productName: 'Hambúrguer Seara 56g',
+        unit: null,
       });
       repo.invoices.set(1, {
         id: 1,
@@ -659,6 +662,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
         label: 'cx 36',
         productName: 'Hambúrguer Seara 56g',
         deductOnSale: true,
+        unit: null,
       });
     });
   });

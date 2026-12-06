@@ -220,4 +220,27 @@ describe('listLinkedPurchases', () => {
       paidPerUnit: '1.45',
     });
   });
+
+  it('lata avulsa (UN) de código ligado como fardo (FD) entra no quadro com base 1', async () => {
+    const prisma = prismaWith(
+      [
+        {
+          ...boardLink(3, '16809', 85),
+          baseQuantity: decimal('12'),
+          unit: 'FD',
+        },
+      ],
+      [
+        {
+          ...boardItem(3, '16809', 86),
+          unit: 'UN',
+          unitPrice: decimal('3.09'),
+        },
+      ],
+    );
+
+    const [purchase] = await listLinkedPurchases(prisma, RANGE);
+
+    expect(purchase).toMatchObject({ unitPrice: '3.09', baseQuantity: '1' });
+  });
 });

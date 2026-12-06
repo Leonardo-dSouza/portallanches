@@ -3,6 +3,7 @@ import { fromDbDate } from '../common/db-date.js';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type { InvoiceSupplyLink } from '../purchases/invoice-stock-entry.js';
+import { findInvoiceSupplyLinks } from '../purchases/invoice-supply-links.js';
 import type {
   ExpenseInvoiceDetail,
   ExpenseInvoiceRepository,
@@ -123,23 +124,6 @@ export class PrismaExpenseInvoiceRepository implements ExpenseInvoiceRepository 
     cnpjRoot: string,
     codes: string[],
   ): Promise<InvoiceSupplyLink[]> {
-    if (codes.length === 0) return [];
-    const rows = await this.prisma.vendorItemLink.findMany({
-      where: { vendor: { cnpjRoot }, code: { in: codes } },
-      select: {
-        code: true,
-        supplyId: true,
-        baseQuantity: true,
-        supply: { select: { name: true, countUnit: true, deductOnSale: true } },
-      },
-    });
-    return rows.map((r) => ({
-      code: r.code,
-      supplyId: r.supplyId,
-      supplyName: r.supply.name,
-      countUnit: r.supply.countUnit,
-      baseQuantity: r.baseQuantity.toString(),
-      deductOnSale: r.supply.deductOnSale,
-    }));
+    return findInvoiceSupplyLinks(this.prisma, cnpjRoot, codes);
   }
 }
