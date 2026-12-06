@@ -280,6 +280,22 @@ describe('LinkSupplyDialog', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  // Amstel (2026-12-05): gravar pela linha avulsa desfaria a ligação do fardo.
+  it('ligação gravada por outra unidade avisa e não deixa gravar por esta linha', async () => {
+    renderDialog({
+      ...BURGER_ITEM,
+      unit: 'UN',
+      link: { ...SAVED_LINK, unit: 'CX', baseQuantity: '1', label: null },
+    });
+    expect(
+      await screen.findByText(
+        'Este código está ligado pela unidade CX da nota. Nesta linha em UN, cada 1 conta como 1 un. Para mudar a ligação, abra uma linha em CX.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gravar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Desligar' })).toBeEnabled();
+  });
+
   it('Cancelar fecha sem gravar', async () => {
     const user = userEvent.setup();
     const { api, onClose } = renderDialog();

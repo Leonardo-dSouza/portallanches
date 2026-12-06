@@ -88,6 +88,24 @@ export function linkChoices(
   return [...choices, saved];
 }
 
+/**
+ * Unidade da ligação gravada quando ela é de outra unidade da nota ("FD" numa linha "UN"); null se
+ * é a mesma, se a ligação é antiga (sem unidade) ou se não há ligação. Compara sem maiúsculas e
+ * sem espaços, como o backend (`link-unit.ts`). Gravar por essa linha desfaria a ligação do fardo
+ * (Amstel da Spani, 2026-12-05).
+ *
+ * @example linkedByOtherUnit({ unit: 'FD' }, 'UN') // 'FD'
+ */
+export function linkedByOtherUnit(
+  link: { unit?: string | null } | null | undefined,
+  lineUnit: string,
+): string | null {
+  const unit = link?.unit;
+  if (!unit) return null;
+  const same = unit.trim().toUpperCase() === lineUnit.trim().toUpperCase();
+  return same ? null : unit;
+}
+
 /** O tamanho escrito na nota, com o nome da embalagem do insumo que tem esse tamanho. */
 function describedChoice(
   description: string,

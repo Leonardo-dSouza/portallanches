@@ -18,6 +18,11 @@ export interface ItemSupplyLink {
   productName: string | null;
   /** Insumo com baixa na venda: só ele entra pelo "Lançar no estoque" (pedido do dono, 19/11). */
   deductOnSale: boolean;
+  /**
+   * Unidade da nota com que a ligação foi gravada ("FD"); null = ligação antiga, vale para todas.
+   * Numa linha de outra unidade a base vem 1 e o front não deixa regravar por ela (2026-12-05).
+   */
+  unit: string | null;
 }
 
 /** Registro de ligação persistido no banco de dados. */
@@ -29,6 +34,8 @@ export interface ItemLinkRecord {
   baseQuantity: string;
   label: string | null;
   productName: string | null;
+  /** Unidade da nota da ligação; null = ligação antiga (vale para todas). */
+  unit: string | null;
 }
 
 /** Produto com a marca já usado num insumo (sugestão do "Ligar a insumo"). */

@@ -1,5 +1,6 @@
 import {
   farFromBase,
+  linkedByOtherUnit,
   initialChoice,
   linkChoices,
   linkPreview,
@@ -60,6 +61,22 @@ describe('farFromBase', () => {
   it('sem base não avisa', () => {
     const preview = linkPreview('3.99', '1', null);
     expect(preview && farFromBase(preview)).toBe(false);
+  });
+});
+
+describe('linkedByOtherUnit', () => {
+  // Amstel da Spani (2026-12-05): o código vem como 1 FD e como 12 UN; a ligação é do fardo.
+  it.each([
+    ['FD', 'UN', 'FD'],
+    ['FD', 'fd ', null],
+    [null, 'UN', null],
+    [undefined, 'UN', null],
+  ] as const)('ligação %s, linha %s → %s', (linkUnit, lineUnit, expected) => {
+    expect(linkedByOtherUnit({ unit: linkUnit }, lineUnit)).toBe(expected);
+  });
+
+  it('sem ligação não há outra unidade', () => {
+    expect(linkedByOtherUnit(null, 'UN')).toBeNull();
   });
 });
 

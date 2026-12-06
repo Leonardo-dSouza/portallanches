@@ -392,6 +392,7 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
       baseQuantity: row.baseQuantity.toString(),
       label: row.label,
       productName: row.productName,
+      unit: row.unit,
     };
   }
 

@@ -162,6 +162,7 @@ export class FakePurchaseRepository implements PurchaseRepository {
       baseQuantity: input.baseQuantity,
       label: input.label,
       productName: input.productName,
+      unit: input.unit,
     };
     this.links.set(key, record);
     return record;
@@ -235,6 +236,7 @@ export class FakePurchaseRepository implements PurchaseRepository {
             label: linkData.label,
             productName: linkData.productName,
             deductOnSale: supply.deductOnSale,
+            unit: linkData.unit,
           }
         : null;
     if (item.outsideBusiness || !link) {

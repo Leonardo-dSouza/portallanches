@@ -150,6 +150,7 @@ function buildInvoiceItemRow(
         label: linkData.label,
         productName: linkData.productName,
         deductOnSale: linkData.deductOnSale,
+        unit: linkData.unit,
       }
     : null;
   const alert = buildItemAlert(item, issuedAt, linkData, histories);

@@ -12,7 +12,11 @@ import { Skeleton } from '../components/Skeleton';
 import { TextField } from '../components/TextField';
 import type { BasePriceChoice } from '../costs/base-price-values';
 import { MeasureRow, MeasureValue } from '../costs/MeasureRow';
-import { linkChoices, MAX_PRODUCT_NAME } from './item-link-values';
+import {
+  linkChoices,
+  linkedByOtherUnit,
+  MAX_PRODUCT_NAME,
+} from './item-link-values';
 import { LinkPreviewBox } from './LinkPreviewBox';
 import { supplyCandidates } from './supply-suggestion';
 import { SupplyPickList } from './SupplyPickList';
@@ -119,6 +123,7 @@ function LinkForm({
     onClose,
   });
   const candidates = supplyCandidates(supplies, query, item.description);
+  const otherUnit = linkedByOtherUnit(item.link, item.unit);
   return (
     <>
       <SupplyPickList
@@ -135,7 +140,14 @@ function LinkForm({
           onChange={form.setProductName}
         />
       )}
-      {form.supply && form.start && (
+      {otherUnit && (
+        <OtherUnitNotice
+          linkUnit={otherUnit}
+          lineUnit={item.unit}
+          countUnit={form.supply?.countUnit ?? 'un'}
+        />
+      )}
+      {!otherUnit && form.supply && form.start && (
         <PackageAndPreview
           item={item}
           supply={form.supply}
@@ -151,7 +163,7 @@ function LinkForm({
       )}
       <LinkActions
         hasLink={Boolean(item.link)}
-        canSave={Boolean(form.supply && form.choice)}
+        canSave={!otherUnit && Boolean(form.supply && form.choice)}
         saving={form.saving}
         onUnlink={form.unlink}
         onCancel={onClose}
@@ -188,6 +200,20 @@ function ProductNameField(props: {
         Use o mesmo nome em todo mercado: é ele que junta os preços.
       </p>
     </div>
+  );
+}
+
+/** A ligação é de outra unidade da nota: esta linha conta 1 a 1 e não regrava a ligação. */
+function OtherUnitNotice(props: {
+  linkUnit: string;
+  lineUnit: string;
+  countUnit: string;
+}) {
+  const { linkUnit, lineUnit, countUnit } = props;
+  return (
+    <p className="form-notice">
+      {`Este código está ligado pela unidade ${linkUnit} da nota. Nesta linha em ${lineUnit}, cada 1 conta como 1 ${countUnit}. Para mudar a ligação, abra uma linha em ${linkUnit}.`}
+    </p>
   );
 }
 

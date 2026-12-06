@@ -153,7 +153,12 @@ describe('prisma-invoice-rows', () => {
       ],
     };
     const [item] = toInvoiceRowWithAlerts(row, links, new Map()).items;
-    expect(item.link).toMatchObject({ baseQuantity: '1', label: null });
+    // A unidade da ligação vai junto: o "Ligar a insumo" não deixa regravar pela linha UN.
+    expect(item.link).toMatchObject({
+      baseQuantity: '1',
+      label: null,
+      unit: 'FD',
+    });
     expect(item.alert?.paidPerUnit).toBe('3.09');
   });
 });
