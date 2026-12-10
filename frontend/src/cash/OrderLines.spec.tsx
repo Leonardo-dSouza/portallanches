@@ -254,3 +254,57 @@ describe('OrderLines', () => {
     expect(within(button2After).getByText('1')).toBeInTheDocument();
   });
 });
+
+describe('OrderLines: combo', () => {
+  it('abre o combo embaixo do nome; o adicional pago e a retirada ficam no lanche, antes da bebida', () => {
+    // Na tela de lançar, "Combo Bacon" saía sozinho (2026-12-10), como no pop-up do pedido.
+    const combo = makeMenuItem({
+      id: 20,
+      name: 'Combo Bacon',
+      categoryName: 'Combos',
+      salePrice: '27.90',
+      addonCategoryId: 3,
+      bundleItems: [
+        { name: 'X Bacon Salada', quantity: 1, addon: false },
+        { name: 'Guaraná Antarctica Lata 350ml', quantity: 1, addon: false },
+        { name: 'Add Cheddar Fatia', quantity: 1, addon: true },
+      ],
+    });
+    const line: DraftLine = {
+      id: 1,
+      productId: 20,
+      name: 'Combo Bacon',
+      categoryName: 'Combos',
+      menuNumber: null,
+      unitPrice: '27.90',
+      quantity: 1,
+      note: 'bem passado',
+      choice: null,
+      addons: [
+        {
+          productId: 103,
+          name: 'Add Hambúrguer 56g',
+          unitPrice: '3.00',
+          quantity: 1,
+        },
+      ],
+      removals: [{ supplyId: 3, name: 'Tomate' }],
+    };
+
+    render(<OrderLinesHarness initialLines={[line]} menu={[...MENU, combo]} />);
+
+    const details = Array.from(
+      document.querySelectorAll(
+        '.order-line-combo, .order-line-addon-label, .order-line-note',
+      ),
+    ).map((node) => node.textContent);
+    expect(details).toEqual([
+      '1× X Bacon Salada',
+      '+ Cheddar Fatia',
+      '+ Hambúrguer 56g',
+      's/ Tomate',
+      '1× Guaraná Antarctica Lata 350ml',
+      'bem passado',
+    ]);
+  });
+});

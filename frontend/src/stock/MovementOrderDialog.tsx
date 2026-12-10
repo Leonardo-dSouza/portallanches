@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApi } from '../api/api-context';
 import { createCashApi } from '../api/cash-api';
 import { errorMessage } from '../api/error-message';
-import type { DeliveryZone, Order, PaymentMethod } from '../api/types';
+import type {
+  DeliveryZone,
+  Order,
+  PaymentMethod,
+  SaleMenuItem,
+} from '../api/types';
 import { OrderDetails } from '../cash/OrderDetails';
 import type { CashDay } from '../cash/use-cash-day';
 import { useNow } from '../cash/use-now';
@@ -16,23 +21,24 @@ interface LoadedOrderContext {
   order: Order;
   paymentMethods: PaymentMethod[];
   zones: DeliveryZone[];
+  /** Cardápio de hoje: abre o combo no pop-up e no Reimprimir (2026-12-10), como no Caixa. */
+  menu: SaleMenuItem[];
 }
 
 const READ_ONLY = () => undefined;
 
 function buildReadOnlyDay(
   businessDate: string,
-  paymentMethods: PaymentMethod[],
-  zones: DeliveryZone[],
+  loaded: LoadedOrderContext | null,
 ): CashDay {
   return {
     closing: { id: 0, businessDate, status: 'CLOSED', openingCash: null },
-    paymentMethods,
-    zones,
+    paymentMethods: loaded?.paymentMethods ?? [],
+    zones: loaded?.zones ?? [],
     expenseTypes: [],
     orders: [],
     expenses: [],
-    menu: [],
+    menu: loaded?.menu ?? [],
     staffConsumptions: [],
     consumerNames: [],
     fiadoDebtors: [],
@@ -53,9 +59,10 @@ function useMovementOrder(orderId: number) {
       cash.getOrder(orderId),
       cash.listPaymentMethods(),
       cash.listDeliveryZones(),
+      cash.listMenu(),
     ]).then(
-      ([order, paymentMethods, zones]) => {
-        if (active) setLoaded({ order, paymentMethods, zones });
+      ([order, paymentMethods, zones, menu]) => {
+        if (active) setLoaded({ order, paymentMethods, zones, menu });
       },
       (failure) => {
         if (active) setError(errorMessage(failure));
@@ -89,12 +96,7 @@ export function MovementOrderDialog({
   const actions = useOrderActions(cash, READ_ONLY);
   const now = useNow();
   const day = useMemo(
-    () =>
-      buildReadOnlyDay(
-        businessDate,
-        loaded?.paymentMethods ?? [],
-        loaded?.zones ?? [],
-      ),
+    () => buildReadOnlyDay(businessDate, loaded),
     [businessDate, loaded],
   );
   const reprint = useReprint(day);

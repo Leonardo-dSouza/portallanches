@@ -189,6 +189,12 @@ describe('SupplyMovementsDialog', () => {
     expect(
       api.calls.some((c) => c.method === 'GET' && c.path === '/orders/665'),
     ).toBe(true);
+    // O cardápio abre o combo no pop-up e no Reimprimir (2026-12-10); antes ia vazio.
+    expect(
+      api.calls.some(
+        (c) => c.method === 'GET' && c.path.startsWith('/products/for-sale'),
+      ),
+    ).toBe(true);
   });
 
   it('permite filtrar por tipo de movimentação inclusive CHECK', async () => {

@@ -1,5 +1,11 @@
 import { Minus, Plus, Undo2, X } from 'lucide-react';
 import { formatAmount } from '../api/money';
+import type { SaleBundleItem } from '../api/types';
+import {
+  comboContentLabel,
+  comboPartsOf,
+  type ComboParts,
+} from './combo-contents';
 import { lineLabel, type DraftLine } from './order-lines';
 import { AddonDialog } from './AddonDialog';
 import { addonChoices } from './addon-lookup';
@@ -24,21 +30,33 @@ function PriceCells({ unit, total }: { unit: string; total: string }) {
   );
 }
 
+/** Os itens do combo aberto (2026-12-10), sem preço: estão no valor do combo. */
+function ComboLines({ items }: { items: SaleBundleItem[] }) {
+  return items.map((item, index) => (
+    <span key={`combo-${index}`} className="order-line-combo">
+      {comboContentLabel(item)}
+    </span>
+  ));
+}
+
 /**
  * O pão (ou o aviso de que falta, em vermelho), os adicionais com o preço deles, as retiradas e
  * a observação, nas linhas de baixo da mesma grade.
  */
 function LineDetails({
   row,
+  combo,
   prices,
   pending,
 }: {
   row: ItemTreeRow;
+  combo: ComboParts;
   prices: boolean;
   pending: string | null;
 }) {
   return (
     <>
+      <ComboLines items={combo.main} />
       {row.choice && (
         <span className="order-line-choice">{row.choice.name}</span>
       )}
@@ -58,6 +76,7 @@ function LineDetails({
           {removal}
         </span>
       ))}
+      <ComboLines items={combo.rest} />
       {row.note && <span className="order-line-note">{row.note}</span>}
     </>
   );
@@ -197,7 +216,12 @@ function LineRow(props: LineRowProps) {
       </span>
       {prices && <PriceCells unit={row.unitPrice} total={row.total} />}
       <LineActions line={line} items={items} />
-      <LineDetails row={row} prices={prices} pending={pending} />
+      <LineDetails
+        row={row}
+        combo={comboPartsOf(menu, line.productId)}
+        prices={prices}
+        pending={pending}
+      />
       <LineAddonKey
         line={line}
         items={items}
