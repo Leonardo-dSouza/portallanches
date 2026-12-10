@@ -168,8 +168,11 @@ describe('Ticket', () => {
   });
 
   it('combo aberto no papel: o nome, os itens sem valor e o valor na última linha (2026-11-21)', () => {
+    // O adicional pago é do lanche: sai antes da bebida, não embaixo dela (2026-12-10).
     const combo = {
-      ...storedItem(storedLine('Combo X Salada', 'Combos', 1, '22.90')),
+      ...storedItem(storedLine('Combo X Salada', 'Combos', 1, '22.90'), [
+        storedLine('Add Hambúrguer 56g', 'Adicionais', 1, '3.00'),
+      ]),
       productId: 157,
     };
     const menu = [
@@ -202,8 +205,9 @@ describe('Ticket', () => {
       ['1 Combo X Salada'],
       ['1 X Salada'],
       ['+1 Cheddar Fatia'],
+      ['+1 Hambúrguer 56g', '3,00', '3,00'],
       ['1 Guaraná Lata'],
-      ['22,90', '', '22,90'],
+      ['25,90', '', '25,90'],
     ]);
   });
 

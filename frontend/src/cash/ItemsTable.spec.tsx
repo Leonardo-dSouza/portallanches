@@ -56,8 +56,9 @@ describe('ItemsTable: retirada', () => {
 });
 
 describe('ItemsTable: combo', () => {
-  it('abre os itens do combo embaixo do nome, sem preço, antes dos adicionais pagos', () => {
+  it('abre o combo sem preço; o adicional pago e a retirada ficam no lanche, antes da bebida', () => {
     // O pop-up mostrava só "Combo Bacon" e o adicional (2026-12-10); a comanda já abria o combo.
+    // Depois da bebida, o "+ Hambúrguer 56g" parecia adicional do Guaraná.
     const combo = {
       ...X_SALADA,
       id: 1,
@@ -73,9 +74,14 @@ describe('ItemsTable: combo', () => {
     render(
       <ItemsTable
         rows={treeOfOrderItems([
-          storedItem(storedLine('Combo Bacon', 'Combos', 1, '27.90'), [
-            storedLine('Add Hambúrguer 56g', 'Adicionais', 1, '3.00'),
-          ]),
+          {
+            ...storedItem(
+              storedLine('Combo Bacon', 'Combos', 1, '27.90'),
+              [storedLine('Add Hambúrguer 56g', 'Adicionais', 1, '3.00')],
+              'bem passado',
+            ),
+            removals: [{ supplyId: 3, supplyName: 'Tomate' }],
+          },
         ])}
         menu={[combo]}
       />,
@@ -84,8 +90,10 @@ describe('ItemsTable: combo', () => {
       ['1×', 'Combo Bacon', '27,90', '27,90'],
       ['', '1× X Bacon Salada'],
       ['', '+ Cheddar Fatia'],
-      ['', '1× Guaraná Antarctica Lata 350ml'],
       ['', '+ Hambúrguer 56g', '3,00', '3,00'],
+      ['', 's/ Tomate'],
+      ['', '1× Guaraná Antarctica Lata 350ml'],
+      ['', 'bem passado'],
     ]);
   });
 });

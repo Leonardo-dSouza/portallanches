@@ -1,7 +1,11 @@
 import { formatAmount } from '../api/money';
 import type { SaleBundleItem, SaleMenuItem } from '../api/types';
 import { useTicketSettings } from '../print/ticket-settings';
-import { comboContentLabel, comboContentsOf } from './combo-contents';
+import {
+  comboContentLabel,
+  comboPartsOf,
+  type ComboParts,
+} from './combo-contents';
 import { nameWithMark, type ItemTreeRow } from './item-tree';
 
 /** Os itens do combo aberto (2026-12-10), sem preço: o valor é o do combo, na linha dele. */
@@ -17,27 +21,13 @@ function ComboRows({ items }: { items: SaleBundleItem[] }) {
 interface ItemRowsProps {
   row: ItemTreeRow;
   mark: string;
-  combo: SaleBundleItem[];
+  combo: ComboParts;
 }
 
-/**
- * Linha do item e, embaixo, os itens do combo, o pão, cada adicional com o preço dele, as
- * retiradas e a observação.
- */
-function ItemRows({ row, mark, combo }: ItemRowsProps) {
+/** O pão, cada adicional com o preço dele e as retiradas: no combo, são do lanche dele. */
+function LancheDetails({ row }: { row: ItemTreeRow }) {
   return (
     <>
-      <tr className="items-table-item">
-        <td data-label="Qtd">{row.quantity}×</td>
-        <td data-label="Item">{nameWithMark(row, mark)}</td>
-        <td className="num" data-label="Unit.">
-          {formatAmount(row.unitPrice)}
-        </td>
-        <td className="num" data-label="Total">
-          {formatAmount(row.total)}
-        </td>
-      </tr>
-      <ComboRows items={combo} />
       {row.choice && (
         <tr className="items-table-detail items-table-choice">
           <td />
@@ -58,6 +48,30 @@ function ItemRows({ row, mark, combo }: ItemRowsProps) {
           <td colSpan={3}>{removal}</td>
         </tr>
       ))}
+    </>
+  );
+}
+
+/**
+ * Linha do item e, embaixo, o lanche do combo, o pão, cada adicional com o preço dele, as
+ * retiradas, o resto do combo (a bebida) e a observação.
+ */
+function ItemRows({ row, mark, combo }: ItemRowsProps) {
+  return (
+    <>
+      <tr className="items-table-item">
+        <td data-label="Qtd">{row.quantity}×</td>
+        <td data-label="Item">{nameWithMark(row, mark)}</td>
+        <td className="num" data-label="Unit.">
+          {formatAmount(row.unitPrice)}
+        </td>
+        <td className="num" data-label="Total">
+          {formatAmount(row.total)}
+        </td>
+      </tr>
+      <ComboRows items={combo.main} />
+      <LancheDetails row={row} />
+      <ComboRows items={combo.rest} />
       {row.note && (
         <tr className="items-table-detail items-table-note">
           <td />
@@ -98,7 +112,7 @@ export function ItemsTable({ rows, menu }: ItemsTableProps) {
             key={row.key}
             row={row}
             mark={artisanalMark}
-            combo={comboContentsOf(menu, row.productId)}
+            combo={comboPartsOf(menu, row.productId)}
           />
         ))}
       </tbody>

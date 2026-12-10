@@ -1,11 +1,11 @@
 import { centsToMoney, moneyToCents, multiplyMoney } from '../api/money';
-import type { SaleMenuItem } from '../api/types';
+import type { SaleBundleItem, SaleMenuItem } from '../api/types';
 import {
   nameWithMark,
   withoutAddPrefix,
   type ItemTreeRow,
 } from '../cash/item-tree';
-import { comboContentsOf } from '../cash/combo-contents';
+import { comboPartsOf } from '../cash/combo-contents';
 import { abbreviate } from './abbreviate';
 import type { TicketSettings } from './ticket-settings';
 
@@ -15,6 +15,15 @@ export interface TicketAddonLine {
   label: string;
   unitPrice: string;
   total: string;
+}
+
+/**
+ * O combo no papel em duas partes (2026-12-10): o lanche com os adicionais do combo e o resto
+ * (a bebida). O pão, o adicional pago e a retirada saem entre elas, porque são do lanche.
+ */
+export interface TicketBundle {
+  main: string[];
+  rest: string[];
 }
 
 /**
@@ -33,7 +42,7 @@ export interface TicketItem {
   /** "s/ Tomate", com as abreviações da comanda. */
   removals: string[];
   /** Combo aberto (2026-11-21): "1 X Salada", "+1 Ched Fatia", sem valor; vazio fora de combo. */
-  bundle: string[];
+  bundle: TicketBundle;
   note: string;
   unitPrice: string;
   total: string;
@@ -71,18 +80,25 @@ function lancheUnitPrice(row: ItemTreeRow, addons: TicketAddonLine[]): string {
   return centsToMoney(moneyToCents(row.unitPrice) + choiceCents + addonCents);
 }
 
-/** Os itens do combo como saem embaixo do nome: quantidade por combo, abreviados. */
+/** Item do combo como sai embaixo do nome: quantidade por combo, abreviado. */
+function bundleLineText(item: SaleBundleItem, ticket: TicketSettings): string {
+  const rules = ticket.ticketAbbreviations;
+  return item.addon
+    ? `+${item.quantity} ${abbreviate(withoutAddPrefix(item.name), rules)}`
+    : `${item.quantity} ${abbreviate(item.name, rules)}`;
+}
+
+/** Os itens do combo em duas partes: o lanche com os adicionais dele e o resto. */
 function bundleTextOf(
   row: ItemTreeRow,
   ticket: TicketSettings,
   menu: SaleMenuItem[],
-): string[] {
-  const rules = ticket.ticketAbbreviations;
-  return comboContentsOf(menu, row.productId).map((item) =>
-    item.addon
-      ? `+${item.quantity} ${abbreviate(withoutAddPrefix(item.name), rules)}`
-      : `${item.quantity} ${abbreviate(item.name, rules)}`,
-  );
+): TicketBundle {
+  const parts = comboPartsOf(menu, row.productId);
+  return {
+    main: parts.main.map((item) => bundleLineText(item, ticket)),
+    rest: parts.rest.map((item) => bundleLineText(item, ticket)),
+  };
 }
 
 function ticketItemOf(
@@ -106,7 +122,7 @@ function ticketItemOf(
     bundle,
   };
   // O combo aberto sai como o lanche: os itens embaixo e o valor na última linha.
-  if (!row.lanche && bundle.length === 0)
+  if (!row.lanche && bundle.main.length === 0)
     return {
       ...base,
       layout: 'inline',

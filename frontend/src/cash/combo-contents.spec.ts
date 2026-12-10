@@ -1,5 +1,5 @@
 import { X_SALADA } from '../test-support/order-menu';
-import { comboContentLabel, comboContentsOf } from './combo-contents';
+import { comboContentLabel, comboPartsOf } from './combo-contents';
 
 const COMBO_BACON = {
   ...X_SALADA,
@@ -14,20 +14,23 @@ const COMBO_BACON = {
   ],
 };
 
-describe('comboContentsOf', () => {
-  it('itens do combo pelo cardápio do dia, com o adicional logo depois do lanche', () => {
-    expect(
-      comboContentsOf([X_SALADA, COMBO_BACON], 12).map((item) => item.name),
-    ).toEqual([
+describe('comboPartsOf', () => {
+  it('o lanche com os adicionais do combo e, à parte, o resto (a bebida)', () => {
+    // O adicional pago e a retirada são do lanche: saem entre as duas partes (2026-12-10).
+    const parts = comboPartsOf([X_SALADA, COMBO_BACON], 12);
+    expect(parts.main.map((item) => item.name)).toEqual([
       'X Bacon Salada',
       'Add Cheddar Fatia',
+    ]);
+    expect(parts.rest.map((item) => item.name)).toEqual([
       'Guaraná Antarctica Lata 350ml',
     ]);
   });
 
   it('item que não é combo ou que está fora do cardápio do dia: nada', () => {
-    expect(comboContentsOf([X_SALADA, COMBO_BACON], X_SALADA.id)).toEqual([]);
-    expect(comboContentsOf([X_SALADA], 12)).toEqual([]);
+    const empty = { main: [], rest: [] };
+    expect(comboPartsOf([X_SALADA, COMBO_BACON], X_SALADA.id)).toEqual(empty);
+    expect(comboPartsOf([X_SALADA], 12)).toEqual(empty);
   });
 });
 
