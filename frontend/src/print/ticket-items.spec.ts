@@ -49,7 +49,7 @@ describe('ticketItemsOf', () => {
       ],
       removals: [],
       note: 'sem salada',
-      bundle: [],
+      bundle: { main: [], rest: [] },
       unitPrice: '21.90',
       total: '65.70',
     });
@@ -187,7 +187,7 @@ describe('ticketItemsOf: pão (2026-11-08)', () => {
     expect(item).toMatchObject({
       layout: 'lanche',
       title: '2 Combo X Salada',
-      bundle: ['1 X Salada', '+1 Ched Fatia', '1 Guaraná Lt'],
+      bundle: { main: ['1 X Salada', '+1 Ched Fatia'], rest: ['1 Guaraná Lt'] },
       unitPrice: '22.90',
       total: '45.80',
     });
@@ -199,6 +199,9 @@ describe('ticketItemsOf: pão (2026-11-08)', () => {
       DEFAULT_TICKET_SETTINGS,
       [],
     );
-    expect(coca).toMatchObject({ layout: 'inline', bundle: [] });
+    expect(coca).toMatchObject({
+      layout: 'inline',
+      bundle: { main: [], rest: [] },
+    });
   });
 });

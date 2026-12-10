@@ -36,18 +36,23 @@ function PriceCells({
   );
 }
 
+/** Uma parte do combo aberto, sem valor. */
+function BundleRows({ lines }: { lines: string[] }) {
+  return lines.map((line, index) => (
+    <tr key={`bundle-${index}`} className="ticket-item-detail">
+      <td colSpan={3}>{line}</td>
+    </tr>
+  ));
+}
+
 /**
- * Os itens do combo aberto (sem valor), o pão, os adicionais ("+1 LC", unit., total), as
- * retiradas e a observação, embaixo do nome.
+ * O lanche do combo aberto (sem valor), o pão, os adicionais ("+1 LC", unit., total), as
+ * retiradas, o resto do combo (a bebida, 2026-12-10) e a observação, embaixo do nome.
  */
 function ItemDetails({ item, prices }: ItemRowsProps) {
   return (
     <>
-      {item.bundle.map((line, index) => (
-        <tr key={`bundle-${index}`} className="ticket-item-detail">
-          <td colSpan={3}>{line}</td>
-        </tr>
-      ))}
+      <BundleRows lines={item.bundle.main} />
       {item.choice && (
         <tr className="ticket-item-detail ticket-item-choice">
           <td colSpan={3}>{item.choice}</td>
@@ -68,6 +73,7 @@ function ItemDetails({ item, prices }: ItemRowsProps) {
           <td colSpan={3}>{removal}</td>
         </tr>
       ))}
+      <BundleRows lines={item.bundle.rest} />
       {item.note && (
         <tr className="ticket-item-detail ticket-item-note">
           <td colSpan={3}>{item.note}</td>
