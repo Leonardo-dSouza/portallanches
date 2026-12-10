@@ -5,7 +5,7 @@ import {
   withoutAddPrefix,
   type ItemTreeRow,
 } from '../cash/item-tree';
-import { bundleLines } from '../catalog/bundle-form-values';
+import { comboContentsOf } from '../cash/combo-contents';
 import { abbreviate } from './abbreviate';
 import type { TicketSettings } from './ticket-settings';
 
@@ -77,10 +77,8 @@ function bundleTextOf(
   ticket: TicketSettings,
   menu: SaleMenuItem[],
 ): string[] {
-  const combo = menu.find((item) => item.id === row.productId);
-  if (!combo) return [];
   const rules = ticket.ticketAbbreviations;
-  return bundleLines(combo.bundleItems).map((item) =>
+  return comboContentsOf(menu, row.productId).map((item) =>
     item.addon
       ? `+${item.quantity} ${abbreviate(withoutAddPrefix(item.name), rules)}`
       : `${item.quantity} ${abbreviate(item.name, rules)}`,

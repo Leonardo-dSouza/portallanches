@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { storedItem, storedLine } from '../test-support/order-menu';
+import { storedItem, storedLine, X_SALADA } from '../test-support/order-menu';
 import { treeOfOrderItems } from './item-tree';
 import { ItemsTable } from './ItemsTable';
 
@@ -23,6 +23,7 @@ describe('ItemsTable', () => {
           storedItem(storedLine('Açaí 300ml', 'Açaí', 1, '8.50')),
           storedItem(storedLine('X Salada', 'Artesanal', 1, '25.90')),
         ])}
+        menu={[]}
       />,
     );
     expect(
@@ -46,9 +47,45 @@ describe('ItemsTable: retirada', () => {
         rows={treeOfOrderItems([
           { ...lanche, removals: [{ supplyId: 3, supplyName: 'Ovo' }] },
         ])}
+        menu={[]}
       />,
     );
     expect(rowTexts()).toContainEqual(['', 's/ Ovo']);
     expect(rowTexts()).toContainEqual(['1×', 'X Egg', '19,00', '19,00']);
+  });
+});
+
+describe('ItemsTable: combo', () => {
+  it('abre os itens do combo embaixo do nome, sem preço, antes dos adicionais pagos', () => {
+    // O pop-up mostrava só "Combo Bacon" e o adicional (2026-12-10); a comanda já abria o combo.
+    const combo = {
+      ...X_SALADA,
+      id: 1,
+      name: 'Combo Bacon',
+      menuNumber: null,
+      categoryName: 'Combos',
+      bundleItems: [
+        { name: 'X Bacon Salada', quantity: 1, addon: false },
+        { name: 'Guaraná Antarctica Lata 350ml', quantity: 1, addon: false },
+        { name: 'Add Cheddar Fatia', quantity: 1, addon: true },
+      ],
+    };
+    render(
+      <ItemsTable
+        rows={treeOfOrderItems([
+          storedItem(storedLine('Combo Bacon', 'Combos', 1, '27.90'), [
+            storedLine('Add Hambúrguer 56g', 'Adicionais', 1, '3.00'),
+          ]),
+        ])}
+        menu={[combo]}
+      />,
+    );
+    expect(rowTexts().slice(1)).toEqual([
+      ['1×', 'Combo Bacon', '27,90', '27,90'],
+      ['', '1× X Bacon Salada'],
+      ['', '+ Cheddar Fatia'],
+      ['', '1× Guaraná Antarctica Lata 350ml'],
+      ['', '+ Hambúrguer 56g', '3,00', '3,00'],
+    ]);
   });
 });

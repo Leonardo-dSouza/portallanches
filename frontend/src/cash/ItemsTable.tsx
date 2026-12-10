@@ -1,17 +1,43 @@
 import { formatAmount } from '../api/money';
+import type { SaleBundleItem, SaleMenuItem } from '../api/types';
 import { useTicketSettings } from '../print/ticket-settings';
+import { comboContentLabel, comboContentsOf } from './combo-contents';
 import { nameWithMark, type ItemTreeRow } from './item-tree';
 
-/** Linha do item e, embaixo, o pão, cada adicional com o preço dele, as retiradas e a observação. */
-function ItemRows({ row, mark }: { row: ItemTreeRow; mark: string }) {
+/** Os itens do combo aberto (2026-12-10), sem preço: o valor é o do combo, na linha dele. */
+function ComboRows({ items }: { items: SaleBundleItem[] }) {
+  return items.map((item, index) => (
+    <tr key={`combo-${index}`} className="items-table-detail">
+      <td />
+      <td colSpan={3}>{comboContentLabel(item)}</td>
+    </tr>
+  ));
+}
+
+interface ItemRowsProps {
+  row: ItemTreeRow;
+  mark: string;
+  combo: SaleBundleItem[];
+}
+
+/**
+ * Linha do item e, embaixo, os itens do combo, o pão, cada adicional com o preço dele, as
+ * retiradas e a observação.
+ */
+function ItemRows({ row, mark, combo }: ItemRowsProps) {
   return (
     <>
       <tr className="items-table-item">
         <td data-label="Qtd">{row.quantity}×</td>
         <td data-label="Item">{nameWithMark(row, mark)}</td>
-        <td className="num" data-label="Unit.">{formatAmount(row.unitPrice)}</td>
-        <td className="num" data-label="Total">{formatAmount(row.total)}</td>
+        <td className="num" data-label="Unit.">
+          {formatAmount(row.unitPrice)}
+        </td>
+        <td className="num" data-label="Total">
+          {formatAmount(row.total)}
+        </td>
       </tr>
+      <ComboRows items={combo} />
       {row.choice && (
         <tr className="items-table-detail items-table-choice">
           <td />
@@ -42,13 +68,19 @@ function ItemRows({ row, mark }: { row: ItemTreeRow; mark: string }) {
   );
 }
 
+interface ItemsTableProps {
+  rows: ItemTreeRow[];
+  /** Cardápio do dia do caixa: os itens de cada combo, para o pop-up abrir o combo. */
+  menu: SaleMenuItem[];
+}
+
 /**
  * Itens do pedido em colunas (pedido do usuário, 2026-10-10): Qtd, Item, Unit. e Total, no
  * pop-up do pedido. A comanda impressa tem o desenho dela (`print/TicketItems`, 2026-10-11).
  *
- * @example <ItemsTable rows={treeOfOrderItems(order.items)} />
+ * @example <ItemsTable rows={treeOfOrderItems(order.items)} menu={day.menu} />
  */
-export function ItemsTable({ rows }: { rows: ItemTreeRow[] }) {
+export function ItemsTable({ rows, menu }: ItemsTableProps) {
   const { artisanalMark } = useTicketSettings();
   return (
     <table className="items-table">
@@ -62,7 +94,12 @@ export function ItemsTable({ rows }: { rows: ItemTreeRow[] }) {
       </thead>
       <tbody>
         {rows.map((row) => (
-          <ItemRows key={row.key} row={row} mark={artisanalMark} />
+          <ItemRows
+            key={row.key}
+            row={row}
+            mark={artisanalMark}
+            combo={comboContentsOf(menu, row.productId)}
+          />
         ))}
       </tbody>
     </table>

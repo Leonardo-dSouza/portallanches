@@ -71,12 +71,12 @@ function CustomerFigures({ order, day }: { order: Order; day: CashDay }) {
   );
 }
 
-function OrderItems({ order }: { order: Order }) {
+function OrderItems({ order, day }: { order: Order; day: CashDay }) {
   if (order.items.length === 0)
     return (
       <p className="hint">Pedido importado da planilha, só com o valor.</p>
     );
-  return <ItemsTable rows={treeOfOrderItems(order.items)} />;
+  return <ItemsTable rows={treeOfOrderItems(order.items)} menu={day.menu} />;
 }
 
 function OrderTotals({ order, day }: { order: Order; day: CashDay }) {
@@ -230,7 +230,7 @@ export function OrderDetails(props: OrderDetailsProps) {
       {status}
       <DeliveryCodeKeys order={order} />
       {order.type === 'DELIVERY' && <CustomerFigures order={order} day={day} />}
-      <OrderItems order={order} />
+      <OrderItems order={order} day={day} />
       <OrderTotals order={order} day={day} />
       <OrderHistory
         cash={cash}
