@@ -24,5 +24,24 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/*.spec.{ts,tsx}',
+        'src/test-support/**',
+        'src/test-setup.ts',
+      ],
+      reporter: ['text-summary'],
+      // Catraca da Tarefa 0 (2026-12-11): pisos medidos nesse dia; a cobertura não pode cair e,
+      // quando sobe, o vitest regrava os pisos aqui (arredondados para baixo). Commite junto.
+      thresholds: {
+        autoUpdate: (newThreshold: number) => Math.floor(newThreshold),
+        statements: 94,
+        branches: 89,
+        functions: 94,
+        lines: 95,
+      },
+    },
   },
 });

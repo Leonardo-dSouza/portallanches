@@ -49,7 +49,8 @@ jobs:
       - run: npm run lint
       # Catraca da Tarefa 0 (2026-12-11): o código antigo não pode piorar nos limites do CLAUDE.md.
       - run: npm run check:quality
-      - run: npm test
+      # Testes com cobertura: falha se cair abaixo dos pisos do vitest.config/vite.config (Tarefa 0).
+      - run: npm run test:cov
       - run: npm run build
 
   scripts:
