@@ -18,6 +18,7 @@ import { CostsModule } from './costs/costs.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { LiveModule } from './live/live.module.js';
+import { AssistantModule } from './assistant/assistant.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 
@@ -42,6 +43,7 @@ import { AppService } from './app.service.js';
     CostsModule,
     SettingsModule,
     LiveModule,
+    AssistantModule,
   ],
   controllers: [AppController],
   providers: [AppService],

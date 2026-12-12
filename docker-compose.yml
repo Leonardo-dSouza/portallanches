@@ -35,6 +35,11 @@ services:
     working_dir: /app
     volumes:
       - ./backend:/app
+    # backend/.env traz a chave do assistente (ANTHROPIC_API_KEY); sem o arquivo, o assistente fica desligado.
+    # O `environment` abaixo vence o env_file, então o DATABASE_URL do .env (localhost) não vale aqui.
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       <<: *node-env
       DATABASE_URL: postgresql://postgres:postgres@db:5432/portallanches
