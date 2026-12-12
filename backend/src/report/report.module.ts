@@ -21,7 +21,8 @@ import { ReportService } from './report.service.js';
     { provide: REPORT_SOURCE, useClass: PrismaReportSource },
     ...BUSINESS_CLOCK_PROVIDERS,
   ],
-  // A análise (src/analytics) lê as mesmas formas de pagamento e totais por fechamento.
-  exports: [PERIOD_REPORT_SOURCE, REPORT_SOURCE],
+  // A análise (src/analytics) lê as mesmas formas de pagamento e totais por fechamento; o assistente do
+  // dono (src/assistant) lê iFood, gastos e motoboy do relatório por período.
+  exports: [PERIOD_REPORT_SOURCE, REPORT_SOURCE, PeriodReportService],
 })
 export class ReportModule {}

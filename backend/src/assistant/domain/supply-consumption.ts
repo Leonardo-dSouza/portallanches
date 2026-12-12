@@ -3,14 +3,9 @@
 // a quantidade, menos o insumo retirado. Diferente de `orders/stock-needs.ts`, conta todos os insumos da
 // composição (o pão não tem "Baixa" ligada) e usa a composição de hoje.
 import { weekdayOf } from '../../closing/business-date.js';
+import type { ConsumedLine } from '../contracts/consumption-source.js';
 
-/** Uma linha gravada (`order_items` ou `staff_consumption_items`), com a noite dela. */
-export type ConsumedLine = {
-  businessDate: string;
-  productId: number;
-  quantity: number;
-  removedSupplyIds: readonly number[];
-};
+export type { ConsumedLine };
 
 /** Insumo da composição em milésimos da unidade de contagem, por unidade do produto. */
 export type RecipeComponent = { supplyId: number; milli: number };

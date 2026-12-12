@@ -17,5 +17,7 @@ import { PrismaAnalyticsSource } from './prisma-analytics.source.js';
     // "Hoje" no fuso da lanchonete: corta o período em andamento para a comparação.
     ...BUSINESS_CLOCK_PROVIDERS,
   ],
+  // O assistente do dono (src/assistant) lê as mesmas vendas que a aba Análise.
+  exports: [AnalyticsService],
 })
 export class AnalyticsModule {}

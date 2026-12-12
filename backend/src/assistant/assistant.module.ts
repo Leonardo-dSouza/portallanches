@@ -1,9 +1,20 @@
 import { Module } from '@nestjs/common';
-import { CLOCK } from '../common/clock.js';
+import { AnalyticsModule } from '../analytics/analytics.module.js';
+import { BUSINESS_CLOCK_PROVIDERS } from '../common/clock-providers.js';
+import { CostsModule } from '../costs/costs.module.js';
+import { FiadoModule } from '../fiado/fiado.module.js';
+import { PurchasesModule } from '../purchases/purchases.module.js';
+import { ReportModule } from '../report/report.module.js';
+import { StockModule } from '../stock/stock.module.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
+import {
+  ASSISTANT_TOOLKIT_PROVIDER,
+  AssistantToolSources,
+} from './assistant-tool-sources.js';
 import { AssistantController } from './assistant.controller.js';
 import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
 import { PrismaAssistantRepository } from './persistence/prisma-assistant.repository.js';
+import { PrismaConsumptionSource } from './persistence/prisma-consumption.source.js';
 import {
   ASSISTANT_MODEL_SETTINGS,
   readModelSettings,
@@ -11,15 +22,27 @@ import {
 
 /** Assistente do dono (Etapa 1: aba, só leitura). Plano em docs/superpowers/plans/2026-12-10-assistente-etapa-1.md. */
 @Module({
+  // As ferramentas leem pelos serviços das telas: os números batem com o que o dono já vê.
+  imports: [
+    AnalyticsModule,
+    ReportModule,
+    CostsModule,
+    StockModule,
+    PurchasesModule,
+    FiadoModule,
+  ],
   controllers: [AssistantController],
   providers: [
     {
       provide: ASSISTANT_MODEL_SETTINGS,
       useFactory: () => readModelSettings(process.env),
     },
-    { provide: CLOCK, useValue: () => new Date() },
+    ...BUSINESS_CLOCK_PROVIDERS,
     { provide: ASSISTANT_REPOSITORY, useClass: PrismaAssistantRepository },
     AssistantConversationsService,
+    PrismaConsumptionSource,
+    AssistantToolSources,
+    ASSISTANT_TOOLKIT_PROVIDER,
   ],
 })
 export class AssistantModule {}

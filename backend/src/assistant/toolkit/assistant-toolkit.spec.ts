@@ -1,0 +1,231 @@
+import { BadRequestException } from '@nestjs/common';
+import { z } from 'zod';
+import type { AssistantTool } from '../contracts/assistant-tool.js';
+import {
+  callWith,
+  FakeAnalytics,
+  FakeConsumptionSource,
+  FakeCostSheet,
+  FakeOpenFiado,
+  FakePeriodReports,
+  FakePriceBoard,
+  FakeStock,
+  OWNER,
+  PAO,
+  PII,
+  TODAY,
+} from '../tools/tool-fakes.fixture.js';
+import { AssistantToolkit } from './assistant-toolkit.js';
+import { bindTool } from './bound-tool.js';
+import { buildAssistantToolkit } from './tool-catalog.js';
+
+const HISTORY = {
+  openNights: ['2026-12-11'],
+  lines: [
+    {
+      businessDate: '2026-12-11',
+      productId: 1,
+      quantity: 30,
+      removedSupplyIds: [],
+    },
+  ],
+};
+
+function realToolkit(): AssistantToolkit {
+  return buildAssistantToolkit({
+    analytics: new FakeAnalytics(),
+    reports: new FakePeriodReports(),
+    costs: new FakeCostSheet(),
+    stock: new FakeStock(),
+    purchases: new FakePriceBoard(),
+    fiado: new FakeOpenFiado(),
+    consumption: new FakeConsumptionSource(HISTORY),
+    today: () => TODAY,
+  });
+}
+
+const period = { periodo: { preset: 'este_mes' } };
+const VALID_INPUTS: Record<string, unknown> = {
+  get_sales_summary: period,
+  get_sales_by_weekday: period,
+  get_top_products: period,
+  get_expenses_summary: period,
+  find_supply: { busca: 'pão' },
+  get_supply_consumption: { insumoId: PAO, ...period },
+  forecast_supply_order: { insumoId: PAO, dias: ['sexta', 'sabado'] },
+  get_stock_status: { filtro: 'todos', insumoId: null },
+  get_supply_prices: { insumoId: null, ...period },
+  get_product_costs: { filtro: 'todos', busca: null },
+  get_fiado_totals: {},
+};
+
+type SchemaNode = Record<string, unknown>;
+const UNSUPPORTED = [
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'minLength',
+  'maxLength',
+  'minItems',
+  'maxItems',
+  'pattern',
+  '$schema',
+];
+
+/** Todos os objetos do JSON Schema, inclusive os de dentro de anyOf e items. */
+function objectNodes(node: unknown): SchemaNode[] {
+  if (Array.isArray(node)) return node.flatMap(objectNodes);
+  if (node === null || typeof node !== 'object') return [];
+  const children = Object.values(node).flatMap(objectNodes);
+  return [node as SchemaNode, ...children];
+}
+
+/** Ferramenta de teste que falha do jeito pedido. */
+class FakeFailingTool implements AssistantTool<
+  { quebra: string },
+  { ok: boolean }
+> {
+  readonly name = 'fake_failing';
+
+  async handle(call: {
+    input(): { quebra: string };
+  }): Promise<{ ok: boolean }> {
+    const how = call.input().quebra;
+    if (how === 'http400')
+      throw new BadRequestException(
+        'Data inválida "2026-13-01": esperado AAAA-MM-DD',
+      );
+    if (how === 'banco')
+      throw new Error('connect ECONNREFUSED 10.0.0.5:5432 senha=xyz');
+    return { ok: true, extra: 'campo a mais' } as { ok: boolean };
+  }
+}
+
+const failing = new AssistantToolkit([
+  bindTool({
+    tool: new FakeFailingTool(),
+    description: 'teste',
+    label: 'Teste',
+    input: z.strictObject({ quebra: z.string() }),
+    output: z.strictObject({ ok: z.boolean() }),
+  }),
+]);
+
+describe('AssistantToolkit', () => {
+  it('11 ferramentas com descrição e entrada no formato do modo strict', () => {
+    const definitions = realToolkit().definitions();
+    const objects = objectNodes(definitions.map((tool) => tool.inputSchema));
+
+    expect(definitions.map((tool) => tool.name).sort()).toEqual(
+      Object.keys(VALID_INPUTS).sort(),
+    );
+    expect(definitions.every((tool) => tool.description.length > 20)).toBe(
+      true,
+    );
+    for (const node of objects.filter((item) => item.type === 'object')) {
+      expect(node.additionalProperties).toBe(false);
+    }
+    for (const key of UNSUPPORTED) {
+      expect(objects.some((node) => key in node)).toBe(false);
+    }
+  });
+
+  it('roda com a entrada válida e devolve o rótulo do "De onde veio"; previsão leva o cartão', async () => {
+    const toolkit = realToolkit();
+
+    const found = await toolkit.run('find_supply', { busca: 'pão' }, OWNER);
+    const forecast = await toolkit.run(
+      'forecast_supply_order',
+      VALID_INPUTS.forecast_supply_order,
+      OWNER,
+    );
+
+    expect(found).toMatchObject({ ok: true, label: 'Busca de insumo' });
+    expect(forecast).toMatchObject({ ok: true, card: 'forecast' });
+  });
+
+  it('userId na entrada é recusado: o usuário só vem da sessão', async () => {
+    const outcome = await realToolkit().run(
+      'get_fiado_totals',
+      { userId: 99 },
+      OWNER,
+    );
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.ok === false && outcome.error).toContain(
+      'Entrada inválida para get_fiado_totals',
+    );
+  });
+
+  it('ferramenta que não existe: erro com a lista das que existem', async () => {
+    const outcome = await realToolkit().run('apagar_tudo', {}, OWNER);
+
+    expect(outcome.ok === false && outcome.error).toContain(
+      '"apagar_tudo" não existe',
+    );
+  });
+
+  it('erro de entrada nosso volta ao modelo; erro de banco vira aviso genérico', async () => {
+    const toolkit = realToolkit();
+
+    const missing = await toolkit.run(
+      'get_supply_consumption',
+      { insumoId: 99, ...period },
+      OWNER,
+    );
+    const http = await failing.run(
+      'fake_failing',
+      { quebra: 'http400' },
+      OWNER,
+    );
+    const database = await failing.run(
+      'fake_failing',
+      { quebra: 'banco' },
+      OWNER,
+    );
+
+    expect(missing.ok === false && missing.error).toContain(
+      'Insumo 99 não existe',
+    );
+    expect(http.ok === false && http.error).toContain(
+      'Data inválida "2026-13-01"',
+    );
+    expect(database.ok === false && database.error).toContain(
+      'Falha ao consultar',
+    );
+    expect(JSON.stringify(database)).not.toContain('ECONNREFUSED');
+  });
+
+  it('saída com campo fora do schema não passa (vira aviso genérico)', async () => {
+    const outcome = await failing.run(
+      'fake_failing',
+      { quebra: 'saida' },
+      OWNER,
+    );
+
+    expect(outcome.ok === false && outcome.error).toContain(
+      'Falha ao consultar',
+    );
+  });
+
+  it('nenhuma ferramenta devolve nome, telefone ou rua de cliente', async () => {
+    const toolkit = realToolkit();
+
+    for (const [name, input] of Object.entries(VALID_INPUTS)) {
+      const outcome = await toolkit.run(name, input, OWNER);
+      expect(outcome.ok, name).toBe(true);
+      for (const secret of PII) {
+        expect(JSON.stringify(outcome), name).not.toContain(secret);
+      }
+    }
+  });
+});
+
+describe('callWith', () => {
+  it('entrega a entrada e o dono da sessão', () => {
+    const call = callWith({ a: 1 });
+
+    expect(call.input()).toEqual({ a: 1 });
+    expect(call.user()).toBe(OWNER);
+  });
+});

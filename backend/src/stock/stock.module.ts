@@ -15,7 +15,8 @@ import { StockService } from './stock.service.js';
     { provide: ORDER_STOCK, useClass: PrismaSaleStock },
     ...BUSINESS_CLOCK_PROVIDERS,
   ],
-  // A baixa dos pedidos (OrdersModule) grava pelo estoque, na transação do pedido.
-  exports: [ORDER_STOCK],
+  // A baixa dos pedidos (OrdersModule) grava pelo estoque, na transação do pedido; o assistente do dono
+  // (src/assistant) lê o saldo.
+  exports: [ORDER_STOCK, StockService],
 })
 export class StockModule {}

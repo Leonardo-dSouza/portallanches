@@ -5,7 +5,9 @@ import request from 'supertest';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { AuthService } from '../auth/auth.service.js';
 import type { SessionUser } from '../auth/session-user.js';
-import { AssistantModule } from './assistant.module.js';
+import { CLOCK } from '../common/clock.js';
+import { AssistantConversationsService } from './assistant-conversations.service.js';
+import { AssistantController } from './assistant.controller.js';
 import { FakeAssistantRepository } from './persistence/assistant-fakes.fixture.js';
 import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
 import {
@@ -33,18 +35,18 @@ async function startApp(
   settings: AssistantModelSettings = readModelSettings({}),
   repository = new FakeAssistantRepository(() => NOW),
 ): Promise<INestApplication> {
+  // Só o controller e o que ele usa: o AssistantModule inteiro puxa os módulos das telas (e o Prisma).
   const moduleRef = await Test.createTestingModule({
-    imports: [AssistantModule],
+    controllers: [AssistantController],
     providers: [
+      AssistantConversationsService,
+      { provide: ASSISTANT_MODEL_SETTINGS, useValue: settings },
+      { provide: ASSISTANT_REPOSITORY, useValue: repository },
+      { provide: CLOCK, useValue: () => NOW },
       { provide: AuthService, useClass: FakeSessionAuth },
       { provide: APP_GUARD, useClass: AuthGuard },
     ],
-  })
-    .overrideProvider(ASSISTANT_MODEL_SETTINGS)
-    .useValue(settings)
-    .overrideProvider(ASSISTANT_REPOSITORY)
-    .useValue(repository)
-    .compile();
+  }).compile();
   const app = moduleRef.createNestApplication({ logger: false });
   await app.init();
   return app;

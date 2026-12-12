@@ -1,0 +1,177 @@
+// A lista fechada de ferramentas da Etapa 1 (todas só leitura), cada uma com seus schemas e textos.
+import { TOOL_TEXTS } from '../constants/tool-descriptions.js';
+import type { BusinessToday } from '../contracts/assistant-tool.js';
+import type { ConsumptionSource } from '../contracts/consumption-source.js';
+import { FindSupplyTool } from '../tools/find-supply.tool.js';
+import { ForecastSupplyOrderTool } from '../tools/forecast-supply-order.tool.js';
+import { GetExpensesSummaryTool } from '../tools/get-expenses-summary.tool.js';
+import { GetFiadoTotalsTool } from '../tools/get-fiado-totals.tool.js';
+import { GetProductCostsTool } from '../tools/get-product-costs.tool.js';
+import { GetSalesByWeekdayTool } from '../tools/get-sales-by-weekday.tool.js';
+import { GetSalesSummaryTool } from '../tools/get-sales-summary.tool.js';
+import { GetStockStatusTool } from '../tools/get-stock-status.tool.js';
+import { GetSupplyConsumptionTool } from '../tools/get-supply-consumption.tool.js';
+import { GetSupplyPricesTool } from '../tools/get-supply-prices.tool.js';
+import { GetTopProductsTool } from '../tools/get-top-products.tool.js';
+import type {
+  AnalyticsReader,
+  MenuReader,
+  OpenFiadoReader,
+  PeriodTotalsReader,
+  PriceBoardReader,
+  ProductCostsReader,
+  StockReader,
+} from '../tools/tool-reads.js';
+import { AssistantToolkit } from './assistant-toolkit.js';
+import { bindTool, type BoundTool, type ToolBinding } from './bound-tool.js';
+import * as money from './schemas/money-schemas.js';
+import * as sales from './schemas/sales-schemas.js';
+import * as supply from './schemas/supply-schemas.js';
+
+export type ToolDependencies = {
+  analytics: AnalyticsReader<
+    | 'from'
+    | 'to'
+    | 'elapsedTo'
+    | 'totals'
+    | 'previous'
+    | 'changes'
+    | 'byWeekday'
+    | 'topProducts'
+    | 'byCategory'
+  >;
+  reports: PeriodTotalsReader<'ifood' | 'expenses' | 'motoboy'>;
+  costs: MenuReader & ProductCostsReader;
+  stock: StockReader;
+  purchases: PriceBoardReader;
+  fiado: OpenFiadoReader;
+  consumption: ConsumptionSource;
+  today: BusinessToday;
+};
+
+/** Descrição e rótulo vêm de `constants/` pelo nome da ferramenta. */
+function bound<Input, Output>(
+  binding: Omit<ToolBinding<Input, Output>, 'description' | 'label'>,
+): BoundTool {
+  const texts = TOOL_TEXTS[binding.tool.name];
+  if (!texts) {
+    throw new Error(
+      `Ferramenta "${binding.tool.name}" sem texto: esperado uma entrada em constants/tool-descriptions.ts`,
+    );
+  }
+  return bindTool({ ...binding, ...texts });
+}
+
+type ToolFactory = (deps: ToolDependencies) => BoundTool;
+
+const salesSummary: ToolFactory = (deps) =>
+  bound({
+    tool: new GetSalesSummaryTool(deps.analytics, deps.reports, deps.today),
+    input: sales.periodInputSchema,
+    output: sales.salesSummaryOutput,
+  });
+
+const salesByWeekday: ToolFactory = (deps) =>
+  bound({
+    tool: new GetSalesByWeekdayTool(deps.analytics, deps.today),
+    input: sales.periodInputSchema,
+    output: sales.salesByWeekdayOutput,
+  });
+
+const topProducts: ToolFactory = (deps) =>
+  bound({
+    tool: new GetTopProductsTool(deps.analytics, deps.today),
+    input: sales.periodInputSchema,
+    output: sales.topProductsOutput,
+  });
+
+const expensesSummary: ToolFactory = (deps) =>
+  bound({
+    tool: new GetExpensesSummaryTool(deps.reports, deps.today),
+    input: sales.periodInputSchema,
+    output: sales.expensesSummaryOutput,
+  });
+
+const findSupply: ToolFactory = (deps) =>
+  bound({
+    tool: new FindSupplyTool(deps.costs),
+    input: supply.findSupplyInput,
+    output: supply.findSupplyOutput,
+  });
+
+const supplyConsumption: ToolFactory = (deps) =>
+  bound({
+    tool: new GetSupplyConsumptionTool(
+      deps.consumption,
+      deps.costs,
+      deps.today,
+    ),
+    input: supply.supplyConsumptionInput,
+    output: supply.supplyConsumptionOutput,
+  });
+
+const forecastOrder: ToolFactory = (deps) =>
+  bound({
+    tool: new ForecastSupplyOrderTool(
+      deps.consumption,
+      deps.costs,
+      deps.stock,
+      deps.today,
+    ),
+    input: supply.forecastOrderInput,
+    output: supply.forecastOrderOutput,
+    card: 'forecast',
+  });
+
+const stockStatus: ToolFactory = (deps) =>
+  bound({
+    tool: new GetStockStatusTool(deps.stock),
+    input: supply.stockStatusInput,
+    output: supply.stockStatusOutput,
+  });
+
+const supplyPrices: ToolFactory = (deps) =>
+  bound({
+    tool: new GetSupplyPricesTool(deps.purchases, deps.today),
+    input: supply.supplyPricesInput,
+    output: supply.supplyPricesOutput,
+  });
+
+const productCosts: ToolFactory = (deps) =>
+  bound({
+    tool: new GetProductCostsTool(deps.costs),
+    input: money.productCostsInput,
+    output: money.productCostsOutput,
+  });
+
+const fiadoTotals: ToolFactory = (deps) =>
+  bound({
+    tool: new GetFiadoTotalsTool(deps.fiado),
+    input: money.fiadoTotalsInput,
+    output: money.fiadoTotalsOutput,
+  });
+
+const FACTORIES: readonly ToolFactory[] = [
+  salesSummary,
+  salesByWeekday,
+  topProducts,
+  findSupply,
+  supplyConsumption,
+  forecastOrder,
+  stockStatus,
+  productCosts,
+  supplyPrices,
+  expensesSummary,
+  fiadoTotals,
+];
+
+/**
+ * Monta o toolkit com as 11 ferramentas de leitura da Etapa 1.
+ *
+ * @example buildAssistantToolkit(deps).definitions().length // 11
+ */
+export function buildAssistantToolkit(
+  deps: ToolDependencies,
+): AssistantToolkit {
+  return new AssistantToolkit(FACTORIES.map((factory) => factory(deps)));
+}

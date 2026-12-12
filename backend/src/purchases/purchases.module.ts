@@ -13,5 +13,7 @@ import { PurchasesController } from './purchases.controller.js';
     { provide: PURCHASE_REPOSITORY, useClass: PrismaPurchaseRepository },
     ...BUSINESS_CLOCK_PROVIDERS,
   ],
+  // O assistente do dono (src/assistant) lê o quadro de preços pagos.
+  exports: [PurchaseService],
 })
 export class PurchasesModule {}

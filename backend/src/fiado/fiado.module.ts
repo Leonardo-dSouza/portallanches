@@ -18,5 +18,7 @@ import { PrismaFiadoRepository } from './prisma-fiado.repository.js';
     FiadoPaymentService,
     { provide: FIADO_REPOSITORY, useClass: PrismaFiadoRepository },
   ],
+  // O assistente do dono (src/assistant) lê só o total em aberto e quantos clientes.
+  exports: [FiadoQueryService],
 })
 export class FiadoModule {}

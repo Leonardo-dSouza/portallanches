@@ -1,0 +1,62 @@
+// Textos das ferramentas para o modelo (PT-BR) e o rótulo do "De onde veio" na aba. Só texto: nada de id,
+// chave ou URL (prática do Stardust). As contas já vêm prontas; o modelo copia os números, não calcula.
+
+type ToolText = { description: string; label: string };
+
+export const TOOL_TEXTS: Record<string, ToolText> = {
+  get_sales_summary: {
+    label: 'Vendas do período',
+    description:
+      'Faturamento, pedidos, ticket médio, balcão e entregas de um período, comparados com o período anterior (variação em %), e o iFood à parte (bruto, comissão e líquido). Balcão e entrega não incluem o iFood.',
+  },
+  get_sales_by_weekday: {
+    label: 'Vendas por dia da semana',
+    description:
+      'Pedidos e faturamento por dia da semana no período, com a média por noite aberta (noites sem expediente ficam fora). Use para "qual dia vende mais" ou "quanto vendo numa sexta". Sem iFood.',
+  },
+  get_top_products: {
+    label: 'Mais vendidos',
+    description:
+      'Os 10 produtos mais vendidos do período (quantidade e faturamento) e as vendas por categoria. Sem iFood.',
+  },
+  find_supply: {
+    label: 'Busca de insumo',
+    description:
+      'Procura insumos pelo nome e devolve supplyId e unidade. Use antes das ferramentas de consumo, previsão, estoque e preços. Se vier mais de um candidato e a pergunta não deixar claro qual, pergunte ao dono qual deles.',
+  },
+  get_supply_consumption: {
+    label: 'Consumo do insumo',
+    description:
+      'Quanto saiu de um insumo em cada noite aberta do período (vendas de balcão, entrega e iFood mais o consumo interno, pela composição atual dos lanches) e a média por dia da semana. Use para "quantos pães eu uso por dia".',
+  },
+  forecast_supply_order: {
+    label: 'Previsão de pedido',
+    description:
+      'Quanto pedir de um insumo para os próximos dias da semana pedidos: média das últimas 4 semanas do mesmo dia, mais 10%, menos o saldo atual do estoque, arredondado para cima. Devolve a conta inteira; a aba mostra um cartão com ela. Explique a conta com os números devolvidos.',
+  },
+  get_stock_status: {
+    label: 'Estoque',
+    description:
+      'Saldo atual do estoque: todos os insumos, só os abaixo do mínimo, os vencendo, os sem saldo, ou um insumo pelo supplyId.',
+  },
+  get_product_costs: {
+    label: 'Custos do cardápio',
+    description:
+      'CMV, % do CMV, lucro e margem de cada lanche, e a meta de lucro. Filtre os abaixo da meta ou busque pelo nome. Use também para embasar ideias de promoção.',
+  },
+  get_supply_prices: {
+    label: 'Preços pagos',
+    description:
+      'Preço pago por insumo nas notas do período: o último e o mais barato (com o mercado e a data), o total gasto e quantas compras. Um insumo pelo supplyId ou todos.',
+  },
+  get_expenses_summary: {
+    label: 'Gastos do período',
+    description:
+      'Quantidade e total dos gastos lançados no período e o custo dos motoboys (diárias e taxas de entrega).',
+  },
+  get_fiado_totals: {
+    label: 'Fiado em aberto',
+    description:
+      'Quantos clientes têm fiado em aberto e o total a receber. Não existem nomes de clientes aqui: nunca invente nomes.',
+  },
+};
