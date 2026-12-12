@@ -47,7 +47,10 @@ jobs:
       - if: matrix.app == 'backend'
         run: npx prisma generate
       - run: npm run lint
-      - run: npm test
+      # Catraca da Tarefa 0 (2026-12-11): o código antigo não pode piorar nos limites do CLAUDE.md.
+      - run: npm run check:quality
+      # Testes com cobertura: falha se cair abaixo dos pisos do vitest.config/vite.config (Tarefa 0).
+      - run: npm run test:cov
       - run: npm run build
 
   scripts:
@@ -58,6 +61,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # Testes da catraca de qualidade (TypeScript rodado direto pelo Node 24, sem build).
+      - run: node --test scripts/quality/*.test.ts
       - run: shellcheck -x deploy/*.sh deploy/lib/*.sh deploy/tests/*.sh
       - run: deploy/tests/prod-common.test.sh
       # Sobe o nginx da imagem web com a config do repositório e confere cabeçalhos e limites.

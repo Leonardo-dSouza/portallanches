@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off" },
+  "plugins": ["typescript"],
+  "ignorePatterns": ["**/*.spec.ts", "**/*.spec.tsx", "src/generated/**"],
+  "rules": {
+    "max-lines-per-function": ["error", { "max": 20, "skipBlankLines": true, "skipComments": true }],
+    "max-depth": ["error", { "max": 2 }],
+    "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+    "complexity": ["error", { "max": 10 }],
+    "typescript/no-explicit-any": "error"
+  }
+}

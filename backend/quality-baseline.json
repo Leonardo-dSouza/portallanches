@@ -1,0 +1,249 @@
+{
+  "lint": {
+    "src/analytics/analytics-report.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/analytics.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/product-ranking.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/auth/credential-rules.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/closing/closing.service.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/closing/drawer-count-input.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/closing/prisma-closing.repository.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/cost-fakes.fixture.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/costs/cost-plan.ts": {
+      "eslint(max-depth)": 2,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/costs/cost-summary.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/cost-view.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/costs/cost.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/prisma-cost.repository.ts": {
+      "eslint(max-lines-per-function)": 8
+    },
+    "src/expenses/expense-fakes.fixture.ts": {
+      "eslint(max-depth)": 1,
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/expenses/expense-input.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/expenses/expense-invoice.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/expenses/expense-items-input.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/expenses/expense-service-helpers.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/expenses/expense.service.ts": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/expenses/prisma-expense-helpers.ts": {
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/expenses/prisma-expense-invoice.repository.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/expenses/prisma-expense-lots.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/expenses/prisma-expense.repository.ts": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/fiado/fiado-fakes.fixture.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/fiado/fiado-payment.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/fiado/fiado-views.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/fiado/prisma-fiado.repository.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/live/live-events.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/nfce/html-nesting.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/nfce/nfce-page-parser.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/nfce/nfce-page.fixture.ts": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/orders/order-addons.ts": {
+      "eslint(max-depth)": 1
+    },
+    "src/orders/order-cancel.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/orders/order-catalog-fakes.fixture.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/orders/order-fakes.fixture.ts": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/orders/order-input.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/orders/order-payment.service.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/orders/order-payment.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/orders/order-pricing.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/orders/order-removals.ts": {
+      "eslint(max-depth)": 1
+    },
+    "src/orders/order-status.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/orders/order.service.ts": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/orders/prisma-fiado-ledger.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/orders/prisma-order-events.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/orders/prisma-order.catalog.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/orders/prisma-order.repository.ts": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/products/category-addons.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/products/prisma-product-change.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/products/prisma-product.repository.ts": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/products/product-category-input.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/products/product-input.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/products/product.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/products/sale-menu.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/purchases/expense-purchases.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/expense-rebalance.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/invoice-stock-entry.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/purchases/invoice-supply-links.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/price-summary.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/prisma-invoice-rows.ts": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/purchases/prisma-price-board.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/purchases/prisma-purchase.repository.ts": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/purchases/prisma-supply-prices.ts": {
+      "eslint(max-lines-per-function)": 9
+    },
+    "src/purchases/purchase-fakes.fixture.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/purchases/purchase.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/report/drawer-check.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/report/period-report.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/report/period-report.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/report/prisma-report.source.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/report/report-builder.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/report/report-view.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/report/report.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/settings/app-settings.service.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/stock/prisma-oversale-settlement.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/stock/prisma-sale-stock.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/stock/prisma-stock.repository.ts": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/stock/prisma-supply-movements.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/stock/stock-status.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/stock/supply-movements-query.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/stock/supply-movements.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/supplies/supply-input.ts": {
+      "eslint(max-lines-per-function)": 1
+    }
+  },
+  "unformatted": []
+}

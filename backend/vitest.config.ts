@@ -9,5 +9,20 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/generated/**', 'src/**/*.spec.ts', 'src/**/*.fixture.ts'],
+      reporter: ['text-summary'],
+      // Catraca da Tarefa 0 (2026-12-11): pisos medidos nesse dia; a cobertura não pode cair e,
+      // quando sobe, o vitest regrava os pisos aqui (arredondados para baixo). Commite junto.
+      thresholds: {
+        autoUpdate: (newThreshold: number) => Math.floor(newThreshold),
+        statements: 81,
+        branches: 81,
+        functions: 74,
+        lines: 81,
+      },
+    },
   },
 });
