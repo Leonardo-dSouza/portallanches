@@ -181,6 +181,29 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
     ]);
   });
 
+  // Regressão (2026-12-11, print do dono): o "em" mostrava "Selecione…" em vez da unidade do insumo,
+  // porque o SelectField punha a própria opção vazia antes da opção "un" (as duas com valor '').
+  it('"em" mostra a unidade do insumo e não oferece "Selecione…"', async () => {
+    const api = setupSuppliesApi('CAIXA');
+    await renderCashier(api);
+    await userEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
+    await click('Adicionar item');
+
+    const row = screen.getByTestId('expense-item-row');
+    await userEvent.type(within(row).getByLabelText('Insumo'), 'Coca Cola 2L');
+    const unitSelect = within(row).getByLabelText('em');
+
+    expect(unitSelect).toHaveDisplayValue('un');
+    expect(
+      within(unitSelect).queryByRole('option', { name: 'Selecione…' }),
+    ).toBeNull();
+
+    await userEvent.selectOptions(unitSelect, 'fardo (6 un)');
+    expect(unitSelect).toHaveDisplayValue('fardo (6 un)');
+    await userEvent.selectOptions(unitSelect, 'un');
+    expect(unitSelect).toHaveDisplayValue('un');
+  });
+
   it('gasto de outro dia vem com "Entra no estoque" desmarcado e mostra a dica com a data', async () => {
     const api = setupSuppliesApi('ADMIN');
     await renderCashier(api);

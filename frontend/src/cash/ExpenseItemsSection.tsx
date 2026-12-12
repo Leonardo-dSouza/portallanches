@@ -150,6 +150,9 @@ function EditableItemRow({
         <SelectField
           label="em"
           value={row.packageName}
+          // A unidade base já é a opção de valor '' (packageOptionsOf); um "Selecione…" extra
+          // ganhava dela e escondia o "un" (print do dono, 2026-12-11).
+          emptyLabel={null}
           options={packageOptionsOf(supply)}
           onChange={(value) => onPatch({ packageName: value })}
         />
