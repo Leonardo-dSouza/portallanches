@@ -6,6 +6,8 @@ import { AuthGuard } from '../auth/auth.guard.js';
 import { AuthService } from '../auth/auth.service.js';
 import type { SessionUser } from '../auth/session-user.js';
 import { AssistantModule } from './assistant.module.js';
+import { FakeAssistantRepository } from './persistence/assistant-fakes.fixture.js';
+import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
 import {
   ASSISTANT_MODEL_SETTINGS,
   readModelSettings,
@@ -14,18 +16,22 @@ import {
 
 const SESSIONS: Record<string, SessionUser> = {
   admin: { id: 1, name: 'dono', role: 'ADMIN' },
+  outro: { id: 3, name: 'outro admin', role: 'ADMIN' },
   caixa: { id: 2, name: 'caixa', role: 'CAIXA' },
 };
 
-/** Sessões de mentira: o token é o nome do perfil. */
+/** Sessões de mentira: o token é o apelido da sessão. */
 class FakeSessionAuth {
   authenticate(token: string): SessionUser | undefined {
     return SESSIONS[token];
   }
 }
 
+const NOW = new Date('2026-12-11T22:00:00.000Z');
+
 async function startApp(
-  settings: AssistantModelSettings,
+  settings: AssistantModelSettings = readModelSettings({}),
+  repository = new FakeAssistantRepository(() => NOW),
 ): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
     imports: [AssistantModule],
@@ -36,38 +42,58 @@ async function startApp(
   })
     .overrideProvider(ASSISTANT_MODEL_SETTINGS)
     .useValue(settings)
+    .overrideProvider(ASSISTANT_REPOSITORY)
+    .useValue(repository)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
   await app.init();
   return app;
 }
 
-const getStatus = (app: INestApplication, token?: string) => {
-  const call = request(app.getHttpServer()).get('/assistant/status');
-  return token ? call.set('Authorization', `Bearer ${token}`) : call;
+type Method = 'get' | 'post' | 'delete';
+
+const call = (
+  app: INestApplication,
+  method: Method,
+  path: string,
+  token?: string,
+) => {
+  const pending = request(app.getHttpServer())[method](path);
+  return token ? pending.set('Authorization', `Bearer ${token}`) : pending;
 };
 
-describe('GET /assistant/status', () => {
+const ROUTES: [Method, string][] = [
+  ['get', '/assistant/status'],
+  ['get', '/assistant/conversations'],
+  ['post', '/assistant/conversations'],
+  ['get', '/assistant/conversations/1'],
+  ['delete', '/assistant/conversations/1'],
+];
+
+describe('rotas /assistant', () => {
   let app: INestApplication;
 
   afterEach(() => app.close());
 
-  it('sem login: 401', async () => {
-    app = await startApp(readModelSettings({}));
+  it.each(ROUTES)(
+    '%s %s: 401 sem login e 403 para o caixa',
+    async (method, path) => {
+      app = await startApp();
 
-    await getStatus(app).expect(401);
-  });
+      await call(app, method, path).expect(401);
+      await call(app, method, path, 'caixa').expect(403);
+    },
+  );
 
-  it('caixa: 403 (assistente é só do dono)', async () => {
-    app = await startApp(readModelSettings({ ANTHROPIC_API_KEY: 'sk-x' }));
+  it('status do admin sem chave: desligado, com o modelo', async () => {
+    app = await startApp();
 
-    await getStatus(app, 'caixa').expect(403);
-  });
-
-  it('admin sem chave: desligado, com o modelo', async () => {
-    app = await startApp(readModelSettings({}));
-
-    const response = await getStatus(app, 'admin').expect(200);
+    const response = await call(
+      app,
+      'get',
+      '/assistant/status',
+      'admin',
+    ).expect(200);
 
     expect(response.body).toEqual({
       enabled: false,
@@ -75,17 +101,89 @@ describe('GET /assistant/status', () => {
     });
   });
 
-  it('admin com chave: ligado, e a chave não vem na resposta', async () => {
+  it('status do admin com chave: ligado, e a chave não vem na resposta', async () => {
     app = await startApp(
       readModelSettings({ ANTHROPIC_API_KEY: 'sk-segredo' }),
     );
 
-    const response = await getStatus(app, 'admin').expect(200);
+    const response = await call(
+      app,
+      'get',
+      '/assistant/status',
+      'admin',
+    ).expect(200);
 
     expect(response.body).toEqual({
       enabled: true,
       model: 'claude-haiku-5-5',
     });
     expect(response.text).not.toContain('sk-segredo');
+  });
+
+  it('cria, lista, lê e apaga a própria conversa', async () => {
+    app = await startApp();
+
+    const created = await call(
+      app,
+      'post',
+      '/assistant/conversations',
+      'admin',
+    ).expect(201);
+    const id = (created.body as { id: number }).id;
+    const list = await call(
+      app,
+      'get',
+      '/assistant/conversations',
+      'admin',
+    ).expect(200);
+    const detail = await call(
+      app,
+      'get',
+      `/assistant/conversations/${id}`,
+      'admin',
+    ).expect(200);
+    await call(app, 'delete', `/assistant/conversations/${id}`, 'admin').expect(
+      204,
+    );
+
+    expect(list.body).toEqual([
+      { id, title: null, lastMessageAt: NOW.toISOString() },
+    ]);
+    expect(detail.body).toEqual({
+      id,
+      title: null,
+      lastMessageAt: NOW.toISOString(),
+      messages: [],
+    });
+    await call(app, 'get', `/assistant/conversations/${id}`, 'admin').expect(
+      404,
+    );
+  });
+
+  it('conversa de outro admin: 404 para ler e apagar, e ela continua lá', async () => {
+    const repository = new FakeAssistantRepository(() => NOW);
+    const others = repository.seed({ userId: SESSIONS.outro.id });
+    app = await startApp(undefined, repository);
+
+    await call(
+      app,
+      'get',
+      `/assistant/conversations/${others.id}`,
+      'admin',
+    ).expect(404);
+    await call(
+      app,
+      'delete',
+      `/assistant/conversations/${others.id}`,
+      'admin',
+    ).expect(404);
+
+    expect(repository.conversationIds()).toEqual([others.id]);
+  });
+
+  it('id que não é número: 400', async () => {
+    app = await startApp();
+
+    await call(app, 'get', '/assistant/conversations/abc', 'admin').expect(400);
   });
 });

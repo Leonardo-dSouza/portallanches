@@ -67,26 +67,28 @@ model User {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  closedClosings       DailyClosing[]       @relation("ClosedBy")
-  reopenedClosings     DailyClosing[]       @relation("ReopenedBy")
-  openedClosings       DailyClosing[]       @relation("OpenedBy")
-  countedClosings      DailyClosing[]       @relation("CountedBy")
+  closedClosings       DailyClosing[]          @relation("ClosedBy")
+  reopenedClosings     DailyClosing[]          @relation("ReopenedBy")
+  openedClosings       DailyClosing[]          @relation("OpenedBy")
+  countedClosings      DailyClosing[]          @relation("CountedBy")
   orders               Order[]
   expenses             Expense[]
   rateSettings         MotoboyRateSetting[]
   stockLots            StockLot[]
   stockMovements       StockMovement[]
   stockCounts          StockCount[]
-  orderEvents          OrderEvent[]         @relation("OrderEventUser")
-  managedOrderEvents   OrderEvent[]         @relation("OrderEventManager")
+  orderEvents          OrderEvent[]            @relation("OrderEventUser")
+  managedOrderEvents   OrderEvent[]            @relation("OrderEventManager")
   staffConsumptions    StaffConsumption[]
-  fiadoPayments        FiadoPayment[]       @relation("FiadoPaymentCreatedBy")
-  fiadoCancels         FiadoPayment[]       @relation("FiadoPaymentCanceledBy")
-  canceledExpenses     Expense[]            @relation("ExpenseCanceledBy")
+  fiadoPayments        FiadoPayment[]          @relation("FiadoPaymentCreatedBy")
+  fiadoCancels         FiadoPayment[]          @relation("FiadoPaymentCanceledBy")
+  canceledExpenses     Expense[]               @relation("ExpenseCanceledBy")
   expenseEvents        ExpenseEvent[]
   costChangeSets       CostChangeSet[]
   vendorItemLinks      VendorItemLink[]
-  stockEnteredInvoices PurchaseInvoice[]    @relation("InvoiceStockEnteredBy")
+  stockEnteredInvoices PurchaseInvoice[]       @relation("InvoiceStockEnteredBy")
+  assistantChats       AssistantConversation[]
+  assistantRuns        AssistantRun[]
 
   @@map("users")
 }
@@ -1073,4 +1075,84 @@ model ExpenseEvent {
 
   @@index([expenseId])
   @@map("expense_events")
+}
+
+// Assistente do dono (2026-12-11, Etapa 1: aba só leitura). Conversas curtas: o modelo vê as últimas 10
+// mensagens e a conversa parada há mais de 90 dias é apagada quando o dono abre uma nova.
+enum AssistantMessageRole {
+  USER
+  ASSISTANT
+}
+
+/// RUNNING há mais de 2 min conta como morta (não trava o dono); REPLACED = R$ sem fonte trocou a resposta.
+enum AssistantRunStatus {
+  RUNNING
+  COMPLETED
+  REPLACED
+  FAILED
+}
+
+/// Conversa do dono com o assistente; só quem criou lê ou apaga.
+model AssistantConversation {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  // Primeira pergunta, até 60 caracteres; nulo até a primeira pergunta.
+  title         String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  lastMessageAt DateTime @default(now()) @map("last_message_at") @db.Timestamptz
+
+  user     User               @relation(fields: [userId], references: [id])
+  messages AssistantMessage[]
+  runs     AssistantRun[]
+
+  @@index([userId, lastMessageAt])
+  @@map("assistant_conversations")
+}
+
+/// Mensagem de uma conversa do assistente.
+model AssistantMessage {
+  id              Int                  @id @default(autoincrement())
+  conversationId  Int                  @map("conversation_id")
+  role            AssistantMessageRole
+  // Texto mostrado (o aviso fixo, quando a conferência de R$ trocou a resposta).
+  content         String
+  // Resposta original do modelo, guardada só quando foi trocada.
+  originalContent String?              @map("original_content")
+  // "De onde veio": [{ tool, label }] das ferramentas usadas na resposta.
+  sources         Json                 @default("[]")
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, id])
+  @@map("assistant_messages")
+}
+
+/// Execução de uma resposta (modelo do `crew.agent_runs` do Stardust): cota do dia, custo e auditoria.
+/// Sobrevive à conversa apagada (conversation_id vira nulo), senão apagar conversa zeraria a cota do dia.
+model AssistantRun {
+  id             Int                @id @default(autoincrement())
+  conversationId Int?               @map("conversation_id")
+  userId         Int                @map("user_id")
+  provider       String
+  model          String
+  status         AssistantRunStatus @default(RUNNING)
+  stepCount      Int                @default(0) @map("step_count")
+  // [{ name, input, outcome }]: a entrada de cada ferramenta, nunca o resultado.
+  toolCalls      Json               @default("[]") @map("tool_calls")
+  inputTokens    Int                @default(0) @map("input_tokens")
+  outputTokens   Int                @default(0) @map("output_tokens")
+  cachedTokens   Int                @default(0) @map("cached_tokens")
+  costMicroUsd   Int                @default(0) @map("cost_micro_usd")
+  durationMs     Int?               @map("duration_ms")
+  errorCode      String?            @map("error_code")
+  startedAt      DateTime           @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt     DateTime?          @map("finished_at") @db.Timestamptz
+
+  conversation AssistantConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  user         User                   @relation(fields: [userId], references: [id])
+
+  @@index([userId, startedAt])
+  @@index([conversationId])
+  @@map("assistant_runs")
 }
