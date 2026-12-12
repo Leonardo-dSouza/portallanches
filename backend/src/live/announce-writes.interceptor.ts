@@ -9,6 +9,9 @@ import { DataChangeBus } from './data-change-bus.js';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const EXCLUDED_PATHS = new Set(['/costs/preview', '/expense-invoices/preview']);
+// O assistente do dono só grava as próprias conversas, que nenhuma outra tela mostra; sem isto cada pergunta
+// recarregaria todas as telas abertas (plano do assistente, 2026-12-10).
+const EXCLUDED_PREFIXES = ['/auth/', '/assistant/'];
 
 /**
  * Verifica se a requisição grava algo que outra tela mostra.
@@ -22,10 +25,10 @@ export function isAnnouncedWrite(method: string, urlWithPath: string): boolean {
     return false;
   }
   const cleanPath = urlWithPath.split('?')[0] ?? '';
-  if (cleanPath.startsWith('/auth/') || cleanPath === '/auth') {
+  if (cleanPath === '/auth' || EXCLUDED_PATHS.has(cleanPath)) {
     return false;
   }
-  return !EXCLUDED_PATHS.has(cleanPath);
+  return !EXCLUDED_PREFIXES.some((prefix) => cleanPath.startsWith(prefix));
 }
 
 /**

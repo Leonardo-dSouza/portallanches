@@ -1,0 +1,43 @@
+// Toolkit real (11 ferramentas, schemas, validação) sobre os fakes das portas: para specs do toolkit e do runner.
+import {
+  FakeAnalytics,
+  FakeConsumptionSource,
+  FakeCostSheet,
+  FakeOpenFiado,
+  FakePeriodReports,
+  FakePriceBoard,
+  FakeStock,
+  TODAY,
+} from '../tools/tool-fakes.fixture.js';
+import type { AssistantToolkit } from './assistant-toolkit.js';
+import { buildAssistantToolkit } from './tool-catalog.js';
+
+const HISTORY = {
+  openNights: ['2026-12-11'],
+  lines: [
+    {
+      businessDate: '2026-12-11',
+      productId: 1,
+      quantity: 30,
+      removedSupplyIds: [],
+    },
+  ],
+};
+
+/**
+ * As 11 ferramentas de verdade, lendo dos `Fake*`.
+ *
+ * @example await fakeToolkit().run('find_supply', { busca: 'pão' }, OWNER)
+ */
+export function fakeToolkit(): AssistantToolkit {
+  return buildAssistantToolkit({
+    analytics: new FakeAnalytics(),
+    reports: new FakePeriodReports(),
+    costs: new FakeCostSheet(),
+    stock: new FakeStock(),
+    purchases: new FakePriceBoard(),
+    fiado: new FakeOpenFiado(),
+    consumption: new FakeConsumptionSource(HISTORY),
+    today: () => TODAY,
+  });
+}

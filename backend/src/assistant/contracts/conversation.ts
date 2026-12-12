@@ -23,3 +23,10 @@ export type ConversationSummary = {
 export type ConversationDetail = ConversationSummary & {
   messages: ConversationMessage[];
 };
+
+/** Resposta a gravar: o texto mostrado e, quando trocado pelo aviso, o original do modelo. */
+export type SavedAnswer = {
+  content: string;
+  originalContent: string | null;
+  sources: MessageSource[];
+};

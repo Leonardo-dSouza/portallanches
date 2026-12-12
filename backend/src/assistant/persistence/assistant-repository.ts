@@ -1,6 +1,12 @@
 import type {
+  FinishedRun,
+  NewRun,
+  RecentRun,
+} from '../contracts/assistant-run.js';
+import type {
   ConversationDetail,
   ConversationSummary,
+  SavedAnswer,
 } from '../contracts/conversation.js';
 
 export const ASSISTANT_REPOSITORY = Symbol('ASSISTANT_REPOSITORY');
@@ -19,4 +25,19 @@ export interface AssistantRepository {
   ): Promise<ConversationDetail | null>;
   /** `false` quando a conversa não existe ou é de outro usuário. */
   deleteConversation(userId: number, conversationId: number): Promise<boolean>;
+  /** Execuções do usuário iniciadas desde `since` (cota do dia e resposta em andamento). */
+  listRunsSince(userId: number, since: Date): Promise<RecentRun[]>;
+  /** Grava a pergunta e move a conversa para o topo; `title` só entra se a conversa ainda não tem. */
+  addQuestion(
+    conversationId: number,
+    question: { content: string; title: string; at: Date },
+  ): Promise<void>;
+  /** Grava a resposta e devolve o id da mensagem (vai no `done`). */
+  addAnswer(
+    conversationId: number,
+    answer: SavedAnswer & { at: Date },
+  ): Promise<number>;
+  /** Abre o registro como `RUNNING` e devolve o id. */
+  startRun(run: NewRun & { startedAt: Date }): Promise<number>;
+  finishRun(runId: number, run: FinishedRun): Promise<void>;
 }

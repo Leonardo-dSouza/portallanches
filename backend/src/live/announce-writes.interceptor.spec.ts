@@ -72,6 +72,10 @@ describe('isAnnouncedWrite', () => {
     ['POST', '/auth/logout', false],
     ['POST', '/costs/preview', false],
     ['POST', '/expense-invoices/preview', false],
+    ['POST', '/assistant/conversations', false],
+    ['POST', '/assistant/conversations/7/messages', false],
+    ['DELETE', '/assistant/conversations/7', false],
+    ['POST', '/assistants', true],
   ])('avalia %s %s como %s', (method, path, expected) => {
     expect(isAnnouncedWrite(method, path)).toBe(expected);
   });

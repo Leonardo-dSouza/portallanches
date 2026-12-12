@@ -13,3 +13,31 @@ export type AssistantErrorCode =
   | 'PROVIDER_NO_CREDIT'
   | 'PROVIDER_UNAVAILABLE'
   | 'ASSISTANT_TIMEOUT';
+
+/** O que o registro guarda de cada chamada de ferramenta: nome, entrada e se deu certo. Nunca o resultado. */
+export type ToolCallRecord = {
+  name: string;
+  input: unknown;
+  outcome: 'ok' | 'error';
+};
+
+export type NewRun = {
+  userId: number;
+  conversationId: number;
+  provider: string;
+  model: string;
+};
+
+/** Fecho de uma execução. Tokens: entrada sem cache (inclui a escrita do cache), saída e leitura do cache. */
+export type FinishedRun = {
+  status: Exclude<RunStatus, 'RUNNING'>;
+  stepCount: number;
+  toolCalls: ToolCallRecord[];
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  costMicroUsd: number;
+  durationMs: number;
+  errorCode: AssistantErrorCode | null;
+  finishedAt: Date;
+};

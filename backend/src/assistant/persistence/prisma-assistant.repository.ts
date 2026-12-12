@@ -1,12 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '../../generated/prisma/client.js';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../../prisma/prisma.service.js';
+import type {
+  FinishedRun,
+  NewRun,
+  RecentRun,
+} from '../contracts/assistant-run.js';
 import type {
   ConversationDetail,
   ConversationMessage,
   ConversationSummary,
   MessageRole,
   MessageSource,
+  SavedAnswer,
 } from '../contracts/conversation.js';
 import type { AssistantRepository } from './assistant-repository.js';
 
@@ -47,6 +53,19 @@ const toSources = (raw: unknown): MessageSource[] =>
 export function toConversationMessage(row: MessageRow): ConversationMessage {
   return { ...row, sources: toSources(row.sources) };
 }
+
+/** Linha da resposta: texto mostrado, original quando trocado e as fontes. */
+const answerRow = (
+  conversationId: number,
+  answer: SavedAnswer & { at: Date },
+) => ({
+  conversationId,
+  role: 'ASSISTANT' as const,
+  content: answer.content,
+  originalContent: answer.originalContent,
+  sources: answer.sources,
+  createdAt: answer.at,
+});
 
 @Injectable()
 export class PrismaAssistantRepository implements AssistantRepository {
@@ -100,5 +119,64 @@ export class PrismaAssistantRepository implements AssistantRepository {
       where: { id: conversationId, userId },
     });
     return deleted.count > 0;
+  }
+
+  listRunsSince(userId: number, since: Date): Promise<RecentRun[]> {
+    return this.prisma.assistantRun.findMany({
+      where: { userId, startedAt: { gte: since } },
+      select: { status: true, startedAt: true },
+    });
+  }
+
+  async addQuestion(
+    conversationId: number,
+    question: { content: string; title: string; at: Date },
+  ): Promise<void> {
+    const { content, title, at } = question;
+    await this.prisma.$transaction([
+      this.prisma.assistantMessage.create({
+        data: { conversationId, role: 'USER', content, createdAt: at },
+      }),
+      this.prisma.assistantConversation.update({
+        where: { id: conversationId },
+        data: { lastMessageAt: at },
+      }),
+      this.prisma.assistantConversation.updateMany({
+        where: { id: conversationId, title: null },
+        data: { title },
+      }),
+    ]);
+  }
+
+  async addAnswer(
+    conversationId: number,
+    answer: SavedAnswer & { at: Date },
+  ): Promise<number> {
+    const [message] = await this.prisma.$transaction([
+      this.prisma.assistantMessage.create({
+        data: answerRow(conversationId, answer),
+        select: { id: true },
+      }),
+      this.prisma.assistantConversation.update({
+        where: { id: conversationId },
+        data: { lastMessageAt: answer.at },
+      }),
+    ]);
+    return message.id;
+  }
+
+  async startRun(run: NewRun & { startedAt: Date }): Promise<number> {
+    const created = await this.prisma.assistantRun.create({
+      data: run,
+      select: { id: true },
+    });
+    return created.id;
+  }
+
+  async finishRun(runId: number, run: FinishedRun): Promise<void> {
+    await this.prisma.assistantRun.update({
+      where: { id: runId },
+      data: { ...run, toolCalls: run.toolCalls as Prisma.InputJsonValue },
+    });
   }
 }

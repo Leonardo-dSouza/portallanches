@@ -1,48 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
 import type { AssistantTool } from '../contracts/assistant-tool.js';
-import {
-  callWith,
-  FakeAnalytics,
-  FakeConsumptionSource,
-  FakeCostSheet,
-  FakeOpenFiado,
-  FakePeriodReports,
-  FakePriceBoard,
-  FakeStock,
-  OWNER,
-  PAO,
-  PII,
-  TODAY,
-} from '../tools/tool-fakes.fixture.js';
+import { callWith, OWNER, PAO, PII } from '../tools/tool-fakes.fixture.js';
 import { AssistantToolkit } from './assistant-toolkit.js';
 import { bindTool } from './bound-tool.js';
-import { buildAssistantToolkit } from './tool-catalog.js';
+import { fakeToolkit } from './toolkit-fakes.fixture.js';
 
-const HISTORY = {
-  openNights: ['2026-12-11'],
-  lines: [
-    {
-      businessDate: '2026-12-11',
-      productId: 1,
-      quantity: 30,
-      removedSupplyIds: [],
-    },
-  ],
-};
-
-function realToolkit(): AssistantToolkit {
-  return buildAssistantToolkit({
-    analytics: new FakeAnalytics(),
-    reports: new FakePeriodReports(),
-    costs: new FakeCostSheet(),
-    stock: new FakeStock(),
-    purchases: new FakePriceBoard(),
-    fiado: new FakeOpenFiado(),
-    consumption: new FakeConsumptionSource(HISTORY),
-    today: () => TODAY,
-  });
-}
+const realToolkit = fakeToolkit;
 
 const period = { periodo: { preset: 'este_mes' } };
 const VALID_INPUTS: Record<string, unknown> = {
