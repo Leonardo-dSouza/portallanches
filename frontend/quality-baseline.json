@@ -1,0 +1,845 @@
+{
+  "lint": {
+    "src/App.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/AnalyticsBoard.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/BarList.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/analytics/BlockPicker.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/CalendarSections.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/CategoryList.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/analytics/DailyColumns.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/DayClosingSections.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/DayExpensesList.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/DayOrdersBoard.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/analytics/DeliverySections.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/PaymentSection.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/ProductSections.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/analytics/StaffConsumptionSection.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/api/api-client.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/api/cash-api.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/api/event-stream.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/api/fiado-api.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/api/product-api.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/api/purchase-api.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/auth/use-auth-state.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/calendar/CalendarMonth.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/calendar/DatePopoverField.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/calendar/DateRangeField.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/calendar/SingleDayPicker.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/AddonDialog.tsx": {
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/cash/CancelExpenseDialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/CancelOrderDialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/CashDayScreen.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/CashHeader.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/ChangeForField.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/CloseDayButton.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/CorrectOpeningCashButton.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/CustomerChoices.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/CustomerNameFields.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/DayPicker.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/DeliveryCodeKeys.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/DrawerCountForm.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/ExpenseForm.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/ExpenseHistoryDialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/ExpenseInvoiceSection.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/cash/ExpenseItemsSection.tsx": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/cash/ExpenseList.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/cash/ExpenseStockConfirm.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/ExpensesTab.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/FiadoDialogs.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/FiadoDueRows.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/FiadoFields.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/FiadoReportFigures.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/HomonymAddressDialog.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/IfoodReportFigures.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/InvoiceImportOptions.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/ItemsTable.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/cash/ManagerCancelFields.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/MenuGrid.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/cash/OpeningDrawerDialog.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/OrderDetails.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/cash/OrderFilters.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/OrderForm.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/OrderFormActions.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/OrderFormFields.tsx": {
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/cash/OrderHistory.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/OrderItemField.tsx": {
+      "eslint(complexity)": 2,
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/cash/OrderLines.tsx": {
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/cash/OrderList.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/OrderRow.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/cash/OrderSplitPayment.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/OrderStatusCell.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/OrderStatusControl.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/OrderTotals.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/OrdersTab.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/PaymentKeys.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/cash/PaymentModeKeys.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/PhoneOrderSteps.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/ReceiveFiadoDialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/ReceiveOpenAccountDialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/ReopenDayButton.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/ReportFigures.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/ReportTab.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/RescheduleFiadoDialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/SplitPaymentPanel.tsx": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/cash/StatusTrack.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/StockOutDialog.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/cash/addon-preview.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/customer-draft.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/drawer-count-values.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/expense-event-text.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/expense-form-values.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/expense-invoice-draft.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/item-tree.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/kept-invoice-stock.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/line-addons.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/live-connection.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/order-form-values.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/cash/order-lines.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/receive-fiado-values.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/receive-open-account-values.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/split-payment.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/stock-precheck.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-cash-day.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-customer-lookup.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-drawer-opening.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-expense-form.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/use-fiado-dialogs.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-invoice-reader.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-live-changes.ts": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/cash/use-manager-cancel.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-order-actions.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-order-form.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/cash/use-order-items.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/use-order-stock-out.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/cash/use-phone-order-step.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-receive-fiado.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-receive-open-account.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/cash/use-split-payment.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/AbbreviationRows.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/BundleItemRows.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/CashierSettingsTab.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/CatalogTab.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/CategoriesTab.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/catalog/CategoryLinkSelect.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/ChoiceKeysOrder.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/DeliveryCodeMessagesForm.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/DrawerSettingsTab.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/EntryActions.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/ExpenseTypesTab.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/IfoodSettingsTab.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/MotoboyRatesTab.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/MoveButtons.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/NamedEntryRow.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/NewNameForm.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/NewRateForm.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/PaperPreview.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/PasswordsTab.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/catalog/PaymentMethodsTab.tsx": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/catalog/ProductForm.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/catalog/ProductMenuTable.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/catalog/ProductToolbar.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/ProductsTab.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/catalog/RateGroupCard.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/SpecialPaymentKeyRow.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/StockWarningSetting.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/SuppliesTab.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/SupplyForm.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/catalog/TicketTab.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/ZonesTab.tsx": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/catalog/category-pv-values.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/drawer-settings-values.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/ifood-settings-values.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/product-form-values.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/supply-form-values.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/use-manager-pin-form.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/use-password-form.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/use-payment-key-layout.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/use-product-form.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/use-supply-form.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/catalog/use-ticket-form.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/catalog/use-ticket-load.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/components/AppShell.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/components/Dialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/components/SearchField.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/components/SelectField.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/components/SubSections.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/components/SwitchRow.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/components/TabBar.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/CategoryCostTab.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/costs/CategoryRuler.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/costs/CostHistorySections.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/DraftBar.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/IngredientRows.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/costs/MeasureRow.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/costs/MenuCostTab.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/costs/ProductAccount.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/costs/ProductCostRow.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/ProductionTab.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/costs/RecipeCard.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/costs/RecipeReceipt.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/costs/SaveCostsDialog.tsx": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/costs/SuppliesCostTab.tsx": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/costs/SupplyCostPanel.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/costs/SupplyCostRow.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/costs/SupplyPriceEditor.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/costs/SupplySearch.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/TestPriceBox.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/costs/use-cost-draft.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/fiado/CancelFiadoPaymentDialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/fiado/DebtorList.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/fiado/FiadoOrderDetails.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/fiado/FiadoStatementPanel.tsx": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/fiado/FiadoTab.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/fiado/use-fiado-statement.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/history/DayActionButton.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/history/NightsView.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/history/PeriodPicker.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/history/PeriodTable.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/history/use-period-choice.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/history/use-range-data.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/manager/ManagerAuthDialog.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/manager/use-manager-retry.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/pages/AnalyticsPage.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/pages/CatalogPage.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/pages/CostsPage.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/pages/LoginFields.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/pages/LoginForm.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/pages/PurchasesPage.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/pages/StockPage.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/pages/use-login-form.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/print/Ticket.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/print/TicketItems.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/print/receipt-model.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/print/ticket-items.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/EditableInvoiceDialog.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/purchases/ExpensePurchaseDialog.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/InvoiceDialog.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/purchases/InvoiceItemsButton.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/InvoiceItemsTable.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/purchases/LinkPreviewBox.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/LinkSupplyDialog.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/purchases/PricesView.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/purchases/ProductHistoryDialog.tsx": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/purchases/PurchasesListView.tsx": {
+      "eslint(max-lines-per-function)": 5
+    },
+    "src/purchases/SupplyPickList.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/purchases/SupplyPriceBoard.tsx": {
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/purchases/SupplyPriceHistory.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/purchases/VendorsView.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/purchases/item-link-values.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/outside-items.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/purchase-list-rows.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/purchases/supply-price-rows.ts": {
+      "eslint(max-depth)": 1
+    },
+    "src/purchases/supply-suggestion.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/use-item-link-form.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/purchases/use-outside-save.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/purchases/use-outside-toggle.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/settings/AppSettingsProvider.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/staff-consumption/StaffConsumptionForm.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/staff-consumption/StaffConsumptionList.tsx": {
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/staff-consumption/StaffConsumptionTab.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/staff-consumption/use-staff-consumption-form.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/stock/AdjustStockDialog.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/stock/MovementOrderDialog.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/stock/SectionFilterBar.tsx": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/stock/StockList.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/stock/SupplyMovementsDialog.tsx": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 6
+    },
+    "src/stock/stock-view.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/stock/supply-sections.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/stock/use-stock-data.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/stock/use-supply-movements.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/test-support/analytics-report.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/test-support/cost-tab-fixture.ts": {
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/test-support/fake-api-client.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/test-support/fake-catalog-routes.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/test-support/fake-categories.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/test-support/fake-cost-routes.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/test-support/fake-expense-invoices.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/test-support/fake-expenses.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/test-support/fake-fiado.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/test-support/fake-orders.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/test-support/fake-products.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/test-support/fake-purchases.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-depth)": 4,
+      "eslint(max-lines-per-function)": 3
+    },
+    "src/test-support/fake-report.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/test-support/fake-staff-consumptions.ts": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/test-support/fake-stock.ts": {
+      "eslint(max-depth)": 1,
+      "eslint(max-lines-per-function)": 4
+    },
+    "src/test-support/order-fixture.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/test-support/render-cashier.tsx": {
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/test-support/render-stock-page.tsx": {
+      "eslint(max-lines-per-function)": 2
+    }
+  },
+  "unformatted": [
+    "src/cash/FiadoDueRows.tsx",
+    "src/cash/MenuGrid.tsx",
+    "src/cash/OrderItemField.tsx",
+    "src/cash/PaymentModeKeys.tsx",
+    "src/cash/choice-prompt.ts",
+    "src/cash/line-choice.ts",
+    "src/cash/removal-labels.ts",
+    "src/fiado/FiadoStatementPanel.tsx",
+    "src/staff-consumption/StaffConsumptionForm.tsx",
+    "src/test-support/fake-media-query.ts"
+  ]
+}
