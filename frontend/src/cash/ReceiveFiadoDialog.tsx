@@ -1,5 +1,5 @@
 import { HandCoins } from 'lucide-react';
-import { useRef, type FormEvent, type KeyboardEvent } from 'react';
+import { useRef, type FormEvent, type RefObject } from 'react';
 import type { CashApi } from '../api/cash-api';
 import type { FiadoReceipt } from '../api/fiado-types';
 import type { PaymentMethod } from '../api/types';
@@ -9,6 +9,8 @@ import { focusChoice } from './choice-keys';
 import { fiadoSummary, type FiadoTarget } from './fiado-labels';
 import { PaymentKeys } from './PaymentKeys';
 import { receiveMethods } from './receive-fiado-values';
+import { onEnterKey } from './submit-on-enter';
+import { SubmitBackActions } from './SubmitBackActions';
 import { useReceiveFiado } from './use-receive-fiado';
 import { FormError } from '../components/FormError';
 
@@ -20,14 +22,40 @@ interface ReceiveFiadoDialogProps {
   onClose(): void;
 }
 
-/** Enter no campo vai ao próximo passo (Adicional, depois as teclas), sem salvar pela metade. */
-function nextOnEnter(
-  event: KeyboardEvent<HTMLInputElement>,
-  next: () => void,
-): void {
-  if (event.key !== 'Enter' || event.ctrlKey) return;
-  event.preventDefault();
-  next();
+interface ReceiveAmountsProps {
+  state: ReturnType<typeof useReceiveFiado>;
+  extraRef: RefObject<HTMLInputElement | null>;
+  keysRef: RefObject<HTMLFieldSetElement | null>;
+}
+
+/** Valor e Adicional: o Enter vai ao próximo passo (Adicional, depois as teclas), sem salvar. */
+function ReceiveAmounts({ state, extraRef, keysRef }: ReceiveAmountsProps) {
+  return (
+    <div className="field-pair receive-amounts">
+      <TextField
+        label="Valor"
+        inputMode="decimal"
+        data-autofocus
+        value={state.values.amount}
+        onFocus={(event) => event.target.select()}
+        onChange={(value) => state.setField('amount', value)}
+        onKeyDown={(event) =>
+          onEnterKey(event, () => extraRef.current?.focus())
+        }
+      />
+      <TextField
+        label="Adicional (juros)"
+        inputMode="decimal"
+        ref={extraRef}
+        placeholder="Opcional"
+        value={state.values.extra}
+        onChange={(value) => state.setField('extra', value)}
+        onKeyDown={(event) =>
+          onEnterKey(event, () => focusChoice(keysRef.current))
+        }
+      />
+    </div>
+  );
 }
 
 /**
@@ -51,30 +79,7 @@ export function ReceiveFiadoDialog(props: ReceiveFiadoDialogProps) {
     >
       <form className="fiado-dialog" onSubmit={submit}>
         <p className="hint">{fiadoSummary(target)}</p>
-        <div className="field-pair receive-amounts">
-          <TextField
-            label="Valor"
-            inputMode="decimal"
-            data-autofocus
-            value={state.values.amount}
-            onFocus={(event) => event.target.select()}
-            onChange={(value) => state.setField('amount', value)}
-            onKeyDown={(event) =>
-              nextOnEnter(event, () => extraRef.current?.focus())
-            }
-          />
-          <TextField
-            label="Adicional (juros)"
-            inputMode="decimal"
-            ref={extraRef}
-            placeholder="Opcional"
-            value={state.values.extra}
-            onChange={(value) => state.setField('extra', value)}
-            onKeyDown={(event) =>
-              nextOnEnter(event, () => focusChoice(keysRef.current))
-            }
-          />
-        </div>
+        <ReceiveAmounts state={state} extraRef={extraRef} keysRef={keysRef} />
         <PaymentKeys
           methods={receiveMethods(methods)}
           value={state.values.paymentMethodId}
@@ -85,24 +90,12 @@ export function ReceiveFiadoDialog(props: ReceiveFiadoDialogProps) {
           groupRef={keysRef}
         />
         <FormError message={state.error} />
-        <div className="dialog-actions">
-          <button
-            type="submit"
-            className="button"
-            disabled={state.busy}
-            aria-busy={state.busy}
-          >
-            <HandCoins aria-hidden />
-            Receber pagamento
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={props.onClose}
-          >
-            Voltar
-          </button>
-        </div>
+        <SubmitBackActions
+          Icon={HandCoins}
+          label="Receber pagamento"
+          busy={state.busy}
+          onBack={props.onClose}
+        />
       </form>
     </Dialog>
   );

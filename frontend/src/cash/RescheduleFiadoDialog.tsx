@@ -6,6 +6,7 @@ import { OptionalDateField } from '../calendar/OptionalDateField';
 import { Dialog } from '../components/Dialog';
 import { fiadoSummary, type FiadoTarget } from './fiado-labels';
 import { FormError } from '../components/FormError';
+import { SubmitBackActions } from './SubmitBackActions';
 
 interface RescheduleFiadoDialogProps {
   cash: CashApi;
@@ -52,24 +53,12 @@ export function RescheduleFiadoDialog(props: RescheduleFiadoDialogProps) {
           onChange={setDueDate}
         />
         <FormError message={error} />
-        <div className="dialog-actions">
-          <button
-            type="submit"
-            className="button"
-            disabled={busy}
-            aria-busy={busy}
-          >
-            <CalendarCheck aria-hidden />
-            Reagendar pagamento
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={props.onClose}
-          >
-            Voltar
-          </button>
-        </div>
+        <SubmitBackActions
+          Icon={CalendarCheck}
+          label="Reagendar pagamento"
+          busy={busy}
+          onBack={props.onClose}
+        />
       </form>
     </Dialog>
   );

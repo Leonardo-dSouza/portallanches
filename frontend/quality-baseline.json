@@ -34,19 +34,10 @@
     "src/cash/OrdersTab.tsx": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/cash/ReceiveFiadoDialog.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/ReceiveOpenAccountDialog.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/cash/ReportFigures.tsx": {
       "eslint(max-lines-per-function)": 1
     },
     "src/cash/ReportTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/RescheduleFiadoDialog.tsx": {
       "eslint(max-lines-per-function)": 1
     },
     "src/cash/StockOutDialog.tsx": {
