@@ -16,21 +16,22 @@ import { toCents } from '../common/money.js';
 import {
   buildStockCandidates,
   type InvoiceStockCandidate,
-  planExpenseInvoiceStock,
-  type InvoiceStockChoice,
   type PlannedInvoiceStockLot,
-  type StockInvoiceItem,
 } from '../purchases/invoice-stock-entry.js';
-import {
-  snapshotOfExpense,
-  type ExpenseEventRecord,
-} from './expense-events.js';
+import type { ExpenseEventRecord } from './expense-events.js';
 import {
   parseExpenseInput,
-  type ExpenseInput,
+  splitExpenseInput,
+  type ExpenseInvoiceFields,
   type InvoiceSource,
+  type SplitExpenseInput,
 } from './expense-input.js';
 import { ExpenseInvoiceReader } from './expense-invoice-reader.js';
+import {
+  findStockLinksOf,
+  planNewInvoiceStock,
+  planUpdatedInvoiceStock,
+} from './expense-invoice-stock.js';
 import type { ExpenseItemInput } from './expense-items-input.js';
 import {
   EXPENSE_REPOSITORY,
@@ -40,18 +41,16 @@ import {
   type ExpenseRecord,
   type ExpenseRepository,
   type ExpenseSupply,
-  type InvoiceStockTargetData,
   type ResolvedExpenseItem,
 } from './expense-repository.js';
 import {
-  afterSnapshot,
   assertEnteredItemsUnchanged,
   assertEnteredInvoiceKept,
   assertNoItemsWithInvoice,
-  convertExpenseItem,
-  createdSnapshot,
+  convertExpenseItems,
+  createdEvent,
+  editedEvent,
   isAlreadyEntered,
-  keepPreviousAmounts,
   keptInvoice,
   sourceOf,
 } from './expense-service-helpers.js';
@@ -60,11 +59,9 @@ import { fillItemAmounts } from './item-prices.js';
 import {
   assertNoInvoiceDiscount,
   assertNoInvoiceMarks,
-  assertOutsidePositions,
-  outsideGrossCentsOf,
-  resolveBusinessDiscount,
+  checkedBusinessDiscount,
+  outsidePositionsOf,
 } from './outside-items.js';
-import { cnpjRootOf } from './vendor-display.js';
 
 @Injectable()
 export class ExpenseService {
@@ -91,53 +88,19 @@ export class ExpenseService {
     body: unknown,
     rawDate?: string,
   ): Promise<ExpenseRecord> {
-    const {
-      invoiceCode,
-      invoicePage,
-      outsidePositions,
-      businessDiscount,
-      items,
-      invoiceStock,
-      ...data
-    } = parseExpenseInput(body);
+    const input = splitExpenseInput(parseExpenseInput(body));
     const closing = await this.closings.getOrCreateFor(user, rawDate);
     this.closings.assertEditable(user, closing);
-    await this.types.requireActive(data.expenseTypeId);
-    if (!invoiceCode) {
-      assertNoInvoiceMarks(outsidePositions);
-      assertNoInvoiceDiscount(businessDiscount);
-    }
-    const invoice = invoiceCode
-      ? await this.attach(
-          sourceOf(invoiceCode, invoicePage),
-          null,
-          outsidePositions,
-          businessDiscount,
-        )
-      : null;
-    const invoiceStockLots = await this.planNewInvoiceStock(
-      invoice,
-      invoiceStock ?? [],
-    );
-    const resolvedItems = await this.resolveItems(
-      user,
-      items ?? [],
-      data.amount,
-    );
+    await this.types.requireActive(input.data.expenseTypeId);
+    const { invoice, items, lots } = await this.newParts(user, input);
     return this.expenses.create(
       closing.id,
       user.id,
-      data,
+      input.data,
       invoice,
-      {
-        userId: user.id,
-        details: {
-          kind: 'CREATED',
-          expense: createdSnapshot(data, invoice, resolvedItems),
-        },
-      },
-      resolvedItems,
-      invoiceStockLots,
+      createdEvent(user, input.data, invoice, items),
+      items,
+      lots,
     );
   }
 
@@ -146,55 +109,22 @@ export class ExpenseService {
     id: number,
     body: unknown,
   ): Promise<ExpenseRecord> {
-    const {
-      invoiceCode,
-      invoicePage,
-      outsidePositions,
-      businessDiscount,
-      items,
-      invoiceStock,
-      ...data
-    } = parseExpenseInput(body);
-    const existing = await this.findEditable(user, id);
-    if (existing.canceledAt)
-      throw new ConflictException(
-        `Gasto #${existing.id} já cancelado: esperado gasto ativo`,
-      );
-    await this.types.requireActive(data.expenseTypeId);
-    const change = await this.invoiceChange(
-      { invoiceCode, invoicePage, outsidePositions, businessDiscount },
+    const input = splitExpenseInput(parseExpenseInput(body));
+    const existing = await this.findActive(user, id);
+    await this.types.requireActive(input.data.expenseTypeId);
+    const { change, items, lots } = await this.replacedParts(
+      user,
+      input,
       existing,
     );
-    assertEnteredInvoiceKept(existing, change);
-    // `items` ausente = manter os itens (como a nota); só a lista enviada troca os itens.
-    const nextItems = items ?? [];
-    assertNoItemsWithInvoice(items ?? existing.items, existing, change);
-    const invoiceStockLots = await this.planUpdatedInvoiceStock(
-      existing,
-      change,
-      outsidePositions,
-      invoiceStock ?? [],
-    );
-    const resolvedItems =
-      items === undefined
-        ? existing.items
-        : await this.resolveItems(user, nextItems, data.amount, existing.items);
-    assertEnteredItemsUnchanged(existing.items, resolvedItems);
     return this.expenses.update(
       existing.id,
-      data,
+      input.data,
       change,
-      {
-        userId: user.id,
-        details: {
-          kind: 'EDITED',
-          before: snapshotOfExpense(existing),
-          after: afterSnapshot(data, existing, change, resolvedItems),
-        },
-      },
-      resolvedItems,
+      editedEvent(user, existing, input.data, change, items),
+      items,
       user.id,
-      invoiceStockLots,
+      lots,
     );
   }
 
@@ -205,11 +135,7 @@ export class ExpenseService {
    * @example await service.cancel(user, 12);
    */
   async cancel(user: SessionUser, id: number): Promise<ExpenseRecord> {
-    const existing = await this.findEditable(user, id);
-    if (existing.canceledAt)
-      throw new ConflictException(
-        `Gasto #${existing.id} já cancelado: esperado gasto ativo`,
-      );
+    const existing = await this.findActive(user, id);
     return this.expenses.cancel(existing.id, user.id, this.clock(), {
       userId: user.id,
       details: { kind: 'CANCELED' },
@@ -258,15 +184,16 @@ export class ExpenseService {
     if (!existing.invoice) return [];
     const target = await this.expenses.findInvoiceStockData(existing.id);
     if (!target || target.stockEnteredAt !== null) return [];
-    const codes = [...new Set(target.items.map((i) => i.code))];
-    const links = await this.expenses.findInvoiceStockLinks(
+    const links = await findStockLinksOf(
+      this.expenses,
       target.cnpjRoot,
-      codes,
+      target.items,
     );
-    const outside = target.items
-      .filter((i) => i.outsideBusiness)
-      .map((i) => i.position);
-    return buildStockCandidates(target.items, outside, links);
+    return buildStockCandidates(
+      target.items,
+      outsidePositionsOf(target.items),
+      links,
+    );
   }
 
   async listFor(user: SessionUser, rawDate?: string): Promise<ExpenseRecord[]> {
@@ -277,78 +204,6 @@ export class ExpenseService {
   async listByDate(rawDate: string): Promise<ExpenseRecord[]> {
     const closing = await this.closings.getByDate(rawDate);
     return this.expenses.listByClosing(closing.id);
-  }
-
-  private async planNewInvoiceStock(
-    invoice: AttachedInvoice | null,
-    choices: InvoiceStockChoice[],
-  ): Promise<PlannedInvoiceStockLot[]> {
-    if (choices.length === 0) return [];
-    if (!invoice) {
-      throw new BadRequestException(
-        'Campo "invoiceStock" inválido: esperado gasto com nota fiscal',
-      );
-    }
-    return this.planInvoiceLots(
-      cnpjRootOf(invoice.invoice.issuerCnpj),
-      invoice.invoice.items,
-      invoice.outsidePositions,
-      choices,
-    );
-  }
-
-  private async planUpdatedInvoiceStock(
-    existing: ExpenseRecord,
-    change: ExpenseInvoiceChange,
-    outsidePositions: number[] | undefined,
-    choices: InvoiceStockChoice[],
-  ): Promise<PlannedInvoiceStockLot[]> {
-    if (choices.length === 0) return [];
-    if (change.kind === 'attach')
-      return this.planNewInvoiceStock(change, choices);
-    const target = await this.keptInvoiceStockTarget(existing, change);
-    const effectiveOutside =
-      outsidePositions ??
-      target.items.filter((i) => i.outsideBusiness).map((i) => i.position);
-    return this.planInvoiceLots(
-      target.cnpjRoot,
-      target.items,
-      effectiveOutside,
-      choices,
-    );
-  }
-
-  /** A nota mantida no gasto, ainda fora do estoque: 400 sem nota, 409 se já entrou. */
-  private async keptInvoiceStockTarget(
-    existing: ExpenseRecord,
-    change: ExpenseInvoiceChange,
-  ): Promise<InvoiceStockTargetData> {
-    const target =
-      change.kind === 'remove' || !existing.invoice
-        ? null
-        : await this.expenses.findInvoiceStockData(existing.id);
-    if (!target) {
-      throw new BadRequestException(
-        'Campo "invoiceStock" inválido: esperado gasto com nota fiscal',
-      );
-    }
-    if (target.stockEnteredAt !== null) {
-      throw new ConflictException(
-        `Nota fiscal ${target.invoiceId} já foi lançada no estoque`,
-      );
-    }
-    return target;
-  }
-
-  private async planInvoiceLots(
-    cnpjRoot: string,
-    items: readonly StockInvoiceItem[],
-    outsidePositions: readonly number[],
-    choices: readonly InvoiceStockChoice[],
-  ): Promise<PlannedInvoiceStockLot[]> {
-    const codes = [...new Set(items.map((i) => i.code))];
-    const links = await this.expenses.findInvoiceStockLinks(cnpjRoot, codes);
-    return planExpenseInvoiceStock(items, outsidePositions, links, choices);
   }
 
   private async resolveItems(
@@ -365,19 +220,20 @@ export class ExpenseService {
       inputs.map((i) => i.supplyId),
       inputs.filter((_, idx) => !entered[idx]).map((i) => i.supplyId),
     );
-    const converted = keepPreviousAmounts(
-      inputs.map((item, idx) =>
-        convertExpenseItem(
-          item,
-          supplies.get(item.supplyId)!,
-          idx + 1,
-          user,
-          entered[idx],
-        ),
-      ),
-      previous,
+    const converted = convertExpenseItems(
+      inputs,
+      { supplies, entered, previous },
       user,
     );
+    return this.withFilledAmounts(converted, expenseAmount, supplies);
+  }
+
+  /** Linhas sem valor recebem a parte do gasto pelo último preço de cada insumo. */
+  private async withFilledAmounts(
+    converted: ResolvedExpenseItem[],
+    expenseAmount: string,
+    supplies: Map<number, ExpenseSupply>,
+  ): Promise<ResolvedExpenseItem[]> {
     const lastPrices = await this.loadLastUnitPrices(supplies);
     const amounts = fillItemAmounts(
       converted.map((c) => ({
@@ -389,6 +245,21 @@ export class ExpenseService {
       lastPrices,
     );
     return converted.map((item, idx) => ({ ...item, amount: amounts[idx] }));
+  }
+
+  /** `items` ausente = manter os itens (como a nota); só a lista enviada troca os itens. */
+  private async replacedItems(
+    user: SessionUser,
+    input: SplitExpenseInput,
+    existing: ExpenseRecord,
+  ): Promise<ResolvedExpenseItem[]> {
+    if (input.items === undefined) return existing.items;
+    return this.resolveItems(
+      user,
+      input.items,
+      input.data.amount,
+      existing.items,
+    );
   }
 
   /** `mustBeActive`: os insumos das linhas novas ou trocadas (as que já entraram no estoque passam). */
@@ -426,10 +297,7 @@ export class ExpenseService {
 
   /** Nota ausente no corpo = manter; null = tirar; texto = ler de novo e prender. */
   private async invoiceChange(
-    input: Pick<
-      ExpenseInput,
-      'invoiceCode' | 'invoicePage' | 'outsidePositions' | 'businessDiscount'
-    >,
+    input: ExpenseInvoiceFields,
     existing: ExpenseRecord,
   ): Promise<ExpenseInvoiceChange> {
     const { invoiceCode, invoicePage, outsidePositions, businessDiscount } =
@@ -458,18 +326,89 @@ export class ExpenseService {
     businessDiscount?: string,
   ): Promise<AttachedInvoice> {
     const invoice = await this.invoiceReader.readUnused(source, ownExpenseId);
-    assertOutsidePositions(outsidePositions, invoice.items.length);
-    const outsideGrossCents = outsideGrossCentsOf(
+    const discount = checkedBusinessDiscount(
       invoice.items,
-      outsidePositions,
-    );
-    const discount = resolveBusinessDiscount(
       outsidePositions,
       businessDiscount,
       invoice.discount,
-      outsideGrossCents,
     );
     return { invoice, outsidePositions, businessDiscount: discount };
+  }
+
+  /** Nota, lotes da nota e itens de um gasto novo, conferidos nesta ordem. */
+  private async newParts(
+    user: SessionUser,
+    input: SplitExpenseInput,
+  ): Promise<{
+    invoice: AttachedInvoice | null;
+    items: ResolvedExpenseItem[];
+    lots: PlannedInvoiceStockLot[];
+  }> {
+    const invoice = await this.newInvoice(input.invoice);
+    const lots = await planNewInvoiceStock(
+      this.expenses,
+      invoice,
+      input.invoiceStock,
+    );
+    const items = await this.resolveItems(
+      user,
+      input.items ?? [],
+      input.data.amount,
+    );
+    return { invoice, items, lots };
+  }
+
+  /** Troca da nota, lotes da nota e itens de um gasto editado, com as travas do que já entrou no estoque. */
+  private async replacedParts(
+    user: SessionUser,
+    input: SplitExpenseInput,
+    existing: ExpenseRecord,
+  ): Promise<{
+    change: ExpenseInvoiceChange;
+    items: ResolvedExpenseItem[];
+    lots: PlannedInvoiceStockLot[];
+  }> {
+    const change = await this.invoiceChange(input.invoice, existing);
+    assertEnteredInvoiceKept(existing, change);
+    assertNoItemsWithInvoice(input.items ?? existing.items, existing, change);
+    const lots = await planUpdatedInvoiceStock(this.expenses, existing, {
+      change,
+      outsidePositions: input.invoice.outsidePositions,
+      choices: input.invoiceStock,
+    });
+    const items = await this.replacedItems(user, input, existing);
+    assertEnteredItemsUnchanged(existing.items, items);
+    return { change, items, lots };
+  }
+
+  /** Nota de um gasto novo: com código, lê e prende; sem código, nada de marcas nem desconto. */
+  private async newInvoice(
+    fields: ExpenseInvoiceFields,
+  ): Promise<AttachedInvoice | null> {
+    if (!fields.invoiceCode) {
+      assertNoInvoiceMarks(fields.outsidePositions);
+      assertNoInvoiceDiscount(fields.businessDiscount);
+      return null;
+    }
+    return this.attach(
+      sourceOf(fields.invoiceCode, fields.invoicePage),
+      null,
+      fields.outsidePositions,
+      fields.businessDiscount,
+    );
+  }
+
+  /** Gasto editável e ainda ativo: 409 se já foi cancelado. */
+  private async findActive(
+    user: SessionUser,
+    id: number,
+  ): Promise<ExpenseRecord> {
+    const existing = await this.findEditable(user, id);
+    if (existing.canceledAt)
+      throw new ConflictException(
+        `Gasto #${existing.id} já cancelado: esperado gasto ativo`,
+      );
+    return existing;
   }
 
   private async findEditable(

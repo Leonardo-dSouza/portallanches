@@ -6,9 +6,11 @@ import {
   assertBusinessDiscountRange,
   assertNoInvoiceDiscount,
   assertOutsidePositions,
+  checkedBusinessDiscount,
   calculateInvoiceSplit,
   latestOutsideCodes,
   outsideGrossCentsOf,
+  outsidePositionsOf,
   resolveBusinessDiscount,
   suggestedOutsidePositions,
 } from './outside-items.js';
@@ -189,5 +191,38 @@ describe('suggestedOutsidePositions', () => {
       { position: 3, code: 'pao' },
     ];
     expect(suggestedOutsidePositions(items, new Set(['pao']))).toEqual([2, 3]);
+  });
+});
+
+describe('checkedBusinessDiscount', () => {
+  const items = [
+    { position: 1, total: '28.56' },
+    { position: 2, total: '21.77' },
+  ];
+
+  it('devolve o desconto pedido quando cabe na faixa', () => {
+    expect(checkedBusinessDiscount(items, [1], '3.00', '7.19')).toBe('3.00');
+  });
+
+  it('sem valor pedido fica o desconto inteiro da nota', () => {
+    expect(checkedBusinessDiscount(items, [1], undefined, '7.19')).toBe('7.19');
+  });
+
+  it('recusa posição fora da nota antes de olhar o desconto', () => {
+    expect(() => checkedBusinessDiscount(items, [3], '3.00', '7.19')).toThrow(
+      'Item 3 não existe na nota (itens 1 a 2)',
+    );
+  });
+});
+
+describe('outsidePositionsOf', () => {
+  it('lista só as posições marcadas como fora', () => {
+    expect(
+      outsidePositionsOf([
+        { position: 1, outsideBusiness: false },
+        { position: 2, outsideBusiness: true },
+        { position: 3, outsideBusiness: true },
+      ]),
+    ).toEqual([2, 3]);
   });
 });

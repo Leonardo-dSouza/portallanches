@@ -28,17 +28,8 @@
     "src/expenses/expense-fakes.fixture.ts": {
       "eslint(max-depth)": 1
     },
-    "src/expenses/expense-input.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/expenses/expense-invoice.service.ts": {
       "eslint(max-lines-per-function)": 1
-    },
-    "src/expenses/expense-service-helpers.ts": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/expenses/expense.service.ts": {
-      "eslint(max-lines-per-function)": 3
     },
     "src/expenses/prisma-expense-helpers.ts": {
       "eslint(max-lines-per-function)": 4

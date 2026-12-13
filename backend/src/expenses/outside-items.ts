@@ -135,6 +135,39 @@ export function resolveBusinessDiscount(
 }
 
 /**
+ * Confere as posições de fora contra os itens da nota e devolve o desconto da lanchonete a gravar:
+ * o mesmo passo ao prender a nota no gasto e ao trocar os itens de fora em Compras.
+ *
+ * @example checkedBusinessDiscount([{ position: 1, total: '28.56' }, …], [1], '3.00', '7.19') // '3.00'
+ */
+export function checkedBusinessDiscount(
+  items: { position: number; total: string }[],
+  positions: number[],
+  businessDiscount: string | undefined,
+  discount: string,
+): string {
+  assertOutsidePositions(positions, items.length);
+  const outsideGrossCents = outsideGrossCentsOf(items, positions);
+  return resolveBusinessDiscount(
+    positions,
+    businessDiscount,
+    discount,
+    outsideGrossCents,
+  );
+}
+
+/**
+ * Posições dos itens já marcados como fora da lanchonete.
+ *
+ * @example outsidePositionsOf([{ position: 1, outsideBusiness: false }, { position: 2, outsideBusiness: true }]) // [2]
+ */
+export function outsidePositionsOf(
+  items: readonly { position: number; outsideBusiness: boolean }[],
+): number[] {
+  return items.filter((i) => i.outsideBusiness).map((i) => i.position);
+}
+
+/**
  * Marca de item sem nota no gasto (nenhuma lida, ou a nota sendo tirada) é erro do pedido.
  *
  * @example assertNoInvoiceMarks([]) // ok

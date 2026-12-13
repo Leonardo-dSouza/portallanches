@@ -3,7 +3,9 @@ import { seesCosts } from '../auth/cost-visibility.js';
 import type { SessionUser } from '../auth/session-user.js';
 import { multiplyQuantities, toMilli } from '../common/quantity.js';
 import {
+  snapshotOfExpense,
   summarizeExpenseItems,
+  type ExpenseEventInput,
   type ExpenseInvoiceSnapshot,
   type ExpenseSnapshot,
 } from './expense-events.js';
@@ -23,8 +25,16 @@ import {
   assertNoInvoiceMarks,
   assertOutsidePositions,
   outsideGrossCentsOf,
+  outsidePositionsOf,
   resolveBusinessDiscount,
 } from './outside-items.js';
+
+function assertControlsStock(supply: ExpenseSupply): void {
+  if (supply.deductOnSale) return;
+  throw new BadRequestException(
+    `Insumo "${supply.name}" não controla estoque: esperado insumo com controla estoque ligado para entrar no estoque`,
+  );
+}
 
 export function convertExpenseItem(
   input: ExpenseItemInput,
@@ -33,11 +43,7 @@ export function convertExpenseItem(
   user: SessionUser,
   alreadyEntered = false,
 ): ResolvedExpenseItem {
-  if (input.enterStock && !alreadyEntered && !supply.deductOnSale) {
-    throw new BadRequestException(
-      `Insumo "${supply.name}" não controla estoque: esperado insumo com controla estoque ligado para entrar no estoque`,
-    );
-  }
+  if (input.enterStock && !alreadyEntered) assertControlsStock(supply);
   const quantity = convertItemQuantity(input, supply);
   return {
     position,
@@ -92,6 +98,37 @@ export function keepPreviousAmounts(
     );
     return same ? { ...item, amount: same.amount } : item;
   });
+}
+
+/** Insumos e estado das linhas que a conversão consulta. */
+export interface ExpenseItemsContext {
+  supplies: Map<number, ExpenseSupply>;
+  /** Linha a linha: a linha já entrou no estoque (fica como estava). */
+  entered: boolean[];
+  previous: readonly ExpenseItemRecord[];
+}
+
+/**
+ * Converte as linhas digitadas (posição a partir de 1) e mantém o valor das antigas para quem não
+ * vê custo.
+ *
+ * @example convertExpenseItems(inputs, { supplies, entered: [false], previous: [] }, user)
+ */
+export function convertExpenseItems(
+  inputs: readonly ExpenseItemInput[],
+  context: ExpenseItemsContext,
+  user: SessionUser,
+): ResolvedExpenseItem[] {
+  const converted = inputs.map((item, idx) =>
+    convertExpenseItem(
+      item,
+      context.supplies.get(item.supplyId)!,
+      idx + 1,
+      user,
+      context.entered[idx],
+    ),
+  );
+  return keepPreviousAmounts(converted, context.previous, user);
 }
 
 /**
@@ -199,6 +236,16 @@ function keptBusinessDiscount(
   );
 }
 
+/** Gasto sem nota mantido sem nota: marcas e desconto da lanchonete são erro do pedido. */
+function keepWithoutInvoice(
+  outsidePositions: number[] | undefined,
+  businessDiscount: string | undefined,
+): ExpenseInvoiceChange {
+  assertNoInvoiceMarks(outsidePositions);
+  assertNoInvoiceDiscount(businessDiscount);
+  return { kind: 'keep' };
+}
+
 /** Nota mantida: a lista nova troca as marcas (conferida pelos itens da nota); sem lista, ficam. */
 export function keptInvoice(
   existing: ExpenseRecord,
@@ -207,19 +254,12 @@ export function keptInvoice(
 ): ExpenseInvoiceChange {
   if (outsidePositions === undefined && businessDiscount === undefined)
     return { kind: 'keep' };
-  if (!existing.invoice) {
-    assertNoInvoiceMarks(outsidePositions);
-    assertNoInvoiceDiscount(businessDiscount);
-    return { kind: 'keep' };
-  }
+  if (!existing.invoice)
+    return keepWithoutInvoice(outsidePositions, businessDiscount);
   if (outsidePositions !== undefined)
     assertOutsidePositions(outsidePositions, existing.invoice.itemCount);
   const effectivePositions =
-    outsidePositions ??
-    existing.invoiceItems
-      ?.filter((item) => item.outsideBusiness)
-      .map((item) => item.position) ??
-    [];
+    outsidePositions ?? outsidePositionsOf(existing.invoiceItems ?? []);
   const discount = keptBusinessDiscount(
     existing,
     effectivePositions,
@@ -232,7 +272,7 @@ export function keptInvoice(
   };
 }
 
-export function createdSnapshot(
+function createdSnapshot(
   data: ExpenseData,
   invoice: AttachedInvoice | null,
   resolvedItems: ResolvedExpenseItem[],
@@ -253,7 +293,7 @@ export function createdSnapshot(
   };
 }
 
-export function afterSnapshot(
+function afterSnapshot(
   data: ExpenseData,
   existing: ExpenseRecord,
   change: ExpenseInvoiceChange,
@@ -296,4 +336,46 @@ function paymentLabelAfter(
   if (change.kind === 'remove') return null;
   if (change.kind === 'attach') return change.invoice.paymentLabel ?? null;
   return existing.invoice?.paymentLabel ?? null;
+}
+
+/**
+ * Evento de criação do gasto, com o retrato do que foi lançado.
+ *
+ * @example createdEvent(user, data, null, []) // { userId: 1, details: { kind: 'CREATED', … } }
+ */
+export function createdEvent(
+  user: SessionUser,
+  data: ExpenseData,
+  invoice: AttachedInvoice | null,
+  items: ResolvedExpenseItem[],
+): ExpenseEventInput {
+  return {
+    userId: user.id,
+    details: {
+      kind: 'CREATED',
+      expense: createdSnapshot(data, invoice, items),
+    },
+  };
+}
+
+/**
+ * Evento de edição do gasto, com o antes e o depois.
+ *
+ * @example editedEvent(user, existing, data, { kind: 'keep' }, existing.items)
+ */
+export function editedEvent(
+  user: SessionUser,
+  existing: ExpenseRecord,
+  data: ExpenseData,
+  change: ExpenseInvoiceChange,
+  items: ResolvedExpenseItem[],
+): ExpenseEventInput {
+  return {
+    userId: user.id,
+    details: {
+      kind: 'EDITED',
+      before: snapshotOfExpense(existing),
+      after: afterSnapshot(data, existing, change, items),
+    },
+  };
 }

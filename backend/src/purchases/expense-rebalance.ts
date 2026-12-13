@@ -1,10 +1,8 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { formatCents, toCents } from '../common/money.js';
 import {
-  assertOutsidePositions,
   calculateInvoiceSplit,
-  outsideGrossCentsOf,
-  resolveBusinessDiscount,
+  checkedBusinessDiscount,
 } from '../expenses/outside-items.js';
 import type { OutsideItemsInput } from './purchase-input.js';
 import type {
@@ -77,23 +75,6 @@ export function rebalancedExpenseAmount(
   );
 }
 
-/** Desconto da lanchonete a gravar com as posições pedidas (ver resolveBusinessDiscount). */
-function businessDiscountFor(
-  snapshot: OutsideSnapshot,
-  input: OutsideItemsInput,
-): string {
-  const outsideGrossCents = outsideGrossCentsOf(
-    snapshot.items,
-    input.positions,
-  );
-  return resolveBusinessDiscount(
-    input.positions,
-    input.businessDiscount,
-    snapshot.discount,
-    outsideGrossCents,
-  );
-}
-
 /**
  * Troca dos itens de fora pedida pelo admin, já com o desconto da lanchonete resolvido e o valor
  * novo do gasto (422 se as posições não existem ou se o gasto ficaria zerado).
@@ -105,8 +86,12 @@ export function planOutsideItemsChange(
   snapshot: OutsideSnapshot,
   input: OutsideItemsInput,
 ): OutsideItemsChange {
-  assertOutsidePositions(input.positions, snapshot.items.length);
-  const businessDiscount = businessDiscountFor(snapshot, input);
+  const businessDiscount = checkedBusinessDiscount(
+    snapshot.items,
+    input.positions,
+    input.businessDiscount,
+    snapshot.discount,
+  );
   return {
     invoiceId,
     expenseId: snapshot.expenseId,

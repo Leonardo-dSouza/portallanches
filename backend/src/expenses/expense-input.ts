@@ -59,6 +59,28 @@ export interface InvoicePreviewInput {
 const isAbsent = (value: unknown): boolean =>
   value === undefined || value === null;
 
+/** Campo opcional: ausente fica ausente; presente passa pelo parser. */
+function parseIfPresent<T>(
+  raw: unknown,
+  parse: (value: unknown) => T,
+): T | undefined {
+  return raw === undefined ? undefined : parse(raw);
+}
+
+/** Itens digitados só valem em gasto sem nota: os dois juntos é 400. */
+function parseTypedItems(
+  raw: unknown,
+  invoiceCode: string | null | undefined,
+): ExpenseItemInput[] | undefined {
+  const items = parseIfPresent(raw, parseExpenseItemsInput);
+  if (items && items.length > 0 && typeof invoiceCode === 'string') {
+    throw new BadRequestException(
+      'Gasto com nota não leva itens digitados: esperado um dos dois',
+    );
+  }
+  return items;
+}
+
 /**
  * Valida o corpo de um gasto vindo da API.
  *
@@ -67,19 +89,8 @@ const isAbsent = (value: unknown): boolean =>
 export function parseExpenseInput(body: unknown): ExpenseInput {
   const fields = parseObject(body, 'gasto');
   const invoiceCode = parseInvoiceCode(fields.invoiceCode);
-  const items =
-    fields.items === undefined
-      ? undefined
-      : parseExpenseItemsInput(fields.items);
-  if (items && items.length > 0 && typeof invoiceCode === 'string') {
-    throw new BadRequestException(
-      'Gasto com nota não leva itens digitados: esperado um dos dois',
-    );
-  }
-  const invoiceStock =
-    fields.invoiceStock === undefined
-      ? undefined
-      : parseInvoiceStock(fields.invoiceStock);
+  const items = parseTypedItems(fields.items, invoiceCode);
+  const invoiceStock = parseIfPresent(fields.invoiceStock, parseInvoiceStock);
   return {
     expenseTypeId: parseId(fields.expenseTypeId, 'expenseTypeId'),
     description: isAbsent(fields.description)
@@ -88,16 +99,48 @@ export function parseExpenseInput(body: unknown): ExpenseInput {
     amount: parseMoney(fields.amount, 'amount', false),
     invoiceCode,
     invoicePage: parseAttachedPage(fields.invoicePage, invoiceCode),
-    outsidePositions:
-      fields.outsidePositions === undefined
-        ? undefined
-        : parsePositionList(fields.outsidePositions, 'outsidePositions'),
-    businessDiscount:
-      fields.businessDiscount === undefined
-        ? undefined
-        : parseMoney(fields.businessDiscount, 'businessDiscount', true),
+    outsidePositions: parseIfPresent(fields.outsidePositions, (raw) =>
+      parsePositionList(raw, 'outsidePositions'),
+    ),
+    businessDiscount: parseIfPresent(fields.businessDiscount, (raw) =>
+      parseMoney(raw, 'businessDiscount', true),
+    ),
     items,
     invoiceStock,
+  };
+}
+
+/** Campos da nota no corpo do gasto (ver ExpenseInput). */
+export type ExpenseInvoiceFields = Pick<
+  ExpenseInput,
+  'invoiceCode' | 'invoicePage' | 'outsidePositions' | 'businessDiscount'
+>;
+
+/** O corpo do gasto separado no registro, na nota, nos itens digitados e no estoque da nota. */
+export interface SplitExpenseInput {
+  data: Pick<ExpenseInput, 'expenseTypeId' | 'description' | 'amount'>;
+  invoice: ExpenseInvoiceFields;
+  items: ExpenseItemInput[] | undefined;
+  invoiceStock: InvoiceStockChoice[];
+}
+
+/**
+ * Separa o corpo já validado nas partes que o serviço trata uma a uma.
+ *
+ * @example splitExpenseInput(parseExpenseInput(body)).invoice.invoiceCode
+ */
+export function splitExpenseInput(input: ExpenseInput): SplitExpenseInput {
+  const { expenseTypeId, description, amount, items, invoiceStock } = input;
+  return {
+    data: { expenseTypeId, description, amount },
+    invoice: {
+      invoiceCode: input.invoiceCode,
+      invoicePage: input.invoicePage,
+      outsidePositions: input.outsidePositions,
+      businessDiscount: input.businessDiscount,
+    },
+    items,
+    invoiceStock: invoiceStock ?? [],
   };
 }
 
