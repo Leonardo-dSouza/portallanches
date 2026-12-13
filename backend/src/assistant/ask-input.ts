@@ -5,7 +5,9 @@ import { parseObject } from '../common/input-parsers.js';
 export const QUESTION_MAX_LENGTH = 1000;
 
 // Quebra de linha e tab são do Shift+Enter e de texto colado; os outros caracteres de controle não.
+// O no-control-regex é o objetivo aqui: a classe existe para achar caracteres de controle.
 const FORBIDDEN_CONTROL =
+  // oxlint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u;
 
 const invalid = (received: string) =>

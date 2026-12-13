@@ -21,7 +21,20 @@ export type AssistantLogEntry = {
   durationMs: number;
 };
 
-export type AssistantLog = (entry: AssistantLogEntry) => void;
+/**
+ * Falha fora do runner (o banco, ao gravar a resposta ou o fecho): a execução fica RUNNING e conta como morta
+ * depois de 2 min. Só o nome do erro: a mensagem do Prisma pode repetir os dados gravados (a pergunta).
+ */
+export type AssistantFailureEntry = {
+  event: 'assistant_run_failed';
+  runId: number;
+  userId: number;
+  error: string;
+};
+
+export type AssistantLog = (
+  entry: AssistantLogEntry | AssistantFailureEntry,
+) => void;
 
 export const ASSISTANT_LOG = Symbol('ASSISTANT_LOG');
 
@@ -53,4 +66,17 @@ export function assistantLogEntry(
     costMicroUsd: run.costMicroUsd,
     durationMs: run.durationMs,
   };
+}
+
+/**
+ * Linha da falha fora do runner, com o nome do erro e nunca a mensagem.
+ *
+ * @example assistantFailureEntry({ runId: 7, userId: 1 }, new Error('x')) // { event: 'assistant_run_failed', error: 'Error', ... }
+ */
+export function assistantFailureEntry(
+  ids: { runId: number; userId: number },
+  error: unknown,
+): AssistantFailureEntry {
+  const name = error instanceof Error ? error.name : typeof error;
+  return { event: 'assistant_run_failed', ...ids, error: name };
 }

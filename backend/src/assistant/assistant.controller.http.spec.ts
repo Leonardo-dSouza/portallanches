@@ -5,7 +5,12 @@ import request from 'supertest';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { AuthService } from '../auth/auth.service.js';
 import type { SessionUser } from '../auth/session-user.js';
-import { CLOCK } from '../common/clock.js';
+import { BUSINESS_TIMEZONE, CLOCK } from '../common/clock.js';
+import {
+  ASSISTANT_RUNNER,
+  AskAssistantService,
+} from './ask-assistant.service.js';
+import { ASSISTANT_LOG } from './assistant-log.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
 import { AssistantController } from './assistant.controller.js';
 import { FakeAssistantRepository } from './persistence/assistant-fakes.fixture.js';
@@ -15,6 +20,12 @@ import {
   readModelSettings,
   type AssistantModelSettings,
 } from './runtime/anthropic/model-registry.js';
+import { AssistantRunner } from './runtime/assistant-runner.js';
+import {
+  FakeAssistantModel,
+  type ScriptedStep,
+} from './runtime/fake-assistant-model.fixture.js';
+import { fakeToolkit } from './toolkit/toolkit-fakes.fixture.js';
 
 const SESSIONS: Record<string, SessionUser> = {
   admin: { id: 1, name: 'dono', role: 'ADMIN' },
@@ -31,15 +42,34 @@ class FakeSessionAuth {
 
 const NOW = new Date('2026-12-11T22:00:00.000Z');
 
-async function startApp(
-  settings: AssistantModelSettings = readModelSettings({}),
-  repository = new FakeAssistantRepository(() => NOW),
-): Promise<INestApplication> {
+const FIADO_SCRIPT: ScriptedStep[] = [
+  { calls: [{ name: 'get_fiado_totals', input: {} }] },
+  { deltas: ['São 2 clientes, ', 'R$ 200,00 no total.'] },
+];
+
+/** Runner de verdade sobre o modelo de roteiro e as 11 ferramentas com fakes. */
+const scriptedRunner = (script: ScriptedStep[] = FIADO_SCRIPT) =>
+  new AssistantRunner(new FakeAssistantModel(script), fakeToolkit());
+
+type AppOptions = {
+  settings?: AssistantModelSettings;
+  repository?: FakeAssistantRepository;
+  runner?: AssistantRunner | null;
+};
+
+async function startApp(options: AppOptions = {}): Promise<INestApplication> {
+  const settings = options.settings ?? readModelSettings({});
+  const repository =
+    options.repository ?? new FakeAssistantRepository(() => NOW);
   // Só o controller e o que ele usa: o AssistantModule inteiro puxa os módulos das telas (e o Prisma).
   const moduleRef = await Test.createTestingModule({
     controllers: [AssistantController],
     providers: [
       AssistantConversationsService,
+      AskAssistantService,
+      { provide: ASSISTANT_RUNNER, useValue: options.runner ?? null },
+      { provide: ASSISTANT_LOG, useValue: () => undefined },
+      { provide: BUSINESS_TIMEZONE, useValue: 'America/Sao_Paulo' },
       { provide: ASSISTANT_MODEL_SETTINGS, useValue: settings },
       { provide: ASSISTANT_REPOSITORY, useValue: repository },
       { provide: CLOCK, useValue: () => NOW },
@@ -70,7 +100,17 @@ const ROUTES: [Method, string][] = [
   ['post', '/assistant/conversations'],
   ['get', '/assistant/conversations/1'],
   ['delete', '/assistant/conversations/1'],
+  ['post', '/assistant/conversations/1/messages'],
 ];
+
+/** Nomes dos eventos do corpo SSE, na ordem. */
+const eventNames = (body: string): string[] =>
+  [...body.matchAll(/^event: (\w+)$/gm)].map((match) => match[1]);
+
+const ask = (app: INestApplication, id: number, text: unknown) =>
+  call(app, 'post', `/assistant/conversations/${id}/messages`, 'admin').send({
+    text,
+  });
 
 describe('rotas /assistant', () => {
   let app: INestApplication;
@@ -104,9 +144,9 @@ describe('rotas /assistant', () => {
   });
 
   it('status do admin com chave: ligado, e a chave não vem na resposta', async () => {
-    app = await startApp(
-      readModelSettings({ ANTHROPIC_API_KEY: 'sk-segredo' }),
-    );
+    app = await startApp({
+      settings: readModelSettings({ ANTHROPIC_API_KEY: 'sk-segredo' }),
+    });
 
     const response = await call(
       app,
@@ -165,7 +205,7 @@ describe('rotas /assistant', () => {
   it('conversa de outro admin: 404 para ler e apagar, e ela continua lá', async () => {
     const repository = new FakeAssistantRepository(() => NOW);
     const others = repository.seed({ userId: SESSIONS.outro.id });
-    app = await startApp(undefined, repository);
+    app = await startApp({ repository });
 
     await call(
       app,
@@ -187,5 +227,60 @@ describe('rotas /assistant', () => {
     app = await startApp();
 
     await call(app, 'get', '/assistant/conversations/abc', 'admin').expect(400);
+  });
+
+  it('pergunta: stream SSE com as etapas, o texto e o done, nessa ordem', async () => {
+    const repository = new FakeAssistantRepository(() => NOW);
+    const conversation = repository.seed({ userId: SESSIONS.admin.id });
+    app = await startApp({ repository, runner: scriptedRunner() });
+
+    const response = await ask(app, conversation.id, 'quanto tenho de fiado?')
+      .expect(200)
+      .expect('Content-Type', /text\/event-stream/);
+
+    expect(eventNames(response.text)).toEqual([
+      'step',
+      'delta',
+      'delta',
+      'done',
+    ]);
+    expect(response.text).toContain(
+      'data: {"tool":"get_fiado_totals","label":"Fiado em aberto"}',
+    );
+    expect(repository.runs[0].status).toBe('COMPLETED');
+  });
+
+  it('outra resposta rodando: 429 em JSON com o código, antes do stream', async () => {
+    const repository = new FakeAssistantRepository(() => NOW);
+    const conversation = repository.seed({ userId: SESSIONS.admin.id });
+    const startedAt = new Date(NOW.getTime() - 10_000);
+    repository.seedRun({ userId: 1, status: 'RUNNING', startedAt });
+    app = await startApp({ repository, runner: scriptedRunner() });
+
+    const response = await ask(app, conversation.id, 'e agora?')
+      .expect(429)
+      .expect('Content-Type', /json/);
+
+    expect(response.body).toMatchObject({ code: 'ASSISTANT_BUSY' });
+  });
+
+  it('sem chave: 503 ASSISTANT_DISABLED', async () => {
+    app = await startApp();
+
+    const response = await ask(app, 1, 'oi').expect(503);
+
+    expect(response.body).toMatchObject({ code: 'ASSISTANT_DISABLED' });
+  });
+
+  it('texto vazio: 400; conversa de outro admin: 404', async () => {
+    const repository = new FakeAssistantRepository(() => NOW);
+    const others = repository.seed({ userId: SESSIONS.outro.id });
+    const mine = repository.seed({ userId: SESSIONS.admin.id });
+    app = await startApp({ repository, runner: scriptedRunner() });
+
+    await ask(app, mine.id, '').expect(400);
+    await ask(app, others.id, 'oi').expect(404);
+
+    expect(repository.runs).toEqual([]);
   });
 });

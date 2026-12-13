@@ -5,17 +5,19 @@ import { BUSINESS_TIMEZONE, CLOCK, type Clock } from '../common/clock.js';
 import { parseQuestion } from './ask-input.js';
 import {
   ASSISTANT_LOG,
+  assistantFailureEntry,
   assistantLogEntry,
   type AssistantLog,
 } from './assistant-log.js';
 import {
   assistantRejection,
   conversationNotFound,
+  errorEvent,
 } from './assistant-errors.js';
 import { MODEL_PRICES } from './constants/model-prices.js';
 import type { ChatMessage } from './contracts/assistant-model.js';
 import type { ConversationDetail } from './contracts/conversation.js';
-import type { AssistantErrorCode } from './contracts/assistant-run.js';
+import type { FinishedRun } from './contracts/assistant-run.js';
 import type {
   AssistantStreamEvent,
   EmitEvent,
@@ -27,7 +29,6 @@ import {
   ASSISTANT_REPOSITORY,
   type AssistantRepository,
 } from './persistence/assistant-repository.js';
-import { ERROR_MESSAGES } from './constants/assistant-instructions.js';
 import type { AssistantRunner, RunResult } from './runtime/assistant-runner.js';
 import { finishedRunOf } from './runtime/run-record.js';
 
@@ -53,12 +54,6 @@ function windowWith(
   return conversationWindow([...conversation.messages, asked]);
 }
 
-const errorEvent = (code: AssistantErrorCode): AssistantStreamEvent => ({
-  type: 'error',
-  code,
-  message: ERROR_MESSAGES[code],
-});
-
 /** Pergunta aceita e gravada, pronta para o stream. */
 export type PreparedQuestion = {
   user: SessionUser;
@@ -69,6 +64,11 @@ export type PreparedQuestion = {
 };
 
 export type AnswerChannel = { signal: AbortSignal; emit: EmitEvent };
+
+const idsOf = (prepared: PreparedQuestion) => ({
+  runId: prepared.runId,
+  userId: prepared.user.id,
+});
 
 /**
  * Uma pergunta ao assistente: confere tudo antes do stream (desligado, corpo, dono, cota), grava a pergunta
@@ -103,12 +103,22 @@ export class AskAssistantService {
     return this.record(runner, user, conversation, question);
   }
 
-  async answer(prepared: PreparedQuestion, channel: AnswerChannel) {
+  /** Nunca lança: depois dos cabeçalhos do stream, toda falha vira evento `error` e linha de log. */
+  async answer(
+    prepared: PreparedQuestion,
+    channel: AnswerChannel,
+  ): Promise<void> {
     const runner = this.requireRunner();
     const { user, messages } = prepared;
     const today = toBusinessDate(this.clock(), this.timeZone);
-    const result = await runner.run({ user, messages, today, ...channel });
-    await this.close(prepared, result, channel.emit);
+    try {
+      const result = await runner.run({ user, messages, today, ...channel });
+      await this.close(prepared, result, channel.emit);
+    } catch (error) {
+      // O runner não lança; o que chega aqui é o banco. A aba recebe o aviso genérico, sem detalhe.
+      channel.emit(errorEvent('PROVIDER_UNAVAILABLE'));
+      this.log(assistantFailureEntry(idsOf(prepared), error));
+    }
   }
 
   private requireRunner(): AssistantRunner {
@@ -142,31 +152,37 @@ export class AskAssistantService {
     return { user, conversationId, runId, messages, startedAt: at };
   }
 
-  /** Grava a resposta (ou avisa o erro), fecha o registro e escreve a linha de log. */
+  /** Grava a resposta e o fecho antes do evento final: `done` só sai com tudo no banco. */
   private async close(
     prepared: PreparedQuestion,
     result: RunResult,
     emit: EmitEvent,
   ): Promise<void> {
+    const finished = this.finishedOf(prepared, result);
+    const final = await this.finalEvent(prepared, result);
+    await this.repository.finishRun(prepared.runId, finished);
+    if (final) emit(final);
+    const detail = result.status === 'FAILED' ? result.detail : null;
+    this.log(assistantLogEntry(idsOf(prepared), finished, detail));
+  }
+
+  private finishedOf(
+    prepared: PreparedQuestion,
+    result: RunResult,
+  ): FinishedRun {
     const finishedAt = this.clock();
     const durationMs = finishedAt.getTime() - prepared.startedAt.getTime();
     const pricing = MODEL_PRICES[this.requireRunner().model.model];
-    const finished = finishedRunOf(result, pricing, { durationMs, finishedAt });
-    await this.deliver(prepared, result, emit);
-    await this.repository.finishRun(prepared.runId, finished);
-    const detail = result.status === 'FAILED' ? result.detail : null;
-    const ids = { runId: prepared.runId, userId: prepared.user.id };
-    this.log(assistantLogEntry(ids, finished, detail));
+    return finishedRunOf(result, pricing, { durationMs, finishedAt });
   }
 
-  private async deliver(
+  /** `done` com o id da resposta gravada, `error` com o código, ou nada quando a aba fechou. */
+  private async finalEvent(
     prepared: PreparedQuestion,
     result: RunResult,
-    emit: EmitEvent,
-  ): Promise<void> {
+  ): Promise<AssistantStreamEvent | null> {
     if (result.status === 'FAILED') {
-      if (result.code) emit(errorEvent(result.code));
-      return;
+      return result.code ? errorEvent(result.code) : null;
     }
     const { text, originalText, sources } = result.answer;
     const messageId = await this.repository.addAnswer(prepared.conversationId, {
@@ -175,6 +191,6 @@ export class AskAssistantService {
       sources,
       at: this.clock(),
     });
-    emit({ type: 'done', messageId, sources });
+    return { type: 'done', messageId, sources };
   }
 }

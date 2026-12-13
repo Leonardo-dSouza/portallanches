@@ -6,6 +6,9 @@ import { FiadoModule } from '../fiado/fiado.module.js';
 import { PurchasesModule } from '../purchases/purchases.module.js';
 import { ReportModule } from '../report/report.module.js';
 import { StockModule } from '../stock/stock.module.js';
+import { AskAssistantService } from './ask-assistant.service.js';
+import { ASSISTANT_LOG, jsonAssistantLog } from './assistant-log.js';
+import { ASSISTANT_RUNNER_PROVIDER } from './assistant-runner.provider.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
 import {
   ASSISTANT_TOOLKIT_PROVIDER,
@@ -43,6 +46,9 @@ import {
     PrismaConsumptionSource,
     AssistantToolSources,
     ASSISTANT_TOOLKIT_PROVIDER,
+    ASSISTANT_RUNNER_PROVIDER,
+    { provide: ASSISTANT_LOG, useValue: jsonAssistantLog },
+    AskAssistantService,
   ],
 })
 export class AssistantModule {}

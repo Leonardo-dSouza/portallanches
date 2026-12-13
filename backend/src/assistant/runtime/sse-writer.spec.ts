@@ -1,31 +1,5 @@
-import { SseWriter, type SseResponse } from './sse-writer.js';
-
-/** Resposta do Express de mentira: guarda cabeçalhos e pedaços escritos. */
-class FakeSseResponse implements SseResponse {
-  readonly headers: Record<string, string> = {};
-  readonly chunks: string[] = [];
-  flushed = false;
-  writableEnded = false;
-
-  setHeader(name: string, value: string): this {
-    this.headers[name] = value;
-    return this;
-  }
-
-  flushHeaders(): void {
-    this.flushed = true;
-  }
-
-  write(chunk: string): boolean {
-    this.chunks.push(chunk);
-    return true;
-  }
-
-  end(): this {
-    this.writableEnded = true;
-    return this;
-  }
-}
+import { FakeSseResponse } from './fake-sse-response.fixture.js';
+import { SseWriter } from './sse-writer.js';
 
 describe('SseWriter', () => {
   it('abre com os cabeçalhos de stream e manda event + data JSON numa linha', () => {
