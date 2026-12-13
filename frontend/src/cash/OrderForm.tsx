@@ -1,21 +1,9 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  type FormEvent,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react';
-import { useApi } from '../api/api-context';
-import type { CashApi } from '../api/cash-api';
+import type { FormEvent, KeyboardEvent } from 'react';
 import { formatMoney } from '../api/money';
-import { createStockApi, type StockApi } from '../api/stock-api';
+import type { StockApi } from '../api/stock-api';
 import type { CashShortcuts, Order } from '../api/types';
-import type { MenuItem } from './menu-lookup';
 import { Clock, Printer } from 'lucide-react';
 import { SwitchField } from '../components/SwitchField';
-import { usePrinter } from '../print/printer-context';
-import { useAutoPrint } from '../print/use-auto-print';
 import { ManagerAuthDialog } from '../manager/ManagerAuthDialog';
 import { HomonymAddressDialog } from './HomonymAddressDialog';
 import { StockOutDialog } from './StockOutDialog';
@@ -24,40 +12,32 @@ import { treeOfOrderItems } from './item-tree';
 import { useCashShortcuts } from '../settings/app-settings-context';
 import { OrderFormActions } from './OrderFormActions';
 import { OrderFormFields } from './OrderFormFields';
+import { OrderFormPayment } from './OrderFormPayment';
 import { OrderItemField } from './OrderItemField';
 import { OrderLines } from './OrderLines';
 import { focusChoice } from './choice-keys';
 import { formatOrderTime } from './order-time';
-import { FiadoFields } from './FiadoFields';
-import { PaymentKeys } from './PaymentKeys';
-import { PrepaidKey } from './PrepaidKey';
-import { ChangeForField } from './ChangeForField';
-import { SPLIT } from './payment-choice';
-import { OrderSplitPanel, SplitAddonPayment } from './OrderSplitPayment';
+import { SplitAddonPayment } from './OrderSplitPayment';
 import { OrderTotals } from './OrderTotals';
 import { matchesShortcut } from './shortcut-keys';
-import { useConfirmTwice, type ConfirmTwice } from './use-confirm-twice';
-import type { CashDay } from './use-cash-day';
-import { useAddonPanel, type AddonPanelState } from './use-addon-panel';
-import { useOrderForm, type OrderFormState } from './use-order-form';
-import { useIsPhone } from './use-phone-layout';
+import type { ConfirmTwice } from './use-confirm-twice';
+import type { AddonPanelState } from './use-addon-panel';
+import type { OrderFormState } from './use-order-form';
+import {
+  useOrderFormSetup,
+  type OrderFormSetup,
+  type OrderFormSetupInput,
+} from './use-order-form-setup';
 import { PhoneOrderSteps } from './PhoneOrderSteps';
-import { usePhoneOrderStep } from './use-phone-order-step';
 import { FormError } from '../components/FormError';
 
-interface OrderFormProps {
-  cash: CashApi;
-  day: CashDay;
-  editing: Order | null;
-  /** Modo acrescentar item (card 8, 2026-11-08): comanda só com as linhas novas. */
-  adding?: Order | null;
-  onSaved(): void;
-  onReloadMenu?: () => Promise<MenuItem[] | null>;
+interface OrderFormProps extends OrderFormSetupInput {
   onCancelEdit(): void;
-  /** Ref para o card da OrderList: o celular rola até ele após salvar. */
-  orderListRef?: RefObject<HTMLElement | null>;
-  /** Fn que substitui `window.matchMedia` nos testes de celular (ver `useIsPhone`). */
-  matchMediaFn?: (query: string) => MediaQueryList;
+}
+
+/** As props do OrderForm mais o que o `useOrderFormSetup` montou, para as duas telas. */
+interface OrderFormViewProps extends OrderFormProps {
+  setup: OrderFormSetup;
 }
 
 /** Enter num campo da entrega vai para o próximo campo (como Tab), sem salvar pela metade. */
@@ -142,6 +122,210 @@ function OrderFormDialogs({
   );
 }
 
+function submitHandler(form: OrderFormState) {
+  return (event: FormEvent) => {
+    event.preventDefault();
+    void form.submit();
+  };
+}
+
+/** Título da faixa: pedido novo, edição ou acréscimo (com o nome, se houver). */
+function orderFormTitle(editing: Order | null, adding?: Order | null): string {
+  if (adding)
+    return `Acrescentar ao #${adding.dayNumber}${adding.customerName ? ` · ${adding.customerName}` : ''}`;
+  return editing ? `Editando #${editing.dayNumber}` : 'Novo pedido';
+}
+
+function OrderFormHead({ editing, adding, setup }: OrderFormViewProps) {
+  const targetOrder = adding ?? editing;
+  return (
+    <div
+      className="order-form-head"
+      data-editing={targetOrder ? true : undefined}
+    >
+      <h2>
+        {orderFormTitle(editing, adding)}
+        {targetOrder && (
+          <small title="Hora do lançamento">
+            <Clock aria-hidden />
+            <span className="sr-only">lançado às</span>
+            {formatOrderTime(targetOrder.createdAt)}
+          </small>
+        )}
+      </h2>
+      <SwitchField
+        label="Imprimir ao salvar"
+        checked={setup.autoPrint}
+        onChange={setup.setAutoPrint}
+        Icon={Printer}
+      />
+    </div>
+  );
+}
+
+/** Acrescentar item: os itens que o pedido já tem, só para ver. */
+function ExistingItems({ adding }: { adding?: Order | null }) {
+  if (!adding) return null;
+  return (
+    <div className="order-form-existing-items" aria-label="Itens atuais">
+      <ItemTree rows={treeOfOrderItems(adding.items)} />
+    </div>
+  );
+}
+
+function OldOrderHint({ editing }: { editing: Order | null }) {
+  if (!editing || editing.items.length > 0) return null;
+  return (
+    <p className="hint">
+      Pedido antigo, só com o valor ({formatMoney(editing.amount)}): lance os
+      itens.
+    </p>
+  );
+}
+
+/** Totais, avisos e os botões do fim da comanda. */
+function OrderFormFooter(props: OrderFormViewProps) {
+  const { form, clear } = props.setup;
+  const { day, editing, adding } = props;
+  return (
+    <>
+      {form.split.asksAddOn && (
+        <SplitAddonPayment form={form} methods={day.paymentMethods} />
+      )}
+      <OrderTotals form={form} editing={adding ?? editing} />
+      {form.notice && (
+        <p className="form-notice" role="status">
+          {form.notice}
+        </p>
+      )}
+      <FormError message={form.error} />
+      <OrderFormActions
+        form={form}
+        editing={editing}
+        adding={adding}
+        onCancelEdit={props.onCancelEdit}
+        clear={clear}
+      />
+    </>
+  );
+}
+
+/** Qtd e Item (com a busca) e as linhas já lançadas na comanda. */
+function OrderItemsEntry({
+  setup,
+  onDone,
+}: OrderFormViewProps & { onDone(): void }) {
+  const { form, refs } = setup;
+  return (
+    <>
+      <OrderItemField
+        items={form.items}
+        quantityRef={refs.quantity}
+        inputRef={refs.item}
+        onDone={onDone}
+      />
+      <OrderLines
+        items={form.items}
+        menu={form.menu}
+        panel={setup.panel}
+        saved={form.savedLines}
+      />
+    </>
+  );
+}
+
+/** As teclas da comanda no PC: atalhos na captura e o Enter que anda pelos campos. */
+function deskKeyHandlers(props: OrderFormViewProps, shortcuts: CashShortcuts) {
+  const { form, panel, clear } = props.setup;
+  const targets = {
+    form,
+    panel,
+    clear,
+    editing: props.editing !== null,
+    adding: Boolean(props.adding),
+  };
+  return {
+    onKeyDownCapture: shortcutHandler(shortcuts, targets),
+    onKeyDown: fieldKeyHandler(clear),
+  };
+}
+
+function DeskOrderForm(props: OrderFormViewProps) {
+  const { day, adding, setup } = props;
+  const { form, refs } = setup;
+  const keys = deskKeyHandlers(props, useCashShortcuts());
+  const isIfood = form.values.type === 'IFOOD';
+  const focusPayment = () => focusChoice(refs.payment.current);
+  const submitNow = () => void form.submit();
+  return (
+    <>
+      <form
+        className="card order-form"
+        onSubmit={submitHandler(form)}
+        {...keys}
+      >
+        {/* O interruptor subiu para a faixa do título (2026-10-11): embaixo do Salvar, ele
+          empurrava o botão para fora da tela de 1366×768. Por PC: só o do caixa tem a
+          térmica e o Chrome com --kiosk-printing. */}
+        {/* Editando (2026-10-15): faixa carvão, para ninguém achar que é um pedido novo. */}
+        <OrderFormHead {...props} />
+        <ExistingItems adding={adding} />
+        {!adding && (
+          <OrderFormFields
+            form={form}
+            zones={day.zones}
+            customerNameRef={refs.customerName}
+            nameRef={refs.name}
+          />
+        )}
+        <OldOrderHint editing={props.editing} />
+        <OrderItemsEntry
+          {...props}
+          onDone={adding || isIfood ? submitNow : focusPayment}
+        />
+        {!adding && !isIfood && (
+          <OrderFormPayment
+            form={form}
+            day={day}
+            editing={props.editing}
+            refs={refs}
+            onCancelSplit={focusPayment}
+          />
+        )}
+        <OrderFormFooter {...props} />
+      </form>
+      {/* Fora do <form>: o submit da janela não pode virar o "Salvar" da comanda. As teclas
+        1 e 2 da janela do homônimo também não podem virar formas de pagamento. */}
+      <OrderFormDialogs form={form} stock={setup.stock} />
+    </>
+  );
+}
+
+function PhoneOrderForm(props: OrderFormViewProps) {
+  const { form, phoneStep, stock } = props.setup;
+  return (
+    <>
+      <form
+        className="card order-form order-form-phone"
+        onSubmit={submitHandler(form)}
+      >
+        <PhoneOrderSteps
+          day={props.day}
+          editing={props.editing}
+          adding={props.adding}
+          form={form}
+          step={phoneStep.step}
+          onGoToClose={phoneStep.goToClose}
+          onGoToBuild={phoneStep.goToBuild}
+          onCancelEdit={props.onCancelEdit}
+        />
+      </form>
+      {/* Fora do <form>: o submit da janela não pode virar o "Salvar" da comanda. */}
+      <OrderFormDialogs form={form} stock={stock} />
+    </>
+  );
+}
+
 /**
  * A comanda: digitação em sequência, pensada para copiar as comandas de papel no fim da
  * noite sem tirar a mão do bloco numérico (Qtd → Enter → Item → Enter; no fim, Enter com os
@@ -150,247 +334,8 @@ function OrderFormDialogs({
  * No celular (2026-11-05): renderiza as duas telas do modo garçom (PhoneOrderSteps), sem o
  * campo Qtd; `useIsPhone` aceita `matchMediaFn` para controle nos testes.
  */
-export function OrderForm({
-  cash,
-  day,
-  editing,
-  adding,
-  onSaved,
-  onReloadMenu,
-  onCancelEdit,
-  orderListRef,
-  matchMediaFn,
-}: OrderFormProps) {
-  const api = useApi();
-  const stock = useMemo(() => createStockApi(api), [api]);
-  const isPhone = useIsPhone(matchMediaFn);
-  const targetOrder = adding ?? editing;
-  const quantityRef = useRef<HTMLInputElement>(null);
-  const itemRef = useRef<HTMLInputElement>(null);
-  const panel = useAddonPanel(quantityRef);
-  const customerNameRef = useRef<HTMLInputElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const changeRef = useRef<HTMLInputElement>(null);
-  const paymentRef = useRef<HTMLFieldSetElement>(null);
-  const fiadoNameRef = useRef<HTMLInputElement>(null);
-  const [autoPrint, setAutoPrint] = useAutoPrint();
-
-  // No celular (2026-11-05): `focus.entry` aponta para o `nullQuantityRef` (que nunca monta),
-  // então os `focus()` de blankForm e toggleType não abrem o teclado móvel.
-  const nullRef = useRef<HTMLInputElement>(null);
-  const focusEntry = isPhone ? nullRef : quantityRef;
-
-  const phoneStep = usePhoneOrderStep(editing, adding);
-
-  // No celular (2026-11-05): após salvar vai para 'build' e rola até a lista de pedidos.
-  const handleSaved = () => {
-    if (isPhone) {
-      phoneStep.goToBuild();
-      requestAnimationFrame(() => {
-        orderListRef?.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
-      });
-    }
-    onSaved();
-  };
-
-  const form = useOrderForm({
-    printer: usePrinter(),
-    autoPrint,
-    cash,
-    zones: day.zones,
-    methods: day.paymentMethods,
-    menu: day.menu,
-    editing,
-    adding,
-    onSaved: handleSaved,
-    onReloadMenu,
-    focus: { entry: focusEntry, customerName: customerNameRef },
-  });
-  const clear = useConfirmTwice(form.clearAll);
-  const shortcuts = useCashShortcuts();
-  const targets = {
-    form,
-    panel,
-    clear,
-    editing: editing !== null,
-    adding: Boolean(adding),
-  };
-  // A comanda abre (e reabre na edição, que remonta pelo `key`) pronta para digitar: no Qtd.
-  // No celular (2026-11-05): não foca automaticamente para não abrir o teclado virtual.
-  useEffect(() => {
-    if (!isPhone) quantityRef.current?.focus();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    void form.submit();
-  };
-  const focusPayment = () => focusChoice(paymentRef.current);
-  const isIfood = form.values.type === 'IFOOD';
-
-  if (isPhone) {
-    return (
-      <>
-        <form
-          className="card order-form order-form-phone"
-          onSubmit={handleSubmit}
-        >
-          <PhoneOrderSteps
-            day={day}
-            editing={editing}
-            adding={adding}
-            form={form}
-            step={phoneStep.step}
-            onGoToClose={phoneStep.goToClose}
-            onGoToBuild={phoneStep.goToBuild}
-            onCancelEdit={onCancelEdit}
-          />
-        </form>
-        {/* Fora do <form>: o submit da janela não pode virar o "Salvar" da comanda. */}
-        <OrderFormDialogs form={form} stock={stock} />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <form
-        className="card order-form"
-        onSubmit={handleSubmit}
-        onKeyDownCapture={shortcutHandler(shortcuts, targets)}
-        onKeyDown={fieldKeyHandler(clear)}
-      >
-        {/* O interruptor subiu para a faixa do título (2026-10-11): embaixo do Salvar, ele
-          empurrava o botão para fora da tela de 1366×768. Por PC: só o do caixa tem a
-          térmica e o Chrome com --kiosk-printing. */}
-        {/* Editando (2026-10-15): faixa carvão, para ninguém achar que é um pedido novo. */}
-        <div
-          className="order-form-head"
-          data-editing={targetOrder ? true : undefined}
-        >
-          <h2>
-            {adding
-              ? `Acrescentar ao #${adding.dayNumber}${adding.customerName ? ` · ${adding.customerName}` : ''}`
-              : editing
-                ? `Editando #${editing.dayNumber}`
-                : 'Novo pedido'}
-            {targetOrder && (
-              <small title="Hora do lançamento">
-                <Clock aria-hidden />
-                <span className="sr-only">lançado às</span>
-                {formatOrderTime(targetOrder.createdAt)}
-              </small>
-            )}
-          </h2>
-          <SwitchField
-            label="Imprimir ao salvar"
-            checked={autoPrint}
-            onChange={setAutoPrint}
-            Icon={Printer}
-          />
-        </div>
-        {adding && (
-          <div className="order-form-existing-items" aria-label="Itens atuais">
-            <ItemTree rows={treeOfOrderItems(adding.items)} />
-          </div>
-        )}
-        {!adding && (
-          <OrderFormFields
-            form={form}
-            zones={day.zones}
-            customerNameRef={customerNameRef}
-            nameRef={nameRef}
-          />
-        )}
-        {editing && editing.items.length === 0 && (
-          <p className="hint">
-            Pedido antigo, só com o valor ({formatMoney(editing.amount)}): lance
-            os itens.
-          </p>
-        )}
-        <OrderItemField
-          items={form.items}
-          quantityRef={quantityRef}
-          inputRef={itemRef}
-          onDone={adding || isIfood ? () => void form.submit() : focusPayment}
-        />
-        <OrderLines
-          items={form.items}
-          menu={form.menu}
-          panel={panel}
-          saved={form.savedLines}
-        />
-        {!adding && !isIfood && (
-          <>
-            <PaymentKeys
-              methods={day.paymentMethods}
-              value={form.values.paymentMethodId}
-              mode={form.values.paymentMode}
-              onChange={(value) => form.setField('paymentMethodId', value)}
-              onModeChange={(mode) => form.setField('paymentMode', mode)}
-              onSubmit={() => void form.submit()}
-              groupRef={paymentRef}
-              onSplitChosen={form.split.open}
-              onOpenChosen={
-                form.values.type === 'COUNTER'
-                  ? () => nameRef.current?.focus()
-                  : undefined
-              }
-              onCashChosen={() => changeRef.current?.focus()}
-              onFiadoChosen={() => {
-                form.chooseFiado();
-                fiadoNameRef.current?.focus();
-              }}
-              trailing={<PrepaidKey form={form} methods={day.paymentMethods} />}
-            />
-            {form.values.paymentMethodId === SPLIT ? (
-              <OrderSplitPanel
-                form={form}
-                methods={day.paymentMethods}
-                onCancel={focusPayment}
-              />
-            ) : (
-              <>
-                <FiadoFields
-                  form={form}
-                  zones={day.zones}
-                  businessDate={day.closing.businessDate}
-                  debtors={day.fiadoDebtors}
-                  editing={editing}
-                  customerNameRef={fiadoNameRef}
-                />
-                <ChangeForField
-                  form={form}
-                  methods={day.paymentMethods}
-                  changeRef={changeRef}
-                />
-              </>
-            )}
-          </>
-        )}
-        {form.split.asksAddOn && (
-          <SplitAddonPayment form={form} methods={day.paymentMethods} />
-        )}
-        <OrderTotals form={form} editing={targetOrder} />
-        {form.notice && (
-          <p className="form-notice" role="status">
-            {form.notice}
-          </p>
-        )}
-        <FormError message={form.error} />
-        <OrderFormActions
-          form={form}
-          editing={editing}
-          adding={adding}
-          onCancelEdit={onCancelEdit}
-          clear={clear}
-        />
-      </form>
-      {/* Fora do <form>: o submit da janela não pode virar o "Salvar" da comanda. As teclas
-        1 e 2 da janela do homônimo também não podem virar formas de pagamento. */}
-      <OrderFormDialogs form={form} stock={stock} />
-    </>
-  );
+export function OrderForm(props: OrderFormProps) {
+  const setup = useOrderFormSetup(props);
+  if (setup.isPhone) return <PhoneOrderForm {...props} setup={setup} />;
+  return <DeskOrderForm {...props} setup={setup} />;
 }

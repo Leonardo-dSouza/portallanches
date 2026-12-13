@@ -4,7 +4,7 @@ import type { Order } from '../api/types';
 /** Passo ativo na interface de garçom do celular. */
 export type PhoneOrderStep = 'build' | 'close';
 
-interface PhoneOrderStepControls {
+export interface PhoneOrderStepControls {
   step: PhoneOrderStep;
   goToClose(): void;
   goToBuild(): void;
