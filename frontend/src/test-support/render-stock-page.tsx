@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { ApiContext } from '../api/api-context';
 import type { StockFlags, StockItem, Supply, UserRole } from '../api/types';
 import { AuthContext } from '../auth/auth-context';
@@ -97,13 +96,9 @@ export async function renderStock(
   return api;
 }
 
-export const typeStockInput = (label: string, text: string) =>
-  userEvent.type(screen.getByLabelText(label), text);
-export const clickStockButton = (name: string) =>
-  userEvent.click(screen.getByRole('button', { name }));
 export const postedTo = (api: FakeApiClient, path: string) =>
   api.calls
     .filter((c) => c.method === 'POST' && c.path === path)
     .map((c) => c.body);
 
-export { fakeStockApi as fakeApi, renderStock as renderStockPage };
+export { fakeStockApi as fakeApi };

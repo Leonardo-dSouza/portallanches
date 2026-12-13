@@ -1,0 +1,21 @@
+// knip: código morto do back (gate da refatoração, 2026-12-13). Versão fixa em 6.48.0: as seguintes usam
+// oxc-parser >= 0.160, que morre com "Illegal instruction" no PC de dev sem AVX2 (como o oxlint > 1.83).
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": [
+    "src/main.ts",
+    // Roda sozinho no contêiner de migração (node dist/prisma/ensure-app-db-role.js), fora do Nest.
+    "src/prisma/ensure-app-db-role.ts",
+    "scripts/assistant-eval/run-eval.ts",
+  ],
+  "project": [
+    "src/**/*.ts",
+    "scripts/**/*.ts",
+    "prisma/**/*.ts",
+    "test/**/*.ts",
+  ],
+  // Só o cliente gerado importa o @prisma/client.
+  "ignoreDependencies": ["@prisma/client"],
+  // Export usado no próprio arquivo não é código morto; o que importa é o que ninguém usa.
+  "ignoreExportsUsedInFile": true,
+}

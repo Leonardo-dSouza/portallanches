@@ -42,8 +42,6 @@ export type OrderEventDetails =
     }
   | { kind: 'FIADO_DUE_DATE'; from: string | null; to: string | null };
 
-export type OrderEventKind = OrderEventDetails['kind'];
-
 /** Um passo a gravar junto com a mudança do pedido, na mesma transação. */
 export interface OrderEventInput {
   userId: number;

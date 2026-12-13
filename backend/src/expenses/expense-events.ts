@@ -36,8 +36,6 @@ export type ExpenseEventDetails =
   | { kind: 'CANCELED'; reason?: string }
   | { kind: 'RESTORED' };
 
-export type ExpenseEventKind = ExpenseEventDetails['kind'];
-
 /** Dados para gravar um evento na mesma transação da mudança. */
 export interface ExpenseEventInput {
   userId: number;

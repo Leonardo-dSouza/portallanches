@@ -121,12 +121,6 @@ export const BASE_DIFF_TEXT_CLASS = {
   muted: 'text-muted',
 } as const;
 
-export const BASE_DIFF_TAG_CLASS = {
-  danger: 'tag tag-danger text-xs ml-1.5',
-  success: 'tag tag-success text-xs ml-1.5',
-  muted: 'tag tag-muted text-xs ml-1.5',
-} as const;
-
 /**
  * Formata o selo de lançamento no estoque: "No estoque · 14/11 · nome".
  *

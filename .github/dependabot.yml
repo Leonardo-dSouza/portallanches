@@ -14,9 +14,11 @@ updates:
       backend-menores:
         update-types: [minor, patch]
     # oxlint acima do 1.83 cai com "Illegal instruction" no PC de dev (CPU sem AVX2), 2026-11-25.
+    # knip acima do 6.48.0 usa oxc-parser >= 0.160, que cai do mesmo jeito (2026-12-13).
     # Os tipos do Node acompanham o Node das imagens (node:24): major novo só junto com o Dockerfile.
     ignore:
       - dependency-name: oxlint
+      - dependency-name: knip
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
 
@@ -30,9 +32,11 @@ updates:
       frontend-menores:
         update-types: [minor, patch]
     # oxlint acima do 1.83 cai com "Illegal instruction" no PC de dev (CPU sem AVX2), 2026-11-25.
+    # knip acima do 6.48.0 usa oxc-parser >= 0.160, que cai do mesmo jeito (2026-12-13).
     # Os tipos do Node acompanham o Node das imagens (node:24): major novo só junto com o Dockerfile.
     ignore:
       - dependency-name: oxlint
+      - dependency-name: knip
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
 

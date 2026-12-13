@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApi } from '../api/api-context';
 import { createCostApi } from '../api/cost-api';
-import type { CostSheetView } from '../api/cost-types';
 import { SubSections } from '../components/SubSections';
 import { DraftBar } from '../costs/DraftBar';
 import { MenuCostTab } from '../costs/MenuCostTab';
@@ -9,13 +8,7 @@ import { ProductionTab } from '../costs/ProductionTab';
 import { SaveCostsDialog } from '../costs/SaveCostsDialog';
 import { totalBelowTarget } from '../costs/status-filter';
 import { SuppliesCostTab } from '../costs/SuppliesCostTab';
-import { useCostDraft, type CostDraft } from '../costs/use-cost-draft';
-
-/** Propriedades compartilhadas por todas as sub-abas da tela de custos. */
-export interface CostTabProps {
-  view: CostSheetView;
-  draft: CostDraft;
-}
+import { useCostDraft } from '../costs/use-cost-draft';
 
 /**
  * Tela de Custos do administrador: rascunho de custos, impacto antes/depois e sub-abas da planilha.

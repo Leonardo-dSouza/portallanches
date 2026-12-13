@@ -1,0 +1,10 @@
+// knip: código morto do front (gate da refatoração, 2026-12-13). Versão fixa em 6.48.0: as seguintes usam
+// oxc-parser >= 0.160, que morre com "Illegal instruction" no PC de dev sem AVX2 (como o oxlint > 1.83).
+{
+  "$schema": "./node_modules/knip/schema.json",
+  // A entrada (src/main.tsx) vem do index.html pelo plugin do Vite; o .css entra para o knip ver o
+  // @import 'tailwindcss'.
+  "project": ["src/**/*.{ts,tsx,css}"],
+  // Export usado no próprio arquivo não é código morto; o que importa é o que ninguém usa.
+  "ignoreExportsUsedInFile": true,
+}

@@ -1,15 +1,8 @@
 import type { OrderFiado } from './fiado-types';
 import type { OrderItem, OrderItemInput } from './order-types';
 export type {
-  ExpenseInvoiceDetail,
-  ExpenseInvoiceSummary,
-  InvoiceItem,
-  InvoicePreview,
   InvoiceStockCandidate,
   InvoiceStockChoice,
-  InvoiceSuggestion,
-  InvoiceView,
-  NfceInvoice,
 } from './invoice-types';
 
 export type UserRole = 'CAIXA' | 'ADMIN';
@@ -102,22 +95,17 @@ export type {
 // Relatório da noite e do período em report-types.ts (2026-10-26); reexportados aqui.
 export type {
   ClosingReport,
-  DrawerCheck,
   DrawerCheckLine,
   DrawerCount,
-  DrawerCountItem,
   DrawerReport,
   DrawerToCount,
   DrawerVerdict,
   PaymentMethodTotal,
-  PaymentModeTotal,
   PeriodReport,
-  PeriodTotals,
 } from './report-types';
 
 // Linhas do pedido (com adicionais e observação) ficam em order-types.ts; reexportadas aqui.
 export type {
-  OrderAddonInput,
   OrderItem,
   OrderItemInput,
   OrderRemoval,
@@ -127,7 +115,6 @@ export type {
 // Movimentações do estoque em stock-movement-types.ts (2026-11-08); reexportadas aqui.
 export type {
   MovementLink,
-  StockMovementKind,
   StockMovementTotals,
   SupplyMovementItem,
   SupplyMovementKind,
@@ -138,10 +125,8 @@ export type {
 export type {
   SaleProduct,
   StockCountItem,
-  StockCountStatus,
   StockFlags,
   StockItem,
-  StockLastMovement,
   StockOutItem,
   Supply,
   SupplyInput,
