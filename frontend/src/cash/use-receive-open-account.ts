@@ -1,6 +1,5 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { CashApi } from '../api/cash-api';
-import { errorMessage } from '../api/error-message';
 import { moneyToCents } from '../api/money';
 import type { Order, PaymentMethod } from '../api/types';
 import { SPLIT } from './payment-choice';
@@ -15,6 +14,7 @@ import {
   openSplitChoice,
   type SplitPartDraft,
 } from './split-payment';
+import { useSubmitState } from './use-submit-state';
 
 export interface ReceiveOpenAccountState {
   values: ReceiveOpenAccountValues;
@@ -27,6 +27,42 @@ export interface ReceiveOpenAccountState {
   error: string | null;
   busy: boolean;
   submit(): Promise<void>;
+}
+
+/** Trocar a forma limpa o meio da maquininha e, fora do Dividir, as partes. */
+function withOpenAccountField(
+  current: ReceiveOpenAccountValues,
+  field: keyof ReceiveOpenAccountValues,
+  value: string,
+): ReceiveOpenAccountValues {
+  if (field !== 'paymentMethodId') return { ...current, [field]: value };
+  return {
+    ...current,
+    paymentMethodId: value,
+    paymentMode: '',
+    splitParts: value === SPLIT ? current.splitParts : [],
+  };
+}
+
+type OpenAccountEditor = Omit<
+  ReceiveOpenAccountState,
+  'error' | 'busy' | 'submit'
+>;
+
+/** Os campos do Receber: a forma, o troco e as partes do Dividir. */
+function useOpenAccountValues(): OpenAccountEditor {
+  const [values, setValues] = useState(EMPTY_OPEN_ACCOUNT_PAYMENT);
+  return {
+    values,
+    setField: (field, value) =>
+      setValues((current) => withOpenAccountField(current, field, value)),
+    setSplitParts: (splitParts) =>
+      setValues((current) => ({ ...current, splitParts })),
+    openSplit: () => setValues(openSplitChoice),
+    closeSplit: () => setValues(closeSplitChoice),
+    collapseSplit: (kept) =>
+      setValues((current) => collapseSplitChoice(current, kept)),
+  };
 }
 
 /**
@@ -42,54 +78,16 @@ export function useReceiveOpenAccount(
   methods: PaymentMethod[],
   onReceived: (order: Order) => void,
 ): ReceiveOpenAccountState {
-  const [values, setValues] = useState(EMPTY_OPEN_ACCOUNT_PAYMENT);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const sending = useRef(false);
-  const setField = (field: keyof ReceiveOpenAccountValues, value: string) =>
-    setValues((current) =>
-      field === 'paymentMethodId'
-        ? {
-            ...current,
-            paymentMethodId: value,
-            paymentMode: '',
-            splitParts: value === SPLIT ? current.splitParts : [],
-          }
-        : { ...current, [field]: value },
-    );
-  const setSplitParts = (splitParts: SplitPartDraft[]) =>
-    setValues((current) => ({ ...current, splitParts }));
-  const openSplit = () => setValues(openSplitChoice);
-  const closeSplit = () => setValues(closeSplitChoice);
-  const collapseSplit = (kept: SplitPartDraft) =>
-    setValues((current) => collapseSplitChoice(current, kept));
+  const editor = useOpenAccountValues();
+  const submitting = useSubmitState();
   const submit = async () => {
-    const built = buildOpenAccountPayment(
-      values,
-      methods,
-      moneyToCents(order.amount),
-    );
-    if (!built.ok) return setError(built.error);
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    try {
+    const total = moneyToCents(order.amount);
+    const built = buildOpenAccountPayment(editor.values, methods, total);
+    if (!built.ok) return submitting.setError(built.error);
+    await submitting.run(async () => {
       onReceived(await cash.payOrder(order.id, built.input));
-    } catch (failure) {
-      setError(errorMessage(failure));
-    }
-    sending.current = false;
-    setBusy(false);
+    });
   };
-  return {
-    values,
-    setField,
-    setSplitParts,
-    openSplit,
-    closeSplit,
-    collapseSplit,
-    error,
-    busy,
-    submit,
-  };
+  const { error, busy } = submitting;
+  return { ...editor, error, busy, submit };
 }

@@ -88,6 +88,29 @@ function setupLiveStream(params: LiveSetupParams): () => void {
   };
 }
 
+interface LatestLiveOptions {
+  refresh: () => void;
+  isPaused: () => boolean;
+  open: EventStreamOpener;
+}
+
+/** O refresh, a pausa e o `open` mais recentes, sem reabrir o stream a cada render. */
+function useLatestLiveOptions(
+  refresh: () => void,
+  options: UseLiveChangesOptions,
+): MutableRefObject<LatestLiveOptions> {
+  const isPaused = options.isPaused ?? isRefreshPaused;
+  const latest = useRef<LatestLiveOptions>({
+    refresh,
+    isPaused,
+    open: options.open,
+  });
+  useEffect(() => {
+    latest.current = { refresh, isPaused, open: options.open };
+  }, [refresh, isPaused, options.open]);
+  return latest;
+}
+
 /**
  * Conecta ao stream SSE de eventos do caixa e recarrega quando há alterações.
  * Aba escondida fecha o stream e reconecta ao voltar.
@@ -99,28 +122,20 @@ export function useLiveChanges(
   options: UseLiveChangesOptions,
 ): { connected: boolean } {
   const [connected, setConnected] = useState(false);
-  const refreshRef = useRef(refresh);
-  const isPausedRef = useRef(options.isPaused ?? isRefreshPaused);
-  const openRef = useRef(options.open);
+  const latest = useLatestLiveOptions(refresh, options);
   const hasEverConnectedRef = useRef(false);
-
-  useEffect(() => {
-    refreshRef.current = refresh;
-    isPausedRef.current = options.isPaused ?? isRefreshPaused;
-    openRef.current = options.open;
-  }, [refresh, options.isPaused, options.open]);
 
   useEffect(() => {
     if (!options.enabled) return;
     return setupLiveStream({
       enabled: options.enabled,
-      open: () => openRef.current,
-      isPaused: () => isPausedRef.current(),
-      refresh: () => refreshRef.current(),
+      open: () => latest.current.open,
+      isPaused: () => latest.current.isPaused(),
+      refresh: () => latest.current.refresh(),
       setConnected,
       hasEverConnectedRef,
     });
-  }, [options.enabled]);
+  }, [options.enabled, latest]);
 
   return { connected: options.enabled ? connected : false };
 }

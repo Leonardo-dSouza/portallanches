@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { CashApi } from '../api/cash-api';
-import { errorMessage } from '../api/error-message';
 import type { FiadoReceipt } from '../api/fiado-types';
 import type { PaymentMethod } from '../api/types';
 import type { FiadoTarget } from './fiado-labels';
@@ -9,6 +8,7 @@ import {
   buildFiadoPayment,
   type ReceiveFiadoValues,
 } from './receive-fiado-values';
+import { useSubmitState } from './use-submit-state';
 
 export interface ReceiveFiadoState {
   values: ReceiveFiadoValues;
@@ -16,6 +16,22 @@ export interface ReceiveFiadoState {
   error: string | null;
   busy: boolean;
   submit(): Promise<void>;
+}
+
+const initialFiadoValues = (target: FiadoTarget): ReceiveFiadoValues => ({
+  amount: typedMoney(target.remaining),
+  extra: '',
+  paymentMethodId: '',
+  paymentMode: '',
+});
+
+function withFiadoField(
+  current: ReceiveFiadoValues,
+  field: keyof ReceiveFiadoValues,
+  value: string,
+): ReceiveFiadoValues {
+  if (field !== 'paymentMethodId') return { ...current, [field]: value };
+  return { ...current, paymentMethodId: value, paymentMode: '' };
 }
 
 /**
@@ -30,30 +46,17 @@ export function useReceiveFiado(
   methods: PaymentMethod[],
   onReceived: (receipt: FiadoReceipt) => void,
 ): ReceiveFiadoState {
-  const [values, setValues] = useState<ReceiveFiadoValues>(() => ({
-    amount: typedMoney(target.remaining),
-    extra: '',
-    paymentMethodId: '',
-    paymentMode: '',
-  }));
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [values, setValues] = useState(() => initialFiadoValues(target));
+  const submitting = useSubmitState();
   const setField = (field: keyof ReceiveFiadoValues, value: string) =>
-    setValues((current) =>
-      field === 'paymentMethodId'
-        ? { ...current, paymentMethodId: value, paymentMode: '' }
-        : { ...current, [field]: value },
-    );
+    setValues((current) => withFiadoField(current, field, value));
   const submit = async () => {
     const built = buildFiadoPayment(values, methods);
-    if (!built.ok) return setError(built.error);
-    setBusy(true);
-    try {
+    if (!built.ok) return submitting.setError(built.error);
+    await submitting.run(async () => {
       onReceived(await cash.receiveFiado(target.orderId, built.input));
-    } catch (failure) {
-      setError(errorMessage(failure));
-    }
-    setBusy(false);
+    });
   };
+  const { error, busy } = submitting;
   return { values, setField, error, busy, submit };
 }

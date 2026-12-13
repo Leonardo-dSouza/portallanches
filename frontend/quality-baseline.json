@@ -122,12 +122,6 @@
     "src/cash/use-invoice-reader.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/cash/use-live-changes.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/use-manager-cancel.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/cash/use-order-actions.ts": {
       "eslint(max-lines-per-function)": 1
     },
@@ -141,15 +135,6 @@
     },
     "src/cash/use-order-stock-out.ts": {
       "eslint(max-lines-per-function)": 2
-    },
-    "src/cash/use-phone-order-step.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/use-receive-fiado.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/use-receive-open-account.ts": {
-      "eslint(max-lines-per-function)": 1
     },
     "src/catalog/CatalogTab.tsx": {
       "eslint(complexity)": 1,
