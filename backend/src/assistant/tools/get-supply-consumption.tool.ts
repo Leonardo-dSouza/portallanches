@@ -97,7 +97,7 @@ export class GetSupplyConsumptionTool implements AssistantTool<
     const { snapshot } = await this.menu.sheet();
     const supply = requireSupply(snapshot.supplies, insumoId);
     const history = await this.sales.history(range.from, range.to);
-    const recipes = recipeBookOf(snapshot.products);
+    const recipes = recipeBookOf(history.recipes);
     const daily = dailySupplyConsumption(
       history.lines,
       recipes,

@@ -196,20 +196,22 @@ export class FakeCostSheet implements MenuReader, ProductCostsReader {
   constructor(private readonly supplies: SupplyName[] = SUPPLIES) {}
 
   async sheet() {
-    const snapshot = { supplies: this.supplies, products: PRODUCTS };
-    return { snapshot, products: COST_ROWS };
+    return { snapshot: { supplies: this.supplies }, products: COST_ROWS };
   }
 }
 
-/** Vendas por noite: duas sextas e dois sábados abertos antes de hoje. */
+/** Vendas por noite e as composições de todos os produtos (por padrão, o produto 1 e o combo 2). */
 export class FakeConsumptionSource implements ConsumptionSource {
   readonly ranges: { from: string; to: string }[] = [];
 
-  constructor(private readonly data: ConsumptionHistory) {}
+  constructor(
+    private readonly data: Omit<ConsumptionHistory, 'recipes'>,
+    private readonly recipes: MenuRecipe[] = PRODUCTS,
+  ) {}
 
   async history(from: string, to: string): Promise<ConsumptionHistory> {
     this.ranges.push({ from, to });
-    return this.data;
+    return { ...this.data, recipes: this.recipes };
   }
 }
 

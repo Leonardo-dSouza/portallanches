@@ -6,7 +6,6 @@ import type { SupplyPriceBoardRow } from '../../purchases/purchase-records.js';
 import type { PeriodTotals } from '../../report/period-report.js';
 import type { StockItem } from '../../stock/stock-status.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
-import type { MenuRecipe } from '../domain/recipe-book.js';
 
 export type SupplyName = Pick<CostSupply, 'id' | 'name' | 'countUnit'>;
 
@@ -23,11 +22,12 @@ export interface PeriodTotalsReader<Fields extends keyof PeriodTotals> {
   ): Promise<{ from: string; to: string; totals: Pick<PeriodTotals, Fields> }>;
 }
 
-/** `CostService.sheet`: insumos e composição do cardápio. */
+/**
+ * `CostService.sheet`: os insumos. A composição dos produtos não vem daqui: a planilha só tem os produtos
+ * ativos (12/12); o consumo lê a de todos em `ConsumptionSource.history`.
+ */
 export interface MenuReader {
-  sheet(): Promise<{
-    snapshot: { supplies: SupplyName[]; products: MenuRecipe[] };
-  }>;
+  sheet(): Promise<{ snapshot: { supplies: SupplyName[] } }>;
 }
 
 export type ProductCostRow = Pick<

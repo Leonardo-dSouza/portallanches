@@ -11,7 +11,7 @@ import {
   forecastSupplyOrder,
   type SupplyOrderForecast,
 } from '../domain/order-forecast.js';
-import { recipeBookOf, type MenuRecipe } from '../domain/recipe-book.js';
+import { recipeBookOf } from '../domain/recipe-book.js';
 import {
   dailySupplyConsumption,
   type DailyConsumption,
@@ -112,7 +112,7 @@ export class ForecastSupplyOrderTool implements AssistantTool<
     const today = this.today();
     const { snapshot } = await this.menu.sheet();
     const supply = requireSupply(snapshot.supplies, insumoId);
-    const history = await this.nightsBefore(today, supply.id, snapshot);
+    const history = await this.nightsBefore(today, supply.id);
     const balance = await this.balanceOf(supply.id);
     const forecast = forecastSupplyOrder({
       today,
@@ -138,12 +138,11 @@ export class ForecastSupplyOrderTool implements AssistantTool<
   private async nightsBefore(
     today: string,
     supplyId: number,
-    menu: { products: readonly MenuRecipe[] },
   ): Promise<DailyConsumption[]> {
     const since = shiftBusinessDate(today, -7 * FORECAST_WEEKS);
     const until = shiftBusinessDate(today, -1);
     const history = await this.sales.history(since, until);
-    const recipes = recipeBookOf(menu.products);
+    const recipes = recipeBookOf(history.recipes);
     return dailySupplyConsumption(
       history.lines,
       recipes,
