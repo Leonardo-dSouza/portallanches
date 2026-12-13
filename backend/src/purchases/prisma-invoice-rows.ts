@@ -56,35 +56,40 @@ export interface RawInvoiceRow {
   }[];
 }
 
+/** Ligação como vem do banco, com o insumo ligado. */
+export interface RawItemLink {
+  vendorId: number;
+  code: string;
+  baseQuantity: Prisma.Decimal;
+  label: string | null;
+  productName: string | null;
+  unit: string | null;
+  supply: {
+    id: number;
+    name: string;
+    unitCost: Prisma.Decimal | null;
+    deductOnSale: boolean;
+  };
+}
+
+function toEnrichedLink(link: RawItemLink): EnrichedLink {
+  return {
+    supplyId: link.supply.id,
+    supplyName: link.supply.name,
+    baseQuantity: link.baseQuantity.toString(),
+    label: link.label,
+    productName: link.productName,
+    unit: link.unit,
+    unitCost: link.supply.unitCost ? link.supply.unitCost.toString() : null,
+    deductOnSale: link.supply.deductOnSale,
+  };
+}
+
 /** Mapeia links de itens por chave `vendorId|code`. */
-export function buildLinksMap(
-  links: {
-    vendorId: number;
-    code: string;
-    baseQuantity: Prisma.Decimal;
-    label: string | null;
-    productName: string | null;
-    unit: string | null;
-    supply: {
-      id: number;
-      name: string;
-      unitCost: Prisma.Decimal | null;
-      deductOnSale: boolean;
-    };
-  }[],
-): LinksByCode {
+export function buildLinksMap(links: RawItemLink[]): LinksByCode {
   const map: LinksByCode = new Map();
   for (const link of links) {
-    map.set(`${link.vendorId}|${link.code}`, {
-      supplyId: link.supply.id,
-      supplyName: link.supply.name,
-      baseQuantity: link.baseQuantity.toString(),
-      label: link.label,
-      productName: link.productName,
-      unit: link.unit,
-      unitCost: link.supply.unitCost ? link.supply.unitCost.toString() : null,
-      deductOnSale: link.supply.deductOnSale,
-    });
+    map.set(`${link.vendorId}|${link.code}`, toEnrichedLink(link));
   }
   return map;
 }
@@ -131,29 +136,33 @@ function linkForLine(
   return link ? { ...link, ...linkPackageForLine(link, lineUnit) } : null;
 }
 
+/** O que é igual para todas as linhas de uma nota. */
+interface InvoiceLineContext {
+  vendorId: number;
+  issuedAt: Date;
+  links: LinksByCode;
+  histories: SupplyHistories;
+}
+
+function toItemSupplyLink(link: EnrichedLink | null): ItemSupplyLink | null {
+  if (!link) return null;
+  return {
+    supplyId: link.supplyId,
+    supplyName: link.supplyName,
+    baseQuantity: link.baseQuantity,
+    label: link.label,
+    productName: link.productName,
+    deductOnSale: link.deductOnSale,
+    unit: link.unit,
+  };
+}
+
 function buildInvoiceItemRow(
   item: RawInvoiceRow['items'][number],
-  vendorId: number,
-  issuedAt: Date,
-  links: LinksByCode,
-  histories: SupplyHistories,
+  context: InvoiceLineContext,
 ): PurchaseInvoiceItemRow {
-  const linkData = linkForLine(
-    links.get(`${vendorId}|${item.code}`) ?? null,
-    item.unit,
-  );
-  const link: ItemSupplyLink | null = linkData
-    ? {
-        supplyId: linkData.supplyId,
-        supplyName: linkData.supplyName,
-        baseQuantity: linkData.baseQuantity,
-        label: linkData.label,
-        productName: linkData.productName,
-        deductOnSale: linkData.deductOnSale,
-        unit: linkData.unit,
-      }
-    : null;
-  const alert = buildItemAlert(item, issuedAt, linkData, histories);
+  const saved = context.links.get(`${context.vendorId}|${item.code}`) ?? null;
+  const linkData = linkForLine(saved, item.unit);
   return {
     id: item.id,
     position: item.position,
@@ -164,8 +173,28 @@ function buildInvoiceItemRow(
     unitPrice: item.unitPrice.toString(),
     total: item.total.toFixed(2),
     outsideBusiness: item.outsideBusiness,
-    link,
-    alert,
+    link: toItemSupplyLink(linkData),
+    alert: buildItemAlert(item, context.issuedAt, linkData, context.histories),
+  };
+}
+
+/** Cabeçalho da nota na tela: tudo menos os itens e as contagens. */
+function invoiceHeaderOf(row: RawInvoiceRow) {
+  return {
+    id: row.id,
+    expenseId: row.expenseId,
+    vendorId: row.vendorId,
+    vendorName: vendorDisplayName(row.vendor),
+    number: row.number,
+    series: row.series,
+    issuedAt: row.issuedAt.toISOString(),
+    amountDue: row.amountDue.toFixed(2),
+    expenseAmount: row.expense.amount.toFixed(2),
+    businessDate: fromDbDate(row.expense.closing.businessDate),
+    stockEnteredAt: row.stockEnteredAt
+      ? row.stockEnteredAt.toISOString()
+      : null,
+    stockEnteredByName: row.stockEnteredBy?.name ?? null,
   };
 }
 
@@ -179,31 +208,20 @@ export function toInvoiceRowWithAlerts(
   links: LinksByCode,
   histories: SupplyHistories,
 ): PurchaseInvoiceRow {
-  const items = row.items.map((item) =>
-    buildInvoiceItemRow(item, row.vendorId, row.issuedAt, links, histories),
-  );
-  const outsideItemCount = items.filter((i) => i.outsideBusiness).length;
-  const aboveBaseCount = items.filter(
-    (i) => !i.outsideBusiness && i.alert?.above === true,
-  ).length;
-  return {
-    id: row.id,
-    expenseId: row.expenseId,
+  const context = {
     vendorId: row.vendorId,
-    vendorName: vendorDisplayName(row.vendor),
-    number: row.number,
-    series: row.series,
-    issuedAt: row.issuedAt.toISOString(),
+    issuedAt: row.issuedAt,
+    links,
+    histories,
+  };
+  const items = row.items.map((item) => buildInvoiceItemRow(item, context));
+  return {
+    ...invoiceHeaderOf(row),
     itemCount: items.length,
-    outsideItemCount,
-    aboveBaseCount,
-    amountDue: row.amountDue.toFixed(2),
-    expenseAmount: row.expense.amount.toFixed(2),
-    businessDate: fromDbDate(row.expense.closing.businessDate),
-    stockEnteredAt: row.stockEnteredAt
-      ? row.stockEnteredAt.toISOString()
-      : null,
-    stockEnteredByName: row.stockEnteredBy?.name ?? null,
+    outsideItemCount: items.filter((i) => i.outsideBusiness).length,
+    aboveBaseCount: items.filter(
+      (i) => !i.outsideBusiness && i.alert?.above === true,
+    ).length,
     items,
   };
 }

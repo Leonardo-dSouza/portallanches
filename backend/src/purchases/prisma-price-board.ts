@@ -131,19 +131,18 @@ function expenseItemToLinkedPurchase(row: ExpenseItemRow): LinkedPurchase {
   };
 }
 
-async function listLinkedInvoiceItems(
+/**
+ * Itens de nota do período com código e fornecedor entre os ligados.
+ * 2026-11-23: um OR por ligação levava ~500 ms e ~200 MB no Postgres (teto de 768 MB na produção).
+ * O IN é largo; o casamento fornecedor|código fica com quem chama.
+ */
+async function findItemsOfLinks(
   prisma: PrismaClient,
   range: IssuedRange,
-): Promise<LinkedPurchase[]> {
-  const links = (await prisma.vendorItemLink.findMany({
-    select: LINK_SELECT,
-  })) as LinkRow[];
-  if (links.length === 0) return [];
-  const linkByKey = new Map(links.map((l) => [`${l.vendorId}|${l.code}`, l]));
-  // 2026-11-23: um OR por ligação levava ~500 ms e ~200 MB no Postgres (teto de 768 MB na produção).
-  // O IN é largo; o casamento fornecedor|código fica no flatMap abaixo.
+  links: LinkRow[],
+): Promise<ItemRow[]> {
   const { codes, vendorIds } = linkedItemKeys(links);
-  const items = (await prisma.purchaseInvoiceItem.findMany({
+  return (await prisma.purchaseInvoiceItem.findMany({
     where: {
       outsideBusiness: false,
       code: { in: codes },
@@ -155,6 +154,19 @@ async function listLinkedInvoiceItems(
     },
     select: ITEM_SELECT,
   })) as ItemRow[];
+}
+
+async function listLinkedInvoiceItems(
+  prisma: PrismaClient,
+  range: IssuedRange,
+): Promise<LinkedPurchase[]> {
+  const links = (await prisma.vendorItemLink.findMany({
+    select: LINK_SELECT,
+  })) as LinkRow[];
+  if (links.length === 0) return [];
+  const linkByKey = new Map(links.map((l) => [`${l.vendorId}|${l.code}`, l]));
+  const items = await findItemsOfLinks(prisma, range, links);
+  // O IN da consulta é largo (ver findItemsOfLinks); o casamento fornecedor|código fica aqui.
   return items.flatMap((item) => {
     const link = linkByKey.get(`${item.invoice.vendorId}|${item.code}`);
     return link ? [toLinkedPurchase(item, link)] : [];

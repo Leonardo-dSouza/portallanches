@@ -5,12 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { parseDateRange } from '../closing/business-date.js';
-import {
-  assertOutsidePositions,
-  outsideGrossCentsOf,
-  resolveBusinessDiscount,
-} from '../expenses/outside-items.js';
-import { rebalancedExpenseAmount } from './expense-rebalance.js';
+import { planOutsideItemsChange } from './expense-rebalance.js';
 import { parseItemLinkInput } from './item-link-input.js';
 import { buildPriceBoard } from './price-board.js';
 import { summarizePrices, withLinkTags } from './price-summary.js';
@@ -165,36 +160,13 @@ export class PurchaseService {
     const snapshot = await this.purchases.findOutsideSnapshot(invoiceId);
     if (!snapshot)
       throw new NotFoundException(`Nota fiscal ${invoiceId} não encontrada`);
-    assertOutsidePositions(input.positions, snapshot.items.length);
-    const outsideGrossCents = outsideGrossCentsOf(
-      snapshot.items,
-      input.positions,
-    );
-    const businessDiscount = resolveBusinessDiscount(
-      input.positions,
-      input.businessDiscount,
-      snapshot.discount,
-      outsideGrossCents,
-    );
-    const expenseAmount = rebalancedExpenseAmount(
-      snapshot,
-      input.positions,
-      businessDiscount,
-    );
-    const { expenseId } = snapshot;
-    const saved = await this.purchases.saveOutsideItems({
-      invoiceId,
-      expenseId,
-      positions: input.positions,
-      businessDiscount,
-      previousAmount: snapshot.expenseAmount,
-      expenseAmount,
-    });
-    if (!saved) throw changedMeanwhile(expenseId, snapshot.expenseAmount);
+    const change = planOutsideItemsChange(invoiceId, snapshot, input);
+    const saved = await this.purchases.saveOutsideItems(change);
+    if (!saved) throw changedMeanwhile(change.expenseId, change.previousAmount);
     return {
       invoiceId,
-      expenseId,
-      expenseAmount,
+      expenseId: change.expenseId,
+      expenseAmount: change.expenseAmount,
       outsideItemCount: input.positions.length,
     };
   }

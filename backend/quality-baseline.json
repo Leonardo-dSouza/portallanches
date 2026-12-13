@@ -85,27 +85,6 @@
     "src/products/sale-menu.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/purchases/expense-rebalance.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/invoice-stock-entry.ts": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/purchases/invoice-supply-links.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/prisma-invoice-rows.ts": {
-      "eslint(max-lines-per-function)": 3
-    },
-    "src/purchases/prisma-price-board.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/prisma-purchase.repository.ts": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/purchases/purchase.service.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/report/period-report.service.ts": {
       "eslint(max-lines-per-function)": 1
     },

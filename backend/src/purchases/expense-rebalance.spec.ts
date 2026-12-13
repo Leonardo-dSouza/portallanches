@@ -1,5 +1,8 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { rebalancedExpenseAmount } from './expense-rebalance.js';
+import {
+  planOutsideItemsChange,
+  rebalancedExpenseAmount,
+} from './expense-rebalance.js';
 import type { OutsideSnapshot } from './purchase-records.js';
 
 const snapshot = (
@@ -96,5 +99,38 @@ describe('rebalancedExpenseAmount', () => {
         rebalancedExpenseAmount(realSnapshot('21.77', [1], '0.00'), []),
       ).toBe('43.14');
     });
+  });
+});
+
+describe('planOutsideItemsChange', () => {
+  it('monta a troca com o desconto da lanchonete e o valor novo do gasto', () => {
+    const change = planOutsideItemsChange(20, realSnapshot('43.14'), {
+      positions: [1],
+      businessDiscount: '3.00',
+    });
+    expect(change).toEqual({
+      invoiceId: 20,
+      expenseId: 500,
+      positions: [1],
+      businessDiscount: '3.00',
+      previousAmount: '43.14',
+      expenseAmount: '18.77',
+    });
+  });
+
+  it('sem desconto informado fica o desconto inteiro da nota', () => {
+    const change = planOutsideItemsChange(20, realSnapshot('43.14'), {
+      positions: [1],
+    });
+    expect(change).toMatchObject({
+      businessDiscount: '7.19',
+      expenseAmount: '14.58',
+    });
+  });
+
+  it('recusa posição que não existe na nota', () => {
+    expect(() =>
+      planOutsideItemsChange(20, realSnapshot('43.14'), { positions: [5] }),
+    ).toThrow('Item 5 não existe na nota (itens 1 a 2)');
   });
 });

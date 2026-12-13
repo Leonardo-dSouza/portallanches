@@ -1,8 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { replaceOutsideMarks } from '../expenses/prisma-outside-marks.js';
 import { vendorDisplayName } from '../expenses/vendor-display.js';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
@@ -15,6 +11,7 @@ import {
 } from './prisma-invoice-rows.js';
 import { listLinkedPurchases } from './prisma-price-board.js';
 import { findSupplyHistories } from './prisma-supply-price-queries.js';
+import { assertLinkTargetsExist, upsertItemLink } from './prisma-item-link.js';
 import { listLastPrices, listSupplyPrices } from './prisma-supply-prices.js';
 import type {
   ExpensePurchaseRow,
@@ -47,6 +44,33 @@ const issuedIn = (range: IssuedRange): Prisma.DateTimeFilter => ({
 /** Itens fora da lanchonete (2026-10-25): fora de Preços e do Histórico, contados nas Notas. */
 const OUTSIDE = { outsideBusiness: true } as const;
 const FOR_BUSINESS = { outsideBusiness: false } as const;
+
+const OUTSIDE_SNAPSHOT_SELECT = {
+  expenseId: true,
+  discount: true,
+  businessDiscount: true,
+  expense: { select: { amount: true } },
+  items: {
+    orderBy: { position: 'asc' },
+    select: { position: true, total: true, outsideBusiness: true },
+  },
+} as const satisfies Prisma.PurchaseInvoiceSelect;
+
+function toOutsideSnapshot(
+  invoiceId: number,
+  row: Prisma.PurchaseInvoiceGetPayload<{
+    select: typeof OUTSIDE_SNAPSHOT_SELECT;
+  }>,
+): OutsideSnapshot {
+  return {
+    invoiceId,
+    expenseId: row.expenseId,
+    expenseAmount: row.expense.amount.toFixed(2),
+    discount: row.discount.toFixed(2),
+    businessDiscount: row.businessDiscount.toFixed(2),
+    items: row.items.map((item) => ({ ...item, total: item.total.toFixed(2) })),
+  };
+}
 
 const INVOICE_ITEM_SELECT = {
   // O id do item vai para a tela: a entrada no estoque pela nota escolhe os itens por ele.
@@ -280,29 +304,9 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
   ): Promise<OutsideSnapshot | null> {
     const row = await this.prisma.purchaseInvoice.findUnique({
       where: { id: invoiceId, expense: { canceledAt: null } },
-      select: {
-        expenseId: true,
-        discount: true,
-        businessDiscount: true,
-        expense: { select: { amount: true } },
-        items: {
-          orderBy: { position: 'asc' },
-          select: { position: true, total: true, outsideBusiness: true },
-        },
-      },
+      select: OUTSIDE_SNAPSHOT_SELECT,
     });
-    if (!row) return null;
-    return {
-      invoiceId,
-      expenseId: row.expenseId,
-      expenseAmount: row.expense.amount.toFixed(2),
-      discount: row.discount.toFixed(2),
-      businessDiscount: row.businessDiscount.toFixed(2),
-      items: row.items.map((item) => ({
-        ...item,
-        total: item.total.toFixed(2),
-      })),
-    };
+    return row ? toOutsideSnapshot(invoiceId, row) : null;
   }
 
   async saveOutsideItems(change: OutsideItemsChange): Promise<boolean> {
@@ -329,58 +333,8 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
     userId: number,
     input: ItemLinkInput,
   ): Promise<ItemLinkRecord> {
-    const vendor = await this.prisma.vendor.findUnique({
-      where: { id: input.vendorId },
-      select: { id: true },
-    });
-    if (!vendor) {
-      throw new UnprocessableEntityException(
-        `Mercado ${input.vendorId} não encontrado`,
-      );
-    }
-    const supply = await this.prisma.supply.findUnique({
-      where: { id: input.supplyId },
-      select: { id: true },
-    });
-    if (!supply) {
-      throw new UnprocessableEntityException(
-        `Insumo ${input.supplyId} não encontrado`,
-      );
-    }
-    const row = await this.prisma.vendorItemLink.upsert({
-      where: {
-        vendorId_code: { vendorId: input.vendorId, code: input.code },
-      },
-      create: {
-        vendorId: input.vendorId,
-        code: input.code,
-        supplyId: input.supplyId,
-        baseQuantity: input.baseQuantity,
-        label: input.label,
-        productName: input.productName,
-        unit: input.unit,
-        createdById: userId,
-      },
-      update: {
-        supplyId: input.supplyId,
-        baseQuantity: input.baseQuantity,
-        label: input.label,
-        productName: input.productName,
-        unit: input.unit,
-        createdById: userId,
-        createdAt: new Date(),
-      },
-    });
-    return {
-      id: row.id,
-      vendorId: row.vendorId,
-      code: row.code,
-      supplyId: row.supplyId,
-      baseQuantity: row.baseQuantity.toString(),
-      label: row.label,
-      productName: row.productName,
-      unit: row.unit,
-    };
+    await assertLinkTargetsExist(this.prisma, input);
+    return upsertItemLink(this.prisma, userId, input);
   }
 
   async listLinkProducts(): Promise<LinkProduct[]> {

@@ -64,16 +64,19 @@ export function calculateLotQuantity(
   return fromMilli(Number((product + 500n) / 1000n));
 }
 
-function candidateEntry(
-  item: StockInvoiceItem,
-  outside: Set<number>,
-  linksByCode: Map<string, InvoiceSupplyLink>,
-): {
+/** Item que pode entrar no estoque, com a ligação e a embalagem que valem para a linha. */
+interface CandidateEntry {
   candidate: InvoiceStockCandidate;
   link: InvoiceSupplyLink;
   item: StockInvoiceItem;
   baseQuantity: string;
-} | null {
+}
+
+function candidateEntry(
+  item: StockInvoiceItem,
+  outside: Set<number>,
+  linksByCode: Map<string, InvoiceSupplyLink>,
+): CandidateEntry | null {
   if (outside.has(item.position)) return null;
   const link = linksByCode.get(item.code);
   if (!link || !link.deductOnSale) return null;
@@ -95,6 +98,19 @@ function candidateEntry(
   };
 }
 
+function candidateEntries(
+  items: readonly StockInvoiceItem[],
+  outsidePositions: readonly number[],
+  links: readonly InvoiceSupplyLink[],
+): CandidateEntry[] {
+  const outside = new Set(outsidePositions);
+  const linksByCode = new Map(links.map((l) => [l.code, l]));
+  return items.flatMap((item) => {
+    const entry = candidateEntry(item, outside, linksByCode);
+    return entry ? [entry] : [];
+  });
+}
+
 /**
  * Filtra os itens da nota que são da lanchonete e ligados a insumo que controla estoque.
  *
@@ -105,14 +121,27 @@ export function buildStockCandidates(
   outsidePositions: readonly number[],
   links: readonly InvoiceSupplyLink[],
 ): InvoiceStockCandidate[] {
-  const outside = new Set(outsidePositions);
-  const linksByCode = new Map(links.map((l) => [l.code, l]));
-  const result: InvoiceStockCandidate[] = [];
-  for (const item of items) {
-    const entry = candidateEntry(item, outside, linksByCode);
-    if (entry) result.push(entry.candidate);
+  return candidateEntries(items, outsidePositions, links).map(
+    (entry) => entry.candidate,
+  );
+}
+
+function plannedLot(
+  choice: InvoiceStockChoice,
+  found: CandidateEntry | undefined,
+): PlannedInvoiceStockLot {
+  if (!found) {
+    throw new BadRequestException(
+      `Posição ${choice.position} não é candidata à entrada no estoque: esperado item da lanchonete ligado a insumo que controla estoque`,
+    );
   }
-  return result;
+  return {
+    position: choice.position,
+    supplyId: found.link.supplyId,
+    quantity: found.candidate.quantity,
+    expiresOn: choice.expiresOn,
+    unitCost: paidUnitCost(found.item.unitPrice, found.baseQuantity),
+  };
 }
 
 /**
@@ -126,29 +155,13 @@ export function planExpenseInvoiceStock(
   links: readonly InvoiceSupplyLink[],
   choices: readonly InvoiceStockChoice[],
 ): PlannedInvoiceStockLot[] {
-  const outside = new Set(outsidePositions);
-  const linksByCode = new Map(links.map((l) => [l.code, l]));
-  const candidates = new Map<
-    number,
-    NonNullable<ReturnType<typeof candidateEntry>>
-  >();
-  for (const item of items) {
-    const entry = candidateEntry(item, outside, linksByCode);
-    if (entry) candidates.set(item.position, entry);
-  }
-  return choices.map((choice) => {
-    const found = candidates.get(choice.position);
-    if (!found) {
-      throw new BadRequestException(
-        `Posição ${choice.position} não é candidata à entrada no estoque: esperado item da lanchonete ligado a insumo que controla estoque`,
-      );
-    }
-    return {
-      position: choice.position,
-      supplyId: found.link.supplyId,
-      quantity: found.candidate.quantity,
-      expiresOn: choice.expiresOn,
-      unitCost: paidUnitCost(found.item.unitPrice, found.baseQuantity),
-    };
-  });
+  const candidates = new Map(
+    candidateEntries(items, outsidePositions, links).map((entry) => [
+      entry.item.position,
+      entry,
+    ]),
+  );
+  return choices.map((choice) =>
+    plannedLot(choice, candidates.get(choice.position)),
+  );
 }

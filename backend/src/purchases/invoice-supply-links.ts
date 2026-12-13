@@ -1,5 +1,13 @@
-import type { PrismaClient } from '../generated/prisma/client.js';
+import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type { InvoiceSupplyLink } from './invoice-stock-entry.js';
+
+const SUPPLY_LINK_SELECT = {
+  code: true,
+  supplyId: true,
+  baseQuantity: true,
+  unit: true,
+  supply: { select: { name: true, countUnit: true, deductOnSale: true } },
+} as const satisfies Prisma.VendorItemLinkSelect;
 
 /**
  * Ligações dos códigos de uma nota (pela raiz do CNPJ do mercado) para a entrada no estoque:
@@ -15,13 +23,7 @@ export async function findInvoiceSupplyLinks(
   if (codes.length === 0) return [];
   const rows = await prisma.vendorItemLink.findMany({
     where: { vendor: { cnpjRoot }, code: { in: codes } },
-    select: {
-      code: true,
-      supplyId: true,
-      baseQuantity: true,
-      unit: true,
-      supply: { select: { name: true, countUnit: true, deductOnSale: true } },
-    },
+    select: SUPPLY_LINK_SELECT,
   });
   return rows.map((r) => ({
     code: r.code,
