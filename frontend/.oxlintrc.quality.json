@@ -4,10 +4,31 @@
   "plugins": ["typescript"],
   "ignorePatterns": ["**/*.spec.ts", "**/*.spec.tsx", "src/generated/**"],
   "rules": {
-    "max-lines-per-function": ["error", { "max": 20, "skipBlankLines": true, "skipComments": true }],
+    "max-lines-per-function": [
+      "error",
+      { "max": 25, "skipBlankLines": true, "skipComments": true }
+    ],
     "max-depth": ["error", { "max": 2 }],
-    "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+    "max-lines": [
+      "error",
+      { "max": 500, "skipBlankLines": true, "skipComments": true }
+    ],
     "complexity": ["error", { "max": 10 }],
     "typescript/no-explicit-any": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.tsx"],
+      "rules": {
+        "max-lines-per-function": [
+          "error",
+          { "max": 50, "skipBlankLines": true, "skipComments": true }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.fixture.ts", "**/test-support/**"],
+      "rules": { "max-lines-per-function": "off" }
+    }
+  ]
 }

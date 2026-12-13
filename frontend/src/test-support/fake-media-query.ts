@@ -42,7 +42,8 @@ export class FakeMediaQueryList implements MediaQueryList {
   /** Não implementado: o FakeMediaQueryList não usa o modelo legado de `addListener`. */
   addListener(): void {}
   removeListener(): void {}
-  onchange: ((this: MediaQueryList, ev: MediaQueryListEvent) => void) | null = null;
+  onchange: ((this: MediaQueryList, ev: MediaQueryListEvent) => void) | null =
+    null;
 
   dispatchEvent(_event: Event): boolean {
     return false;

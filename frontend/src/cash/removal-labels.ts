@@ -10,8 +10,7 @@ export function removalLabel(name: string): string {
   return `s/ ${name}`;
 }
 
-const isSaladPart = (name: string) =>
-  SALAD_SUPPLIES.includes(searchKey(name));
+const isSaladPart = (name: string) => SALAD_SUPPLIES.includes(searchKey(name));
 
 const hasWholeSalad = (names: string[]) =>
   SALAD_SUPPLIES.every((wanted) =>

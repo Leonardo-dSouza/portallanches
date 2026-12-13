@@ -46,6 +46,9 @@ export function lineToAsk(
  *
  * @example pendingChoiceMessage('o pão', 'X Salada') // 'Escolha o pão do X Salada antes de seguir'
  */
-export function pendingChoiceMessage(subject: string, lineName: string): string {
+export function pendingChoiceMessage(
+  subject: string,
+  lineName: string,
+): string {
   return `Escolha ${subject} do ${lineName} antes de seguir`;
 }

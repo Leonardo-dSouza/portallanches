@@ -32,7 +32,11 @@ function CategoryChips({
   onSelect(category: string): void;
 }) {
   return (
-    <div className="menu-grid-categories tabs" role="tablist" aria-label="Categorias">
+    <div
+      className="menu-grid-categories tabs"
+      role="tablist"
+      aria-label="Categorias"
+    >
       {categories.map((cat) => (
         <button
           key={cat}
@@ -65,7 +69,10 @@ function MenuItemButton({ item, quantity, onPick }: MenuItemButtonProps) {
       aria-label={`${item.name} ${formatMoney(item.salePrice)}${quantity > 0 ? `, ${quantity} na comanda` : ''}`}
     >
       {item.menuNumber !== null && (
-        <MenuNumberChip number={item.menuNumber} categoryName={item.categoryName} />
+        <MenuNumberChip
+          number={item.menuNumber}
+          categoryName={item.categoryName}
+        />
       )}
       {quantity > 0 && (
         <span className="menu-grid-qty" aria-hidden>
@@ -124,7 +131,11 @@ export function MenuGrid({
             : 'Sem itens nesta categoria.'}
         </p>
       ) : (
-        <div className="menu-grid-items" role="list" aria-label="Itens do cardápio">
+        <div
+          className="menu-grid-items"
+          role="list"
+          aria-label="Itens do cardápio"
+        >
           {items.map((item) => (
             <MenuItemButton
               key={item.id}

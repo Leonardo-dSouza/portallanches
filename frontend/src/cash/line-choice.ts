@@ -40,7 +40,8 @@ export function choicePending(
 ): boolean {
   if (line.choice !== null || choiceOptions(menu, line).length === 0)
     return false;
-  const untouched = line.savedId !== undefined && lineMark(line, saved) === null;
+  const untouched =
+    line.savedId !== undefined && lineMark(line, saved) === null;
   return !untouched;
 }
 

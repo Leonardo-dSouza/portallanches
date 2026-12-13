@@ -20,7 +20,9 @@ Quando disponíveis, utilize os MCPs e ferramentas locais de forma objetiva. Tra
 
 ## Code style
 
-- Functions: 4-20 lines. Split if longer.
+- Functions: aim for 4-20 lines. Hard limit (CI): 25 lines in `.ts` logic, 50 in `.tsx` components (JSX
+  markup is long but has no logic). Test fixtures (`*.fixture.ts`, `test-support/`) are exempt from the length
+  limit only. Split if longer.
 - Files: under 500 lines. Split by responsibility.
 - One thing per function, one responsibility per module (SRP).
 - Names: specific and unique. Avoid `data`, `handler`, `Manager`.

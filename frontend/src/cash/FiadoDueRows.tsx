@@ -72,7 +72,9 @@ function FiadoDueRow(props: FiadoDueRowProps) {
           `: já pagou ${formatMoney(order.paidTotal)} de ${formatMoney(order.amount)}`}
         <FiadoDueKeys {...props} />
       </td>
-      <td className="num strong" data-label="Valor">falta {formatMoney(order.remaining)}</td>
+      <td className="num strong" data-label="Valor">
+        falta {formatMoney(order.remaining)}
+      </td>
       <td className="row-actions" />
     </tr>
   );
