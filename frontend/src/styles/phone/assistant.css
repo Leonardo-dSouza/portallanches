@@ -1,0 +1,56 @@
+/* ---- Assistente no celular (2026-12-12) ----
+   A página rola inteira (sem altura fixa); as conversas viram uma faixa que corre de lado e o
+   campo da pergunta fica preso logo acima da barra de navegação fixa. */
+
+@media (max-width: 47.99rem) {
+  .assistant-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    height: auto;
+    min-height: 0;
+  }
+  .assistant-sidebar {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+  .assistant-sidebar > .button {
+    flex-shrink: 0;
+  }
+  .assistant-conversations {
+    flex-direction: row;
+    overflow: visible;
+  }
+  .assistant-conversation {
+    flex-shrink: 0;
+    max-width: 14rem;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+  }
+  /* overflow: hidden quebraria o sticky do campo. */
+  .assistant-chat {
+    overflow: visible;
+  }
+  .assistant-thread {
+    overflow: visible;
+    padding: 1rem 0.875rem;
+  }
+  /* 4 rem = altura da barra de navegação (3,5 rem + margens). */
+  .assistant-composer {
+    position: sticky;
+    bottom: calc(4rem + env(safe-area-inset-bottom));
+    z-index: 10;
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+  }
+  /* 16 px: abaixo disso o iOS dá zoom ao focar o campo. */
+  .assistant-composer textarea {
+    font-size: 1rem;
+  }
+  .assistant-composer .button {
+    min-height: 2.75rem;
+  }
+}

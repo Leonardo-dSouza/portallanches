@@ -2,6 +2,7 @@ import {
   Calculator,
   ChartColumn,
   LogOut,
+  MessagesSquare,
   Package,
   ReceiptText,
   ShoppingBasket,
@@ -62,6 +63,12 @@ export function AppShell() {
               <NavLink to="/cadastros" className="shell-nav-wide">
                 <SlidersHorizontal aria-hidden />
                 Cadastros
+              </NavLink>
+              {/* Assistente do dono (2026-12-12): fica também na barra do celular, para perguntar
+                  de qualquer lugar. */}
+              <NavLink to="/assistente">
+                <MessagesSquare aria-hidden />
+                Assistente
               </NavLink>
             </>
           )}

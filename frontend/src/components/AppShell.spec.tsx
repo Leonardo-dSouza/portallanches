@@ -29,11 +29,16 @@ describe('AppShell', () => {
       'href',
       '/custos',
     );
+    expect(screen.getByRole('link', { name: 'Assistente' })).toHaveAttribute(
+      'href',
+      '/assistente',
+    );
   });
 
   it('o caixa não vê Compras nem Custos', () => {
     renderShell('CAIXA');
     expect(screen.queryByRole('link', { name: 'Compras' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Custos' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Assistente' })).toBeNull();
   });
 });

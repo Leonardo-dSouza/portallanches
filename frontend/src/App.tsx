@@ -10,6 +10,7 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { LoginPage } from './pages/LoginPage';
 import { PurchasesPage } from './pages/PurchasesPage';
 import { CostsPage } from './pages/CostsPage';
+import { AssistantPage } from './pages/AssistantPage';
 
 export function App() {
   return (
@@ -27,6 +28,7 @@ export function App() {
             <Route path="/compras" element={<PurchasesPage />} />
             <Route path="/custos" element={<CostsPage />} />
             <Route path="/cadastros" element={<CatalogPage />} />
+            <Route path="/assistente" element={<AssistantPage />} />
           </Route>
         </Route>
       </Route>

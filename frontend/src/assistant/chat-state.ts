@@ -44,6 +44,8 @@ export interface ChatState {
 
 export type ChatAction =
   | { type: 'loaded'; conversation: ConversationDetail }
+  /** Nova conversa: tela limpa; a conversa só é criada no backend na primeira pergunta. */
+  | { type: 'cleared' }
   | { type: 'asked'; text: string }
   | { type: 'event'; event: AssistantStreamEvent }
   /** Recusa antes do stream (cota, desligado, rede): a pergunta não foi gravada e sai da tela. */
@@ -178,6 +180,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
     case 'loaded':
       return loadedState(action.conversation);
+    case 'cleared':
+      return EMPTY_CHAT;
     case 'asked':
       return askedState(state, action.text);
     case 'event':

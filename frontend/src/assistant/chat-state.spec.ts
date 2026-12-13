@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type {
   AssistantStreamEvent,
   ConversationDetail,
-  SupplyForecast,
 } from '../api/assistant-types';
+import { PAO_FORECAST } from '../test-support/fake-assistant-routes';
 import {
   chatReducer,
   EMPTY_CHAT,
@@ -34,26 +34,6 @@ const CONVERSATION: ConversationDetail = {
   ],
 };
 
-const FORECAST: SupplyForecast = {
-  supplyId: 10,
-  supplyName: 'Pão de hambúrguer',
-  countUnit: 'un',
-  days: [
-    {
-      businessDate: '2026-12-18',
-      weekday: 'sexta',
-      samples: [{ businessDate: '2026-12-11', quantity: 40 }],
-      average: 40,
-    },
-  ],
-  expected: 40,
-  marginPercent: 10,
-  withMargin: 44,
-  balance: 4,
-  balanceKnown: true,
-  toOrder: 40,
-};
-
 const run = (state: ChatState, ...actions: ChatAction[]): ChatState =>
   actions.reduce(chatReducer, state);
 
@@ -81,6 +61,12 @@ describe('chatReducer', () => {
     });
   });
 
+  it('nova conversa limpa tudo', () => {
+    const state = run(EMPTY_CHAT, loaded, asked, { type: 'cleared' });
+
+    expect(state).toEqual(EMPTY_CHAT);
+  });
+
   it('perguntar mostra a pergunta sem id e abre uma resposta vazia', () => {
     const state = run(EMPTY_CHAT, loaded, asked);
 
@@ -103,7 +89,7 @@ describe('chatReducer', () => {
       loaded,
       asked,
       event({ type: 'step', tool: 'forecast_supply_order', label: 'Previsão' }),
-      event({ type: 'card', kind: 'forecast', data: FORECAST }),
+      event({ type: 'card', kind: 'forecast', data: PAO_FORECAST }),
       event({ type: 'delta', text: 'Peça ' }),
       event({ type: 'delta', text: '40 pães.' }),
     );
@@ -111,7 +97,7 @@ describe('chatReducer', () => {
     expect(state.pending).toEqual({
       steps: [{ tool: 'forecast_supply_order', label: 'Previsão' }],
       text: 'Peça 40 pães.',
-      cards: [FORECAST],
+      cards: [PAO_FORECAST],
       replaced: false,
     });
 
@@ -124,7 +110,7 @@ describe('chatReducer', () => {
       role: 'ASSISTANT',
       content: 'Peça 40 pães.',
       sources,
-      cards: [FORECAST],
+      cards: [PAO_FORECAST],
       replaced: false,
     });
   });

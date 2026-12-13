@@ -1,0 +1,150 @@
+/* ---- Assistente do dono (2026-12-12) ----
+   A conversa fica quieta: perguntas em mostarda clara, respostas em texto corrido sobre o papel.
+   O único destaque é o cartão do "quanto pedir", no mesmo visor grafite com número mostarda da
+   Análise, porque é o número que o dono vai levar para o fornecedor. */
+
+/* No desktop a conversa rola por dentro e o campo da pergunta fica sempre embaixo, à vista. */
+.assistant-workspace {
+  @apply grid gap-4;
+  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+  height: calc(100dvh - 15rem);
+  min-height: 28rem;
+}
+
+.assistant-sidebar {
+  @apply flex min-h-0 flex-col gap-3;
+}
+.assistant-conversations {
+  @apply m-0 flex min-h-0 list-none flex-col gap-1 overflow-y-auto p-0;
+}
+.assistant-conversation {
+  @apply flex items-center gap-1 rounded-control;
+}
+.assistant-conversation-open {
+  @apply flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 rounded-control border border-transparent bg-transparent px-3 py-2 text-left text-ink;
+}
+.assistant-conversation-open:hover {
+  @apply bg-sunken;
+}
+.assistant-conversation-open:focus-visible {
+  @apply outline-2 outline-offset-2 outline-focus;
+}
+/* A conversa aberta: a mesma faixa mostarda da aba ativa, na borda de entrada. */
+.assistant-conversation-open[aria-current='true'] {
+  @apply border-line bg-surface font-semibold;
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.assistant-conversation-title {
+  @apply w-full truncate text-sm;
+}
+.assistant-conversation .hint {
+  @apply m-0 text-xs;
+}
+
+.assistant-chat {
+  @apply flex min-h-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-panel;
+}
+.assistant-thread {
+  @apply min-h-0 flex-1 overflow-y-auto p-5;
+}
+.assistant-thread .empty-state {
+  @apply border-0 shadow-none;
+}
+.assistant-messages {
+  @apply m-0 flex list-none flex-col gap-5 p-0;
+}
+
+.assistant-question {
+  @apply max-w-[36rem] self-end rounded-panel px-4 py-2.5 whitespace-pre-wrap;
+  background: var(--brand-soft);
+  border-bottom-right-radius: 0.25rem;
+}
+.assistant-answer {
+  @apply flex max-w-[44rem] flex-col items-start gap-3 self-start;
+}
+.assistant-text {
+  @apply m-0 leading-relaxed whitespace-pre-wrap;
+  max-width: 70ch;
+}
+/* Resposta trocada pelo aviso fixo (R$ sem fonte, recusa): fica com cara de aviso, não de resposta. */
+.assistant-answer-replaced .assistant-text {
+  @apply rounded-control border border-line bg-sunken px-3 py-2 text-muted;
+}
+.assistant-notice-icon {
+  @apply mr-1.5 inline size-4 align-[-0.125rem] text-brand-strong;
+}
+.assistant-thinking {
+  @apply m-0 text-sm text-muted;
+}
+.assistant-steps {
+  @apply m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-muted;
+}
+.assistant-steps li {
+  @apply inline-flex items-center gap-1.5;
+}
+.assistant-steps svg {
+  @apply size-4 text-success;
+}
+.assistant-sources {
+  @apply text-sm text-muted;
+}
+.assistant-sources summary {
+  @apply cursor-pointer font-medium select-none;
+}
+.assistant-sources summary:focus-visible {
+  @apply rounded-sm outline-2 outline-offset-2 outline-focus;
+}
+.assistant-sources ul {
+  @apply mt-1.5 mb-0 pl-5;
+}
+.assistant-error {
+  @apply m-0 mt-4 rounded-control px-3 py-2 text-sm;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.assistant-composer {
+  @apply flex items-end gap-2 border-t border-line bg-surface p-3;
+}
+.assistant-composer textarea {
+  @apply min-h-11 flex-1 resize-none rounded-control border border-line-strong bg-surface px-3 py-2 text-ink;
+  field-sizing: content;
+  max-height: 10rem;
+}
+.assistant-composer textarea:focus-visible {
+  @apply outline-2 outline-offset-1 outline-focus;
+}
+
+/* "Quanto pedir": o visor da caixa. As réguas entre as linhas são o fundo aparecendo pelo gap. */
+.forecast-card {
+  @apply m-0 w-full max-w-[26rem] rounded-panel px-5 py-4;
+  background: var(--visor-bg);
+  color: var(--visor-text);
+}
+.forecast-caption {
+  @apply text-sm;
+  color: var(--visor-muted);
+}
+.forecast-total {
+  @apply mt-1 mb-3 font-display text-[2.375rem] leading-none font-bold tracking-tight;
+  color: var(--brand);
+}
+.forecast-unit {
+  @apply ml-2 font-sans text-base font-medium tracking-normal;
+  color: var(--visor-muted);
+}
+.forecast-account {
+  @apply m-0 grid gap-px text-sm;
+  background: var(--visor-rule);
+}
+.forecast-row {
+  @apply flex items-baseline justify-between gap-4 py-1.5;
+  background: var(--visor-bg);
+}
+.forecast-row dt {
+  color: var(--visor-muted);
+}
+/* O número nunca quebra; quem cede espaço no celular é o rótulo. */
+.forecast-row dd {
+  @apply m-0 text-right font-medium whitespace-nowrap tabular-nums;
+}

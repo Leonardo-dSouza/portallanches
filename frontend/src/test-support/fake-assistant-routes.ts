@@ -4,8 +4,30 @@ import type {
   AssistantStreamEvent,
   ConversationDetail,
   ConversationSummary,
+  SupplyForecast,
 } from '../api/assistant-types';
 import type { EventStreamOpener, SseEvent } from '../api/event-stream';
+
+/** Previsão de pão para sexta 18/12: 40 esperados, 44 com a folga, 4 no estoque, pedir 40. */
+export const PAO_FORECAST: SupplyForecast = {
+  supplyId: 10,
+  supplyName: 'Pão de hambúrguer',
+  countUnit: 'un',
+  days: [
+    {
+      businessDate: '2026-12-18',
+      weekday: 'sexta',
+      samples: [{ businessDate: '2026-12-11', quantity: 40 }],
+      average: 40,
+    },
+  ],
+  expected: 40,
+  marginPercent: 10,
+  withMargin: 44,
+  balance: 4,
+  balanceKnown: true,
+  toOrder: 40,
+};
 
 const CONVERSATION_ROUTE = /^\/assistant\/conversations\/(\d+)$/;
 
@@ -78,13 +100,27 @@ export class FakeAssistantStream {
   script: AssistantStreamEvent[] = [];
   /** Recusa antes do stream (ex.: 429 da cota); nula = responde. */
   rejection: ApiError | null = null;
+  /** Para antes do evento deste índice até `release()`, para ver a resposta chegando. */
+  pauseBefore: number | null = null;
+  private resume: (() => void) | null = null;
+
+  release(): void {
+    this.resume?.();
+  }
 
   readonly opener: EventStreamOpener = async (path, onEvent, signal, body) => {
     this.asked.push({ path, body });
     if (this.rejection) throw this.rejection;
-    for (const event of this.script) {
+    for (const [index, event] of this.script.entries()) {
+      if (index === this.pauseBefore) await this.paused();
       if (signal.aborted) return;
       onEvent(sseOf(event));
     }
   };
+
+  private paused(): Promise<void> {
+    return new Promise((resolve) => {
+      this.resume = resolve;
+    });
+  }
 }
