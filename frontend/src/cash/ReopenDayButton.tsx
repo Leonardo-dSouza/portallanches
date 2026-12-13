@@ -6,6 +6,7 @@ import { useAuth } from '../auth/auth-context';
 import { formatDateWithWeekday } from '../history/date-keys';
 import { ManagerAuthDialog } from '../manager/ManagerAuthDialog';
 import { useManagerRetry } from '../manager/use-manager-retry';
+import { FormError } from '../components/FormError';
 
 interface ReopenDayButtonProps {
   date: string;
@@ -42,11 +43,7 @@ export function ReopenDayButton({ date, onReopened }: ReopenDayButtonProps) {
       : retry.ask(reopen, `Reabrir a noite de ${formatDateWithWeekday(date)}`);
   return (
     <>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
       <button
         type="button"
         className="button"

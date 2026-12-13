@@ -1,10 +1,11 @@
 import { Ban } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import type { CashApi } from '../api/cash-api';
-import { errorMessage } from '../api/error-message';
 import { formatMoney } from '../api/money';
 import type { Expense } from '../api/types';
 import { Dialog } from '../components/Dialog';
+import { useSubmitState } from './use-submit-state';
+import { FormError } from '../components/FormError';
 
 interface CancelExpenseDialogProps {
   cash: CashApi;
@@ -23,21 +24,15 @@ export function CancelExpenseDialog({
   onCanceled,
   onClose,
 }: CancelExpenseDialogProps) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
+  const { busy, error, setError, run } = useSubmitState();
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
     setError(null);
-    try {
+    await run(async () => {
       await cash.cancelExpense(expense.id);
       onCanceled();
       onClose();
-    } catch (failure) {
-      setError(errorMessage(failure));
-      setBusy(false);
-    }
+    });
   };
 
   return (
@@ -47,11 +42,7 @@ export function CancelExpenseDialog({
           {formatMoney(expense.amount)} · sai do caixa e dos relatórios, e fica
           na lista como cancelado.
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
         <div className="dialog-actions">
           <button
             type="submit"

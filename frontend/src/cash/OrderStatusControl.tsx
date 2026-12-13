@@ -9,6 +9,7 @@ import {
 } from './order-status-view';
 import { StatusTrack } from './StatusTrack';
 import type { OrderActions } from './use-order-actions';
+import { FormError } from '../components/FormError';
 
 interface OrderStatusControlProps {
   order: Order;
@@ -67,11 +68,7 @@ export function OrderStatusControl(props: OrderStatusControlProps) {
           )}
         </div>
       )}
-      {actions.error && (
-        <p className="form-error" role="alert">
-          {actions.error}
-        </p>
-      )}
+      <FormError message={actions.error} />
     </section>
   );
 }

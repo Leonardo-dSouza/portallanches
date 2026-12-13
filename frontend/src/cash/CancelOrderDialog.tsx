@@ -7,6 +7,7 @@ import { Dialog } from '../components/Dialog';
 import { ManagerField, ReasonField } from './ManagerCancelFields';
 import { orderTitle } from './order-description';
 import { QUICK_CANCEL_REASONS, useCancelOrder } from './use-cancel-order';
+import { FormError } from '../components/FormError';
 
 interface CancelOrderDialogProps {
   cash: CashApi;
@@ -42,11 +43,7 @@ export function CancelOrderDialog(props: CancelOrderDialogProps) {
           state={state}
           lockHint="O pedido já saiu da trava do caixa (passou do tempo ou não está mais em preparo): precisa do código do gerente."
         />
-        {state.error && (
-          <p className="form-error" role="alert">
-            {state.error}
-          </p>
-        )}
+        <FormError message={state.error} />
         <div className="dialog-actions">
           <button
             type="submit"

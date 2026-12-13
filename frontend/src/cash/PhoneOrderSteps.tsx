@@ -23,6 +23,7 @@ import { useAddonPanel } from './use-addon-panel';
 import type { CashDay } from './use-cash-day';
 import type { OrderFormState } from './use-order-form';
 import type { PhoneOrderStep } from './use-phone-order-step';
+import { FormError } from '../components/FormError';
 
 /** Título da tela FECHAR: "Acrescentar ao #N", "Editando #N" ou "Fechar pedido". */
 function CloseScreenTitle({
@@ -119,11 +120,7 @@ export function PhoneOrderSteps({
             phoneMode
           />
         </div>
-        {form.error && (
-          <p className="form-error" role="alert">
-            {form.error}
-          </p>
-        )}
+        <FormError message={form.error} />
         <MenuGrid
           menu={sellableMenu(day.menu)}
           lines={form.items.lines}
@@ -227,11 +224,7 @@ export function PhoneOrderSteps({
           {form.notice}
         </p>
       )}
-      {form.error && (
-        <p className="form-error" role="alert">
-          {form.error}
-        </p>
-      )}
+      <FormError message={form.error} />
       <OrderFormActions
         form={form}
         editing={editing}

@@ -38,6 +38,7 @@ import {
   stockCandidatesOf,
   useKeptInvoiceStock,
 } from './kept-invoice-stock';
+import { FormError } from '../components/FormError';
 
 interface ExpenseFormProps {
   cash: CashApi;
@@ -281,11 +282,7 @@ export function ExpenseForm({
             totalAmount={form.values.amount}
           />
         )}
-        {form.error && (
-          <p className="form-error" role="alert">
-            {form.error}
-          </p>
-        )}
+        <FormError message={form.error} />
         <button
           className="button"
           type="submit"

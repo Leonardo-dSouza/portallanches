@@ -43,6 +43,7 @@ import { useOrderForm, type OrderFormState } from './use-order-form';
 import { useIsPhone } from './use-phone-layout';
 import { PhoneOrderSteps } from './PhoneOrderSteps';
 import { usePhoneOrderStep } from './use-phone-order-step';
+import { FormError } from '../components/FormError';
 
 interface OrderFormProps {
   cash: CashApi;
@@ -378,11 +379,7 @@ export function OrderForm({
             {form.notice}
           </p>
         )}
-        {form.error && (
-          <p className="form-error" role="alert">
-            {form.error}
-          </p>
-        )}
+        <FormError message={form.error} />
         <OrderFormActions
           form={form}
           editing={editing}

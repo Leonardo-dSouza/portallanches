@@ -18,6 +18,7 @@ import {
 import { InvoiceImportOptions } from './InvoiceImportOptions';
 import { groupStockCandidates } from './invoice-stock-groups';
 import type { InvoiceReaderState } from './use-invoice-reader';
+import { FormError } from '../components/FormError';
 
 export interface InvoiceStockChoiceState {
   checked: boolean;
@@ -75,11 +76,7 @@ function KeptStockEntry({
       {keptStock.loaded && isEmpty && (
         <p className="hint">Nenhum item da nota controla estoque.</p>
       )}
-      {keptStock.error && (
-        <p className="form-error" role="alert">
-          {keptStock.error}
-        </p>
-      )}
+      <FormError message={keptStock.error} />
     </>
   );
 }
@@ -170,11 +167,7 @@ export function ExpenseInvoiceSection({
         </button>
       )}
       {!card && reader.importing && <InvoiceImportOptions reader={reader} />}
-      {reader.error && (
-        <p className="form-error" role="alert">
-          {reader.error}
-        </p>
-      )}
+      <FormError message={reader.error} />
       {card && (
         <InvoiceStub
           card={card}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CashApi } from '../api/cash-api';
-import { errorMessage } from '../api/error-message';
+import { FormError } from '../components/FormError';
+import { useSubmitState } from './use-submit-state';
 
 interface CloseDayButtonProps {
   cash: CashApi;
@@ -16,25 +17,15 @@ export function CloseDayButton({
   blocked = false,
 }: CloseDayButtonProps) {
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const close = async () => {
-    setBusy(true);
-    try {
+  const { busy, error, run } = useSubmitState();
+  const close = () =>
+    run(async () => {
       await cash.closeToday();
       onClosed();
-    } catch (failure) {
-      setError(errorMessage(failure));
-      setBusy(false);
-    }
-  };
+    });
   return (
     <div className="close-day">
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
       {confirming ? (
         <>
           <button

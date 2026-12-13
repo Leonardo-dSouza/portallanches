@@ -5,6 +5,7 @@ import { errorMessage } from '../api/error-message';
 import { OptionalDateField } from '../calendar/OptionalDateField';
 import { Dialog } from '../components/Dialog';
 import { fiadoSummary, type FiadoTarget } from './fiado-labels';
+import { FormError } from '../components/FormError';
 
 interface RescheduleFiadoDialogProps {
   cash: CashApi;
@@ -50,11 +51,7 @@ export function RescheduleFiadoDialog(props: RescheduleFiadoDialogProps) {
           notBefore={target.businessDate}
           onChange={setDueDate}
         />
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
         <div className="dialog-actions">
           <button
             type="submit"

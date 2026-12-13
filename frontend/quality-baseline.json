@@ -15,14 +15,8 @@
     "src/auth/use-auth-state.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/cash/CancelExpenseDialog.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/cash/CashDayScreen.tsx": {
       "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/CloseDayButton.tsx": {
       "eslint(max-lines-per-function)": 1
     },
     "src/cash/DrawerCountForm.tsx": {
@@ -67,9 +61,6 @@
       "eslint(max-lines-per-function)": 2
     },
     "src/cash/OrderRow.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/OrderStatusControl.tsx": {
       "eslint(max-lines-per-function)": 1
     },
     "src/cash/OrdersTab.tsx": {

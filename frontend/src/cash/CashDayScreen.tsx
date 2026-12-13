@@ -17,6 +17,7 @@ import { useDrawerOpening } from './use-drawer-opening';
 import { useAutoRefresh } from './use-auto-refresh';
 import { useLiveChanges } from './use-live-changes';
 import { isCanceled, type OrderFilter } from './order-filters';
+import { FormError } from '../components/FormError';
 
 interface CashDayScreenProps {
   /** Data escolhida (`YYYY-MM-DD`) ou `null` para o "hoje" do servidor. */
@@ -100,11 +101,7 @@ export function CashDayScreen({
           opening.needsOpening && !opening.showDialog ? opening.ask : undefined
         }
       />
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
       <CashTabs
         active={tab}
         counts={{

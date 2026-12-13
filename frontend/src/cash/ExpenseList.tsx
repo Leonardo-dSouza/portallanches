@@ -10,6 +10,7 @@ import { InvoiceItemsButton } from '../purchases/InvoiceItemsButton';
 import { CancelExpenseDialog } from './CancelExpenseDialog';
 import { ExpenseHistoryDialog } from './ExpenseHistoryDialog';
 import type { CashDay } from './use-cash-day';
+import { FormError } from '../components/FormError';
 
 interface ExpenseListProps {
   cash: CashApi;
@@ -138,11 +139,7 @@ export function ExpenseList({
 
   return (
     <div className="card card-flush">
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
       <div className="table-scroll">
         <table className="table table-stack">
           <thead>

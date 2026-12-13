@@ -7,6 +7,7 @@ import type { Money } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { TextField } from '../components/TextField';
 import { parseDrawerAmount } from '../catalog/drawer-settings-values';
+import { FormError } from '../components/FormError';
 
 export interface OpeningDrawerDialogProps {
   cash: CashApi;
@@ -91,11 +92,7 @@ export function OpeningDrawerDialog(props: OpeningDrawerDialogProps) {
           onChange={setValue}
           onFocus={(event) => event.target.select()}
         />
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
         <div className="dialog-actions">
           <button
             type="submit"

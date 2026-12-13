@@ -10,6 +10,7 @@ import { fiadoSummary, type FiadoTarget } from './fiado-labels';
 import { PaymentKeys } from './PaymentKeys';
 import { receiveMethods } from './receive-fiado-values';
 import { useReceiveFiado } from './use-receive-fiado';
+import { FormError } from '../components/FormError';
 
 interface ReceiveFiadoDialogProps {
   cash: CashApi;
@@ -83,11 +84,7 @@ export function ReceiveFiadoDialog(props: ReceiveFiadoDialogProps) {
           onSubmit={() => void state.submit()}
           groupRef={keysRef}
         />
-        {state.error && (
-          <p className="form-error" role="alert">
-            {state.error}
-          </p>
-        )}
+        <FormError message={state.error} />
         <div className="dialog-actions">
           <button
             type="submit"

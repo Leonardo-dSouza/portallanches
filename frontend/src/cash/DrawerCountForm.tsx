@@ -5,6 +5,7 @@ import { errorMessage } from '../api/error-message';
 import type { DrawerToCount } from '../api/types';
 import { TextField } from '../components/TextField';
 import { buildDrawerCount, drawerCountFieldLabel } from './drawer-count-values';
+import { FormError } from '../components/FormError';
 
 interface DrawerCountFormProps {
   cash: CashApi;
@@ -69,11 +70,7 @@ export function DrawerCountForm({
   const focusField = (index: number) => fields.current[index]?.focus();
   return (
     <form className="drawer-count-form" onSubmit={(e) => e.preventDefault()}>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
       {toCount.map((item, index) => (
         <TextField
           key={item.paymentMethodId}

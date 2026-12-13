@@ -6,6 +6,7 @@ import type { StockApi } from '../api/stock-api';
 import type { StockOutItem } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { TextField } from '../components/TextField';
+import { FormError } from '../components/FormError';
 
 export type StockOutMode = 'save' | 'add';
 
@@ -177,11 +178,7 @@ export function StockOutDialog({
           />
         ))}
       </ul>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
       <div className="dialog-actions">
         <button
           type="button"

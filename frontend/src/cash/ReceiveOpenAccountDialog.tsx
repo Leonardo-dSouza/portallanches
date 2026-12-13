@@ -12,6 +12,7 @@ import { receiveMethods } from './receive-fiado-values';
 import { isCashChoice } from './receive-open-account-values';
 import { SplitPaymentPanel } from './SplitPaymentPanel';
 import { useReceiveOpenAccount } from './use-receive-open-account';
+import { FormError } from '../components/FormError';
 
 interface ReceiveOpenAccountDialogProps {
   cash: CashApi;
@@ -104,11 +105,7 @@ export function ReceiveOpenAccountDialog(props: ReceiveOpenAccountDialogProps) {
             />
           )
         )}
-        {state.error && (
-          <p className="form-error" role="alert">
-            {state.error}
-          </p>
-        )}
+        <FormError message={state.error} />
         <div className="dialog-actions">
           <button
             type="submit"
