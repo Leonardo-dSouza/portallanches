@@ -107,10 +107,6 @@
       "eslint(complexity)": 1,
       "eslint(max-lines-per-function)": 1
     },
-    "src/cash/use-order-items.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
     "src/catalog/CatalogTab.tsx": {
       "eslint(complexity)": 1,
       "eslint(max-lines-per-function)": 1
