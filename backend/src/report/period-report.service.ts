@@ -15,8 +15,17 @@ import {
   PERIOD_REPORT_SOURCE,
   type PeriodReportSource,
 } from './period-report-source.js';
-import { buildPeriodReport, type PeriodReport } from './period-report.js';
+import {
+  buildPeriodReport,
+  type PeriodInput,
+  type PeriodReport,
+} from './period-report.js';
 import { REPORT_SOURCE, type ReportSource } from './report-source.js';
+
+type PeriodRows = Pick<
+  PeriodInput,
+  'orders' | 'expenses' | 'fiadoPayments' | 'paymentMethods'
+>;
 
 @Injectable()
 export class PeriodReportService {
@@ -43,12 +52,30 @@ export class PeriodReportService {
   ): Promise<PeriodReport> {
     const { from, to } = parseDateRange(rawFrom, rawTo);
     const weekday = parseWeekdayFilter(rawWeekday);
+    const closings = await this.closingsOn(from, to, weekday);
+    const rows = await this.loadRows(closings.map((closing) => closing.id));
+    return buildPeriodReport({
+      from,
+      to,
+      closings,
+      ...rows,
+      isLiveNight: (businessDate) =>
+        isLiveNight(businessDate, this.clock(), this.timeZone),
+    });
+  }
+
+  /** Fechamentos do intervalo; com `weekday`, só os desse dia da semana. */
+  private async closingsOn(
+    from: string,
+    to: string,
+    weekday: number | null,
+  ): Promise<PeriodInput['closings']> {
     const inRange = await this.closings.listBetween(from, to);
-    const closings =
-      weekday === null
-        ? inRange
-        : inRange.filter((c) => weekdayOf(c.businessDate) === weekday);
-    const ids = closings.map((closing) => closing.id);
+    if (weekday === null) return inRange;
+    return inRange.filter((c) => weekdayOf(c.businessDate) === weekday);
+  }
+
+  private async loadRows(ids: number[]): Promise<PeriodRows> {
     const [orders, expenses, fiadoPayments, paymentMethods] = await Promise.all(
       [
         this.source.listOrders(ids),
@@ -57,16 +84,6 @@ export class PeriodReportService {
         this.methods.listPaymentMethods(),
       ],
     );
-    return buildPeriodReport({
-      from,
-      to,
-      closings,
-      orders,
-      expenses,
-      fiadoPayments,
-      paymentMethods,
-      isLiveNight: (businessDate) =>
-        isLiveNight(businessDate, this.clock(), this.timeZone),
-    });
+    return { orders, expenses, fiadoPayments, paymentMethods };
   }
 }

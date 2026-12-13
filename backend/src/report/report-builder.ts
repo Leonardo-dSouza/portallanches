@@ -184,6 +184,85 @@ export function deliverySummary(
   };
 }
 
+function headerOf(
+  closing: ClosingRecord,
+  business: boolean,
+  isLive: boolean | undefined,
+): Pick<ClosingReport, 'businessDate' | 'status' | 'noBusiness'> {
+  return {
+    businessDate: closing.businessDate,
+    status: closing.status,
+    noBusiness: !business && !isLive,
+  };
+}
+
+/** Contagens dos pedidos da loja: todos, sem fiado, divididos, sem forma e a pagar. */
+function orderSummaries(
+  orders: ReportOrderRow[],
+  paymentMethods: ReportPaymentMethodRow[],
+): Pick<
+  ClosingReport,
+  | 'orders'
+  | 'ordersWithoutFiado'
+  | 'splitOrdersCount'
+  | 'withoutPaymentMethod'
+  | 'openAccounts'
+> {
+  return {
+    orders: ordersSummary(orders),
+    ordersWithoutFiado: ordersSummary(paidOnTheSpot(orders, paymentMethods)),
+    splitOrdersCount: countSplitOrders(orders, paymentMethods),
+    withoutPaymentMethod: withoutPaymentMethodSummary(orders),
+    openAccounts: ordersSummary(orders.filter(isOpenAccount)),
+  };
+}
+
+/** Entregas da noite e o custo do motoboy (diária + taxas). */
+function deliveryCosts(
+  closing: ClosingRecord,
+  orders: ReportOrderRow[],
+  business: boolean,
+): Pick<ClosingReport, 'delivery' | 'motoboy'> {
+  const feesCents = sumDeliveryFeesCents(orders);
+  return {
+    delivery: deliverySummary(orders, feesCents),
+    motoboy: motoboySummary(closing, feesCents, business),
+  };
+}
+
+function expensesSummary(amounts: string[]): ClosingReport['expenses'] {
+  return { count: amounts.length, total: formatCents(sumCents(amounts)) };
+}
+
+/** Consumo interno só no relatório da noite (o de período não passa os custos). */
+function staffConsumptionOf(
+  input: ReportInput,
+): Pick<ClosingReport, 'staffConsumption'> | undefined {
+  return (
+    input.staffConsumptionCosts && {
+      staffConsumption: sumConsumptionCosts(input.staffConsumptionCosts),
+    }
+  );
+}
+
+function drawerOf(
+  input: ReportInput,
+  byPaymentMethod: ClosingReport['byPaymentMethod'],
+): DrawerReport {
+  const { closing } = input;
+  return buildDrawerReport({
+    openingCash: closing.openingCash,
+    cashTolerance: input.cashTolerance ?? DEFAULT_DRAWER_CASH_TOLERANCE,
+    countRequired: input.countRequired ?? input.isLive ?? false,
+    paymentMethods: input.paymentMethods,
+    byPaymentMethod,
+    counts: input.closingCounts ?? [],
+    countedBy: input.countedBy ?? null,
+    countedAt: closing.countedAt,
+    note: closing.notes,
+  });
+}
+
 /**
  * Monta o relatório de fechamento a partir dos dados do dia (função pura).
  * Somas em centavos inteiros; formas de pagamento sem movimento ficam de fora.
@@ -191,51 +270,26 @@ export function deliverySummary(
  * @example buildClosingReport({ closing, orders, expenseAmounts: ['120.00'], paymentMethods })
  */
 export function buildClosingReport(input: ReportInput): ClosingReport {
-  const { closing, expenseAmounts, paymentMethods, fiadoPayments } = input;
+  const { closing, paymentMethods, fiadoPayments } = input;
   const business = hadBusiness(input.orders);
-  const { store: orders, ifood } = splitIfood(
-    input.orders.filter((o) => !o.canceled),
-  );
-  const feesCents = sumDeliveryFeesCents(orders);
+  const notCanceled = input.orders.filter((o) => !o.canceled);
+  const { store: orders, ifood } = splitIfood(notCanceled);
   const byPaymentMethod = cashByPaymentMethod(
     orders,
     fiadoPayments,
     paymentMethods,
   );
-  const drawer = buildDrawerReport({
-    openingCash: closing.openingCash,
-    cashTolerance: input.cashTolerance ?? DEFAULT_DRAWER_CASH_TOLERANCE,
-    countRequired: input.countRequired ?? input.isLive ?? false,
-    paymentMethods,
-    byPaymentMethod,
-    counts: input.closingCounts ?? [],
-    countedBy: input.countedBy ?? null,
-    countedAt: closing.countedAt,
-    note: closing.notes,
-  });
   return {
-    businessDate: closing.businessDate,
-    status: closing.status,
-    noBusiness: !business && !input.isLive,
-    orders: ordersSummary(orders),
-    ordersWithoutFiado: ordersSummary(paidOnTheSpot(orders, paymentMethods)),
-    splitOrdersCount: countSplitOrders(orders, paymentMethods),
+    ...headerOf(closing, business, input.isLive),
+    ...orderSummaries(orders, paymentMethods),
     revenue: formatCents(revenueCents(orders, fiadoPayments, paymentMethods)),
     byPaymentMethod,
-    withoutPaymentMethod: withoutPaymentMethodSummary(orders),
-    openAccounts: ordersSummary(orders.filter(isOpenAccount)),
-    delivery: deliverySummary(orders, feesCents),
-    motoboy: motoboySummary(closing, feesCents, business),
-    expenses: {
-      count: expenseAmounts.length,
-      total: formatCents(sumCents(expenseAmounts)),
-    },
+    ...deliveryCosts(closing, orders, business),
+    expenses: expensesSummary(input.expenseAmounts),
     canceled: canceledSummary(input.orders),
-    ...(input.staffConsumptionCosts && {
-      staffConsumption: sumConsumptionCosts(input.staffConsumptionCosts),
-    }),
+    ...staffConsumptionOf(input),
     fiadoReceived: fiadoReceivedSummary(fiadoPayments),
-    drawer,
+    drawer: drawerOf(input, byPaymentMethod),
     ifood: ifoodSummary(ifood),
   };
 }

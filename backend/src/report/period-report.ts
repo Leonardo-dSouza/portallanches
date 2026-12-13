@@ -93,17 +93,12 @@ function periodTotals(input: PeriodInput, days: ClosingReport[]): PeriodTotals {
   };
 }
 
-/**
- * Soma os fechamentos de um intervalo (função pura, centavos inteiros).
- * Dias sem fechamento não aparecem em `days` nem entram nos totais.
- *
- * @example buildPeriodReport({ from: '2026-09-01', to: '2026-09-30', closings, orders, expenses, paymentMethods })
- */
-export function buildPeriodReport(input: PeriodInput): PeriodReport {
+/** Um relatório de noite por fechamento, com as linhas daquele fechamento. */
+function dayReports(input: PeriodInput): ClosingReport[] {
   const ordersByClosing = groupByClosing(input.orders);
   const expensesByClosing = groupByClosing(input.expenses);
   const fiadoByClosing = groupByClosing(input.fiadoPayments);
-  const days = input.closings.map((closing) =>
+  return input.closings.map((closing) =>
     buildClosingReport({
       closing,
       orders: ordersByClosing.get(closing.id) ?? [],
@@ -117,6 +112,16 @@ export function buildPeriodReport(input: PeriodInput): PeriodReport {
         Boolean(input.isLiveNight?.(closing.businessDate)),
     }),
   );
+}
+
+/**
+ * Soma os fechamentos de um intervalo (função pura, centavos inteiros).
+ * Dias sem fechamento não aparecem em `days` nem entram nos totais.
+ *
+ * @example buildPeriodReport({ from: '2026-09-01', to: '2026-09-30', closings, orders, expenses, paymentMethods })
+ */
+export function buildPeriodReport(input: PeriodInput): PeriodReport {
+  const days = dayReports(input);
   return {
     from: input.from,
     to: input.to,

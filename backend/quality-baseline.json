@@ -1,8 +1,5 @@
 {
   "lint": {
-    "src/analytics/analytics-report.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/closing/closing.service.ts": {
       "eslint(max-lines-per-function)": 1
     },
@@ -19,21 +16,6 @@
       "eslint(max-lines-per-function)": 1
     },
     "src/products/sale-menu.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/report/period-report.service.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/report/period-report.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/report/report-builder.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/report/report-view.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/report/report.service.ts": {
       "eslint(max-lines-per-function)": 1
     },
     "src/settings/app-settings.service.ts": {

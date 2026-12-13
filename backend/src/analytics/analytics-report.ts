@@ -104,6 +104,26 @@ function rankingsOf({ orders, categoryOrder }: AnalyticsInput): Rankings {
   };
 }
 
+/** Totais do período, os do período anterior e a variação entre eles. */
+function comparedTotals(
+  input: AnalyticsInput,
+): Pick<AnalyticsReport, 'totals' | 'previous' | 'changes'> {
+  const methods = input.paymentMethods;
+  const totals = salesTotals(input.orders, {
+    payments: input.fiadoPayments,
+    methods,
+  });
+  const previousTotals = salesTotals(input.previousOrders, {
+    payments: input.previousFiadoPayments,
+    methods,
+  });
+  return {
+    totals,
+    previous: { ...input.previous, totals: previousTotals },
+    changes: salesChanges(totals, previousTotals),
+  };
+}
+
 /**
  * Análise do período para o gerente (função pura, somas em centavos): números de cabeça
  * comparados com o período anterior, rankings, dias e pagamentos. O dinheiro segue o
@@ -114,19 +134,12 @@ function rankingsOf({ orders, categoryOrder }: AnalyticsInput): Rankings {
 export function buildAnalyticsReport(input: AnalyticsInput): AnalyticsReport {
   const methods = input.paymentMethods;
   const payments = input.fiadoPayments;
-  const totals = salesTotals(input.orders, { payments, methods });
-  const previousTotals = salesTotals(input.previousOrders, {
-    payments: input.previousFiadoPayments,
-    methods,
-  });
   const daily = dailySales(input.closings, input.orders, { payments, methods });
   return {
     from: input.from,
     to: input.to,
     elapsedTo: input.elapsedTo,
-    totals,
-    previous: { ...input.previous, totals: previousTotals },
-    changes: salesChanges(totals, previousTotals),
+    ...comparedTotals(input),
     items: itemsSummary(input.orders),
     ...rankingsOf(input),
     daily,

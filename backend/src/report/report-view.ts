@@ -44,29 +44,39 @@ export function reportFor(
   report: ClosingReport,
 ): ClosingReportView {
   if (seesCosts(user)) return report;
+  const costless = costlessParts(report);
+  if (report.status === 'OPEN') return blindOpenNight(report, costless);
+  return { ...report, ...costless };
+}
+
+/** Para o caixa, do iFood e do consumo interno só a quantidade. */
+function costlessParts(
+  report: ClosingReport,
+): Pick<ClosingReportView, 'ifood' | 'staffConsumption'> {
   const staff = report.staffConsumption;
-  const staffConsumption = staff ? { count: staff.count } : undefined;
-  const ifood = { count: report.ifood.count };
-  if (report.status === 'OPEN') {
-    const {
-      revenue: _revenue,
-      ordersWithoutFiado: _ordersWithoutFiado,
-      byPaymentMethod: _byPaymentMethod,
-      withoutPaymentMethod: _withoutPaymentMethod,
-      splitOrdersCount: _splitOrdersCount,
-      ...rest
-    } = report;
-    return {
-      ...rest,
-      orders: { count: report.orders.count },
-      drawer: { ...report.drawer, check: null },
-      ifood,
-      ...(staffConsumption && { staffConsumption }),
-    };
-  }
   return {
-    ...report,
-    ifood,
-    ...(staffConsumption && { staffConsumption }),
+    ifood: { count: report.ifood.count },
+    ...(staff && { staffConsumption: { count: staff.count } }),
+  };
+}
+
+/** Noite aberta para o caixa: sem os totais de vendas (contagem cega). */
+function blindOpenNight(
+  report: ClosingReport,
+  costless: Pick<ClosingReportView, 'ifood' | 'staffConsumption'>,
+): ClosingReportView {
+  const {
+    revenue: _revenue,
+    ordersWithoutFiado: _ordersWithoutFiado,
+    byPaymentMethod: _byPaymentMethod,
+    withoutPaymentMethod: _withoutPaymentMethod,
+    splitOrdersCount: _splitOrdersCount,
+    ...rest
+  } = report;
+  return {
+    ...rest,
+    orders: { count: report.orders.count },
+    drawer: { ...report.drawer, check: null },
+    ...costless,
   };
 }

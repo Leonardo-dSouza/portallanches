@@ -13,8 +13,30 @@ import {
   type SettingsReader,
 } from '../settings/app-settings.service.js';
 import { fiadoNight } from './fiado-report.js';
-import { buildClosingReport, type ClosingReport } from './report-builder.js';
-import { REPORT_SOURCE, type ReportSource } from './report-source.js';
+import {
+  buildClosingReport,
+  type ClosingReport,
+  type ReportInput,
+} from './report-builder.js';
+import {
+  REPORT_SOURCE,
+  type ReportFiadoReceiptRow,
+  type ReportFiadoSoldRow,
+  type ReportSource,
+} from './report-source.js';
+
+type NightSales = Pick<
+  ReportInput,
+  'orders' | 'expenseAmounts' | 'paymentMethods' | 'staffConsumptionCosts'
+>;
+type NightDrawer = Pick<
+  ReportInput,
+  'closingCounts' | 'countedBy' | 'cashTolerance'
+>;
+interface NightFiado {
+  payments: ReportFiadoReceiptRow[];
+  sold: ReportFiadoSoldRow[];
+}
 
 @Injectable()
 export class ReportService {
@@ -45,18 +67,46 @@ export class ReportService {
   }
 
   private async build(closing: ClosingRecord): Promise<ClosingReport> {
+    const sales = await this.loadSales(closing.id);
+    const fiado = await this.loadFiado(closing.id);
+    const drawer = await this.loadDrawer(closing);
+    const live = isLiveNight(closing.businessDate, this.clock(), this.timeZone);
+    const report = buildClosingReport({
+      closing,
+      ...sales,
+      fiadoPayments: fiado.payments,
+      isLive: closing.status === 'OPEN' && live,
+      ...drawer,
+      countRequired: live,
+    });
+    return {
+      ...report,
+      ...fiadoNight(fiado.payments, fiado.sold, sales.paymentMethods),
+    };
+  }
+
+  private async loadSales(closingId: number): Promise<NightSales> {
     const [orders, expenseAmounts, paymentMethods, staffConsumptionCosts] =
       await Promise.all([
-        this.source.listOrders(closing.id),
-        this.source.listExpenseAmounts(closing.id),
+        this.source.listOrders(closingId),
+        this.source.listExpenseAmounts(closingId),
         this.source.listPaymentMethods(),
-        this.source.listStaffConsumptionCosts(closing.id),
+        this.source.listStaffConsumptionCosts(closingId),
       ]);
-    // O recebido de fiado da noite (2026-10-25) e os fiados vendidos nela (2026-11-01).
-    const [fiadoPayments, fiadoSold] = await Promise.all([
-      this.source.listFiadoPayments(closing.id),
-      this.source.listFiadoSold(closing.id),
+    return { orders, expenseAmounts, paymentMethods, staffConsumptionCosts };
+  }
+
+  /** O recebido de fiado da noite (2026-10-25) e os fiados vendidos nela (2026-11-01). */
+  private async loadFiado(closingId: number): Promise<NightFiado> {
+    const [payments, sold] = await Promise.all([
+      this.source.listFiadoPayments(closingId),
+      this.source.listFiadoSold(closingId),
     ]);
+    return { payments, sold };
+  }
+
+  /** Contagens da gaveta, quem contou e a tolerância das configurações. */
+  private async loadDrawer(closing: ClosingRecord): Promise<NightDrawer> {
     const [closingCounts, countedBy, appSettings] = await Promise.all([
       this.source.listClosingCounts(closing.id),
       closing.countedAt
@@ -64,30 +114,7 @@ export class ReportService {
         : Promise.resolve(null),
       this.settings.read(),
     ]);
-    const isLive =
-      closing.status === 'OPEN' &&
-      isLiveNight(closing.businessDate, this.clock(), this.timeZone);
-    const countRequired = isLiveNight(
-      closing.businessDate,
-      this.clock(),
-      this.timeZone,
-    );
-    const report = buildClosingReport({
-      closing,
-      orders,
-      expenseAmounts,
-      paymentMethods,
-      staffConsumptionCosts,
-      fiadoPayments,
-      isLive,
-      cashTolerance: appSettings.drawerCashTolerance,
-      closingCounts,
-      countedBy,
-      countRequired,
-    });
-    return {
-      ...report,
-      ...fiadoNight(fiadoPayments, fiadoSold, paymentMethods),
-    };
+    const cashTolerance = appSettings.drawerCashTolerance;
+    return { closingCounts, countedBy, cashTolerance };
   }
 }
