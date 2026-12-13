@@ -177,11 +177,11 @@ export function ExpenseForm({
         ? { invoiceStock: invoiceStockSelection.invoiceStock }
         : {}),
     };
-    const prepared = form.prepare(
+    const prepared = form.prepare({
       fields,
       hasInvoice,
-      invoiceStockSelection.confirmEntries,
-    );
+      confirmEntries: invoiceStockSelection.confirmEntries,
+    });
     if (!prepared) return;
     if (prepared.confirmEntries.length > 0) {
       setPendingConfirm({

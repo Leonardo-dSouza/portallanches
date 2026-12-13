@@ -103,10 +103,6 @@
     "src/cash/StockOutDialog.tsx": {
       "eslint(max-lines-per-function)": 2
     },
-    "src/cash/use-expense-form.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
     "src/cash/use-order-form.ts": {
       "eslint(complexity)": 1,
       "eslint(max-lines-per-function)": 1
