@@ -73,6 +73,9 @@ services:
       BUSINESS_TIMEZONE: ${BUSINESS_TIMEZONE:-America/Sao_Paulo}
       # O nginx e o healthcheck falam com o backend em 3000 (a porta padrão do código é a do dev).
       PORT: "3000"
+      # Assistente do dono (aba só do admin): sem a chave no .env.prod ele fica desligado. A chave só no note.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-claude-haiku-5-5}
     # Nas duas redes: fala com o banco e recebe do nginx. Sai para a internet (consulta da NFC-e).
     networks: [dados, web]
     <<: *hardening
