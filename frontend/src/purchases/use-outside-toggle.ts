@@ -50,6 +50,33 @@ function effectiveDiscountFor(
   return businessDiscount;
 }
 
+interface InvoiceMoney {
+  discount: Money;
+  businessDiscount: Money;
+  amountDue: Money;
+}
+
+/** As marcas com a nova lista de fora, com o desconto da lanchonete ajustado a ela. */
+function marksAfterToggle(
+  items: InvoiceItem[],
+  next: number[],
+  money: InvoiceMoney,
+): OutsideMarks {
+  const { discount, businessDiscount, amountDue } = money;
+  return outsideMarksOf({
+    items,
+    positions: next,
+    discount,
+    businessDiscount: effectiveDiscountFor(
+      items,
+      next,
+      discount,
+      businessDiscount,
+    ),
+    amountDue,
+  });
+}
+
 /**
  * A caixinha de cada item: troca a marca e avisa quem marca. A nota inteira de fora não é gasto
  * da lanchonete (a API também recusa): fica o aviso e a marca não muda.
@@ -70,21 +97,8 @@ export function useOutsideToggle(
     const next = toggledPositions(positions, group);
     if (next.length >= items.length) return setProblem(WHOLE_INVOICE_OUTSIDE);
     setProblem(null);
-    const effectiveDiscount = effectiveDiscountFor(
-      items,
-      next,
-      discount,
-      businessDiscount,
-    );
-    marking.onChange(
-      outsideMarksOf({
-        items,
-        positions: next,
-        discount,
-        businessDiscount: effectiveDiscount,
-        amountDue,
-      }),
-    );
+    const money = { discount, businessDiscount, amountDue };
+    marking.onChange(marksAfterToggle(items, next, money));
   };
   return { problem, onToggle };
 }

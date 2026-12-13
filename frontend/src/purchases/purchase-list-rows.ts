@@ -34,6 +34,26 @@ export const PURCHASE_FILTERS: readonly {
   { id: 'expense', label: 'Sem nota' },
 ];
 
+function invoiceListRow(invoice: PurchaseInvoiceRow): PurchaseListRow {
+  return {
+    kind: 'invoice',
+    key: `invoice-${invoice.id}`,
+    businessDate: invoice.businessDate,
+    sortTime: invoice.issuedAt,
+    invoice,
+  };
+}
+
+function expenseListRow(expense: ExpensePurchaseRow): PurchaseListRow {
+  return {
+    kind: 'expense',
+    key: `expense-${expense.expenseId}`,
+    businessDate: expense.businessDate,
+    sortTime: expense.createdAt,
+    expense,
+  };
+}
+
 /**
  * Junta notas fiscais e gastos com itens em linhas únicas ordenadas por noite desc e
  * horário desc.
@@ -45,20 +65,8 @@ export function mergePurchaseListRows(
   expenses: ExpensePurchaseRow[],
 ): PurchaseListRow[] {
   const merged: PurchaseListRow[] = [
-    ...invoices.map((invoice) => ({
-      kind: 'invoice' as const,
-      key: `invoice-${invoice.id}`,
-      businessDate: invoice.businessDate,
-      sortTime: invoice.issuedAt,
-      invoice,
-    })),
-    ...expenses.map((expense) => ({
-      kind: 'expense' as const,
-      key: `expense-${expense.expenseId}`,
-      businessDate: expense.businessDate,
-      sortTime: expense.createdAt,
-      expense,
-    })),
+    ...invoices.map(invoiceListRow),
+    ...expenses.map(expenseListRow),
   ];
   return merged.sort(
     (a, b) =>

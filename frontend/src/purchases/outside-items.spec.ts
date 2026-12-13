@@ -2,6 +2,7 @@ import type { InvoiceItem } from '../api/invoice-types';
 import {
   businessAmountOf,
   calculateInvoiceSplit,
+  outsideDiscountToSend,
   outsideMarksOf,
   savedOutsidePositions,
   toggledPositions,
@@ -103,5 +104,37 @@ describe('itens fora da lanchonete', () => {
   it('a parte da lanchonete é o "a pagar" menos os itens de fora', () => {
     expect(businessAmountOf('447.26', 1467)).toBe('432.59');
     expect(businessAmountOf('5.00', 900)).toBe('0.00');
+  });
+});
+
+describe('outsideDiscountToSend', () => {
+  it('sem desconto na nota ou sem item de fora, não manda desconto', () => {
+    expect(
+      outsideDiscountToSend([3], { invoice: '0.00', typed: '1.00' }),
+    ).toBeUndefined();
+    expect(outsideDiscountToSend([3], { typed: null })).toBeUndefined();
+    expect(
+      outsideDiscountToSend([], { invoice: '2.00', typed: '1.00' }),
+    ).toBeUndefined();
+  });
+
+  it('vale o digitado, senão o gravado, senão o da nota inteira', () => {
+    expect(
+      outsideDiscountToSend([3], {
+        invoice: '2.00',
+        typed: '0.50',
+        initial: '1.00',
+      }),
+    ).toBe('0.50');
+    expect(
+      outsideDiscountToSend([3], {
+        invoice: '2.00',
+        typed: null,
+        initial: '1.00',
+      }),
+    ).toBe('1.00');
+    expect(outsideDiscountToSend([3], { invoice: '2.00', typed: null })).toBe(
+      '2.00',
+    );
   });
 });

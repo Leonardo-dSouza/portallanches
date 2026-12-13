@@ -130,3 +130,25 @@ export function businessAmountOf(
 export function outsideLabel(count: number): string {
   return `${count} fora`;
 }
+
+/** Os descontos de uma nota ao gravar as marcas: o da nota, o digitado e o já gravado. */
+export interface OutsideDiscounts {
+  invoice?: string;
+  typed: string | null;
+  initial?: string;
+}
+
+/**
+ * O desconto da lanchonete só vai junto quando a nota tem desconto e há item de fora: vale o
+ * digitado, senão o gravado, senão o da nota inteira.
+ *
+ * @example outsideDiscountToSend([3], { invoice: '2.00', typed: null }) // "2.00"
+ */
+export function outsideDiscountToSend(
+  positions: number[],
+  discounts: OutsideDiscounts,
+): string | undefined {
+  const hasDiscount = moneyToCents(discounts.invoice ?? '0.00') > 0;
+  if (!hasDiscount || positions.length === 0) return undefined;
+  return discounts.typed ?? discounts.initial ?? discounts.invoice;
+}

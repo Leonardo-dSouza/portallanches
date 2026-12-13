@@ -110,42 +110,6 @@
     "src/print/ticket-items.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/purchases/EditableInvoiceDialog.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/InvoiceDialog.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 3
-    },
-    "src/purchases/InvoiceItemsTable.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/LinkSupplyDialog.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/PricesView.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/PurchasesListView.tsx": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/purchases/purchase-list-rows.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/supply-price-rows.ts": {
-      "eslint(max-depth)": 1
-    },
-    "src/purchases/use-item-link-form.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/use-outside-save.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/purchases/use-outside-toggle.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/staff-consumption/StaffConsumptionForm.tsx": {
       "eslint(max-lines-per-function)": 1
     },

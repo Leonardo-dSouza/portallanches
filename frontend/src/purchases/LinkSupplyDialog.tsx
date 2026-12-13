@@ -104,30 +104,68 @@ function ItemSummary({ item }: { item: LinkableItem }) {
   );
 }
 
-function LinkForm({
+type LinkFormProps = LinkSupplyDialogProps & { supplies: Supply[] };
+type ItemLinkForm = ReturnType<typeof useItemLinkForm>;
+
+function linkFormInput({
   vendorId,
   item,
   supplies,
   onSaved,
   onClose,
-}: LinkSupplyDialogProps & { supplies: Supply[] }) {
-  const [query, setQuery] = useState('');
-  const form = useItemLinkForm({
+}: LinkFormProps) {
+  const { code, description, unit, link } = item;
+  return {
     vendorId,
-    code: item.code,
-    description: item.description,
-    unit: item.unit,
-    link: item.link,
+    code,
+    description,
+    unit,
+    link,
     supplies,
     onSaved,
     onClose,
-  });
-  const candidates = supplyCandidates(supplies, query, item.description);
+  };
+}
+
+/** A medida: o aviso de que o item já está ligado em outra unidade, ou a embalagem com a conta. */
+function LinkMeasure({
+  item,
+  form,
+  otherUnit,
+}: {
+  item: LinkableItem;
+  form: ItemLinkForm;
+  otherUnit: ReturnType<typeof linkedByOtherUnit>;
+}) {
+  if (otherUnit)
+    return (
+      <OtherUnitNotice
+        linkUnit={otherUnit}
+        lineUnit={item.unit}
+        countUnit={form.supply?.countUnit ?? 'un'}
+      />
+    );
+  if (!form.supply || !form.start) return null;
+  return (
+    <PackageAndPreview
+      item={item}
+      supply={form.supply}
+      start={form.start}
+      choice={form.choice}
+      onChoice={form.setChoice}
+    />
+  );
+}
+
+function LinkForm(props: LinkFormProps) {
+  const { item, supplies, onClose } = props;
+  const [query, setQuery] = useState('');
+  const form = useItemLinkForm(linkFormInput(props));
   const otherUnit = linkedByOtherUnit(item.link, item.unit);
   return (
     <>
       <SupplyPickList
-        candidates={candidates}
+        candidates={supplyCandidates(supplies, query, item.description)}
         selectedId={form.supply?.id ?? null}
         query={query}
         onQuery={setQuery}
@@ -140,22 +178,7 @@ function LinkForm({
           onChange={form.setProductName}
         />
       )}
-      {otherUnit && (
-        <OtherUnitNotice
-          linkUnit={otherUnit}
-          lineUnit={item.unit}
-          countUnit={form.supply?.countUnit ?? 'un'}
-        />
-      )}
-      {!otherUnit && form.supply && form.start && (
-        <PackageAndPreview
-          item={item}
-          supply={form.supply}
-          start={form.start}
-          choice={form.choice}
-          onChoice={form.setChoice}
-        />
-      )}
+      <LinkMeasure item={item} form={form} otherUnit={otherUnit} />
       {form.problem && (
         <p className="form-error" role="alert">
           {form.problem}

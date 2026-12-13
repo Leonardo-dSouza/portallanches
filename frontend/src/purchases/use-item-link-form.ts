@@ -104,6 +104,39 @@ function useSupplyChoice(input: ItemLinkFormInput) {
   return { supply, start, choice, setChoice, selectSupply };
 }
 
+type PurchaseApi = ReturnType<typeof usePurchaseApi>;
+
+interface SaveLinkInput {
+  purchases: PurchaseApi;
+  input: ItemLinkFormInput;
+  supply: Supply | null;
+  choice: BasePriceChoice | null;
+  productName: string;
+  request: ReturnType<typeof useLinkRequest>;
+}
+
+/** Grava a ligação; sem insumo ou medida válida não faz nada, sem o produto com a marca avisa. */
+function saveLink(link: SaveLinkInput): Promise<void> {
+  const { input, supply, choice, request } = link;
+  const productName = link.productName.trim();
+  if (!supply || !choice) return Promise.resolve();
+  if (productName.length < MIN_PRODUCT_NAME) {
+    request.fail(MISSING_PRODUCT_NAME);
+    return Promise.resolve();
+  }
+  return request.run(() =>
+    link.purchases.saveItemLink({
+      vendorId: input.vendorId,
+      code: input.code,
+      supplyId: supply.id,
+      baseQuantity: choice.quantity,
+      label: choice.label,
+      productName,
+      unit: input.unit,
+    }),
+  );
+}
+
 /**
  * Estado do "Ligar a insumo": insumo, embalagem, gravar e desligar.
  *
@@ -119,25 +152,9 @@ export function useItemLinkForm(input: ItemLinkFormInput) {
     input.onClose();
   });
   const { supply, choice } = picked;
-  const save = () => {
-    const productName = product.productName.trim();
-    if (!supply || !choice) return Promise.resolve();
-    if (productName.length < MIN_PRODUCT_NAME) {
-      request.fail(MISSING_PRODUCT_NAME);
-      return Promise.resolve();
-    }
-    return request.run(() =>
-      purchases.saveItemLink({
-        vendorId,
-        code,
-        supplyId: supply.id,
-        baseQuantity: choice.quantity,
-        label: choice.label,
-        productName,
-        unit: input.unit,
-      }),
-    );
-  };
+  const { productName } = product;
+  const save = () =>
+    saveLink({ purchases, input, supply, choice, productName, request });
   const unlink = () =>
     request.run(() => purchases.deleteItemLink(vendorId, code));
   return { ...picked, ...product, ...request, save, unlink };

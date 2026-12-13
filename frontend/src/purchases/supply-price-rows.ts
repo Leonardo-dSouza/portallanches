@@ -21,13 +21,13 @@ export function mergeSameInvoiceLines(
   for (const row of rows) {
     const key = lineKey(row);
     const index = key === null ? undefined : indexByKey.get(key);
-    if (index === undefined) {
-      if (key !== null) indexByKey.set(key, merged.length);
-      merged.push(row);
+    if (index !== undefined) {
+      const quantity = sumQuantities([merged[index].quantity, row.quantity]);
+      merged[index] = { ...merged[index], quantity };
       continue;
     }
-    const quantity = sumQuantities([merged[index].quantity, row.quantity]);
-    merged[index] = { ...merged[index], quantity };
+    if (key !== null) indexByKey.set(key, merged.length);
+    merged.push(row);
   }
   return merged;
 }

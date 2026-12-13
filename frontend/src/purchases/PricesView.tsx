@@ -74,6 +74,43 @@ function PriceRow({
   );
 }
 
+function PricesHead() {
+  return (
+    <thead>
+      <tr>
+        <th>Produto</th>
+        <th>Mercado</th>
+        <th>Un</th>
+        <th className="num">Último</th>
+        <th className="num purchases-secondary">Anterior</th>
+        <th>Variação</th>
+        <th className="num purchases-secondary">Menor</th>
+        <th className="num purchases-secondary">Maior</th>
+        <th className="num">Compras</th>
+        <th>Última compra</th>
+        {/* relative: o sr-only absoluto escapava da rolagem e alargava a página no celular. */}
+        <th className="relative">
+          <span className="sr-only">Histórico</span>
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
+function PricesToolbar(props: { query: string; onQuery(query: string): void }) {
+  return (
+    <div className="purchases-toolbar">
+      <SearchField
+        label="Buscar produto"
+        placeholder="Nome ou código do produto"
+        value={props.query}
+        onChange={props.onQuery}
+      />
+      <p className="hint">Preços por unidade da nota, em reais.</p>
+    </div>
+  );
+}
+
 function PricesTable({
   rows,
   range,
@@ -90,36 +127,11 @@ function PricesTable({
   );
   return (
     <>
-      <div className="purchases-toolbar">
-        <SearchField
-          label="Buscar produto"
-          placeholder="Nome ou código do produto"
-          value={query}
-          onChange={setQuery}
-        />
-        <p className="hint">Preços por unidade da nota, em reais.</p>
-      </div>
+      <PricesToolbar query={query} onQuery={setQuery} />
       <div className="card card-flush">
         <div className="table-scroll">
           <table className="table purchases-table">
-            <thead>
-              <tr>
-                <th>Produto</th>
-                <th>Mercado</th>
-                <th>Un</th>
-                <th className="num">Último</th>
-                <th className="num purchases-secondary">Anterior</th>
-                <th>Variação</th>
-                <th className="num purchases-secondary">Menor</th>
-                <th className="num purchases-secondary">Maior</th>
-                <th className="num">Compras</th>
-                <th>Última compra</th>
-                {/* relative: o sr-only absoluto escapava da rolagem e alargava a página no celular. */}
-                <th className="relative">
-                  <span className="sr-only">Histórico</span>
-                </th>
-              </tr>
-            </thead>
+            <PricesHead />
             <tbody>
               {shown.map((row) => (
                 <PriceRow

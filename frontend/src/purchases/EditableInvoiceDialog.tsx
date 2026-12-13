@@ -42,6 +42,62 @@ function mergeInvoiceAlerts(
   };
 }
 
+/** "Entrou no estoque em …" quando a nota já deu entrada nos insumos. */
+function stockBadgeOf(purchaseInvoice?: PurchaseInvoiceRow): string | null {
+  if (!purchaseInvoice?.stockEnteredAt) return null;
+  return formatStockEnteredBadge(
+    purchaseInvoice.stockEnteredAt,
+    purchaseInvoice.stockEnteredByName,
+  );
+}
+
+/** A nota gravada com os avisos de preço da lista e as marcas de fora; gravar relê os dois. */
+function useEditableInvoice(
+  invoiceId: number,
+  purchaseInvoice: PurchaseInvoiceRow | undefined,
+  onSaved: () => void,
+) {
+  const saved = useSavedInvoice(invoiceId);
+  const refresh = () => {
+    saved.reload();
+    onSaved();
+  };
+  const { discount, businessDiscount } = saved.invoice ?? {};
+  const outside = useOutsideSave(
+    invoiceId,
+    refresh,
+    discount,
+    businessDiscount,
+  );
+  const invoice = useMemo(
+    () => mergeInvoiceAlerts(saved.invoice, purchaseInvoice),
+    [saved.invoice, purchaseInvoice],
+  );
+  return { saved, outside, invoice, refresh };
+}
+
+function InvoiceExtraActions({
+  purchaseInvoice,
+  hasInvoice,
+  outside,
+}: {
+  purchaseInvoice?: PurchaseInvoiceRow;
+  hasInvoice: boolean;
+  outside: OutsideSaveState;
+}) {
+  const stockBadge = stockBadgeOf(purchaseInvoice);
+  return (
+    <>
+      {stockBadge && (
+        <span className="tag tag-success font-medium" role="status">
+          {stockBadge}
+        </span>
+      )}
+      {hasInvoice && <SaveMarksAction outside={outside} />}
+    </>
+  );
+}
+
 /**
  * A nota em Compras (2026-10-25): o admin marca o que não é da lanchonete e salva; o gasto
  * daquela noite é recalculado no servidor, mesmo com a noite fechada.
@@ -55,31 +111,13 @@ export function EditableInvoiceDialog({
   onSaved,
   onClose,
 }: EditableInvoiceDialogProps) {
-  const saved = useSavedInvoice(invoiceId);
-  const outside = useOutsideSave(
+  const { saved, outside, invoice, refresh } = useEditableInvoice(
     invoiceId,
-    () => {
-      saved.reload();
-      onSaved();
-    },
-    saved.invoice?.discount,
-    saved.invoice?.businessDiscount,
+    purchaseInvoice,
+    onSaved,
   );
   const [linkingItem, setLinkingItem] = useState<InvoiceItemGroup | null>(null);
-
   const vendorId = purchaseInvoice?.vendorId;
-  const invoice = useMemo(
-    () => mergeInvoiceAlerts(saved.invoice, purchaseInvoice),
-    [saved.invoice, purchaseInvoice],
-  );
-
-  const stockBadge = purchaseInvoice?.stockEnteredAt
-    ? formatStockEnteredBadge(
-        purchaseInvoice.stockEnteredAt,
-        purchaseInvoice.stockEnteredByName,
-      )
-    : null;
-
   return (
     <>
       <InvoiceDialog
@@ -88,26 +126,20 @@ export function EditableInvoiceDialog({
         highlightCode={highlightCode}
         marking={outside.marking}
         actions={
-          <>
-            {stockBadge && (
-              <span className="tag tag-success font-medium" role="status">
-                {stockBadge}
-              </span>
-            )}
-            {saved.invoice && <SaveMarksAction outside={outside} />}
-          </>
+          <InvoiceExtraActions
+            purchaseInvoice={purchaseInvoice}
+            hasInvoice={saved.invoice !== null}
+            outside={outside}
+          />
         }
-        onLink={vendorId ? (itemGroup) => setLinkingItem(itemGroup) : undefined}
+        onLink={vendorId ? setLinkingItem : undefined}
         onClose={onClose}
       />
       {linkingItem !== null && vendorId && (
         <LinkSupplyDialog
           vendorId={vendorId}
           item={linkingItem}
-          onSaved={() => {
-            saved.reload();
-            onSaved();
-          }}
+          onSaved={refresh}
           onClose={() => setLinkingItem(null)}
         />
       )}

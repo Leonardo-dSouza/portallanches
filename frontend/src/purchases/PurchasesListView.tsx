@@ -78,60 +78,75 @@ function ExpenseStatusCell({ expense }: { expense: ExpensePurchaseRow }) {
   );
 }
 
-function PurchaseRow({
-  row,
-  onViewInvoice,
-  onViewExpense,
+function NightCell({ businessDate }: { businessDate: string }) {
+  return (
+    <td>
+      <Link className="purchases-night" to={dayAnalyticsLink(businessDate)}>
+        {formatDayLabel(businessDate)}
+      </Link>
+    </td>
+  );
+}
+
+function ViewKey({ label, onView }: { label: string; onView(): void }) {
+  return (
+    <td className="row-actions">
+      <button
+        type="button"
+        className="button button-secondary button-sm"
+        aria-label={label}
+        onClick={onView}
+      >
+        <Receipt aria-hidden />
+        Ver
+      </button>
+    </td>
+  );
+}
+
+function InvoicePurchaseLine({
+  inv,
+  onView,
 }: {
-  row: PurchaseListRow;
-  onViewInvoice(id: number): void;
-  onViewExpense(expense: ExpensePurchaseRow): void;
+  inv: PurchaseInvoiceRow;
+  onView(id: number): void;
 }) {
-  if (row.kind === 'invoice') {
-    const inv = row.invoice;
-    const differs = inv.expenseAmount !== inv.amountDue;
-    return (
-      <tr>
-        <td className="purchases-date">{formatIssuedAt(inv.issuedAt)}</td>
-        <td className="purchases-vendor">
-          {inv.vendorName}
-          <small className="block text-xs text-muted">{`nº ${inv.number}`}</small>
-        </td>
-        <td className="num">{itemCountLabel(inv.itemCount)}</td>
-        <td>
-          <InvoiceStatusCell invoice={inv} />
-        </td>
-        <td className="num strong" data-differs={differs}>
-          {formatMoney(inv.expenseAmount)}
-          {differs && (
-            <small className="purchases-note-amount">
-              {`Nota ${formatMoney(inv.amountDue)}`}
-            </small>
-          )}
-        </td>
-        <td>
-          <Link
-            className="purchases-night"
-            to={dayAnalyticsLink(inv.businessDate)}
-          >
-            {formatDayLabel(inv.businessDate)}
-          </Link>
-        </td>
-        <td className="row-actions">
-          <button
-            type="button"
-            className="button button-secondary button-sm"
-            aria-label={`Ver a nota ${inv.number}`}
-            onClick={() => onViewInvoice(inv.id)}
-          >
-            <Receipt aria-hidden />
-            Ver
-          </button>
-        </td>
-      </tr>
-    );
-  }
-  const exp = row.expense;
+  const differs = inv.expenseAmount !== inv.amountDue;
+  return (
+    <tr>
+      <td className="purchases-date">{formatIssuedAt(inv.issuedAt)}</td>
+      <td className="purchases-vendor">
+        {inv.vendorName}
+        <small className="block text-xs text-muted">{`nº ${inv.number}`}</small>
+      </td>
+      <td className="num">{itemCountLabel(inv.itemCount)}</td>
+      <td>
+        <InvoiceStatusCell invoice={inv} />
+      </td>
+      <td className="num strong" data-differs={differs}>
+        {formatMoney(inv.expenseAmount)}
+        {differs && (
+          <small className="purchases-note-amount">
+            {`Nota ${formatMoney(inv.amountDue)}`}
+          </small>
+        )}
+      </td>
+      <NightCell businessDate={inv.businessDate} />
+      <ViewKey
+        label={`Ver a nota ${inv.number}`}
+        onView={() => onView(inv.id)}
+      />
+    </tr>
+  );
+}
+
+function ExpensePurchaseLine({
+  exp,
+  onView,
+}: {
+  exp: ExpensePurchaseRow;
+  onView(expense: ExpensePurchaseRow): void;
+}) {
   return (
     <tr>
       <td className="purchases-date">{formatIssuedAt(exp.createdAt)}</td>
@@ -141,27 +156,28 @@ function PurchaseRow({
         <ExpenseStatusCell expense={exp} />
       </td>
       <td className="num strong">{formatMoney(exp.amount)}</td>
-      <td>
-        <Link
-          className="purchases-night"
-          to={dayAnalyticsLink(exp.businessDate)}
-        >
-          {formatDayLabel(exp.businessDate)}
-        </Link>
-      </td>
-      <td className="row-actions">
-        <button
-          type="button"
-          className="button button-secondary button-sm"
-          aria-label={`Ver compra ${exp.vendorLabel} de ${formatDayLabel(exp.businessDate)}`}
-          onClick={() => onViewExpense(exp)}
-        >
-          <Receipt aria-hidden />
-          Ver
-        </button>
-      </td>
+      <NightCell businessDate={exp.businessDate} />
+      <ViewKey
+        label={`Ver compra ${exp.vendorLabel} de ${formatDayLabel(exp.businessDate)}`}
+        onView={() => onView(exp)}
+      />
     </tr>
   );
+}
+
+interface PurchaseViewers {
+  onViewInvoice(id: number): void;
+  onViewExpense(expense: ExpensePurchaseRow): void;
+}
+
+function PurchaseRow({
+  row,
+  onViewInvoice,
+  onViewExpense,
+}: PurchaseViewers & { row: PurchaseListRow }) {
+  if (row.kind === 'invoice')
+    return <InvoicePurchaseLine inv={row.invoice} onView={onViewInvoice} />;
+  return <ExpensePurchaseLine exp={row.expense} onView={onViewExpense} />;
 }
 
 function FilterChips({
@@ -195,6 +211,64 @@ function FilterChips({
   );
 }
 
+function PurchasesGrid({
+  shown,
+  onViewInvoice,
+  onViewExpense,
+}: PurchaseViewers & { shown: PurchaseListRow[] }) {
+  return (
+    <div className="card card-flush">
+      <div className="table-scroll">
+        <table className="table table-cards purchases-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Mercado / conta</th>
+              <th className="num">Itens</th>
+              <th>Situação</th>
+              <th className="num">Valor</th>
+              <th>Noite</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <PurchaseRow
+                key={row.key}
+                row={row}
+                onViewInvoice={onViewInvoice}
+                onViewExpense={onViewExpense}
+              />
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="totals">
+              <th colSpan={4}>{`Total (${shown.length})`}</th>
+              <td className="num strong">{sumPurchaseRows(shown)}</td>
+              <td colSpan={2} />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** A busca e o filtro (Todas, Notas, Sem nota); a contagem de cada filtro segue a busca. */
+function usePurchaseRows(
+  invoices: PurchaseInvoiceRow[],
+  expenses: ExpensePurchaseRow[],
+) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<PurchaseSourceFilter>('all');
+  const searched = mergePurchaseListRows(invoices, expenses).filter((row) =>
+    purchaseRowMatches(query, row),
+  );
+  const counts = purchaseFilterCounts(searched);
+  const shown = filterPurchaseRows(searched, filter);
+  return { query, setQuery, filter, setFilter, counts, shown };
+}
+
 function PurchasesTable({
   invoices,
   expenses,
@@ -204,62 +278,30 @@ function PurchasesTable({
   expenses: ExpensePurchaseRow[];
   onChanged(): void;
 }) {
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<PurchaseSourceFilter>('all');
+  const list = usePurchaseRows(invoices, expenses);
   const [viewingInvoiceId, setViewingInvoiceId] = useState<number | null>(null);
   const [viewingExpense, setViewingExpense] =
     useState<ExpensePurchaseRow | null>(null);
-
-  const allRows = mergePurchaseListRows(invoices, expenses);
-  const searched = allRows.filter((row) => purchaseRowMatches(query, row));
-  const counts = purchaseFilterCounts(searched);
-  const shown = filterPurchaseRows(searched, filter);
-
   return (
     <>
       <div className="purchases-toolbar">
         <SearchField
           label="Buscar compra"
           placeholder="Mercado, conta, nº ou data (ex.: 30/10)"
-          value={query}
-          onChange={setQuery}
+          value={list.query}
+          onChange={list.setQuery}
         />
-        <FilterChips active={filter} counts={counts} onChange={setFilter} />
+        <FilterChips
+          active={list.filter}
+          counts={list.counts}
+          onChange={list.setFilter}
+        />
       </div>
-      <div className="card card-flush">
-        <div className="table-scroll">
-          <table className="table table-cards purchases-table">
-            <thead>
-              <tr>
-                <th>Data</th>
-                <th>Mercado / conta</th>
-                <th className="num">Itens</th>
-                <th>Situação</th>
-                <th className="num">Valor</th>
-                <th>Noite</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => (
-                <PurchaseRow
-                  key={row.key}
-                  row={row}
-                  onViewInvoice={setViewingInvoiceId}
-                  onViewExpense={setViewingExpense}
-                />
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="totals">
-                <th colSpan={4}>{`Total (${shown.length})`}</th>
-                <td className="num strong">{sumPurchaseRows(shown)}</td>
-                <td colSpan={2} />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
+      <PurchasesGrid
+        shown={list.shown}
+        onViewInvoice={setViewingInvoiceId}
+        onViewExpense={setViewingExpense}
+      />
       {viewingInvoiceId !== null && (
         <EditableInvoiceDialog
           invoiceId={viewingInvoiceId}

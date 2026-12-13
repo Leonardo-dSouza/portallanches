@@ -1,24 +1,22 @@
 import { ExternalLink } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { InvoiceView } from '../api/invoice-types';
-import {
-  centsToMoney,
-  formatMoney,
-  moneyToCents,
-  toApiMoney,
-  typedMoney,
-} from '../api/money';
+import { centsToMoney, formatMoney } from '../api/money';
 import { Dialog } from '../components/Dialog';
 import { TextField } from '../components/TextField';
 import { formatCnpj, formatIssuedAt, sefazInvoiceUrl } from './invoice-format';
+import { marksWithDiscount } from './invoice-discount';
 import { InvoiceItemsTable } from './InvoiceItemsTable';
 import type { InvoiceItemGroup } from './invoice-item-groups';
 import {
   businessAmountOf,
-  outsideMarksOf,
   savedOutsidePositions,
   type OutsideMarks,
 } from './outside-items';
+import {
+  useInvoiceDiscount,
+  type DiscountFieldState,
+} from './use-invoice-discount';
 import { useOutsideToggle, type OutsideMarking } from './use-outside-toggle';
 
 interface InvoiceDialogProps {
@@ -34,6 +32,41 @@ interface InvoiceDialogProps {
   /** Ação de ligar ou editar a ligação do item a um insumo do estoque. */
   onLink?(group: InvoiceItemGroup): void;
   onClose(): void;
+}
+
+/** SEFAZ (com a nota carregada), as teclas a mais e o "Fechar", travado enquanto há aviso. */
+function InvoiceDialogActions({
+  invoice,
+  actions,
+  closeBlocked,
+  onClose,
+}: Pick<InvoiceDialogProps, 'invoice' | 'actions' | 'onClose'> & {
+  closeBlocked: boolean;
+}) {
+  return (
+    <div className="dialog-actions">
+      {invoice && (
+        <a
+          className="button button-secondary"
+          href={sefazInvoiceUrl(invoice.accessKey)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <ExternalLink aria-hidden />
+          Abrir na SEFAZ
+        </a>
+      )}
+      {actions}
+      <button
+        type="button"
+        className="button"
+        onClick={onClose}
+        disabled={closeBlocked}
+      >
+        Fechar
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -76,28 +109,12 @@ export function InvoiceDialog({
           onLink={onLink}
         />
       )}
-      <div className="dialog-actions">
-        {invoice && (
-          <a
-            className="button button-secondary"
-            href={sefazInvoiceUrl(invoice.accessKey)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <ExternalLink aria-hidden />
-            Abrir na SEFAZ
-          </a>
-        )}
-        {actions}
-        <button
-          type="button"
-          className="button"
-          onClick={onClose}
-          disabled={Boolean(problem)}
-        >
-          Fechar
-        </button>
-      </div>
+      <InvoiceDialogActions
+        invoice={invoice}
+        actions={actions}
+        closeBlocked={Boolean(problem)}
+        onClose={onClose}
+      />
     </Dialog>
   );
 }
@@ -109,103 +126,12 @@ interface InvoiceSheetProps {
   onLink?(group: InvoiceItemGroup): void;
 }
 
-interface DiscountFieldState {
-  showDiscountField: boolean;
-  typedDiscount: string;
-  problem: string | null;
-  businessDiscount: string;
-  onDiscountChange(typed: string): void;
-}
-
-function outsideGrossCentsOf(
-  items: InvoiceView['items'],
-  positions: number[],
-): number {
-  const chosen = new Set(positions);
-  return items
-    .filter((item) => chosen.has(item.position))
-    .reduce((sum, item) => sum + moneyToCents(item.total), 0);
-}
-
-/**
- * Controla o campo "Quanto do desconto é da lanchonete" (pedido do usuário, 2026-11-08):
- * só aparece com desconto > 0 e ao menos um item marcado; preenchido com o desconto total.
- */
-function useInvoiceDiscount(
-  invoice: InvoiceView,
-  positions: number[],
-  marking?: OutsideMarking,
-): DiscountFieldState {
-  const discountCents = moneyToCents(invoice.discount);
-  const showDiscountField = Boolean(
-    marking && discountCents > 0 && positions.length > 0,
+function MarkingHint() {
+  return (
+    <p className="hint">
+      Marque o que não é da lanchonete (compra de casa): sai do valor do gasto.
+    </p>
   );
-  const initial =
-    marking?.businessDiscount ?? invoice.businessDiscount ?? invoice.discount;
-  const [typedDiscount, setTypedDiscount] = useState(() => typedMoney(initial));
-  const [problem, setProblem] = useState<string | null>(null);
-
-  const positionsKey = positions.join(',');
-  const [prevPositionsKey, setPrevPositionsKey] = useState(positionsKey);
-  if (positionsKey !== prevPositionsKey) {
-    setPrevPositionsKey(positionsKey);
-    const nextVal =
-      positions.length === 0
-        ? invoice.discount
-        : (marking?.businessDiscount ?? invoice.discount);
-    setTypedDiscount(typedMoney(nextVal));
-    setProblem(null);
-  }
-
-  const onProblemChange = marking?.onProblemChange;
-  useEffect(() => {
-    onProblemChange?.(problem);
-  }, [problem, onProblemChange]);
-
-  const minCents = Math.max(
-    0,
-    discountCents - outsideGrossCentsOf(invoice.items, positions),
-  );
-  const businessDiscount =
-    positions.length === 0
-      ? invoice.discount
-      : (marking?.businessDiscount ??
-        invoice.businessDiscount ??
-        invoice.discount);
-
-  const onDiscountChange = (typed: string) => {
-    setTypedDiscount(typed);
-    const parsed = toApiMoney(typed);
-    if (parsed === null) {
-      setProblem('Valor inválido para o desconto');
-      return;
-    }
-    const cents = moneyToCents(parsed);
-    if (cents < minCents || cents > discountCents) {
-      const minText = formatMoney(centsToMoney(minCents));
-      const maxText = formatMoney(invoice.discount);
-      setProblem(`O desconto deve ficar entre ${minText} e ${maxText}`);
-      return;
-    }
-    setProblem(null);
-    marking?.onChange(
-      outsideMarksOf({
-        items: invoice.items,
-        positions,
-        discount: invoice.discount,
-        businessDiscount: parsed,
-        amountDue: invoice.amountDue,
-      }),
-    );
-  };
-
-  return {
-    showDiscountField,
-    typedDiscount,
-    problem,
-    businessDiscount,
-    onDiscountChange,
-  };
 }
 
 function InvoiceSheet({
@@ -225,22 +151,15 @@ function InvoiceSheet({
     discount.businessDiscount,
     invoice.amountDue,
   );
-  const outside = outsideMarksOf({
-    items,
+  const outside = marksWithDiscount(
+    invoice,
     positions,
-    discount: invoice.discount,
-    businessDiscount: discount.businessDiscount,
-    amountDue: invoice.amountDue,
-  });
+    discount.businessDiscount,
+  );
   return (
     <>
       <InvoiceFacts invoice={invoice} />
-      {marking && (
-        <p className="hint">
-          Marque o que não é da lanchonete (compra de casa): sai do valor do
-          gasto.
-        </p>
-      )}
+      {marking && <MarkingHint />}
       <InvoiceItemsTable
         items={items}
         outside={new Set(positions)}

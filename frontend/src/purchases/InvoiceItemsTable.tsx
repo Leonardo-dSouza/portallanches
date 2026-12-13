@@ -20,6 +20,20 @@ interface InvoiceItemsTableProps {
   onLink?(group: InvoiceItemGroup): void;
 }
 
+function ItemsHead({ withToggle }: { withToggle: boolean }) {
+  return (
+    <thead>
+      <tr>
+        {withToggle && <th>Fora</th>}
+        <th>Qtd</th>
+        <th>Produto</th>
+        <th className="num">Unit.</th>
+        <th className="num">Total</th>
+      </tr>
+    </thead>
+  );
+}
+
 /**
  * Os itens da nota em colunas: Qtd, Produto, Unit. e Total. O cupom repete o produto a cada
  * unidade passada no caixa; aqui as linhas iguais vêm juntas (2026-10-30: 8 latas em 8 linhas).
@@ -50,15 +64,7 @@ export function InvoiceItemsTable({
   return (
     <div className="table-scroll">
       <table className="items-table invoice-items table-stack">
-        <thead>
-          <tr>
-            {onToggle && <th>Fora</th>}
-            <th>Qtd</th>
-            <th>Produto</th>
-            <th className="num">Unit.</th>
-            <th className="num">Total</th>
-          </tr>
-        </thead>
+        <ItemsHead withToggle={Boolean(onToggle)} />
         <tbody>
           {outsideGroups.length > 0 && (
             <BlockHeading
