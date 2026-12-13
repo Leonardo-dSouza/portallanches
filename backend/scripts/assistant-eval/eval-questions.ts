@@ -72,6 +72,11 @@ const SALES_QUESTIONS: readonly EvalQuestion[] = [
     expectTools: ['get_sales_summary'],
     check: 'separa por forma de pagamento (dinheiro, Pix, cartão)',
   },
+  {
+    question: 'Quanto entrou em dinheiro e em Pix na semana passada?',
+    expectTools: ['get_sales_summary'],
+    check: 'semana de segunda a domingo; valores por forma, não o total',
+  },
   { question: 'Quanto eu vendi ontem?', expectTools: ['get_sales_summary'] },
   {
     question: 'Quanto vendi no mês passado, com e sem iFood?',
