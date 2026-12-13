@@ -1,12 +1,12 @@
 import { Check, SlidersHorizontal } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { errorMessage } from '../api/error-message';
-import { formatQuantity, toApiQuantity } from '../api/quantity';
+import type { FormEvent } from 'react';
+import { formatQuantity } from '../api/quantity';
 import type { StockApi } from '../api/stock-api';
 import type { StockOutItem } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { TextField } from '../components/TextField';
 import { FormError } from '../components/FormError';
+import { useStockOutFix, type StockOutFix } from './use-stock-out-fix';
 
 export type StockOutMode = 'save' | 'add';
 
@@ -22,31 +22,56 @@ interface StockOutDialogProps {
 interface StockOutRowProps {
   item: StockOutItem;
   mode: StockOutMode;
-  editing: boolean;
-  busy: boolean;
-  typed: string;
-  onTypedChange(value: string): void;
-  onStartEdit(): void;
-  onCancelEdit(): void;
-  onSubmit(event: FormEvent): void;
+  fix: StockOutFix;
+  autofocus: boolean;
 }
 
-function StockOutRow({
-  item,
-  mode,
-  editing,
-  busy,
-  typed,
-  autofocus,
-  onTypedChange,
-  onStartEdit,
-  onCancelEdit,
-  onSubmit,
-}: StockOutRowProps & { autofocus?: boolean }) {
+/** "Quanto tem de verdade?": grava o saldo contado e tenta de novo. */
+function StockOutFixForm({ item, mode, fix }: StockOutRowProps) {
   const confirmLabel =
     mode === 'add'
       ? 'Salvar saldo e continuar'
       : 'Salvar saldo e tentar novamente';
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void fix.submit(item);
+  };
+  return (
+    <form className="stock-out-fix" onSubmit={submit}>
+      <TextField
+        label="Quanto tem de verdade?"
+        inputMode="decimal"
+        autoFocus
+        value={fix.typed}
+        onChange={fix.type}
+      />
+      <div className="dialog-actions">
+        <button
+          type="button"
+          className="button button-secondary button-sm"
+          onClick={() => fix.edit(null)}
+          disabled={fix.busy}
+        >
+          Voltar
+        </button>
+        <button
+          type="submit"
+          className="button button-sm"
+          disabled={fix.busy}
+          aria-busy={fix.busy}
+        >
+          <Check aria-hidden />
+          {confirmLabel}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function StockOutRow(props: StockOutRowProps) {
+  const { item, fix } = props;
+  const editing = fix.editingId === item.supplyId;
   return (
     <li className="stock-out-row">
       <div className="stock-out-row-head">
@@ -57,45 +82,16 @@ function StockOutRow({
           <button
             type="button"
             className="button button-secondary button-sm"
-            data-autofocus={autofocus || undefined}
-            onClick={onStartEdit}
-            disabled={busy}
+            data-autofocus={props.autofocus || undefined}
+            onClick={() => fix.edit(item.supplyId)}
+            disabled={fix.busy}
           >
             <SlidersHorizontal aria-hidden />
             Corrigir saldo
           </button>
         )}
       </div>
-      {editing && (
-        <form className="stock-out-fix" onSubmit={onSubmit}>
-          <TextField
-            label="Quanto tem de verdade?"
-            inputMode="decimal"
-            autoFocus
-            value={typed}
-            onChange={onTypedChange}
-          />
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="button button-secondary button-sm"
-              onClick={onCancelEdit}
-              disabled={busy}
-            >
-              Voltar
-            </button>
-            <button
-              type="submit"
-              className="button button-sm"
-              disabled={busy}
-              aria-busy={busy}
-            >
-              <Check aria-hidden />
-              {confirmLabel}
-            </button>
-          </div>
-        </form>
-      )}
+      {editing && <StockOutFixForm {...props} />}
     </li>
   );
 }
@@ -113,38 +109,7 @@ export function StockOutDialog({
   onRetrySave,
   onCancel,
 }: StockOutDialogProps) {
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [typed, setTyped] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const handleSubmit = async (item: StockOutItem, event: FormEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (busy) return;
-    const parsed = toApiQuantity(typed);
-    if (parsed === null) {
-      setError(
-        `Quantidade inválida "${typed}": digite o número contado (ex.: 2 ou 2,5)`,
-      );
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await stock.saveCounts([
-        { supplyId: item.supplyId, status: 'COUNTED', quantity: parsed },
-      ]);
-      setEditingId(null);
-      setTyped('');
-      await onRetrySave();
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const fix = useStockOutFix(stock, onRetrySave);
   return (
     <Dialog title="Sem estoque no sistema" onClose={onCancel}>
       <p className="hint">
@@ -156,35 +121,18 @@ export function StockOutDialog({
             key={item.supplyId}
             item={item}
             mode={mode}
+            fix={fix}
             autofocus={index === 0}
-            editing={editingId === item.supplyId}
-            busy={busy}
-            typed={typed}
-            onTypedChange={(value) => {
-              setTyped(value);
-              if (error) setError(null);
-            }}
-            onStartEdit={() => {
-              setEditingId(item.supplyId);
-              setTyped('');
-              setError(null);
-            }}
-            onCancelEdit={() => {
-              setEditingId(null);
-              setTyped('');
-              setError(null);
-            }}
-            onSubmit={(event) => void handleSubmit(item, event)}
           />
         ))}
       </ul>
-      <FormError message={error} />
+      <FormError message={fix.error} />
       <div className="dialog-actions">
         <button
           type="button"
           className="button button-secondary"
           onClick={onCancel}
-          disabled={busy}
+          disabled={fix.busy}
         >
           Tirar do pedido
         </button>
