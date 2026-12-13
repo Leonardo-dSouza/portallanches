@@ -6,7 +6,7 @@ import {
   toCostSupply,
   toPricingCategory,
   toSupplyRecipe,
-} from './prisma-cost.repository.js';
+} from './prisma-cost-mappers.js';
 
 describe('PrismaCostRepository mappers', () => {
   it('converte linha de insumo para CostSupply com decimais normalizados', () => {

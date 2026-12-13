@@ -9,22 +9,6 @@
     "src/closing/drawer-count-input.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/costs/cost-fakes.fixture.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/costs/cost-plan.ts": {
-      "eslint(max-depth)": 2
-    },
-    "src/costs/cost-view.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/costs/cost.service.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/costs/prisma-cost.repository.ts": {
-      "eslint(max-lines-per-function)": 5
-    },
     "src/nfce/html-nesting.ts": {
       "eslint(complexity)": 1
     },

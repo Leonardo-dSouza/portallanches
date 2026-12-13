@@ -276,20 +276,12 @@ export class FakeCostRepository implements CostRepository {
     return structuredClone(this.snapshot);
   }
 
-  async apply(input: CostApplyInput): Promise<number> {
-    if (input.basedOnChangeSetId !== this.snapshot.lastChangeSetId) {
-      throw new ConflictException(
-        `Os custos mudaram em outro aparelho (salvamento ${this.snapshot.lastChangeSetId}, rascunho de ${input.basedOnChangeSetId}); recarregue`,
-      );
-    }
-    const changeSetId = this.nextId++;
-    const nowIso = new Date().toISOString();
-    this.recordedChangeSets.push({
-      id: changeSetId,
-      userId: input.userId,
-      summary: input.summary,
-      createdAt: nowIso,
-    });
+  /** Igual ao repositório: uma linha de histórico por insumo que mudou de custo. */
+  private recordHistories(
+    changeSetId: number,
+    nowIso: string,
+    input: CostApplyInput,
+  ): void {
     const beforeSuppliesById = new Map(
       this.snapshot.supplies.map((s) => [s.id, s]),
     );
@@ -314,6 +306,23 @@ export class FakeCostRepository implements CostRepository {
         baseLabel: afterSupply?.baseLabel ?? null,
       });
     }
+  }
+
+  async apply(input: CostApplyInput): Promise<number> {
+    if (input.basedOnChangeSetId !== this.snapshot.lastChangeSetId) {
+      throw new ConflictException(
+        `Os custos mudaram em outro aparelho (salvamento ${this.snapshot.lastChangeSetId}, rascunho de ${input.basedOnChangeSetId}); recarregue`,
+      );
+    }
+    const changeSetId = this.nextId++;
+    const nowIso = new Date().toISOString();
+    this.recordedChangeSets.push({
+      id: changeSetId,
+      userId: input.userId,
+      summary: input.summary,
+      createdAt: nowIso,
+    });
+    this.recordHistories(changeSetId, nowIso, input);
     this.snapshot = structuredClone(input.after);
     this.snapshot.lastChangeSetId = changeSetId;
     return changeSetId;

@@ -114,6 +114,25 @@ function pricingTargetOf(
   return { fixedCostPercent: fixed, profitPercent: profit };
 }
 
+/** PV do balcão pela meta do lanche e PV do iFood. */
+function suggestedPricesOf(
+  cmv: string,
+  target: PricingTarget,
+  snapshot: CostSnapshot,
+): Pick<ProductPricing, 'pv' | 'ifoodPv'> {
+  const fixed = target.fixedCostPercent;
+  return {
+    pv: pvFor(cmv, fixed, target.profitPercent),
+    // O iFood tem a margem própria (configuração), não a meta do lanche, como na planilha.
+    ifoodPv: ifoodPvFor(
+      cmv,
+      fixed,
+      snapshot.ifood.profitPercent,
+      snapshot.ifood.commissionPercent,
+    ),
+  };
+}
+
 /** Calcula margens e preços sugeridos com a meta efetiva do lanche. */
 function calculateTargetPricing(
   product: CostProduct,
@@ -122,27 +141,13 @@ function calculateTargetPricing(
   snapshot: CostSnapshot,
 ): ProductPricing {
   const { fixedCostPercent: fixed, profitPercent } = target;
-  const pv = pvFor(cmv, fixed, profitPercent);
-  // O iFood tem a margem própria (configuração), não a meta do lanche, como na planilha.
-  const ifoodPv = ifoodPvFor(
-    cmv,
-    fixed,
-    snapshot.ifood.profitPercent,
-    snapshot.ifood.commissionPercent,
-  );
+  const prices = suggestedPricesOf(cmv, target, snapshot);
   const price = product.salePrice;
   if (price === null)
-    return {
-      pv,
-      ifoodPv,
-      profit: null,
-      marginPercent: null,
-      targetStatus: null,
-    };
+    return { ...prices, profit: null, marginPercent: null, targetStatus: null };
   const profit = profitFor(price, cmv, fixed);
   return {
-    pv,
-    ifoodPv,
+    ...prices,
     profit,
     marginPercent: marginPercent(profit, price),
     targetStatus: targetStatusFor(price, cmv, fixed, profitPercent),
@@ -165,26 +170,52 @@ function calculateSimplePricing(
   };
 }
 
+/** Snapshot e índices por id que a visão de cada produto consulta. */
+interface CostLookups {
+  snapshot: CostSnapshot;
+  productsById: Map<number, CostProduct>;
+  suppliesById: Map<number, CostSupply>;
+  categoriesById: Map<number, PricingCategory>;
+}
+
+/** CMV do produto e se todos os custos dele estão completos. */
+function cmvOf(
+  product: CostProduct,
+  lookups: CostLookups,
+): { cmv: string; cmvComplete: boolean } {
+  const components = costedComponentsOf(
+    product,
+    lookups.productsById,
+    lookups.suppliesById,
+  );
+  const { cmv, complete } = computeCmv(components);
+  const allComplete = components.every((c) =>
+    isSupplyCostComplete(c.supplyId, lookups.snapshot),
+  );
+  return { cmv, cmvComplete: complete && allComplete };
+}
+
+/** Meta efetiva e precificação: pela meta quando a categoria tem os % do PV, senão a simples. */
+function pricingOf(
+  product: CostProduct,
+  cmv: string,
+  lookups: CostLookups,
+): { target: PricingTarget | null; pricing: ProductPricing } {
+  const category = lookups.categoriesById.get(product.categoryId);
+  const target = pricingTargetOf(product, category);
+  const pricing = target
+    ? calculateTargetPricing(product, cmv, target, lookups.snapshot)
+    : calculateSimplePricing(product, cmv);
+  return { target, pricing };
+}
+
 /** Monta a visão de custos, CMV e precificação para um produto individual. */
 function buildProductCostView(
   product: CostProduct,
-  snapshot: CostSnapshot,
-  productsById: Map<number, CostProduct>,
-  suppliesById: Map<number, CostSupply>,
-  categoriesById: Map<number, PricingCategory>,
+  lookups: CostLookups,
 ): ProductCostView {
-  const components = costedComponentsOf(product, productsById, suppliesById);
-  const { cmv, complete } = computeCmv(components);
-  const allComplete = components.every((c) =>
-    isSupplyCostComplete(c.supplyId, snapshot),
-  );
-  const target = pricingTargetOf(
-    product,
-    categoriesById.get(product.categoryId),
-  );
-  const pricing = target
-    ? calculateTargetPricing(product, cmv, target, snapshot)
-    : calculateSimplePricing(product, cmv);
+  const { cmv, cmvComplete } = cmvOf(product, lookups);
+  const { target, pricing } = pricingOf(product, cmv, lookups);
   return {
     id: product.id,
     name: product.name,
@@ -192,7 +223,7 @@ function buildProductCostView(
     menuNumber: product.menuNumber,
     salePrice: product.salePrice,
     cmv,
-    cmvComplete: complete && allComplete,
+    cmvComplete,
     cmvPercent: cmvPercent(cmv, product.salePrice),
     ...pricing,
     profitTarget: target?.profitPercent ?? null,
@@ -207,40 +238,40 @@ function buildProductCostView(
  * @example productCostViews(snapshot)
  */
 export function productCostViews(snapshot: CostSnapshot): ProductCostView[] {
-  const productsById = new Map(snapshot.products.map((p) => [p.id, p]));
-  const suppliesById = new Map(snapshot.supplies.map((s) => [s.id, s]));
-  const categoriesById = new Map(snapshot.categories.map((c) => [c.id, c]));
+  const lookups: CostLookups = {
+    snapshot,
+    productsById: new Map(snapshot.products.map((p) => [p.id, p])),
+    suppliesById: new Map(snapshot.supplies.map((s) => [s.id, s])),
+    categoriesById: new Map(snapshot.categories.map((c) => [c.id, c])),
+  };
   return snapshot.products.map((product) =>
-    buildProductCostView(
-      product,
-      snapshot,
-      productsById,
-      suppliesById,
-      categoriesById,
-    ),
+    buildProductCostView(product, lookups),
   );
 }
+
+/** Campos comparados para dizer se a visão do produto mudou. */
+const COMPARED_VIEW_FIELDS = [
+  'name',
+  'categoryId',
+  'menuNumber',
+  'salePrice',
+  'cmv',
+  'cmvComplete',
+  'cmvPercent',
+  'pv',
+  'ifoodPv',
+  'profit',
+  'marginPercent',
+  'profitTarget',
+  'targetStatus',
+] as const satisfies readonly (keyof ProductCostView)[];
 
 /** Verifica se qualquer campo da visão do produto sofreu alteração. */
 function isProductViewChanged(
   before: ProductCostView,
   after: ProductCostView,
 ): boolean {
-  return (
-    before.name !== after.name ||
-    before.categoryId !== after.categoryId ||
-    before.menuNumber !== after.menuNumber ||
-    before.salePrice !== after.salePrice ||
-    before.cmv !== after.cmv ||
-    before.cmvComplete !== after.cmvComplete ||
-    before.cmvPercent !== after.cmvPercent ||
-    before.pv !== after.pv ||
-    before.ifoodPv !== after.ifoodPv ||
-    before.profit !== after.profit ||
-    before.marginPercent !== after.marginPercent ||
-    before.profitTarget !== after.profitTarget ||
-    before.targetStatus !== after.targetStatus
-  );
+  return COMPARED_VIEW_FIELDS.some((field) => before[field] !== after[field]);
 }
 
 /** Identifica os insumos cujo custo unitário foi alterado. */

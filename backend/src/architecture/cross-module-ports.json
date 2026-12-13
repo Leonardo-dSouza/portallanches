@@ -11,7 +11,7 @@
   "src/analytics/prisma-analytics.source.ts -> src/orders/prisma-payment-parts.ts",
   "src/analytics/sales-summary.ts -> src/report/report-source.ts",
   "src/closing/prisma-closing.repository.ts -> src/report/prisma-report.source.ts",
-  "src/costs/prisma-cost.repository.ts -> src/products/prisma-product-change.ts",
+  "src/costs/prisma-cost-writes.ts -> src/products/prisma-product-change.ts",
   "src/expenses/expense-invoice.service.ts -> src/closing/closing-lookup.ts",
   "src/expenses/expense.service.ts -> src/closing/closing-lookup.ts",
   "src/expenses/prisma-expense-helpers.ts -> src/stock/prisma-stock.repository.ts",

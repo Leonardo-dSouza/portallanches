@@ -145,18 +145,25 @@ function buildFinalRecipes(
 function assertValidRecipeLayers(recipes: SupplyRecipe[]): void {
   const producedIds = new Set(recipes.map((r) => r.supplyId));
   for (const recipe of recipes) {
-    for (const item of recipe.items) {
-      if (item.supplyId === recipe.supplyId) {
-        throw new UnprocessableEntityException(
-          `Ficha do insumo ${recipe.supplyId} tem a si próprio como ingrediente; esperado insumo diferente`,
-        );
-      }
-      if (producedIds.has(item.supplyId)) {
-        throw new UnprocessableEntityException(
-          `Ingrediente ${item.supplyId} é insumo produzido; esperado insumo sem ficha (apenas um nível)`,
-        );
-      }
-    }
+    for (const item of recipe.items)
+      assertValidIngredient(recipe.supplyId, item.supplyId, producedIds);
+  }
+}
+
+function assertValidIngredient(
+  recipeSupplyId: number,
+  ingredientId: number,
+  producedIds: Set<number>,
+): void {
+  if (ingredientId === recipeSupplyId) {
+    throw new UnprocessableEntityException(
+      `Ficha do insumo ${recipeSupplyId} tem a si próprio como ingrediente; esperado insumo diferente`,
+    );
+  }
+  if (producedIds.has(ingredientId)) {
+    throw new UnprocessableEntityException(
+      `Ingrediente ${ingredientId} é insumo produzido; esperado insumo sem ficha (apenas um nível)`,
+    );
   }
 }
 

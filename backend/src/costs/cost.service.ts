@@ -41,6 +41,18 @@ function parseBasedOnChangeSetId(raw: unknown): number | null {
   );
 }
 
+/** Corpo de aplicar o lote: as mudanças e o lote em que o rascunho se baseou. */
+function parseApplyBody(body: unknown): {
+  basedOnChangeSetId: number | null;
+  changes: CostChanges;
+} {
+  const record = parseObject(body, 'aplicação de custos');
+  return {
+    basedOnChangeSetId: parseBasedOnChangeSetId(record.basedOnChangeSetId),
+    changes: parseCostChanges(record.changes),
+  };
+}
+
 /** Valida o parâmetro de consulta supplyId da rota de histórico. */
 export function parseSupplyIdQuery(raw: unknown): number {
   if (typeof raw !== 'string' && typeof raw !== 'number') {
@@ -130,16 +142,11 @@ export class CostService {
     user: SessionUser,
     body: unknown,
   ): Promise<{ changeSetId: number }> {
-    const record = parseObject(body, 'aplicação de custos');
-    const basedOnChangeSetId = parseBasedOnChangeSetId(
-      record.basedOnChangeSetId,
-    );
-    const changes = parseCostChanges(record.changes);
+    const { basedOnChangeSetId, changes } = parseApplyBody(body);
     const before = await this.repo.loadSnapshot();
     const after = applyCostChanges(before, changes);
     const impact = costImpact(before, after);
     assertHasEffectiveChanges(changes, impact);
-
     const summary = summarizeCostChanges(before, changes);
     const today = toBusinessDate(this.clock(), this.timeZone);
     const changeSetId = await this.repo.apply({
