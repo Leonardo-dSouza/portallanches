@@ -101,10 +101,7 @@
       "eslint(max-lines-per-function)": 1
     },
     "src/purchases/prisma-purchase.repository.ts": {
-      "eslint(max-lines-per-function)": 3
-    },
-    "src/purchases/prisma-supply-prices.ts": {
-      "eslint(max-lines-per-function)": 6
+      "eslint(max-lines-per-function)": 2
     },
     "src/purchases/purchase.service.ts": {
       "eslint(max-lines-per-function)": 1

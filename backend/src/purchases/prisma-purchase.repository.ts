@@ -10,11 +10,11 @@ import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import { listExpensePurchases } from './expense-purchases.js';
 import type { ItemLinkInput } from './item-link-input.js';
 import {
-  buildHistoryMap,
   buildLinksMap,
   toInvoiceRowWithAlerts,
 } from './prisma-invoice-rows.js';
 import { listLinkedPurchases } from './prisma-price-board.js';
+import { findSupplyHistories } from './prisma-supply-price-queries.js';
 import { listLastPrices, listSupplyPrices } from './prisma-supply-prices.js';
 import type {
   ExpensePurchaseRow,
@@ -198,20 +198,7 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
     });
     const links = buildLinksMap(linkRows);
     const supplyIds = [...new Set(linkRows.map((l) => l.supplyId))];
-    const historyRows =
-      supplyIds.length > 0
-        ? await this.prisma.supplyCostHistory.findMany({
-            where: { supplyId: { in: supplyIds } },
-            orderBy: { changeSet: { createdAt: 'asc' } },
-            select: {
-              supplyId: true,
-              oldUnitCost: true,
-              newUnitCost: true,
-              changeSet: { select: { createdAt: true } },
-            },
-          })
-        : [];
-    const histories = buildHistoryMap(historyRows);
+    const histories = await findSupplyHistories(this.prisma, supplyIds);
     return { links, histories };
   }
 

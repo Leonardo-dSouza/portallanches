@@ -7,80 +7,42 @@ import type { PrismaClient } from '../generated/prisma/client.js';
 import { linkPackageForLine } from './link-unit.js';
 import { linkedItemKeys } from './linked-item-keys.js';
 import { paidUnitCost, priceAlert } from './price-alert.js';
-import { buildHistoryMap } from './prisma-invoice-rows.js';
+import {
+  findAllItemLinks,
+  findLinkedInvoiceItems,
+  findPricedExpenseItems,
+  findSupplyHistories,
+  findSupplyInvoiceItems,
+  findSupplyPriceSources,
+  type LinkedInvoiceItem,
+  type PricedExpenseItem,
+  type RawExpenseItem,
+  type RawInvoiceItem,
+  type RawLink,
+  type SupplyPriceSources,
+} from './prisma-supply-price-queries.js';
 import type {
   SupplyLastPricesMap,
   SupplyPriceRow,
 } from './purchase-records.js';
 
-type RawLink = {
-  vendorId: number;
-  code: string;
-  supplyId: number;
-  label: string | null;
-  productName: string | null;
-  baseQuantity: { toString(): string };
-  /** Unidade da linha em que a ligação foi gravada; nulo = qualquer unidade. */
-  unit: string | null;
-  supply: { unitCost: { toString(): string } | null };
-};
+/** Linha de compra antes da comparação com a base: a data ainda é `Date`. */
+type PriceRowMeta = Omit<
+  SupplyPriceRow,
+  'issuedAt' | 'paidPerUnit' | 'basePerUnit' | 'diffPercent' | 'above'
+> & { issuedAt: Date };
 
-type RawInvoiceItem = {
-  description: string;
-  quantity: { toString(): string };
-  unit: string;
-  unitPrice: { toString(): string };
-  code: string;
-  invoice: {
-    id: number;
-    issuedAt: Date;
-    vendorId: number;
-    vendor: { nickname: string | null; legalName: string };
-  };
-};
-
-type RawExpenseItem = {
-  supplyId: number;
-  typedAmount: { toString(): string };
-  packageName: string | null;
-  quantity: { toString(): string };
-  amount: { toFixed(digits: number): string } | null;
-  supply?: { unitCost: { toString(): string } | null };
-  expense: {
-    createdAt: Date;
-    expenseType: { name: string };
-  };
-};
+/** Custo base do insumo numa data (histórico + custo atual). */
+type BaseCostOn = (date: Date) => string | null;
 
 function buildPriceRow(
-  meta: {
-    source: 'invoice' | 'expense';
-    invoiceId: number | null;
-    issuedAt: Date;
-    vendorName: string;
-    productName: string;
-    description: string;
-    quantity: string;
-    unit: string;
-    unitPrice: string;
-    label: string | null;
-    baseQuantity: string;
-  },
+  meta: PriceRowMeta,
   baseCost: string | null,
 ): SupplyPriceRow {
   const alert = priceAlert(meta.unitPrice, meta.baseQuantity, baseCost);
   return {
-    source: meta.source,
-    invoiceId: meta.invoiceId,
+    ...meta,
     issuedAt: meta.issuedAt.toISOString(),
-    vendorName: meta.vendorName,
-    productName: meta.productName,
-    description: meta.description,
-    quantity: meta.quantity,
-    unit: meta.unit,
-    unitPrice: meta.unitPrice,
-    label: meta.label,
-    baseQuantity: meta.baseQuantity,
     paidPerUnit:
       alert?.paidPerUnit ?? paidUnitCost(meta.unitPrice, meta.baseQuantity),
     // Sem base na data não há comparação: base e diferença nulas, nunca um zero que parece preço.
@@ -101,6 +63,12 @@ function packageOfLine(link: RawLink, lineUnit: string) {
     lineUnit,
   );
 }
+
+const linkKey = (vendorId: number, code: string): string =>
+  `${vendorId}|${code}`;
+
+const linksByKey = (links: RawLink[]): Map<string, RawLink> =>
+  new Map(links.map((link) => [linkKey(link.vendorId, link.code), link]));
 
 function invoiceRowToSupplyPrice(
   item: RawInvoiceItem,
@@ -127,7 +95,7 @@ function invoiceRowToSupplyPrice(
 }
 
 function expenseRowToSupplyPrice(
-  row: RawExpenseItem,
+  row: RawExpenseItem & { amount: { toFixed(digits: number): string } },
   supply: { name: string; countUnit: string },
   baseCost: string | null,
 ): SupplyPriceRow {
@@ -141,7 +109,7 @@ function expenseRowToSupplyPrice(
       description: supply.name,
       quantity: row.typedAmount.toString(),
       unit: row.packageName ?? supply.countUnit,
-      unitPrice: row.amount!.toFixed(2),
+      unitPrice: row.amount.toFixed(2),
       label: row.packageName,
       baseQuantity: row.quantity.toString(),
     },
@@ -149,42 +117,35 @@ function expenseRowToSupplyPrice(
   );
 }
 
-async function findSupplyInvoiceItems(
-  prisma: PrismaClient,
+function invoicePriceRows(
+  items: RawInvoiceItem[],
   links: RawLink[],
-): Promise<RawInvoiceItem[]> {
-  if (links.length === 0) return [];
-  return prisma.purchaseInvoiceItem.findMany({
-    where: {
-      outsideBusiness: false,
-      invoice: { expense: { canceledAt: null } },
-      OR: links.map((l) => ({
-        code: l.code,
-        invoice: { vendorId: l.vendorId, expense: { canceledAt: null } },
-      })),
-    },
-    orderBy: [
-      { invoice: { issuedAt: 'desc' } },
-      { invoiceId: 'desc' },
-      { position: 'asc' },
-    ],
-    select: {
-      description: true,
-      quantity: true,
-      unit: true,
-      unitPrice: true,
-      code: true,
-      invoice: {
-        select: {
-          id: true,
-          issuedAt: true,
-          vendorId: true,
-          vendor: { select: { legalName: true, nickname: true } },
-        },
-      },
-    },
+  baseOn: BaseCostOn,
+): SupplyPriceRow[] {
+  const byKey = linksByKey(links);
+  return items.flatMap((item) => {
+    const link = byKey.get(linkKey(item.invoice.vendorId, item.code));
+    if (!link) return [];
+    const baseCost = baseOn(item.invoice.issuedAt);
+    return [invoiceRowToSupplyPrice(item, link, baseCost)];
   });
 }
+
+function expensePriceRows(sources: SupplyPriceSources, baseOn: BaseCostOn) {
+  const supply = {
+    name: sources.supply?.name ?? '',
+    countUnit: sources.supply?.countUnit ?? '',
+  };
+  return sources.expenseRows.flatMap((row) => {
+    const { amount } = row;
+    if (amount === null) return [];
+    const baseCost = baseOn(row.expense.createdAt);
+    return [expenseRowToSupplyPrice({ ...row, amount }, supply, baseCost)];
+  });
+}
+
+const newestFirst = (a: SupplyPriceRow, b: SupplyPriceRow): number =>
+  new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime();
 
 /**
  * Lista todas as compras do insumo (itens de nota ligados e itens de gasto com valor),
@@ -196,82 +157,20 @@ export async function listSupplyPrices(
   prisma: PrismaClient,
   supplyId: number,
 ): Promise<SupplyPriceRow[]> {
-  const [supply, links, historyRows, expenseRows] = await Promise.all([
-    prisma.supply.findUnique({
-      where: { id: supplyId },
-      select: { name: true, countUnit: true, unitCost: true },
-    }),
-    prisma.vendorItemLink.findMany({
-      where: { supplyId },
-      include: { supply: { select: { unitCost: true } } },
-    }),
-    prisma.supplyCostHistory.findMany({
-      where: { supplyId },
-      orderBy: { changeSet: { createdAt: 'asc' } },
-      select: {
-        supplyId: true,
-        oldUnitCost: true,
-        newUnitCost: true,
-        changeSet: { select: { createdAt: true } },
-      },
-    }),
-    prisma.expenseItem.findMany({
-      where: {
-        supplyId,
-        amount: { not: null },
-        expense: { canceledAt: null },
-      },
-      orderBy: [{ expense: { createdAt: 'desc' } }, { id: 'desc' }],
-      select: {
-        supplyId: true,
-        typedAmount: true,
-        packageName: true,
-        quantity: true,
-        amount: true,
-        expense: {
-          select: {
-            createdAt: true,
-            expenseType: { select: { name: true } },
-          },
-        },
-      },
-    }),
-  ]);
-  const history = buildHistoryMap(historyRows).get(supplyId) ?? [];
+  const sources = await findSupplyPriceSources(prisma, supplyId);
+  const history = sources.histories.get(supplyId) ?? [];
   const currentCost =
-    supply?.unitCost?.toString() ??
-    links[0]?.supply.unitCost?.toString() ??
+    sources.supply?.unitCost?.toString() ??
+    sources.links[0]?.supply.unitCost?.toString() ??
     null;
-  const linkByKey = new Map(links.map((l) => [`${l.vendorId}|${l.code}`, l]));
-  const invoiceItems = await findSupplyInvoiceItems(prisma, links as RawLink[]);
-  const rows: SupplyPriceRow[] = [
-    ...invoiceItems.map((item) => {
-      const link = linkByKey.get(`${item.invoice.vendorId}|${item.code}`)!;
-      const baseCost = baseUnitCostOn(
-        history,
-        currentCost,
-        item.invoice.issuedAt,
-      );
-      return invoiceRowToSupplyPrice(item, link as RawLink, baseCost);
-    }),
-    ...expenseRows
-      .filter((r) => r.amount !== null)
-      .map((row) => {
-        const baseCost = baseUnitCostOn(
-          history,
-          currentCost,
-          row.expense.createdAt,
-        );
-        return expenseRowToSupplyPrice(
-          row,
-          { name: supply?.name ?? '', countUnit: supply?.countUnit ?? '' },
-          baseCost,
-        );
-      }),
+  const baseOn: BaseCostOn = (date) =>
+    baseUnitCostOn(history, currentCost, date);
+  const invoiceItems = await findSupplyInvoiceItems(prisma, sources.links);
+  const rows = [
+    ...invoicePriceRows(invoiceItems, sources.links, baseOn),
+    ...expensePriceRows(sources, baseOn),
   ];
-  return rows.sort(
-    (a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime(),
-  );
+  return rows.sort(newestFirst);
 }
 
 interface LastPriceCandidate {
@@ -283,92 +182,69 @@ interface LastPriceCandidate {
   currentCost: string | null;
 }
 
+function invoiceCandidate(
+  item: LinkedInvoiceItem,
+  link: RawLink,
+): LastPriceCandidate {
+  return {
+    source: 'invoice',
+    issuedAt: item.invoice.issuedAt,
+    vendorName: vendorDisplayName(item.invoice.vendor),
+    unitPrice: item.unitPrice.toString(),
+    baseQuantity: packageOfLine(link, item.unit).baseQuantity,
+    currentCost: link.supply.unitCost?.toString() ?? null,
+  };
+}
+
+/** O primeiro item de cada insumo é o mais novo: a consulta vem ordenada. */
+function newestInvoicePricePerSupply(
+  items: LinkedInvoiceItem[],
+  links: RawLink[],
+): Map<number, LastPriceCandidate> {
+  const byKey = linksByKey(links);
+  const latest = new Map<number, LastPriceCandidate>();
+  for (const item of items) {
+    const link = byKey.get(linkKey(item.invoice.vendorId, item.code));
+    if (!link || latest.has(link.supplyId)) continue;
+    latest.set(link.supplyId, invoiceCandidate(item, link));
+  }
+  return latest;
+}
+
 async function latestFromInvoices(
   prisma: PrismaClient,
 ): Promise<Map<number, LastPriceCandidate>> {
-  const links = await prisma.vendorItemLink.findMany({
-    select: {
-      vendorId: true,
-      code: true,
-      supplyId: true,
-      baseQuantity: true,
-      label: true,
-      productName: true,
-      unit: true,
-      supply: { select: { unitCost: true } },
-    },
-  });
-  const latest = new Map<number, LastPriceCandidate>();
-  if (links.length === 0) return latest;
-  const linkByKey = new Map(links.map((l) => [`${l.vendorId}|${l.code}`, l]));
-  // 2026-11-23: um OR por ligação (198) levava 1,6 s e ~500 MB no Postgres; na produção (teto de 768 MB)
-  // o banco caiu 3 vezes nesta rota. O IN é largo; o casamento fornecedor|código fica no laço abaixo.
+  const links = await findAllItemLinks(prisma);
+  if (links.length === 0) return new Map();
+  // O IN largo da consulta (2026-11-23, ver findLinkedInvoiceItems) traz itens de outras ligações;
+  // o casamento fornecedor|código fica no newestInvoicePricePerSupply.
   const { codes, vendorIds } = linkedItemKeys(links);
-  const items = await prisma.purchaseInvoiceItem.findMany({
-    where: {
-      outsideBusiness: false,
-      code: { in: codes },
-      invoice: { vendorId: { in: vendorIds }, expense: { canceledAt: null } },
-    },
-    orderBy: [{ invoice: { issuedAt: 'desc' } }, { invoiceId: 'desc' }],
-    select: {
-      code: true,
-      unit: true,
-      unitPrice: true,
-      invoice: {
-        select: {
-          issuedAt: true,
-          vendorId: true,
-          vendor: { select: { legalName: true, nickname: true } },
-        },
-      },
-    },
-  });
-  for (const item of items) {
-    const link = linkByKey.get(`${item.invoice.vendorId}|${item.code}`);
-    if (!link || latest.has(link.supplyId)) continue;
-    latest.set(link.supplyId, {
-      source: 'invoice',
-      issuedAt: item.invoice.issuedAt,
-      vendorName: vendorDisplayName(item.invoice.vendor),
-      unitPrice: item.unitPrice.toString(),
-      baseQuantity: packageOfLine(link, item.unit).baseQuantity,
-      currentCost: link.supply.unitCost?.toString() ?? null,
-    });
-  }
-  return latest;
+  const items = await findLinkedInvoiceItems(prisma, codes, vendorIds);
+  return newestInvoicePricePerSupply(items, links);
+}
+
+function expenseCandidate(
+  row: PricedExpenseItem,
+  amount: { toFixed(digits: number): string },
+): LastPriceCandidate {
+  return {
+    source: 'expense',
+    issuedAt: row.expense.createdAt,
+    vendorName: row.expense.expenseType.name,
+    unitPrice: amount.toFixed(2),
+    baseQuantity: row.quantity.toString(),
+    currentCost: row.supply.unitCost?.toString() ?? null,
+  };
 }
 
 async function latestFromExpenses(
   prisma: PrismaClient,
 ): Promise<Map<number, LastPriceCandidate>> {
-  const rows = await prisma.expenseItem.findMany({
-    where: { amount: { not: null }, expense: { canceledAt: null } },
-    orderBy: [{ expense: { createdAt: 'desc' } }, { id: 'desc' }],
-    select: {
-      supplyId: true,
-      quantity: true,
-      amount: true,
-      supply: { select: { unitCost: true } },
-      expense: {
-        select: {
-          createdAt: true,
-          expenseType: { select: { name: true } },
-        },
-      },
-    },
-  });
+  const rows = await findPricedExpenseItems(prisma);
   const latest = new Map<number, LastPriceCandidate>();
   for (const row of rows) {
     if (latest.has(row.supplyId) || row.amount === null) continue;
-    latest.set(row.supplyId, {
-      source: 'expense',
-      issuedAt: row.expense.createdAt,
-      vendorName: row.expense.expenseType.name,
-      unitPrice: row.amount.toFixed(2),
-      baseQuantity: row.quantity.toString(),
-      currentCost: row.supply.unitCost?.toString() ?? null,
-    });
+    latest.set(row.supplyId, expenseCandidate(row, row.amount));
   }
   return latest;
 }
@@ -428,17 +304,9 @@ export async function listLastPrices(
   ]);
   const latestBySupply = pickNewestBySupply(fromInvoices, fromExpenses);
   if (latestBySupply.size === 0) return {};
-  const historyRows = await prisma.supplyCostHistory.findMany({
-    where: { supplyId: { in: [...latestBySupply.keys()] } },
-    orderBy: { changeSet: { createdAt: 'asc' } },
-    select: {
-      supplyId: true,
-      oldUnitCost: true,
-      newUnitCost: true,
-      changeSet: { select: { createdAt: true } },
-    },
-  });
-  const histories = buildHistoryMap(historyRows);
+  const histories = await findSupplyHistories(prisma, [
+    ...latestBySupply.keys(),
+  ]);
   const result: SupplyLastPricesMap = {};
   for (const [supplyId, candidate] of latestBySupply) {
     result[supplyId] = formatLastPrice(
