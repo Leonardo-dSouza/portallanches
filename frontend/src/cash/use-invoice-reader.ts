@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { errorMessage } from '../api/error-message';
 import type { InvoiceApi } from '../api/invoice-api';
 import type { InvoicePreview } from '../api/invoice-types';
 import type { Expense } from '../api/types';
@@ -12,6 +11,7 @@ import {
   withoutInvoice,
   type InvoiceDraft,
 } from './expense-invoice-draft';
+import { useSubmitState, type SubmitState } from './use-submit-state';
 
 interface UseInvoiceReaderArgs {
   invoices: InvoiceApi;
@@ -46,6 +46,108 @@ export interface InvoiceReaderState {
   blockUnreadCode(): boolean;
 }
 
+type ImportFields = Pick<
+  InvoiceReaderState,
+  | 'code'
+  | 'setCode'
+  | 'importing'
+  | 'openImport'
+  | 'closeImport'
+  | 'blockUnreadCode'
+>;
+
+const UNREAD_CODE =
+  'Leia a nota antes de salvar o gasto (Enter no campo ou a tecla Ler), ou apague o link';
+
+/** As opções de importar: o código colado, aberto ou fechado, e o erro e a leitura em curso. */
+function useImportPanel(): ImportFields & { submitting: SubmitState } {
+  const [code, setCode] = useState('');
+  const [importing, setImporting] = useState(false);
+  const submitting = useSubmitState();
+  const closeImport = () => {
+    setImporting(false);
+    setCode('');
+    submitting.setError(null);
+  };
+  const blockUnreadCode = () => {
+    if (!code.trim()) return false;
+    submitting.setError(UNREAD_CODE);
+    return true;
+  };
+  const openImport = () => setImporting(true);
+  return {
+    code,
+    setCode,
+    importing,
+    openImport,
+    closeImport,
+    blockUnreadCode,
+    submitting,
+  };
+}
+
+interface ReadContext {
+  invoices: InvoiceApi;
+  expenseId: number | null;
+  submitting: SubmitState;
+  /** Nota lida: guarda o rascunho, fecha as opções e preenche o formulário. */
+  apply(read: InvoicePreview, draft: InvoiceDraft): void;
+}
+
+function readContextOf(
+  args: UseInvoiceReaderArgs,
+  closeImport: () => void,
+  submitting: SubmitState,
+  setDraft: (draft: InvoiceDraft) => void,
+): ReadContext {
+  const apply = (read: InvoicePreview, draft: InvoiceDraft) => {
+    setDraft(draft);
+    closeImport();
+    args.onRead(read);
+  };
+  const expenseId = args.editing?.id ?? null;
+  return { invoices: args.invoices, expenseId, submitting, apply };
+}
+
+/** Pede a prévia e, lida a nota, fecha as opções; uma recusa as deixa abertas. */
+async function readWith(
+  ctx: ReadContext,
+  preview: () => Promise<InvoicePreview>,
+  draftOf: (read: InvoicePreview) => InvoiceDraft,
+): Promise<void> {
+  await ctx.submitting.run(async () => {
+    const read = await preview();
+    ctx.apply(read, draftOf(read));
+  });
+}
+
+async function readTypedCode(ctx: ReadContext, code: string): Promise<void> {
+  const typed = code.trim();
+  if (!typed)
+    return ctx.submitting.setError(
+      'Cole o link do QR Code ou digite a chave da nota',
+    );
+  await readWith(
+    ctx,
+    () => ctx.invoices.preview(typed, ctx.expenseId),
+    (preview) => readInvoiceDraft(typed, preview),
+  );
+}
+
+async function readSavedPage(ctx: ReadContext, file: File): Promise<void> {
+  const problem = invoiceFileProblem(file);
+  if (problem) return ctx.submitting.setError(problem);
+  let html = '';
+  await readWith(
+    ctx,
+    async () => {
+      html = await file.text();
+      return ctx.invoices.previewPage(html, ctx.expenseId);
+    },
+    (preview) => readInvoiceDraft(preview.invoice.accessKey, preview, html),
+  );
+}
+
 /**
  * A nota do gasto: lê o link ou a chave na SEFAZ ou o HTML salvo (pela API) e guarda a nota
  * lida, a do gasto em edição ou a decisão de tirar a nota.
@@ -55,85 +157,22 @@ export interface InvoiceReaderState {
 export function useInvoiceReader(
   args: UseInvoiceReaderArgs,
 ): InvoiceReaderState {
-  const { invoices, editing, onRead } = args;
-  const [code, setCode] = useState('');
-  const [draft, setDraft] = useState(() => initialInvoiceDraft(editing));
-  const [error, setError] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
-  const [importing, setImporting] = useState(false);
-
-  const closeImport = () => {
-    setImporting(false);
-    setCode('');
-    setError(null);
-  };
-  /** Pede a prévia e, lida a nota, fecha as opções; uma recusa as deixa abertas. */
-  const readWith = async (
-    preview: () => Promise<InvoicePreview>,
-    draftOf: (read: InvoicePreview) => InvoiceDraft,
-  ) => {
-    setReading(true);
-    try {
-      const read = await preview();
-      setDraft(draftOf(read));
-      closeImport();
-      onRead(read);
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setReading(false);
-    }
-  };
-  const read = async () => {
-    const typed = code.trim();
-    if (!typed)
-      return setError('Cole o link do QR Code ou digite a chave da nota');
-    await readWith(
-      () => invoices.preview(typed, editing?.id ?? null),
-      (preview) => readInvoiceDraft(typed, preview),
-    );
-  };
-  const importFile = async (file: File) => {
-    const problem = invoiceFileProblem(file);
-    if (problem) return setError(problem);
-    let html = '';
-    await readWith(
-      async () => {
-        html = await file.text();
-        return invoices.previewPage(html, editing?.id ?? null);
-      },
-      (preview) => readInvoiceDraft(preview.invoice.accessKey, preview, html),
-    );
-  };
-
-  const reset = () => {
-    setDraft({ kind: 'none' });
-    closeImport();
-  };
-  const remove = () => setDraft(withoutInvoice(editing));
-  const setOutside = (marks: OutsideMarks) =>
-    setDraft((current) => withOutsideMarks(current, marks));
-  const blockUnreadCode = () => {
-    if (!code.trim()) return false;
-    setError(
-      'Leia a nota antes de salvar o gasto (Enter no campo ou a tecla Ler), ou apague o link',
-    );
-    return true;
-  };
+  const { submitting, ...fields } = useImportPanel();
+  const [draft, setDraft] = useState(() => initialInvoiceDraft(args.editing));
+  const ctx = readContextOf(args, fields.closeImport, submitting, setDraft);
   return {
-    code,
-    setCode,
+    ...fields,
     draft,
-    error,
-    reading,
-    importing,
-    openImport: () => setImporting(true),
-    closeImport,
-    read,
-    importFile,
-    remove,
-    setOutside,
-    reset,
-    blockUnreadCode,
+    error: submitting.error,
+    reading: submitting.busy,
+    read: () => readTypedCode(ctx, fields.code),
+    importFile: (file) => readSavedPage(ctx, file),
+    remove: () => setDraft(withoutInvoice(args.editing)),
+    setOutside: (marks) =>
+      setDraft((current) => withOutsideMarks(current, marks)),
+    reset: () => {
+      setDraft({ kind: 'none' });
+      fields.closeImport();
+    },
   };
 }

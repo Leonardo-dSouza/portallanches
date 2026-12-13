@@ -21,6 +21,30 @@ export interface DrawerOpening {
   dismiss(): void;
 }
 
+/** O caixa com a trava: lançar antes do troco inicial chama `onBlocked` e não grava. */
+function useOpeningGate(
+  cash: CashApi,
+  needsOpening: boolean,
+  onBlocked: () => void,
+): CashApi {
+  // A trava lê o valor mais novo sem trocar o `cash` das abas (trocar remontaria os formulários).
+  const latest = useRef({ needsOpening, onBlocked });
+  useEffect(() => {
+    latest.current = { needsOpening, onBlocked };
+  });
+  const isBlocked = useCallback(() => {
+    if (!latest.current.needsOpening) return false;
+    latest.current.onBlocked();
+    return true;
+  }, []);
+  return useMemo(
+    // `isBlocked` só lê a ref quando alguém lança (evento), nunca na renderização.
+    // oxlint-disable-next-line react/refs
+    () => withOpeningGate(cash, isBlocked),
+    [cash, isBlocked],
+  );
+}
+
 /**
  * A abertura do caixa sem prender a tela (hotfix 2026-11-13: o admin entrou de dia só para ver
  * o estoque e o diálogo, sem menu nem Sair, exigiu o troco). O diálogo aparece sozinho só para
@@ -37,22 +61,7 @@ export function useDrawerOpening(
   const [prompt, setPrompt] = useState<OpeningPrompt>('auto');
   const needsOpening =
     closing !== undefined && needsDrawerOpening(isLiveNight, closing);
-  // A trava lê o valor mais novo sem trocar o `cash` das abas (trocar remontaria os formulários).
-  const needsOpeningRef = useRef(needsOpening);
-  useEffect(() => {
-    needsOpeningRef.current = needsOpening;
-  });
-  const isBlocked = useCallback(() => {
-    if (!needsOpeningRef.current) return false;
-    setPrompt('asked');
-    return true;
-  }, []);
-  const gated = useMemo(
-    // `isBlocked` só lê a ref quando alguém lança (evento), nunca na renderização.
-    // oxlint-disable-next-line react/refs
-    () => withOpeningGate(cash, isBlocked),
-    [cash, isBlocked],
-  );
+  const gated = useOpeningGate(cash, needsOpening, () => setPrompt('asked'));
   const autoPrompt =
     prompt === 'auto' && promptsOpeningOnEntry(role, new Date());
   return {

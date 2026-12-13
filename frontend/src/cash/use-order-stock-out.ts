@@ -47,76 +47,89 @@ function pendingQuantity(pending: PendingStockAdd): number {
   return pending.line.quantity;
 }
 
+type AddStockOut = Extract<StockOutInternal, { mode: 'add' }>;
+type SaveStockOut = Extract<StockOutInternal, { mode: 'save' }>;
+
+/** O item pendente com o cardápio recarregado e o que ainda falta para lançá-lo. */
+async function recheckPendingAdd(
+  args: UseOrderStockOutArgs,
+  pending: PendingStockAdd,
+): Promise<{ items: StockOutItem[]; pending: PendingStockAdd }> {
+  const rawMenu = (await args.onReloadMenu?.()) ?? (await args.cash.listMenu());
+  const freshMenu = menuForType(rawMenu, args.orderType);
+  const item = freshMenu.find((m) => m.id === pending.item.id) ?? pending.item;
+  const lines = args.itemsRef.current?.lines ?? [];
+  const items = stockShortfallOnAdd(
+    item,
+    pendingQuantity(pending),
+    unitsOfProduct(lines, item.id),
+    unitsOfProduct(args.savedLines, item.id),
+  );
+  return { items, pending: { ...pending, item } };
+}
+
+/** Salva de novo: outro 409 de estoque mantém o diálogo; qualquer outro erro o fecha e avisa. */
+async function retrySave(
+  current: SaveStockOut,
+  close: () => void,
+  onError: (message: string) => void,
+): Promise<void> {
+  try {
+    await current.retry();
+  } catch (failure) {
+    if (stockOutItemsOf(failure)) return;
+    close();
+    onError(errorMessage(failure));
+  }
+}
+
+function stockOutView(
+  state: StockOutInternal,
+  continueAdd: (current: AddStockOut) => Promise<void>,
+  args: UseOrderStockOutArgs,
+  close: () => void,
+): OrderStockOutState {
+  return {
+    items: state.items,
+    mode: state.mode,
+    retrySave: () =>
+      state.mode === 'add'
+        ? continueAdd(state)
+        : retrySave(state, close, args.onError),
+    dismiss: () => {
+      if (state.mode === 'add') args.itemsRef.current?.clearInput();
+      close();
+    },
+  };
+}
+
+export interface OrderStockOut {
+  stockOut: OrderStockOutState | null;
+  openAdd(items: StockOutItem[], pending: PendingStockAdd): void;
+  openSave(items: StockOutItem[], retry: () => Promise<void>): void;
+  clear(): void;
+}
+
 /**
  * Estado do diálogo "Sem estoque no sistema" na comanda, nos dois modos: ao lançar um item
  * (`mode="add"`) e ao salvar um pedido ao vivo com 409 `STOCK_OUT` (`mode="save"`).
  *
  * @example const stockOut = useOrderStockOut({ cash, onReloadMenu, orderType, savedLines, itemsRef, focusEntry, onError });
  */
-export function useOrderStockOut(args: UseOrderStockOutArgs) {
+export function useOrderStockOut(args: UseOrderStockOutArgs): OrderStockOut {
   const [state, setState] = useState<StockOutInternal | null>(null);
-
-  const continueAdd = async (
-    current: Extract<StockOutInternal, { mode: 'add' }>,
-  ) => {
-    const rawMenu =
-      (await args.onReloadMenu?.()) ?? (await args.cash.listMenu());
-    const freshMenu = menuForType(rawMenu, args.orderType);
-    const { pending } = current;
-    const freshItem =
-      freshMenu.find((m) => m.id === pending.item.id) ?? pending.item;
-    const lines = args.itemsRef.current?.lines ?? [];
-    const remaining = stockShortfallOnAdd(
-      freshItem,
-      pendingQuantity(pending),
-      unitsOfProduct(lines, freshItem.id),
-      unitsOfProduct(args.savedLines, freshItem.id),
-    );
-    if (remaining.length > 0) {
-      setState({
-        mode: 'add',
-        items: remaining,
-        pending: { ...pending, item: freshItem },
-      });
-      return;
-    }
-    setState(null);
-    args.itemsRef.current?.confirmPendingAdd({ ...pending, item: freshItem });
+  const close = () => setState(null);
+  const continueAdd = async (current: AddStockOut) => {
+    const recheck = await recheckPendingAdd(args, current.pending);
+    if (recheck.items.length > 0) return setState({ mode: 'add', ...recheck });
+    close();
+    args.itemsRef.current?.confirmPendingAdd(recheck.pending);
     args.focusEntry.current?.focus();
   };
-
-  const retrySave = async (
-    current: Extract<StockOutInternal, { mode: 'save' }>,
-  ) => {
-    try {
-      await current.retry();
-    } catch (failure) {
-      if (!stockOutItemsOf(failure)) {
-        setState(null);
-        args.onError(errorMessage(failure));
-      }
-    }
-  };
-
-  const stockOut: OrderStockOutState | null = state
-    ? {
-        items: state.items,
-        mode: state.mode,
-        retrySave: () =>
-          state.mode === 'add' ? continueAdd(state) : retrySave(state),
-        dismiss: () => {
-          if (state.mode === 'add') args.itemsRef.current?.clearInput();
-          setState(null);
-        },
-      }
-    : null;
-
   return {
-    stockOut,
-    openAdd: (items: StockOutItem[], pending: PendingStockAdd) =>
-      setState({ mode: 'add', items, pending }),
-    openSave: (items: StockOutItem[], retry: () => Promise<void>) =>
-      setState({ mode: 'save', items, retry }),
-    clear: () => setState(null),
+    stockOut: state && stockOutView(state, continueAdd, args, close),
+    openAdd: (items, pending) => setState({ mode: 'add', items, pending }),
+    openSave: (items, retry) => setState({ mode: 'save', items, retry }),
+    clear: close,
   };
 }

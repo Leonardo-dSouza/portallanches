@@ -69,6 +69,82 @@ function isAnotherCustomer(
   return toNeighborhoodKey(value) !== toNeighborhoodKey(known.name);
 }
 
+/** Estado da busca e os passos que as ações combinam. */
+interface LookupCore {
+  known: Customer | null;
+  byName: boolean;
+  candidates: Customer[];
+  setCandidates(list: Customer[]): void;
+  forget(): void;
+  fill(customer: Customer): void;
+  find(values: OrderFormValues): Promise<Customer[]>;
+}
+
+function useLookupCore(
+  cash: CashApi,
+  zones: DeliveryZone[],
+  setValues: Dispatch<SetStateAction<OrderFormValues>>,
+  initial: Customer | null,
+): LookupCore {
+  const [known, setKnown] = useState<Customer | null>(initial);
+  // O cliente do pedido em edição não veio pelo nome: na edição não se pergunta (S5-11).
+  const [byName, setByName] = useState(false);
+  const [candidates, setCandidates] = useState<Customer[]>([]);
+  const remember = (customer: Customer | null, viaName: boolean) => {
+    setKnown(customer);
+    setByName(viaName);
+  };
+  const fill = (customer: Customer) => {
+    remember(customer, true);
+    setCandidates([]);
+    setValues((current) => filledFrom(current, customer, zones));
+  };
+  const find = (values: OrderFormValues) => findNamed(cash, values);
+  const forget = () => remember(null, false);
+  return { known, byName, candidates, setCandidates, forget, fill, find };
+}
+
+function findNamed(
+  cash: CashApi,
+  values: OrderFormValues,
+): Promise<Customer[]> {
+  const name = values.customerName.trim();
+  return name ? cash.findCustomersByName(name) : Promise.resolve([]);
+}
+
+async function lookupName(core: LookupCore, values: OrderFormValues) {
+  if (core.known) return;
+  const found = await core.find(values);
+  if (found.length === 1) return core.fill(found[0]);
+  core.setCandidates(found);
+}
+
+function typedInto(
+  core: LookupCore,
+  field: keyof OrderFormValues,
+  value: string,
+): void {
+  if (field === 'customerName') core.setCandidates([]);
+  if (core.known && isAnotherCustomer(core.known, field, value)) core.forget();
+}
+
+async function resolveCustomer(
+  core: LookupCore,
+  values: OrderFormValues,
+  zones: DeliveryZone[],
+): Promise<ResolvedCustomer | null> {
+  const { known, candidates } = core;
+  if (known || candidates.length > 0) return { known, values };
+  const found = await core.find(values);
+  if (found.length > 1) {
+    core.setCandidates(found);
+    return null;
+  }
+  if (found.length === 0) return { known: null, values };
+  core.fill(found[0]);
+  return { known: found[0], values: filledFrom(values, found[0], zones) };
+}
+
 /**
  * @example const lookup = useCustomerLookup(cash, zones, setValues, null); await lookup.lookupName(values);
  */
@@ -78,57 +154,19 @@ export function useCustomerLookup(
   setValues: Dispatch<SetStateAction<OrderFormValues>>,
   initial: Customer | null,
 ): CustomerLookup {
-  const [known, setKnown] = useState<Customer | null>(initial);
-  // O cliente do pedido em edição não veio pelo nome: na edição não se pergunta (S5-11).
-  const [byName, setByName] = useState(false);
-  const [candidates, setCandidates] = useState<Customer[]>([]);
-  const forget = () => {
-    setKnown(null);
-    setByName(false);
-  };
-  const fill = (customer: Customer) => {
-    setKnown(customer);
-    setByName(true);
-    setCandidates([]);
-    setValues((current) => filledFrom(current, customer, zones));
-  };
-  const findByName = (values: OrderFormValues): Promise<Customer[]> => {
-    const name = values.customerName.trim();
-    return name ? cash.findCustomersByName(name) : Promise.resolve([]);
-  };
-  const lookupName = async (values: OrderFormValues) => {
-    if (known) return;
-    const found = await findByName(values);
-    if (found.length === 1) return fill(found[0]);
-    setCandidates(found);
-  };
-  const typed: CustomerLookup['typed'] = (field, value) => {
-    if (field === 'customerName') setCandidates([]);
-    if (known && isAnotherCustomer(known, field, value)) forget();
-  };
-  const reset = () => {
-    forget();
-    setCandidates([]);
-  };
-  const resolve = async (values: OrderFormValues) => {
-    if (known || candidates.length > 0) return { known, values };
-    const found = await findByName(values);
-    if (found.length > 1) {
-      setCandidates(found);
-      return null;
-    }
-    if (found.length === 0) return { known: null, values };
-    fill(found[0]);
-    return { known: found[0], values: filledFrom(values, found[0], zones) };
-  };
+  const core = useLookupCore(cash, zones, setValues, initial);
+  const { known, byName, candidates } = core;
   return {
     known,
     byName,
     candidates,
-    reset,
-    lookupName,
-    choose: fill,
-    typed,
-    resolve,
+    reset: () => {
+      core.forget();
+      core.setCandidates([]);
+    },
+    lookupName: (values) => lookupName(core, values),
+    choose: core.fill,
+    typed: (field, value) => typedInto(core, field, value),
+    resolve: (values) => resolveCustomer(core, values, zones),
   };
 }

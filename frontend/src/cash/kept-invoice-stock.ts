@@ -39,6 +39,26 @@ export interface KeptInvoiceStock {
   load(): Promise<InvoiceStockCandidate[] | null>;
 }
 
+interface FoundCandidates {
+  expenseId: number;
+  candidates: InvoiceStockCandidate[] | null;
+  error: string | null;
+}
+
+/** A lista do gasto, ou a mensagem da falha (nunca lança). */
+async function fetchCandidates(
+  cash: CashApi,
+  expenseId: number,
+): Promise<FoundCandidates> {
+  try {
+    const candidates = await cash.listInvoiceStockCandidates(expenseId);
+    return { expenseId, candidates, error: null };
+  } catch (cause) {
+    const error = cause instanceof Error ? cause.message : String(cause);
+    return { expenseId, candidates: null, error };
+  }
+}
+
 /**
  * Busca, só ao clicar, os itens da nota do gasto em edição que podem entrar no estoque.
  *
@@ -49,11 +69,7 @@ export function useKeptInvoiceStock(
   editing: Expense | null,
 ): KeptInvoiceStock {
   // Guardado com o id do gasto: trocar de gasto em edição volta a "não buscado" sem efeito.
-  const [found, setFound] = useState<{
-    expenseId: number;
-    candidates: InvoiceStockCandidate[] | null;
-    error: string | null;
-  } | null>(null);
+  const [found, setFound] = useState<FoundCandidates | null>(null);
   const [loading, setLoading] = useState(false);
   const editingId = editing?.id ?? null;
   const current = found?.expenseId === editingId ? found : null;
@@ -61,17 +77,10 @@ export function useKeptInvoiceStock(
   const load = async () => {
     if (editingId === null) return null;
     setLoading(true);
-    try {
-      const list = await cash.listInvoiceStockCandidates(editingId);
-      setFound({ expenseId: editingId, candidates: list, error: null });
-      return list;
-    } catch (cause) {
-      const error = cause instanceof Error ? cause.message : String(cause);
-      setFound({ expenseId: editingId, candidates: null, error });
-      return null;
-    } finally {
-      setLoading(false);
-    }
+    const result = await fetchCandidates(cash, editingId);
+    setFound(result);
+    setLoading(false);
+    return result.candidates;
   };
   return {
     candidates: current?.candidates ?? null,

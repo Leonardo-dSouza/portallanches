@@ -19,6 +19,50 @@ export interface OrderActions {
 const isStale = (failure: unknown) =>
   failure instanceof ApiError && failure.status === 409;
 
+/** Liga e desliga o "em andamento" de um pedido sem mexer no conjunto de antes. */
+function toggled(
+  ids: ReadonlySet<number>,
+  id: number,
+  on: boolean,
+): ReadonlySet<number> {
+  const next = new Set(ids);
+  if (on) next.add(id);
+  else next.delete(id);
+  return next;
+}
+
+interface GuardedRun {
+  error: string | null;
+  isBusy(order: Order): boolean;
+  run(order: Order, action: () => Promise<unknown>): void;
+}
+
+/** Uma ação por pedido de cada vez; sucesso ou 409 (lista velha) recarregam o dia. */
+function useGuardedRun(onChanged: () => void): GuardedRun {
+  const [error, setError] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
+  const mark = (id: number, on: boolean) =>
+    setBusyIds((current) => toggled(current, id, on));
+  const run = async (order: Order, action: () => Promise<unknown>) => {
+    mark(order.id, true);
+    try {
+      await action();
+      setError(null);
+      onChanged();
+    } catch (failure) {
+      setError(errorMessage(failure));
+      if (isStale(failure)) onChanged();
+    }
+    mark(order.id, false);
+  };
+  const isBusy = (order: Order) => busyIds.has(order.id);
+  return {
+    error,
+    isBusy,
+    run: (order, action) => void (isBusy(order) || run(order, action)),
+  };
+}
+
 /**
  * Ações da lista de pedidos: desfazer o cancelamento e mudar o status; depois de cada uma o dia
  * recarrega. Cancelar tem janela própria (`CancelOrderDialog`).
@@ -29,34 +73,10 @@ export function useOrderActions(
   cash: CashApi,
   onChanged: () => void,
 ): OrderActions {
-  const [error, setError] = useState<string | null>(null);
-  const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
-  const setBusy = (id: number, busy: boolean) =>
-    setBusyIds((current) => {
-      const next = new Set(current);
-      if (busy) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  const run = (order: Order, action: () => Promise<unknown>) => {
-    if (busyIds.has(order.id)) return;
-    setBusy(order.id, true);
-    void action()
-      .then(
-        () => {
-          setError(null);
-          onChanged();
-        },
-        (failure: unknown) => {
-          setError(errorMessage(failure));
-          if (isStale(failure)) onChanged();
-        },
-      )
-      .finally(() => setBusy(order.id, false));
-  };
+  const { error, isBusy, run } = useGuardedRun(onChanged);
   return {
     error,
-    isBusy: (order) => busyIds.has(order.id),
+    isBusy,
     restore: (order) => run(order, () => cash.restoreOrder(order.id)),
     // O status que a lista mostra vai junto: clique duplo vira 409, não pula etapa (2026-10-15).
     advance: (order) =>

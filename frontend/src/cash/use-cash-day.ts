@@ -85,6 +85,32 @@ async function loadCashDay(cash: CashApi): Promise<CashDay> {
   };
 }
 
+/** O `reload` do dia: só a resposta da chamada mais recente chega à tela. */
+function useLatestDayReload(
+  cash: CashApi,
+  setDay: (day: CashDay) => void,
+  setError: (message: string | null) => void,
+): () => Promise<CashDay | null> {
+  // Contador de requisições: só aplica o resultado da chamada mais recente,
+  // descartando respostas lentas que chegam depois de um reload mais novo (2026-11-05).
+  const reqCounterRef = useRef(0);
+  return useCallback(async (): Promise<CashDay | null> => {
+    reqCounterRef.current += 1;
+    const reqId = reqCounterRef.current;
+    const isLatest = () => reqId === reqCounterRef.current;
+    try {
+      const loaded = await loadCashDay(cash);
+      if (!isLatest()) return null;
+      setDay(loaded);
+      setError(null);
+      return loaded;
+    } catch (failure) {
+      if (isLatest()) setError(errorMessage(failure));
+      return null;
+    }
+  }, [cash, setDay, setError]);
+}
+
 /**
  * Carrega o dia ao montar e expõe `reload` (botão Atualizar e após cada gravação).
  * Polling de 20 s ativo quando celular e PC usam o caixa ao mesmo tempo (2026-11-05);
@@ -93,30 +119,7 @@ async function loadCashDay(cash: CashApi): Promise<CashDay> {
 export function useCashDay(cash: CashApi): CashDayState {
   const [day, setDay] = useState<CashDay | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // Contador de requisições: só aplica o resultado da chamada mais recente,
-  // descartando respostas lentas que chegam depois de um reload mais novo (2026-11-05).
-  const reqCounterRef = useRef(0);
-
-  const reload = useCallback(async (): Promise<CashDay | null> => {
-    reqCounterRef.current += 1;
-    const reqId = reqCounterRef.current;
-    try {
-      const loaded = await loadCashDay(cash);
-      if (reqId === reqCounterRef.current) {
-        setDay(loaded);
-        setError(null);
-        return loaded;
-      }
-      return null;
-    } catch (failure) {
-      if (reqId === reqCounterRef.current) {
-        setError(errorMessage(failure));
-      }
-      return null;
-    }
-  }, [cash]);
-
+  const reload = useLatestDayReload(cash, setDay, setError);
   useEffect(() => {
     let active = true;
     loadCashDay(cash).then(
@@ -127,6 +130,5 @@ export function useCashDay(cash: CashApi): CashDayState {
       active = false;
     };
   }, [cash]);
-
   return { day, error, reload };
 }
