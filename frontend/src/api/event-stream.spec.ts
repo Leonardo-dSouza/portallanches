@@ -113,6 +113,28 @@ describe('createEventStreamOpener', () => {
     ]);
   });
 
+  it('sem corpo é GET; com corpo vira POST com JSON', async () => {
+    const fake = new ScriptedStreamFetch(['event: done\ndata: {}\n\n']);
+    const opener = createEventStreamOpener('/api', () => 'tok', fake.fetch);
+    const signal = new AbortController().signal;
+
+    await opener('/live/events', () => {}, signal);
+    await opener('/assistant/conversations/3/messages', () => {}, signal, {
+      text: 'oi',
+    });
+
+    expect(fake.calls[0].init?.method).toBeUndefined();
+    expect(fake.calls[0].init?.body).toBeUndefined();
+    expect(fake.calls[1].init).toMatchObject({
+      method: 'POST',
+      body: '{"text":"oi"}',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer tok',
+      },
+    });
+  });
+
   it('rejeita com ApiError 401', async () => {
     const fake = new ScriptedStreamFetch([], 401);
     const opener = createEventStreamOpener('/api', () => null, fake.fetch);

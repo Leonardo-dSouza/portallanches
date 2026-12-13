@@ -79,12 +79,46 @@ async function readStreamLoop(
   }
 }
 
-/** Abre o stream; resolve quando o servidor fecha; rejeita com ApiError (status) se a resposta não for 2xx. */
+/**
+ * Abre o stream; resolve quando o servidor fecha; rejeita com ApiError (status) se a resposta não for 2xx.
+ * Com `body`, vira POST com JSON (a pergunta do assistente); sem, é o GET do caixa ao vivo.
+ */
 export type EventStreamOpener = (
   path: string,
   onEvent: (event: SseEvent) => void,
   signal: AbortSignal,
+  body?: unknown,
 ) => Promise<void>;
+
+function streamRequest(
+  token: string | null,
+  signal: AbortSignal,
+  body: unknown,
+): RequestInit {
+  const headers: Record<string, string> = {
+    Accept: 'text/event-stream',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+  if (body === undefined) return { headers, signal };
+  headers['Content-Type'] = 'application/json';
+  return { method: 'POST', headers, signal, body: JSON.stringify(body) };
+}
+
+async function readBody(
+  response: Response,
+  onEvent: (event: SseEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  try {
+    await readStreamLoop(reader, onEvent, signal);
+  } catch (err) {
+    if (!signal.aborted) throw err;
+  } finally {
+    reader.releaseLock?.();
+  }
+}
 
 /**
  * Cria função para abrir stream SSE autenticado com Bearer token via fetch.
@@ -96,23 +130,11 @@ export function createEventStreamOpener(
   getToken: () => string | null,
   fetchFn: FetchFn = (input, init) => fetch(input, init),
 ): EventStreamOpener {
-  return async (path, onEvent, signal) => {
+  return async (path, onEvent, signal, body) => {
     if (signal.aborted) return;
-    const token = getToken();
-    const headers: Record<string, string> = {
-      Accept: 'text/event-stream',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-    const response = await fetchFn(`${baseUrl}${path}`, { headers, signal });
+    const init = streamRequest(getToken(), signal, body);
+    const response = await fetchFn(`${baseUrl}${path}`, init);
     if (!response.ok) throw await apiErrorFrom(response);
-    if (!response.body) return;
-    const reader = response.body.getReader();
-    try {
-      await readStreamLoop(reader, onEvent, signal);
-    } catch (err) {
-      if (!signal.aborted) throw err;
-    } finally {
-      reader.releaseLock?.();
-    }
+    await readBody(response, onEvent, signal);
   };
 }

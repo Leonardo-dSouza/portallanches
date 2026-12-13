@@ -53,6 +53,7 @@ import { fakeStaffConsumptionRoute } from './fake-staff-consumptions';
 import type { StaffConsumption } from '../api/staff-consumption-types';
 import { FakePurchaseData, fakePurchaseRoute } from './fake-purchases';
 import { FakeCostData, fakeCostRoute } from './fake-cost-routes';
+import { FakeAssistantData, fakeAssistantRoute } from './fake-assistant-routes';
 import { FakeFiadoData, fakeFiadoRoute } from './fake-fiado';
 import { fakeStockRoute, type FakeStockStore } from './fake-stock';
 
@@ -189,6 +190,7 @@ export class FakeApiClient
   invoiceStockCandidates: Record<number, InvoiceStockCandidate[]> = {};
   purchases = new FakePurchaseData();
   costs = new FakeCostData();
+  assistant = new FakeAssistantData();
   fiado = new FakeFiadoData();
   staffConsumptions: StaffConsumption[] = [];
   /** Resposta do `GET /staff-consumptions/names` (sugestões do "Para quem"). */
@@ -284,6 +286,8 @@ export class FakeApiClient
       );
     if (path.startsWith('/costs'))
       return fakeCostRoute(this.costs, method, path, query, body);
+    if (path.startsWith('/assistant'))
+      return fakeAssistantRoute(this.assistant, method, path);
     return fakeCatalogRoute(this, method, path, key, body);
   }
 

@@ -1,0 +1,190 @@
+// Estado da conversa na aba Assistente: as mensagens gravadas e a resposta que está chegando pelo stream.
+// Redutor puro: o hook (`use-assistant-chat.ts`) só traduz o stream e as falhas em ações.
+import type {
+  AssistantMessage,
+  AssistantRole,
+  AssistantStreamEvent,
+  ConversationDetail,
+  MessageSource,
+  SupplyForecast,
+} from '../api/assistant-types';
+
+/** Uma consulta feita enquanto o assistente responde ("Fiado em aberto"). */
+export interface ChatStep {
+  tool: string;
+  label: string;
+}
+
+/** Mensagem na tela. Os cartões só existem na resposta que acabou de chegar: o backend não os grava. */
+export interface ChatEntry {
+  /** Id gravado; nulo para a pergunta recém-enviada (o backend não devolve o id dela). */
+  id: number | null;
+  role: AssistantRole;
+  content: string;
+  sources: MessageSource[];
+  cards: SupplyForecast[];
+  /** A conferência trocou o texto do modelo por um aviso fixo. */
+  replaced: boolean;
+}
+
+/** A resposta que está chegando. */
+export interface PendingAnswer {
+  steps: ChatStep[];
+  text: string;
+  cards: SupplyForecast[];
+  replaced: boolean;
+}
+
+export interface ChatState {
+  conversationId: number | null;
+  entries: ChatEntry[];
+  pending: PendingAnswer | null;
+  error: string | null;
+}
+
+export type ChatAction =
+  | { type: 'loaded'; conversation: ConversationDetail }
+  | { type: 'asked'; text: string }
+  | { type: 'event'; event: AssistantStreamEvent }
+  /** Recusa antes do stream (cota, desligado, rede): a pergunta não foi gravada e sai da tela. */
+  | { type: 'rejected'; message: string }
+  /** O stream fechou; sem `done` nem `error` antes, a resposta foi cortada. */
+  | { type: 'ended' };
+
+export const INTERRUPTED_MESSAGE =
+  'A resposta foi interrompida no meio. Tente de novo.';
+
+export const EMPTY_CHAT: ChatState = {
+  conversationId: null,
+  entries: [],
+  pending: null,
+  error: null,
+};
+
+const EMPTY_ANSWER: PendingAnswer = {
+  steps: [],
+  text: '',
+  cards: [],
+  replaced: false,
+};
+
+function savedEntry(message: AssistantMessage): ChatEntry {
+  const { id, role, content, sources } = message;
+  return { id, role, content, sources, cards: [], replaced: false };
+}
+
+function loadedState(conversation: ConversationDetail): ChatState {
+  const entries = conversation.messages.map(savedEntry);
+  return { ...EMPTY_CHAT, conversationId: conversation.id, entries };
+}
+
+function askedState(state: ChatState, text: string): ChatState {
+  const question: ChatEntry = {
+    id: null,
+    role: 'USER',
+    content: text,
+    sources: [],
+    cards: [],
+    replaced: false,
+  };
+  const entries = [...state.entries, question];
+  return { ...state, entries, pending: EMPTY_ANSWER, error: null };
+}
+
+function rejectedState(state: ChatState, message: string): ChatState {
+  const last = state.entries.at(-1);
+  const unsaved = last?.role === 'USER' && last.id === null;
+  const entries = unsaved ? state.entries.slice(0, -1) : state.entries;
+  return { ...state, entries, pending: null, error: message };
+}
+
+function endedState(state: ChatState): ChatState {
+  if (!state.pending) return state;
+  return { ...state, pending: null, error: INTERRUPTED_MESSAGE };
+}
+
+function answerEntry(
+  pending: PendingAnswer,
+  messageId: number,
+  sources: MessageSource[],
+): ChatEntry {
+  const { text, cards, replaced } = pending;
+  return {
+    id: messageId,
+    role: 'ASSISTANT',
+    content: text,
+    sources,
+    cards,
+    replaced,
+  };
+}
+
+type StreamType = AssistantStreamEvent['type'];
+
+type StreamHandler<K extends StreamType> = (
+  state: ChatState,
+  pending: PendingAnswer,
+  event: Extract<AssistantStreamEvent, { type: K }>,
+) => ChatState;
+
+const withPending = (state: ChatState, pending: PendingAnswer): ChatState => ({
+  ...state,
+  pending,
+});
+
+const STREAM_HANDLERS: { [K in StreamType]: StreamHandler<K> } = {
+  step: (state, pending, { tool, label }) =>
+    withPending(state, {
+      ...pending,
+      steps: [...pending.steps, { tool, label }],
+    }),
+  delta: (state, pending, event) =>
+    withPending(state, { ...pending, text: pending.text + event.text }),
+  card: (state, pending, event) =>
+    withPending(state, { ...pending, cards: [...pending.cards, event.data] }),
+  replace: (state, pending, event) =>
+    withPending(state, { ...pending, text: event.text, replaced: true }),
+  done: (state, pending, event) => ({
+    ...state,
+    pending: null,
+    entries: [
+      ...state.entries,
+      answerEntry(pending, event.messageId, event.sources),
+    ],
+  }),
+  error: (state, _pending, event) => ({
+    ...state,
+    pending: null,
+    error: event.message,
+  }),
+};
+
+/** Evento fora de uma resposta em andamento (chegou depois do fim) é ignorado. */
+function streamedState(
+  state: ChatState,
+  event: AssistantStreamEvent,
+): ChatState {
+  if (!state.pending) return state;
+  const handle = STREAM_HANDLERS[event.type] as StreamHandler<StreamType>;
+  return handle(state, state.pending, event);
+}
+
+/**
+ * Redutor da conversa: carregar, perguntar, cada evento do stream, recusa e fim do stream.
+ *
+ * @example const [chat, dispatch] = useReducer(chatReducer, EMPTY_CHAT); dispatch({ type: 'asked', text: 'oi' });
+ */
+export function chatReducer(state: ChatState, action: ChatAction): ChatState {
+  switch (action.type) {
+    case 'loaded':
+      return loadedState(action.conversation);
+    case 'asked':
+      return askedState(state, action.text);
+    case 'event':
+      return streamedState(state, action.event);
+    case 'rejected':
+      return rejectedState(state, action.message);
+    case 'ended':
+      return endedState(state);
+  }
+}

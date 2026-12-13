@@ -48,9 +48,6 @@
     "src/api/cash-api.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/api/event-stream.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/api/fiado-api.ts": {
       "eslint(max-lines-per-function)": 1
     },
