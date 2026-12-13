@@ -22,16 +22,6 @@
     "src/cash/DrawerCountForm.tsx": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/cash/ExpenseInvoiceSection.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/cash/ExpenseList.tsx": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/cash/InvoiceImportOptions.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/cash/OrderDetails.tsx": {
       "eslint(complexity)": 1
     },
