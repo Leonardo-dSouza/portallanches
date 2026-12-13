@@ -160,6 +160,8 @@ export const supplyPricesOutput: z.ZodType<SupplyPricesOutput> = z.strictObject(
         last: paidSchema,
         cheapest: paidSchema,
         spent: moneySchema,
+        boughtQuantity: z.string(),
+        averagePerUnit: moneySchema.nullable(),
         purchaseCount: z.int(),
       }),
     ),

@@ -12,8 +12,12 @@ export interface PriceAlert {
   above: boolean;
 }
 
-/** Converte texto decimal em BigInt fixando a quantidade de casas decimais. */
-function parseToScale(decimal: string, scale: number): bigint {
+/**
+ * Converte texto decimal em BigInt fixando a quantidade de casas decimais (as casas a mais caem).
+ *
+ * @example parseToScale('0.7325', 3) // 732n
+ */
+export function parseToScale(decimal: string, scale: number): bigint {
   const [integerPart, decimals = ''] = decimal.split('.');
   return BigInt(integerPart + decimals.slice(0, scale).padEnd(scale, '0'));
 }

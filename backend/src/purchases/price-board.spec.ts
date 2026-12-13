@@ -14,6 +14,7 @@ const bacon = (
   issuedAt: new Date('2026-11-11T12:00:00Z'),
   position: 1,
   unitPrice: '36.90',
+  quantity: '1',
   baseQuantity: '1',
   total: '36.90',
   ...overrides,
@@ -21,7 +22,7 @@ const bacon = (
 
 /** Bacon Seara no Assaí (2 compras) e no Spani, Bacon Aurora no Frios & Cia, hambúrguer em caixa. */
 const PURCHASES: LinkedPurchase[] = [
-  bacon({ purchaseKey: 'n11', total: '73.80' }),
+  bacon({ purchaseKey: 'n11', quantity: '2', total: '73.80' }),
   bacon({
     purchaseKey: 'n5',
     issuedAt: new Date('2026-11-01T12:00:00Z'),
@@ -35,6 +36,7 @@ const PURCHASES: LinkedPurchase[] = [
     vendorName: 'Spani',
     issuedAt: new Date('2026-10-28T12:00:00Z'),
     unitPrice: '38.50',
+    quantity: '2',
     total: '77.00',
   }),
   bacon({
@@ -57,6 +59,7 @@ const PURCHASES: LinkedPurchase[] = [
     issuedAt: new Date('2026-11-10T12:00:00Z'),
     position: 4,
     unitPrice: '38.90',
+    quantity: '2',
     baseQuantity: '36',
     total: '77.80',
   },
@@ -81,6 +84,54 @@ describe('buildPriceBoard', () => {
       purchaseCount: 4,
     });
     expect(burgerRow.last.paidPerUnit).toBe('1.0806');
+  });
+
+  // 12/12: "qual o preço médio do queijo no mês?" — o quadro só tinha o último e o mais barato.
+  it('preço médio = gasto ÷ unidades compradas (embalagens × unidades da embalagem)', () => {
+    const [baconRow, burgerRow] = buildPriceBoard(PURCHASES);
+
+    // Bacon: 2 + 1 + 2 + 1 kg por R$ 230,70. Hambúrguer: 2 caixas de 36 por R$ 77,80.
+    expect(baconRow).toMatchObject({
+      boughtQuantity: '6',
+      averagePerUnit: '38.45',
+    });
+    expect(burgerRow).toMatchObject({
+      boughtQuantity: '72',
+      averagePerUnit: '1.0806',
+    });
+  });
+
+  it('peso com 4 casas na nota vira milésimos (meio sobe) e o gasto entra pela quantidade do item', () => {
+    const [row] = buildPriceBoard([
+      bacon({
+        purchaseKey: 'n1',
+        quantity: '0.7325',
+        unitPrice: '28.90',
+        total: '21.17',
+      }),
+      bacon({
+        purchaseKey: 'g2',
+        marketKey: 't4',
+        issuedAt: new Date('2026-11-01T12:00:00Z'),
+        unitPrice: '75.00',
+        baseQuantity: '2.5',
+        total: '75.00',
+      }),
+    ]);
+
+    // 0,733 + 2,5 kg por R$ 96,17.
+    expect(row).toMatchObject({
+      boughtQuantity: '3.233',
+      averagePerUnit: '29.7464',
+    });
+  });
+
+  it('sem unidade comprada, sem preço médio (nada de dividir por zero)', () => {
+    const [row] = buildPriceBoard([
+      bacon({ purchaseKey: 'n1', quantity: '0' }),
+    ]);
+
+    expect(row).toMatchObject({ boughtQuantity: '0', averagePerUnit: null });
   });
 
   // 2026-12-02: o dono esperava a compra mais recente primeiro, não a mais barata.

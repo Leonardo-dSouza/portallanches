@@ -232,6 +232,8 @@ export interface LinkedPurchase {
   /** Linha na nota ou no gasto: desempate fixo entre linhas da mesma compra. */
   position: number;
   unitPrice: string;
+  /** Embalagens na linha (quantidade da nota, até 4 casas); 1 no gasto, onde `baseQuantity` já é a quantidade. */
+  quantity: string;
   baseQuantity: string;
   /** Total da linha, 2 casas. */
   total: string;
@@ -269,6 +271,10 @@ export interface SupplyPriceBoardRow {
   cheapest: BoardPrice;
   /** Gasto no período (soma dos totais das linhas), 2 casas. */
   spent: string;
+  /** Unidades do insumo compradas no período (embalagens × unidades da embalagem), até 3 casas. */
+  boughtQuantity: string;
+  /** Gasto ÷ unidades compradas, até 4 casas; nulo sem unidade comprada (12/12, preço médio do assistente). */
+  averagePerUnit: string | null;
   purchaseCount: number;
   offers: BoardOffer[];
 }

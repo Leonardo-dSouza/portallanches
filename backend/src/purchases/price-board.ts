@@ -1,6 +1,7 @@
 import { formatCents, toCents } from '../common/money.js';
+import { fromMilli } from '../common/quantity.js';
 import { toNeighborhoodKey } from '../delivery/neighborhood-key.js';
-import { paidUnitCost } from './price-alert.js';
+import { paidUnitCost, parseToScale } from './price-alert.js';
 import type {
   BoardOffer,
   BoardPrice,
@@ -79,6 +80,23 @@ function offersOf(
   }));
 }
 
+/** Unidades do insumo na linha, em milésimos: embalagens (4 casas) × unidades da embalagem (3), meio sobe. */
+const unitsMilliOf = (p: LinkedPurchase): bigint =>
+  (parseToScale(p.quantity, 4) * parseToScale(p.baseQuantity, 3) + 5_000n) /
+  10_000n;
+
+/** Quanto do insumo foi comprado no período e o preço médio pago por unidade (gasto ÷ unidades). */
+function averageOf(
+  purchases: LinkedPurchase[],
+  spentCents: number,
+): Pick<SupplyPriceBoardRow, 'boughtQuantity' | 'averagePerUnit'> {
+  const milli = purchases.reduce((sum, p) => sum + unitsMilliOf(p), 0n);
+  const boughtQuantity = fromMilli(Number(milli));
+  if (milli === 0n) return { boughtQuantity, averagePerUnit: null };
+  const averagePerUnit = paidUnitCost(formatCents(spentCents), boughtQuantity);
+  return { boughtQuantity, averagePerUnit };
+}
+
 function boardRowOf(purchases: PricedPurchase[]): SupplyPriceBoardRow {
   const [last] = purchases;
   const spentCents = purchases.reduce((sum, p) => sum + toCents(p.total), 0);
@@ -91,6 +109,7 @@ function boardRowOf(purchases: PricedPurchase[]): SupplyPriceBoardRow {
     last: toBoardPrice(last),
     cheapest: toBoardPrice(cheapest),
     spent: formatCents(spentCents),
+    ...averageOf(purchases, spentCents),
     purchaseCount: purchaseCountOf(purchases),
     offers: offersOf(groups, cheapest),
   };

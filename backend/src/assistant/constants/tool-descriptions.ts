@@ -47,7 +47,7 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
   get_supply_prices: {
     label: 'Preços pagos',
     description:
-      'Preço pago por insumo nas notas do período: o último e o mais barato (com o mercado e a data), o total gasto e quantas compras. Um insumo pelo supplyId ou todos.',
+      'Preço pago por insumo nas compras do período (notas e gastos): o último e o mais barato (com o mercado e a data), o total gasto, quantas compras, quanto comprou (boughtQuantity, na unidade do insumo) e o preço médio por unidade (averagePerUnit = gasto ÷ quantidade). Use averagePerUnit para "preço médio". Um insumo pelo supplyId ou todos.',
   },
   get_expenses_summary: {
     label: 'Gastos do período',

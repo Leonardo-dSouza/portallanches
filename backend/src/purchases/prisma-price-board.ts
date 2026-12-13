@@ -18,6 +18,7 @@ const ITEM_SELECT = {
   description: true,
   position: true,
   unit: true,
+  quantity: true,
   unitPrice: true,
   total: true,
   invoice: {
@@ -60,6 +61,7 @@ type ItemRow = {
   description: string;
   position: number;
   unit: string;
+  quantity: { toString(): string };
   unitPrice: { toString(): string };
   total: { toString(): string };
   invoice: {
@@ -95,6 +97,7 @@ function toLinkedPurchase(item: ItemRow, link: LinkRow): LinkedPurchase {
     issuedAt: item.invoice.issuedAt,
     position: item.position,
     unitPrice: item.unitPrice.toString(),
+    quantity: item.quantity.toString(),
     // Fardo × lata avulsa do mesmo código (2026-12-05): a embalagem vale só na unidade da ligação.
     baseQuantity: linkPackageForLine(
       {
@@ -121,6 +124,8 @@ function expenseItemToLinkedPurchase(row: ExpenseItemRow): LinkedPurchase {
     issuedAt: row.expense.createdAt,
     position: row.position,
     unitPrice: amount,
+    // No gasto o valor já é da linha inteira: uma "embalagem" com a quantidade do item.
+    quantity: '1',
     baseQuantity: row.quantity.toString(),
     total: amount,
   };

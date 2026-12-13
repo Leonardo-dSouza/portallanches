@@ -202,6 +202,11 @@ describe('get_supply_prices', () => {
     ]);
     expect(output.supplies).toHaveLength(1);
     expect(output.supplies[0].last.paidPerUnit).toBe('34.64');
+    // 12/12: o dono pergunta o preço médio do insumo no mês, não só o último.
+    expect(output.supplies[0]).toMatchObject({
+      boughtQuantity: '73.1',
+      averagePerUnit: '34.6375',
+    });
     expect(Object.keys(output.supplies[0])).not.toContain('offers');
   });
 });

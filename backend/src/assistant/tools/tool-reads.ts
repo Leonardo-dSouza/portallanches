@@ -72,6 +72,8 @@ export type PriceBoardRow = Pick<
   | 'last'
   | 'cheapest'
   | 'spent'
+  | 'boughtQuantity'
+  | 'averagePerUnit'
   | 'purchaseCount'
 >;
 

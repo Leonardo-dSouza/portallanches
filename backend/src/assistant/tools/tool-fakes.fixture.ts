@@ -276,6 +276,8 @@ export const PRICE_ROWS: PriceBoardRow[] = [
     last: paid('34.64', 'Assaí'),
     cheapest: paid('31.70', 'Spani'),
     spent: '2532.00',
+    boughtQuantity: '73.1',
+    averagePerUnit: '34.6375',
     purchaseCount: 23,
   },
   {
@@ -285,6 +287,8 @@ export const PRICE_ROWS: PriceBoardRow[] = [
     last: paid('9.99', 'Assaí'),
     cheapest: paid('9.49', 'Assaí'),
     spent: '400.00',
+    boughtQuantity: '41',
+    averagePerUnit: '9.7561',
     purchaseCount: 4,
   },
 ];

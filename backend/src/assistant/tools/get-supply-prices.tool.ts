@@ -37,11 +37,14 @@ const rowView = (row: PriceBoardRow): PriceBoardRow => ({
   last: priceView(row.last),
   cheapest: priceView(row.cheapest),
   spent: row.spent,
+  boughtQuantity: row.boughtQuantity,
+  averagePerUnit: row.averagePerUnit,
   purchaseCount: row.purchaseCount,
 });
 
 /**
- * Preço pago por insumo nas notas do período: o último, o mais barato (com o mercado) e o gasto.
+ * Preço pago por insumo nas notas do período: o último, o mais barato (com o mercado), o gasto, quanto
+ * comprou e o preço médio por unidade.
  *
  * @example await tool.handle(call) // { supplies: [{ supplyName: 'Queijo', last: { paidPerUnit: '34.64', ... } }] }
  */

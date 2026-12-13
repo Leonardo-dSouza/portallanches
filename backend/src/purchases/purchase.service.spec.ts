@@ -310,6 +310,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
         issuedAt: new Date('2026-11-11T12:00:00Z'),
         position: 1,
         unitPrice: '36.90',
+        quantity: '2',
         baseQuantity: '1',
         total: '73.80',
       });
@@ -318,7 +319,12 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
       const board = await service.priceBoard('2026-11-01', '2026-11-30');
 
       expect(board).toHaveLength(1);
-      expect(board[0]).toMatchObject({ supplyName: 'Bacon', spent: '73.80' });
+      expect(board[0]).toMatchObject({
+        supplyName: 'Bacon',
+        spent: '73.80',
+        boughtQuantity: '2',
+        averagePerUnit: '36.9',
+      });
       expect(repo.linkedRanges[0].from.toISOString()).toBe(
         '2026-11-01T03:00:00.000Z',
       );

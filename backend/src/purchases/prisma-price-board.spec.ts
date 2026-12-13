@@ -42,6 +42,7 @@ function boardItem(vendorId: number, code: string, invoiceId: number) {
     code,
     description: `ITEM ${code}`,
     position: 1,
+    quantity: decimal('1'),
     unitPrice: decimal('10'),
     total: decimal('10'),
     invoice: {
@@ -128,6 +129,7 @@ describe('listLinkedPurchases', () => {
           code: '1128810',
           description: 'BACON SEARA PD kg',
           position: 3,
+          quantity: decimal('2'),
           unitPrice: decimal('36.90'),
           total: decimal('73.80'),
           invoice: {
@@ -141,6 +143,7 @@ describe('listLinkedPurchases', () => {
           code: '3210',
           description: 'BACON SEARA PEDACO DEF ATC kg',
           position: 1,
+          quantity: decimal('1'),
           unitPrice: decimal('38.50'),
           total: decimal('38.50'),
           invoice: {
@@ -166,6 +169,7 @@ describe('listLinkedPurchases', () => {
       issuedAt: new Date('2026-11-11T12:00:00Z'),
       position: 3,
       unitPrice: '36.90',
+      quantity: '2',
       baseQuantity: '1',
       total: '73.80',
     });
@@ -210,6 +214,7 @@ describe('listLinkedPurchases', () => {
         issuedAt: new Date('2026-11-15T20:00:00Z'),
         position: 1,
         unitPrice: '69.60',
+        quantity: '1',
         baseQuantity: '48',
         total: '69.60',
       },
