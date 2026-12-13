@@ -26,9 +26,6 @@
       "eslint(complexity)": 1,
       "eslint(max-lines-per-function)": 2
     },
-    "src/cash/ExpenseItemsSection.tsx": {
-      "eslint(max-lines-per-function)": 2
-    },
     "src/cash/ExpenseList.tsx": {
       "eslint(max-lines-per-function)": 2
     },
