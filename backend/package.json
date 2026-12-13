@@ -16,6 +16,7 @@
     "lint": "oxlint --type-aware src/ test/",
     "check:quality": "node ../scripts/quality/cli.ts --lint src --format \"src/**/*.ts\"",
     "check:test-integrity": "node ../scripts/quality/integrity-cli.ts",
+    "check:changed-coverage": "node ../scripts/quality/changed-coverage-cli.ts",
     "check:types": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -32,7 +32,8 @@ export default defineConfig({
         'src/test-support/**',
         'src/test-setup.ts',
       ],
-      reporter: ['text-summary'],
+      // lcovonly grava coverage/lcov.info para o check:changed-coverage (cobertura do que mudou, 2026-12-13).
+      reporter: ['text-summary', 'lcovonly'],
       // Catraca da Tarefa 0 (2026-12-11): pisos medidos nesse dia; a cobertura não pode cair e,
       // quando sobe, o vitest regrava os pisos aqui (arredondados para baixo). Commite junto.
       thresholds: {
