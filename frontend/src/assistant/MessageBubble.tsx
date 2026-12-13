@@ -2,6 +2,7 @@ import { Check, TriangleAlert } from 'lucide-react';
 import type { SupplyForecast } from '../api/assistant-types';
 import type { ChatEntry, ChatStep, PendingAnswer } from './chat-state';
 import { ForecastCard } from './ForecastCard';
+import { plainAnswer } from './plain-answer';
 import { SourcesDisclosure } from './SourcesDisclosure';
 
 interface AnswerBodyProps {
@@ -21,7 +22,7 @@ function AnswerBody({ text, cards, replaced }: AnswerBodyProps) {
           {replaced && (
             <TriangleAlert aria-hidden className="assistant-notice-icon" />
           )}
-          {text}
+          {plainAnswer(text)}
         </p>
       )}
     </>
