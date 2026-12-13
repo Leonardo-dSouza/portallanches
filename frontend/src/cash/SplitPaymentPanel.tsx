@@ -312,6 +312,74 @@ function AddPartKey({ onAdd }: { onAdd(): void }) {
   );
 }
 
+/** O que as ações do painel leem do render. */
+interface SplitPanelContext {
+  props: SplitPaymentPanelProps;
+  panelRef: RefObject<HTMLDivElement | null>;
+  left: ReturnType<typeof useLeftParts>;
+}
+
+function addPart({ props, panelRef }: SplitPanelContext) {
+  props.onChange(appendRemainingPart(props.parts, props.totalCents));
+  requestAnimationFrame(() =>
+    focusPart(panelRef.current, props.parts.length, 'keys'),
+  );
+}
+
+/** Enter no Valor: sem falta salva; com falta vai à próxima linha ou abre uma nova. */
+function amountDone(ctx: SplitPanelContext, index: number) {
+  const { props } = ctx;
+  if (splitDifferenceCents(props.totalCents, props.parts) <= 0)
+    return props.onSubmit();
+  if (index < props.parts.length - 1)
+    return focusPart(ctx.panelRef.current, index + 1, 'keys');
+  addPart(ctx);
+}
+
+function removePart(ctx: SplitPanelContext, index: number) {
+  const { parts } = ctx.props;
+  ctx.left.reset();
+  if (parts.length > 2)
+    return ctx.props.onChange(parts.filter((_, i) => i !== index));
+  const kept = parts.find((_, i) => i !== index);
+  return kept ? ctx.props.onCollapse(kept) : ctx.props.onCancel();
+}
+
+function SplitPartsList({
+  ctx,
+  methods,
+}: {
+  ctx: SplitPanelContext;
+  methods: PaymentMethod[];
+}) {
+  const { props, left, panelRef } = ctx;
+  const problems = splitPartProblems(props.parts, methods);
+  return (
+    <div className="split-parts-list">
+      {props.parts.map((part, index) => (
+        <SplitPartRow
+          key={index}
+          part={part}
+          index={index}
+          methods={methods}
+          showChange={props.allowChange}
+          changeFor={props.changeFor}
+          problem={left.has(index) ? problems[index] : null}
+          onChange={(updated) =>
+            props.onChange(props.parts.with(index, updated))
+          }
+          onChangeFor={props.onChangeFor}
+          onRemove={() => removePart(ctx, index)}
+          onFocus={(target) => focusPart(panelRef.current, index, target)}
+          onAmountDone={() => amountDone(ctx, index)}
+          onLeave={() => left.mark(index)}
+          onSubmit={props.onSubmit}
+        />
+      ))}
+    </div>
+  );
+}
+
 /**
  * Painel "Dividir R$ X" (card 2, 2026-11-08): as partes que somam o total do pedido. Enter no
  * Valor ou a tecla "Adicionar forma" abrem a próxima linha com o que falta; sem falta, o Enter
@@ -322,32 +390,12 @@ function AddPartKey({ onAdd }: { onAdd(): void }) {
  * @example <SplitPaymentPanel totalCents={5000} methods={methods} parts={parts} allowChange … />
  */
 export function SplitPaymentPanel(props: SplitPaymentPanelProps) {
-  const { totalCents, parts, onChange } = props;
   const panelRef = useRef<HTMLDivElement>(null);
-  const left = useLeftParts();
+  const ctx = { props, panelRef, left: useLeftParts() };
   const methods = props.methods.filter(
     (m) => m.active && !m.isFiado && !m.isIfood,
   );
-  const problems = splitPartProblems(parts, methods);
-  useFocusOnOpen(panelRef, parts[0]?.paymentMethodId !== '');
-  const addPart = () => {
-    onChange(appendRemainingPart(parts, totalCents));
-    requestAnimationFrame(() =>
-      focusPart(panelRef.current, parts.length, 'keys'),
-    );
-  };
-  const amountDone = (index: number) => {
-    if (splitDifferenceCents(totalCents, parts) <= 0) return props.onSubmit();
-    if (index < parts.length - 1)
-      return focusPart(panelRef.current, index + 1, 'keys');
-    addPart();
-  };
-  const removePart = (index: number) => {
-    left.reset();
-    if (parts.length > 2) return onChange(parts.filter((_, i) => i !== index));
-    const kept = parts.find((_, i) => i !== index);
-    return kept ? props.onCollapse(kept) : props.onCancel();
-  };
+  useFocusOnOpen(panelRef, props.parts[0]?.paymentMethodId !== '');
   return (
     <div
       ref={panelRef}
@@ -356,28 +404,9 @@ export function SplitPaymentPanel(props: SplitPaymentPanelProps) {
       role="group"
       aria-label="Pagamento dividido"
     >
-      <SplitPanelHeader totalCents={totalCents} parts={parts} />
-      <div className="split-parts-list">
-        {parts.map((part, index) => (
-          <SplitPartRow
-            key={index}
-            part={part}
-            index={index}
-            methods={methods}
-            showChange={props.allowChange}
-            changeFor={props.changeFor}
-            problem={left.has(index) ? problems[index] : null}
-            onChange={(updated) => onChange(parts.with(index, updated))}
-            onChangeFor={props.onChangeFor}
-            onRemove={() => removePart(index)}
-            onFocus={(target) => focusPart(panelRef.current, index, target)}
-            onAmountDone={() => amountDone(index)}
-            onLeave={() => left.mark(index)}
-            onSubmit={props.onSubmit}
-          />
-        ))}
-      </div>
-      <AddPartKey onAdd={addPart} />
+      <SplitPanelHeader totalCents={props.totalCents} parts={props.parts} />
+      <SplitPartsList ctx={ctx} methods={methods} />
+      <AddPartKey onAdd={() => addPart(ctx)} />
     </div>
   );
 }

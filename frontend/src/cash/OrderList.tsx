@@ -199,7 +199,8 @@ function OrderListWindows(props: OrderListDialogsProps) {
  * linha e o pop-up com os preços. Sem paginação: tudo cabe numa tela.
  */
 export function OrderList(props: OrderListProps) {
-  const { cash, day, locked, filter, onChanged } = props;
+  const { cash, day, locked, filter, onChanged, sectionRef } = props;
+  const { onAdd, onEdit, onFilterChange } = props;
   const actions = useOrderActions(cash, onChanged);
   const reprint = useReprint(day);
   const dialogs = useOrderListDialogs(day, props);
@@ -218,13 +219,13 @@ export function OrderList(props: OrderListProps) {
   return (
     <div
       className="card card-flush"
-      ref={props.sectionRef as RefObject<HTMLDivElement>}
+      ref={sectionRef as RefObject<HTMLDivElement>}
     >
       <OrderFilters
         orders={day.orders}
         dueCount={day.fiadoDue.length}
         active={filter}
-        onChange={props.onFilterChange}
+        onChange={onFilterChange}
       />
       {/* Com o pop-up aberto, a recusa aparece nele (ao lado da tecla do status). */}
       {actions.error && !dialogs.viewing && (
@@ -239,8 +240,8 @@ export function OrderList(props: OrderListProps) {
         )}
         due={showsFiadoDue({ id: filter }) ? day.fiadoDue : []}
         editingId={props.editingId}
-        onAdd={props.onAdd}
-        onEdit={props.onEdit}
+        onAdd={onAdd}
+        onEdit={onEdit}
         onReprint={reprint}
       />
       <OrderListWindows {...shared} onReprint={reprint} onChanged={onChanged} />

@@ -365,12 +365,12 @@ function handleQuantityKey(
 }
 
 function QuantityInput(props: OrderItemFieldProps) {
-  const { items } = props;
+  const { items, quantityRef } = props;
   return (
     <label className="field">
       Qtd
       <input
-        ref={props.quantityRef}
+        ref={quantityRef}
         inputMode="numeric"
         autoComplete="off"
         placeholder="1"
@@ -384,14 +384,14 @@ function QuantityInput(props: OrderItemFieldProps) {
 
 /** O Item é um combobox: as setas andam pela lista aberta logo abaixo. */
 function ItemInput(props: OrderItemFieldProps) {
-  const { items, phoneMode } = props;
+  const { items, phoneMode, inputRef } = props;
   const active = activeOptionOf(items.preview);
   const open = active !== null;
   return (
     <label className="field">
       Item
       <input
-        ref={props.inputRef}
+        ref={inputRef}
         role="combobox"
         aria-expanded={open}
         aria-controls={open ? LIST_ID : undefined}

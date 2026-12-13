@@ -112,14 +112,104 @@ function MethodKey(props: {
   );
 }
 
+/** O que as teclas leem do render: as props, o desenho de Cadastros e as teclas numeradas. */
+interface PaymentKeyContext {
+  props: PaymentKeysProps;
+  layout: ReturnType<typeof useAppSettings>['paymentKeyLayout'];
+  keys: NumberedPaymentKey[];
+  /** Leva o foco às teclas do meio da maquininha (só existem depois de renderizar). */
+  focusMode(): void;
+}
+
+function chooseMethod(ctx: PaymentKeyContext, method: PaymentMethod) {
+  const { props } = ctx;
+  // As teclas do meio (e o Troco) só existem depois de renderizar: grava antes do foco.
+  flushSync(() => props.onChange(String(method.id)));
+  if (method.isCardTerminal) ctx.focusMode();
+  if (method.isCash) props.onCashChosen?.();
+  if (method.isFiado) props.onFiadoChosen?.();
+}
+
+function chooseOpen(ctx: PaymentKeyContext) {
+  flushSync(() => ctx.props.onChange(OPEN_ACCOUNT));
+  ctx.props.onOpenChosen?.();
+}
+
 /** A tecla especial só existe onde a tela sabe o que fazer com ela (o A pagar, só no balcão). */
 function specialChooser(
   kind: SpecialKeyKind,
-  props: PaymentKeysProps,
-  chooseOpen: () => void,
+  ctx: PaymentKeyContext,
 ): (() => void) | undefined {
-  if (kind === 'split') return props.onSplitChosen;
-  return props.onOpenChosen && chooseOpen;
+  if (kind === 'split') return ctx.props.onSplitChosen;
+  return ctx.props.onOpenChosen && (() => chooseOpen(ctx));
+}
+
+function pickKey(ctx: PaymentKeyContext, key: NumberedPaymentKey | undefined) {
+  if (!key) return;
+  if (key.kind === 'method') return chooseMethod(ctx, key.method);
+  specialChooser(key.kind, ctx)?.();
+}
+
+/** As letras de antes (0 e D) valem quando a tecla especial está ligada em Cadastros. */
+function letterChooser(ctx: PaymentKeyContext, key: string) {
+  const letter = key === OPEN_KEY ? 'openAccount' : null;
+  const kind = letter ?? (key.toUpperCase() === SPLIT_KEY ? 'split' : null);
+  if (!kind || !ctx.layout[kind].active) return undefined;
+  return specialChooser(kind, ctx);
+}
+
+function handlePaymentKey(
+  ctx: PaymentKeyContext,
+  event: KeyboardEvent<HTMLFieldSetElement>,
+) {
+  const special = letterChooser(ctx, event.key);
+  if (special) {
+    event.preventDefault();
+    return special();
+  }
+  pressNumberKey(
+    event,
+    ctx.keys.length,
+    (index) =>
+      pickKey(
+        ctx,
+        ctx.keys.find((key) => key.number === index + 1),
+      ),
+    ctx.props.onSubmit,
+  );
+}
+
+/** Uma tecla da fileira: forma cadastrada ou especial (A pagar, Dividir). */
+function PaymentKeyOf({
+  ctx,
+  item,
+}: {
+  ctx: PaymentKeyContext;
+  item: NumberedPaymentKey;
+}) {
+  const { value } = ctx.props;
+  if (item.kind === 'method') {
+    const firstMethod = ctx.keys.find((key) => key.kind === 'method');
+    return (
+      <MethodKey
+        method={item.method}
+        number={item.number}
+        checked={value === String(item.method.id)}
+        autoFocus={ctx.props.autoFocus === true && item === firstMethod}
+        onChoose={() => chooseMethod(ctx, item.method)}
+      />
+    );
+  }
+  const onChoose = specialChooser(item.kind, ctx);
+  if (!onChoose) return null;
+  return (
+    <SpecialKey
+      kind={item.kind}
+      number={item.number}
+      checked={value === (item.kind === 'split' ? SPLIT : OPEN_ACCOUNT)}
+      onChoose={onChoose}
+    />
+  );
 }
 
 /**
@@ -130,74 +220,28 @@ function specialChooser(
  * baixo (teclado, leitor de tela e `getByLabelText`).
  */
 export function PaymentKeys(props: PaymentKeysProps) {
-  const { methods, value, onChange, groupRef } = props;
+  const { methods, value, groupRef } = props;
   const modeRef = useRef<HTMLFieldSetElement>(null);
   const layout = useAppSettings().paymentKeyLayout;
   const keys = numberedPaymentKeys(methods, layout);
+  const focusMode = () => focusChoice(modeRef.current);
+  const ctx = { props, layout, keys, focusMode };
   const selected = methods.find((m) => m.active && String(m.id) === value);
-  const firstMethod = keys.find((key) => key.kind === 'method');
-  const choose = (method: PaymentMethod) => {
-    // As teclas do meio (e o Troco) só existem depois de renderizar: grava antes do foco.
-    flushSync(() => onChange(String(method.id)));
-    if (method.isCardTerminal) focusChoice(modeRef.current);
-    if (method.isCash) props.onCashChosen?.();
-    if (method.isFiado) props.onFiadoChosen?.();
-  };
-  const chooseOpen = () => {
-    flushSync(() => onChange(OPEN_ACCOUNT));
-    props.onOpenChosen?.();
-  };
-  const pick = (key: NumberedPaymentKey | undefined) => {
-    if (!key) return;
-    if (key.kind === 'method') return choose(key.method);
-    specialChooser(key.kind, props, chooseOpen)?.();
-  };
-  const pickLetter = (kind: SpecialKeyKind) =>
-    layout[kind].active ? specialChooser(kind, props, chooseOpen) : undefined;
-  const handleKey = (event: KeyboardEvent<HTMLFieldSetElement>) => {
-    const letter = event.key === OPEN_KEY ? 'openAccount' : null;
-    const kind =
-      letter ?? (event.key.toUpperCase() === SPLIT_KEY ? 'split' : null);
-    const special = kind && pickLetter(kind);
-    if (special) {
-      event.preventDefault();
-      return special();
-    }
-    pressNumberKey(
-      event,
-      keys.length,
-      (index) => pick(keys.find((key) => key.number === index + 1)),
-      props.onSubmit,
-    );
-  };
   return (
     <>
-      <fieldset className="payment-keys" ref={groupRef} onKeyDown={handleKey}>
+      <fieldset
+        className="payment-keys"
+        ref={groupRef}
+        onKeyDown={(event) => handlePaymentKey(ctx, event)}
+      >
         <legend>Pagamento</legend>
-        {keys.map((key) => {
-          if (key.kind === 'method')
-            return (
-              <MethodKey
-                key={`m${key.method.id}`}
-                method={key.method}
-                number={key.number}
-                checked={value === String(key.method.id)}
-                autoFocus={props.autoFocus === true && key === firstMethod}
-                onChoose={() => choose(key.method)}
-              />
-            );
-          const onChoose = specialChooser(key.kind, props, chooseOpen);
-          if (!onChoose) return null;
-          return (
-            <SpecialKey
-              key={key.kind}
-              kind={key.kind}
-              number={key.number}
-              checked={value === (key.kind === 'split' ? SPLIT : OPEN_ACCOUNT)}
-              onChoose={onChoose}
-            />
-          );
-        })}
+        {keys.map((key) => (
+          <PaymentKeyOf
+            key={key.kind === 'method' ? `m${key.method.id}` : key.kind}
+            ctx={ctx}
+            item={key}
+          />
+        ))}
         {props.trailing}
       </fieldset>
       {selected?.isCardTerminal && (

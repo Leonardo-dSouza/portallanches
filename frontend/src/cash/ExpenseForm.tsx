@@ -62,7 +62,7 @@ function ExpenseFormInvoice({ setup, day, isLive, today }: ExpenseFormView) {
 }
 
 function ExpenseFormFields({ setup, day }: ExpenseFormView) {
-  const { form } = setup;
+  const { form, typeRef, amountRef } = setup;
   const card = invoiceCardOf(setup.reader.draft);
   const hint = card && amountHint(card, form.values.amount);
   return (
@@ -70,7 +70,7 @@ function ExpenseFormFields({ setup, day }: ExpenseFormView) {
       <TextField
         label="Fornecedor ou conta"
         list="expense-types"
-        ref={setup.typeRef}
+        ref={typeRef}
         value={form.values.typeName}
         onChange={(value) => form.setField('typeName', value)}
       />
@@ -90,7 +90,7 @@ function ExpenseFormFields({ setup, day }: ExpenseFormView) {
       <TextField
         label="Valor"
         inputMode="decimal"
-        ref={setup.amountRef}
+        ref={amountRef}
         value={form.values.amount}
         onChange={(value) => form.setField('amount', value)}
       />
