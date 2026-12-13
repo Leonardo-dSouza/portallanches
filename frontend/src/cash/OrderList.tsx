@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { EmptyState } from '../components/EmptyState';
 import type { CashApi } from '../api/cash-api';
 import type { Order } from '../api/types';
@@ -24,6 +24,10 @@ import { useNow } from './use-now';
 import { useReprint } from './use-reprint';
 import type { CashDay } from './use-cash-day';
 import { useOrderActions, type OrderActions } from './use-order-actions';
+import {
+  useOrderListDialogs,
+  type OrderListDialogs,
+} from './use-order-list-dialogs';
 
 interface OrderListProps {
   cash: CashApi;
@@ -51,46 +55,41 @@ interface OrderTableProps {
   now: Date;
   actions: OrderActions;
   fiado: FiadoDialogsState;
-  /** Receber o A pagar (card 8): a tecla Receber da linha chama isto. */
-  onReceiveOpen(order: Order): void;
-  onOpen(order: Order): void;
+  dialogs: OrderListDialogs;
   onAdd(order: Order): void;
   onEdit(order: Order): void;
-  onCancel(order: Order): void;
   onReprint(order: Order): void;
 }
 
-function OrderTable({
-  orders,
-  due,
-  day,
-  locked,
-  editingId,
-  now,
-  actions,
-  fiado,
-  ...rest
-}: OrderTableProps) {
+function OrderTableHead() {
+  return (
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Cliente</th>
+        <th>Itens</th>
+        <th>Status</th>
+        <th className="num">Valor</th>
+        <th />
+      </tr>
+    </thead>
+  );
+}
+
+function OrderTable(props: OrderTableProps) {
+  const { orders, due, day, locked, fiado, dialogs } = props;
   if (orders.length === 0 && due.length === 0)
     return <p className="page-message">Nenhum pedido neste filtro.</p>;
+  // Receber o A pagar (card 8) ou o fiado: a tecla Receber da linha chama isto.
   const receive = (order: Order) => {
-    if (isOpenAccount(order)) return rest.onReceiveOpen(order);
+    if (isOpenAccount(order)) return dialogs.setReceivingOpen(order);
     const target = fiadoTargetOfOrder(order, day.closing.businessDate);
     if (target) fiado.receive(target);
   };
   return (
     <div className="table-scroll">
       <table className="table table-stack">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Cliente</th>
-            <th>Itens</th>
-            <th>Status</th>
-            <th className="num">Valor</th>
-            <th />
-          </tr>
-        </thead>
+        <OrderTableHead />
         <FiadoDueRows
           due={due}
           today={day.closing.businessDate}
@@ -105,14 +104,14 @@ function OrderTable({
               order={order}
               day={day}
               locked={locked}
-              editing={order.id === editingId}
-              now={now}
-              onOpen={rest.onOpen}
-              onAdd={rest.onAdd}
-              onEdit={rest.onEdit}
-              onCancel={rest.onCancel}
-              onRestore={actions.restore}
-              onReprint={rest.onReprint}
+              editing={order.id === props.editingId}
+              now={props.now}
+              onOpen={dialogs.setViewing}
+              onAdd={props.onAdd}
+              onEdit={props.onEdit}
+              onCancel={dialogs.setCanceling}
+              onRestore={props.actions.restore}
+              onReprint={props.onReprint}
               onReceive={receive}
             />
           ))}
@@ -122,57 +121,91 @@ function OrderTable({
   );
 }
 
+interface OrderListDialogsProps {
+  cash: CashApi;
+  day: CashDay;
+  locked: boolean;
+  now: Date;
+  actions: OrderActions;
+  fiado: FiadoDialogsState;
+  dialogs: OrderListDialogs;
+  onReprint(order: Order): void;
+  onChanged(): void;
+}
+
+/** O pop-up do pedido; o fiado dele some com o caixa travado. */
+function ViewingDetails(props: OrderListDialogsProps) {
+  const { day, locked, fiado, dialogs } = props;
+  const viewing = dialogs.viewing;
+  if (!viewing) return null;
+  const close = () => dialogs.setViewing(null);
+  return (
+    <OrderDetails
+      cash={props.cash}
+      order={viewing}
+      day={day}
+      locked={locked}
+      actions={props.actions}
+      now={props.now}
+      onAdd={dialogs.fromDetails.add}
+      onEdit={dialogs.fromDetails.edit}
+      onCancel={dialogs.fromDetails.cancel}
+      onReceiveOpen={dialogs.fromDetails.receiveOpen}
+      onReprint={props.onReprint}
+      onClose={close}
+      fiado={fiadoDetailActions(
+        locked ? null : fiadoTargetOfOrder(viewing, day.closing.businessDate),
+        fiado,
+        close,
+      )}
+    />
+  );
+}
+
+function OrderListWindows(props: OrderListDialogsProps) {
+  const { cash, day, dialogs } = props;
+  return (
+    <>
+      <FiadoDialogs
+        cash={cash}
+        day={day}
+        state={props.fiado}
+        onChanged={props.onChanged}
+      />
+      {dialogs.receivingOpen && (
+        <ReceiveOpenAccountDialog
+          cash={cash}
+          order={dialogs.receivingOpen}
+          methods={day.paymentMethods}
+          onReceived={dialogs.receivedOpen}
+          onClose={() => dialogs.setReceivingOpen(null)}
+        />
+      )}
+      {dialogs.canceling && (
+        <CancelOrderDialog
+          cash={cash}
+          order={dialogs.canceling}
+          onCanceled={dialogs.canceled}
+          onClose={() => dialogs.setCanceling(null)}
+        />
+      )}
+      <ViewingDetails {...props} />
+    </>
+  );
+}
+
 /**
  * Pedidos do dia com filtros (Todos, A pagar, Em preparo, Entregas, Balcão), o status na
  * linha e o pop-up com os preços. Sem paginação: tudo cabe numa tela.
  */
-export function OrderList({
-  cash,
-  day,
-  locked,
-  editingId,
-  onAdd,
-  onEdit,
-  onChanged,
-  sectionRef,
-  filter,
-  onFilterChange,
-}: OrderListProps) {
+export function OrderList(props: OrderListProps) {
+  const { cash, day, locked, filter, onChanged } = props;
   const actions = useOrderActions(cash, onChanged);
   const reprint = useReprint(day);
-  // O id, não o pedido: depois de mudar o status a lista recarrega e o pop-up mostra o novo.
-  const [viewingId, setViewingId] = useState<number | null>(null);
-  const viewing = day.orders.find((order) => order.id === viewingId) ?? null;
-  const setViewing = (order: Order | null) => setViewingId(order?.id ?? null);
+  const dialogs = useOrderListDialogs(day, props);
   // Um relógio só para a lista e o pop-up: o "há 12 min" anda junto.
   const now = useNow();
-  const [canceling, setCanceling] = useState<Order | null>(null);
-  const canceled = () => {
-    setCanceling(null);
-    onChanged();
-  };
-  const addFromDetails = (order: Order) => {
-    setViewing(null);
-    onAdd(order);
-  };
-  const editFromDetails = (order: Order) => {
-    setViewing(null);
-    onEdit(order);
-  };
-  const cancelFromDetails = (order: Order) => {
-    setViewing(null);
-    setCanceling(order);
-  };
   const fiado = useFiadoDialogs();
-  const [receivingOpen, setReceivingOpen] = useState<Order | null>(null);
-  const receiveOpenFromDetails = (order: Order) => {
-    setViewing(null);
-    setReceivingOpen(order);
-  };
-  const receivedOpen = () => {
-    setReceivingOpen(null);
-    onChanged();
-  };
   // Começo da noite: o fiado previsto para hoje já aparece, mesmo sem pedido lançado.
   if (day.orders.length === 0 && day.fiadoDue.length === 0)
     return (
@@ -181,82 +214,36 @@ export function OrderList({
         hint="Use o formulário ao lado para lançar o primeiro."
       />
     );
+  const shared = { cash, day, locked, now, actions, fiado, dialogs };
   return (
     <div
       className="card card-flush"
-      ref={sectionRef as RefObject<HTMLDivElement>}
+      ref={props.sectionRef as RefObject<HTMLDivElement>}
     >
       <OrderFilters
         orders={day.orders}
         dueCount={day.fiadoDue.length}
         active={filter}
-        onChange={onFilterChange}
+        onChange={props.onFilterChange}
       />
       {/* Com o pop-up aberto, a recusa aparece nele (ao lado da tecla do status). */}
-      {actions.error && !viewing && (
+      {actions.error && !dialogs.viewing && (
         <p className="form-error" role="alert">
           {actions.error}
         </p>
       )}
       <OrderTable
+        {...shared}
         orders={newestFirst(day.orders).filter((order) =>
           matchesFilter(order, filter),
         )}
         due={showsFiadoDue({ id: filter }) ? day.fiadoDue : []}
-        day={day}
-        locked={locked}
-        editingId={editingId}
-        now={now}
-        actions={actions}
-        fiado={fiado}
-        onReceiveOpen={setReceivingOpen}
-        onOpen={setViewing}
-        onAdd={onAdd}
-        onEdit={onEdit}
-        onCancel={setCanceling}
+        editingId={props.editingId}
+        onAdd={props.onAdd}
+        onEdit={props.onEdit}
         onReprint={reprint}
       />
-      <FiadoDialogs cash={cash} day={day} state={fiado} onChanged={onChanged} />
-      {receivingOpen && (
-        <ReceiveOpenAccountDialog
-          cash={cash}
-          order={receivingOpen}
-          methods={day.paymentMethods}
-          onReceived={receivedOpen}
-          onClose={() => setReceivingOpen(null)}
-        />
-      )}
-      {canceling && (
-        <CancelOrderDialog
-          cash={cash}
-          order={canceling}
-          onCanceled={canceled}
-          onClose={() => setCanceling(null)}
-        />
-      )}
-      {viewing && (
-        <OrderDetails
-          cash={cash}
-          order={viewing}
-          day={day}
-          locked={locked}
-          actions={actions}
-          now={now}
-          onAdd={addFromDetails}
-          onEdit={editFromDetails}
-          onCancel={cancelFromDetails}
-          onReceiveOpen={receiveOpenFromDetails}
-          onReprint={reprint}
-          onClose={() => setViewing(null)}
-          fiado={fiadoDetailActions(
-            locked
-              ? null
-              : fiadoTargetOfOrder(viewing, day.closing.businessDate),
-            fiado,
-            () => setViewing(null),
-          )}
-        />
-      )}
+      <OrderListWindows {...shared} onReprint={reprint} onChanged={onChanged} />
     </div>
   );
 }
