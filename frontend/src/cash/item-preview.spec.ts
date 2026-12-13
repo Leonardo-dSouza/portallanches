@@ -1,5 +1,12 @@
 import { parseItemCommand } from './item-command';
-import { chosenItem, optionsOf, previewOf } from './item-preview';
+import {
+  activeOptionOf,
+  chosenItem,
+  optionsOf,
+  previewOf,
+  type ItemPreview,
+} from './item-preview';
+import type { DraftLine } from './order-lines';
 import type { MenuItem } from './menu-lookup';
 
 const item = (
@@ -105,5 +112,33 @@ describe('optionsOf', () => {
     expect(optionsOf(preview('99'))).toBeNull();
     expect(optionsOf(preview(''))).toBeNull();
     expect(optionsOf(preview('+'))).toBeNull();
+  });
+});
+
+describe('activeOptionOf', () => {
+  const line = {} as DraftLine;
+
+  it('item achado pelo número ou busca: a opção das setas; sem lista, null', () => {
+    expect(activeOptionOf(preview('9.'))).toBe(0);
+    expect(activeOptionOf(preview('coca', 1))).toBe(1);
+    expect(activeOptionOf(preview(''))).toBeNull();
+  });
+
+  it('retirada e a pergunta do pão também marcam a opção ativa', () => {
+    const removals: ItemPreview = {
+      kind: 'removals',
+      choices: [],
+      active: 2,
+      line,
+    };
+    const choice: ItemPreview = {
+      kind: 'choice',
+      line,
+      options: [],
+      active: 1,
+      subject: 'o pão',
+    };
+    expect(activeOptionOf(removals)).toBe(2);
+    expect(activeOptionOf(choice)).toBe(1);
   });
 });

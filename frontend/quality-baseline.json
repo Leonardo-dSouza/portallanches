@@ -28,13 +28,6 @@
     "src/cash/OrderFormFields.tsx": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/cash/OrderItemField.tsx": {
-      "eslint(complexity)": 2,
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/cash/OrderLines.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/cash/OrderRow.tsx": {
       "eslint(max-lines-per-function)": 1
     },

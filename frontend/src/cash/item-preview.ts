@@ -118,3 +118,14 @@ export function optionsOf(preview: ItemPreview): PreviewOptions | null {
     return { items: preview.items, active: preview.active, quantity: 1 };
   return null;
 }
+
+/**
+ * A opção marcada pelas setas, em qualquer lista aberta abaixo do Item; null sem lista.
+ *
+ * @example activeOptionOf(preview) // 0 com um item achado pelo número
+ */
+export function activeOptionOf(preview: ItemPreview): number | null {
+  if (preview.kind === 'removals' || preview.kind === 'choice')
+    return preview.active;
+  return optionsOf(preview)?.active ?? null;
+}

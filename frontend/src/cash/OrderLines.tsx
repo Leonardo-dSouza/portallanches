@@ -287,18 +287,57 @@ function RemovedLines({
   );
 }
 
+function OrderLinesHead({ prices }: { prices: boolean }) {
+  return (
+    <div
+      className="order-lines-head"
+      data-prices={prices ? undefined : 'off'}
+      aria-hidden="true"
+    >
+      <span>Qtd</span>
+      <span>Item</span>
+      {prices && (
+        <>
+          <span>Unit.</span>
+          <span>Total</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A janela de adicionais da linha aberta pela tecla da linha (ou o atalho). */
+function ActiveLineDialog({
+  items,
+  menu,
+  panel,
+  autoFocusNote,
+}: OrderLinesProps) {
+  const activeLine =
+    panel.lineId !== null
+      ? items.lines.find((line) => line.id === panel.lineId)
+      : undefined;
+  if (!activeLine) return null;
+  return (
+    <AddonDialog
+      line={activeLine}
+      choices={addonChoices(menu, activeLine)}
+      removals={removalChoices(menu, activeLine)}
+      choiceOptions={choiceOptions(menu, activeLine)}
+      items={items}
+      onClose={panel.close}
+      autoFocusNote={autoFocusNote ?? true}
+    />
+  );
+}
+
 /**
  * Linhas da comanda, como num cupom. O −/+/× ficam fora do Tab (o "+"/"-" do bloco numérico já
  * mexe na última linha); a tecla de adicionais abre a janela modal no meio da tela.
  */
-export function OrderLines({
-  items,
-  menu,
-  panel,
-  saved,
-  prices = true,
-  autoFocusNote = true,
-}: OrderLinesProps) {
+export function OrderLines(props: OrderLinesProps) {
+  const { items, menu, saved } = props;
+  const prices = props.prices ?? true;
   if (items.lines.length === 0)
     return (
       <>
@@ -308,26 +347,9 @@ export function OrderLines({
         <RemovedLines saved={saved} items={items} />
       </>
     );
-  const activeLine =
-    panel.lineId !== null
-      ? items.lines.find((line) => line.id === panel.lineId)
-      : undefined;
   return (
     <>
-      <div
-        className="order-lines-head"
-        data-prices={prices ? undefined : 'off'}
-        aria-hidden="true"
-      >
-        <span>Qtd</span>
-        <span>Item</span>
-        {prices && (
-          <>
-            <span>Unit.</span>
-            <span>Total</span>
-          </>
-        )}
-      </div>
+      <OrderLinesHead prices={prices} />
       <ul
         className="order-lines"
         data-prices={prices ? undefined : 'off'}
@@ -339,24 +361,14 @@ export function OrderLines({
             line={line}
             items={items}
             menu={menu}
-            onOpenPanel={panel.open}
+            onOpenPanel={props.panel.open}
             mark={lineMark(line, saved)}
             prices={prices}
             pending={pendingLabel(menu, line, saved)}
           />
         ))}
       </ul>
-      {activeLine && (
-        <AddonDialog
-          line={activeLine}
-          choices={addonChoices(menu, activeLine)}
-          removals={removalChoices(menu, activeLine)}
-          choiceOptions={choiceOptions(menu, activeLine)}
-          items={items}
-          onClose={panel.close}
-          autoFocusNote={autoFocusNote}
-        />
-      )}
+      <ActiveLineDialog {...props} />
       <RemovedLines saved={saved} items={items} />
     </>
   );

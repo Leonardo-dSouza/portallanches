@@ -3,6 +3,7 @@ import { formatMoney } from '../api/money';
 import { isArtisanal } from './artisanal';
 import { choiceRemoved } from './line-removals';
 import {
+  activeOptionOf,
   optionsOf,
   type ItemPreview,
   type PreviewOptions,
@@ -212,6 +213,42 @@ function RemovalList({
   );
 }
 
+type ChoicePreview = Extract<ItemPreview, { kind: 'choice' }>;
+
+function ChoiceOptions({
+  preview,
+  onChoose,
+}: {
+  preview: ChoicePreview;
+  onChoose(index: number): void;
+}) {
+  return (
+    <ul
+      className="order-item-results"
+      id={LIST_ID}
+      role="listbox"
+      aria-label={`Escolha ${preview.subject} do ${preview.line.name}`}
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      {preview.options.map((option, index) => (
+        <li
+          key={option.id}
+          id={optionId(index)}
+          role="option"
+          aria-selected={index === preview.active}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            onChoose(index);
+          }}
+        >
+          <kbd className="order-item-choice-key">{index + 1}</kbd>
+          <span className="order-item-name">{option.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * A pergunta do pão (2026-11-08), logo depois de lançar o artesanal: tecla 1..n, setas + Enter
  * ou clique; "Depois" (Esc) deixa a linha pendente, em vermelho.
@@ -221,7 +258,7 @@ function ChoiceList({
   items,
   quantityRef,
 }: {
-  preview: Extract<ItemPreview, { kind: 'choice' }>;
+  preview: ChoicePreview;
   items: OrderItemsState;
   quantityRef: InputRef;
 }) {
@@ -235,29 +272,7 @@ function ChoiceList({
       <p className="order-item-choice-title">
         Escolha {preview.subject} do {preview.line.name}
       </p>
-      <ul
-        className="order-item-results"
-        id={LIST_ID}
-        role="listbox"
-        aria-label={`Escolha ${preview.subject} do ${preview.line.name}`}
-        onMouseDown={(event) => event.preventDefault()}
-      >
-        {preview.options.map((option, index) => (
-          <li
-            key={option.id}
-            id={optionId(index)}
-            role="option"
-            aria-selected={index === preview.active}
-            onMouseDown={(event) => {
-              event.preventDefault();
-              choose(index);
-            }}
-          >
-            <kbd className="order-item-choice-key">{index + 1}</kbd>
-            <span className="order-item-name">{option.name}</span>
-          </li>
-        ))}
-      </ul>
+      <ChoiceOptions preview={preview} onChoose={choose} />
       <button
         type="button"
         className="button button-secondary button-sm"
@@ -273,6 +288,14 @@ function ChoiceList({
   );
 }
 
+const CHOICE_KEYS = ['Enter', 'Escape', 'ArrowDown', 'ArrowUp'];
+
+/** F4, F9 e Ctrl+… seguem para os atalhos da tela; as teclas de texto a pergunta engole. */
+function isChoiceKey(event: KeyboardEvent<HTMLInputElement>): boolean {
+  if (event.ctrlKey || event.altKey) return false;
+  return event.key.length === 1 || CHOICE_KEYS.includes(event.key);
+}
+
 /**
  * Teclas enquanto a pergunta do pão está aberta, no Qtd ou no Item: 1..n escolhe, setas e
  * Enter, Esc deixa para depois; outra tecla de texto não escreve (o próximo número não vaza).
@@ -282,13 +305,9 @@ function handleChoiceKey(
   { items, quantityRef }: OrderItemFieldProps,
 ): void {
   const { preview } = items;
-  if (preview.kind !== 'choice') return;
-  const arrow = { ArrowDown: 1, ArrowUp: -1 }[event.key] as 1 | -1 | undefined;
-  const handled = ['Enter', 'Escape', 'ArrowDown', 'ArrowUp'];
-  // F4, F9 e Ctrl+… seguem para os atalhos da tela.
-  if (event.ctrlKey || event.altKey) return;
-  if (event.key.length !== 1 && !handled.includes(event.key)) return;
+  if (preview.kind !== 'choice' || !isChoiceKey(event)) return;
   event.preventDefault();
+  const arrow = { ArrowDown: 1, ArrowUp: -1 }[event.key] as 1 | -1 | undefined;
   if (arrow) return items.moveActive(arrow);
   if (event.key === 'Escape') return items.skipChoice();
   const index = event.key === 'Enter' ? preview.active : Number(event.key) - 1;
@@ -345,6 +364,54 @@ function handleQuantityKey(
   if (action.kind !== 'adjust' && action.kind !== 'block') focusOn(inputRef);
 }
 
+function QuantityInput(props: OrderItemFieldProps) {
+  const { items } = props;
+  return (
+    <label className="field">
+      Qtd
+      <input
+        ref={props.quantityRef}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="1"
+        value={items.quantity}
+        onChange={(event) => items.setQuantity(event.target.value)}
+        onKeyDown={(event) => handleQuantityKey(event, props)}
+      />
+    </label>
+  );
+}
+
+/** O Item é um combobox: as setas andam pela lista aberta logo abaixo. */
+function ItemInput(props: OrderItemFieldProps) {
+  const { items, phoneMode } = props;
+  const active = activeOptionOf(items.preview);
+  const open = active !== null;
+  return (
+    <label className="field">
+      Item
+      <input
+        ref={props.inputRef}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={open ? LIST_ID : undefined}
+        aria-activedescendant={open ? optionId(active) : undefined}
+        aria-autocomplete="list"
+        autoComplete="off"
+        enterKeyHint={phoneMode ? 'enter' : undefined}
+        placeholder={
+          phoneMode
+            ? 'Número ou nome'
+            : '9 · 9. artesanal · 2*9 · nome · +bacon · -tomate · /obs'
+        }
+        value={items.text}
+        onChange={(event) => items.setText(event.target.value)}
+        onKeyDown={(event) => handleItemKey(event, props)}
+      />
+    </label>
+  );
+}
+
 /**
  * Campos Qtd e "Item" da comanda. Item: número (9), artesanal com ponto (9.), quantidade com *
  * (2*9), parte do nome (coca), adicional na última linha (+bacon), retirada dela (-tomate) ou a
@@ -354,66 +421,21 @@ function handleQuantityKey(
  * adapta o teclado virtual com `enterKeyHint="enter"` e placeholder curto.
  */
 export function OrderItemField(props: OrderItemFieldProps) {
-  const { items, quantityRef, inputRef, phoneMode } = props;
+  const { items, quantityRef } = props;
   const { preview } = items;
-  const options = optionsOf(preview);
-  const removals = preview.kind === 'removals' ? preview : null;
-  const choice = preview.kind === 'choice' ? preview : null;
-  const active = options?.active ?? removals?.active ?? choice?.active ?? null;
-  const open = active !== null;
+  const lists = { items, quantityRef };
   return (
     <div className="order-item-field">
       <div className="order-item-entry">
-        {!phoneMode && (
-          <label className="field">
-            Qtd
-            <input
-              ref={quantityRef}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="1"
-              value={items.quantity}
-              onChange={(event) => items.setQuantity(event.target.value)}
-              onKeyDown={(event) => handleQuantityKey(event, props)}
-            />
-          </label>
-        )}
-        <label className="field">
-          Item
-          <input
-            ref={inputRef}
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={open ? LIST_ID : undefined}
-            aria-activedescendant={
-              active === null ? undefined : optionId(active)
-            }
-            aria-autocomplete="list"
-            autoComplete="off"
-            enterKeyHint={phoneMode ? 'enter' : undefined}
-            placeholder={
-              phoneMode
-                ? 'Número ou nome'
-                : '9 · 9. artesanal · 2*9 · nome · +bacon · -tomate · /obs'
-            }
-            value={items.text}
-            onChange={(event) => items.setText(event.target.value)}
-            onKeyDown={(event) => handleItemKey(event, props)}
-          />
-        </label>
+        {!props.phoneMode && <QuantityInput {...props} />}
+        <ItemInput {...props} />
       </div>
       <PreviewLine preview={preview} items={items} />
-      <ResultList options={options} items={items} quantityRef={quantityRef} />
-      {removals && (
-        <RemovalList
-          preview={removals}
-          items={items}
-          quantityRef={quantityRef}
-        />
+      <ResultList options={optionsOf(preview)} {...lists} />
+      {preview.kind === 'removals' && (
+        <RemovalList preview={preview} {...lists} />
       )}
-      {choice && (
-        <ChoiceList preview={choice} items={items} quantityRef={quantityRef} />
-      )}
+      {preview.kind === 'choice' && <ChoiceList preview={preview} {...lists} />}
     </div>
   );
 }
