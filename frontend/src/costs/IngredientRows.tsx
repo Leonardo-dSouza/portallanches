@@ -3,7 +3,8 @@ import type { CostSupply, RecipeItem } from '../api/cost-types';
 import { formatAmount } from '../api/money';
 import {
   addIngredientItem,
-  computeIngredientSubtotal,
+  availableSuppliesFor,
+  ingredientRowText,
   removeIngredientItem,
   updateIngredientQuantity,
 } from './ingredient-items';
@@ -27,17 +28,10 @@ interface RowItemProps {
 
 function RowItem({ item, supply, onUpdate, onRemove }: RowItemProps) {
   const { typed, isInvalid, handleChange } = useQuantityInput(item, onUpdate);
-
-  const name = supply?.name ?? `Insumo ${item.supplyId}`;
-  const unit = supply?.countUnit ?? '';
-  const unitCostText = supply?.unitCost
-    ? supply.unitCost.replace('.', ',')
-    : '—';
-  const subtotal = computeIngredientSubtotal(
-    item.quantity,
-    supply?.unitCost ?? null,
+  const { name, unit, unitCostText, subtotal } = ingredientRowText(
+    item,
+    supply,
   );
-
   return (
     <tr>
       <td>{name}</td>
@@ -69,6 +63,82 @@ function RowItem({ item, supply, onUpdate, onRemove }: RowItemProps) {
   );
 }
 
+function IngredientsTable({
+  items,
+  supplies,
+  onUpdate,
+  onRemove,
+}: Pick<IngredientRowsProps, 'items' | 'supplies'> &
+  Pick<RowItemProps, 'onUpdate' | 'onRemove'>) {
+  const supplyMap = useMemo(
+    () => new Map(supplies.map((s) => [s.id, s])),
+    [supplies],
+  );
+  return (
+    <div className="table-box">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Insumo</th>
+            <th className="num">Quantidade</th>
+            <th className="num">Custo por unidade</th>
+            <th className="num">Subtotal</th>
+            <th>
+              <span className="sr-only">Ações</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <RowItem
+              key={item.supplyId}
+              item={item}
+              supply={supplyMap.get(item.supplyId)}
+              onUpdate={onUpdate}
+              onRemove={onRemove}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A tecla de acrescentar abre a busca; escolher ou cancelar volta à tecla. */
+function AddIngredient({
+  available,
+  addLabel,
+  onSelect,
+}: {
+  available: CostSupply[];
+  addLabel: string;
+  onSelect(supplyId: number): void;
+}) {
+  const [isSearching, setIsSearching] = useState(false);
+  if (isSearching)
+    return (
+      <SupplySearch
+        available={available}
+        onSelect={(supplyId) => {
+          onSelect(supplyId);
+          setIsSearching(false);
+        }}
+        onCancel={() => setIsSearching(false)}
+      />
+    );
+  return (
+    <div>
+      <button
+        type="button"
+        className="button button-secondary button-sm"
+        onClick={() => setIsSearching(true)}
+      >
+        {addLabel}
+      </button>
+    </div>
+  );
+}
+
 /**
  * Editor tabular de ingredientes com edição de quantidade, visualização de subtotal e adição via busca.
  *
@@ -81,78 +151,25 @@ export function IngredientRows({
   onChange,
   addLabel = '+ Ingrediente',
 }: IngredientRowsProps) {
-  const [isSearching, setIsSearching] = useState(false);
-
-  const supplyMap = useMemo(
-    () => new Map(supplies.map((s) => [s.id, s])),
-    [supplies],
+  const availableSupplies = useMemo(
+    () => availableSuppliesFor(supplies, items, excludedSupplyIds),
+    [supplies, items, excludedSupplyIds],
   );
-
-  const availableSupplies = useMemo(() => {
-    const used = new Set(items.map((i) => i.supplyId));
-    const excluded = new Set(excludedSupplyIds ?? []);
-    return supplies.filter((s) => !used.has(s.id) && !excluded.has(s.id));
-  }, [supplies, items, excludedSupplyIds]);
-
-  const handleUpdate = (supplyId: number, quantity: string) => {
-    onChange(updateIngredientQuantity(items, supplyId, quantity));
-  };
-
-  const handleRemove = (supplyId: number) => {
-    onChange(removeIngredientItem(items, supplyId));
-  };
-
-  const handleSelect = (supplyId: number) => {
-    onChange(addIngredientItem(items, supplyId));
-    setIsSearching(false);
-  };
-
   return (
     <div className="flex flex-col gap-2">
-      <div className="table-box">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Insumo</th>
-              <th className="num">Quantidade</th>
-              <th className="num">Custo por unidade</th>
-              <th className="num">Subtotal</th>
-              <th>
-                <span className="sr-only">Ações</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <RowItem
-                key={item.supplyId}
-                item={item}
-                supply={supplyMap.get(item.supplyId)}
-                onUpdate={handleUpdate}
-                onRemove={handleRemove}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {isSearching ? (
-        <SupplySearch
-          available={availableSupplies}
-          onSelect={handleSelect}
-          onCancel={() => setIsSearching(false)}
-        />
-      ) : (
-        <div>
-          <button
-            type="button"
-            className="button button-secondary button-sm"
-            onClick={() => setIsSearching(true)}
-          >
-            {addLabel}
-          </button>
-        </div>
-      )}
+      <IngredientsTable
+        items={items}
+        supplies={supplies}
+        onUpdate={(supplyId, quantity) =>
+          onChange(updateIngredientQuantity(items, supplyId, quantity))
+        }
+        onRemove={(supplyId) => onChange(removeIngredientItem(items, supplyId))}
+      />
+      <AddIngredient
+        available={availableSupplies}
+        addLabel={addLabel}
+        onSelect={(supplyId) => onChange(addIngredientItem(items, supplyId))}
+      />
     </div>
   );
 }

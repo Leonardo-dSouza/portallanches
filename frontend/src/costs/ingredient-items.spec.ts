@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeItem } from '../api/cost-types';
+import { costTabSheet } from '../test-support/cost-tab-fixture';
 import {
   addIngredientItem,
+  availableSuppliesFor,
   computeIngredientSubtotal,
+  ingredientRowText,
   parseValidQuantity,
   removeIngredientItem,
   updateIngredientQuantity,
@@ -84,5 +87,42 @@ describe('ingredient-items', () => {
     it('retorna null se o custo for nulo', () => {
       expect(computeIngredientSubtotal('1', null)).toBeNull();
     });
+  });
+});
+
+describe('ingredientRowText e availableSuppliesFor', () => {
+  const supplies = costTabSheet().snapshot.supplies;
+
+  it('mostra nome, unidade, custo com vírgula e subtotal do insumo', () => {
+    const queijo = supplies.find((s) => s.id === 1);
+    expect(ingredientRowText({ supplyId: 1, quantity: '1.5' }, queijo)).toEqual(
+      {
+        name: 'Queijo peça',
+        unit: 'kg',
+        unitCostText: '39,9000',
+        subtotal: '59.85',
+      },
+    );
+  });
+
+  it('insumo que saiu da planilha vira "Insumo N", sem custo nem subtotal', () => {
+    expect(
+      ingredientRowText({ supplyId: 99, quantity: '2' }, undefined),
+    ).toEqual({
+      name: 'Insumo 99',
+      unit: '',
+      unitCostText: '—',
+      subtotal: null,
+    });
+  });
+
+  it('a busca não oferece o que já está na ficha nem o excluído', () => {
+    const items = [{ supplyId: 1, quantity: '1' }];
+    expect(availableSuppliesFor(supplies, items, [3]).map((s) => s.id)).toEqual(
+      [2, 4],
+    );
+    expect(availableSuppliesFor(supplies, items).map((s) => s.id)).toEqual([
+      2, 3, 4,
+    ]);
   });
 });

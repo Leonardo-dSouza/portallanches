@@ -1,4 +1,4 @@
-import type { RecipeItem } from '../api/cost-types';
+import type { CostSupply, RecipeItem } from '../api/cost-types';
 import { centsToMoney } from '../api/money';
 import { toApiQuantity } from '../api/quantity';
 
@@ -83,4 +83,48 @@ export function computeIngredientSubtotal(
   const scaledCost = toScaled(unitCost, COST_SCALE);
   const cents = (scaledQty * scaledCost + SCALE_DIVISOR / 2n) / SCALE_DIVISOR;
   return centsToMoney(Number(cents));
+}
+
+/** O que a linha do ingrediente mostra além da quantidade digitada. */
+export interface IngredientRowText {
+  name: string;
+  unit: string;
+  /** Custo por unidade com vírgula; "—" sem custo. */
+  unitCostText: string;
+  /** Quantidade × custo; null mostra "—". */
+  subtotal: string | null;
+}
+
+/**
+ * Nome, unidade, custo e subtotal de um ingrediente; o insumo que saiu da planilha vira "Insumo N".
+ *
+ * @example ingredientRowText({ supplyId: 1, quantity: '1.5' }, acem).subtotal // "59.85"
+ */
+export function ingredientRowText(
+  item: RecipeItem,
+  supply: CostSupply | undefined,
+): IngredientRowText {
+  const unitCost = supply?.unitCost ?? null;
+  return {
+    name: supply?.name ?? `Insumo ${item.supplyId}`,
+    unit: supply?.countUnit ?? '',
+    unitCostText: unitCost ? unitCost.replace('.', ',') : '—',
+    subtotal: computeIngredientSubtotal(item.quantity, unitCost),
+  };
+}
+
+/**
+ * Os insumos que a busca oferece: nem já estão na ficha nem foram excluídos (o próprio insumo
+ * produzido e os que têm ficha).
+ *
+ * @example availableSuppliesFor(supplies, recipe.items, [recipe.supplyId])
+ */
+export function availableSuppliesFor(
+  supplies: CostSupply[],
+  items: RecipeItem[],
+  excludedSupplyIds: number[] = [],
+): CostSupply[] {
+  const used = new Set(items.map((i) => i.supplyId));
+  const excluded = new Set(excludedSupplyIds);
+  return supplies.filter((s) => !used.has(s.id) && !excluded.has(s.id));
 }

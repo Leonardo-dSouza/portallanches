@@ -96,6 +96,35 @@ function SuppliesTable({ supplies }: { supplies: SupplyCostChange[] }) {
   );
 }
 
+/** Um lanche: CMV, CMV % e PV de antes → depois; o aviso quando o lucro passa a ficar < meta. */
+function ProductImpactRow({ impact }: { impact: ProductImpact }) {
+  const { before, after } = impact;
+  const dropsBelow = !before.belowTarget && after.belowTarget;
+  return (
+    <tr>
+      <td>
+        {after.name}
+        {dropsBelow && (
+          <span className="tag tag-danger ml-2">lucro passa a &lt; meta</span>
+        )}
+      </td>
+      <td className="num">
+        {formatMoney(before.cmv)} → <strong>{formatMoney(after.cmv)}</strong>
+      </td>
+      <td className="num">
+        {formatPercent(before.cmvPercent)} → {formatPercent(after.cmvPercent)}
+      </td>
+      <td className="num">
+        {after.salePrice ? formatMoney(after.salePrice) : '—'}
+      </td>
+      <td className="num">
+        {before.pv ? formatMoney(before.pv) : '—'} →{' '}
+        {after.pv ? formatMoney(after.pv) : '—'}
+      </td>
+    </tr>
+  );
+}
+
 function ProductsTable({ products }: { products: ProductImpact[] }) {
   if (products.length === 0) return null;
   return (
@@ -113,36 +142,9 @@ function ProductsTable({ products }: { products: ProductImpact[] }) {
             </tr>
           </thead>
           <tbody>
-            {products.map(({ before, after }) => {
-              const dropsBelow = !before.belowTarget && after.belowTarget;
-              return (
-                <tr key={after.id}>
-                  <td>
-                    {after.name}
-                    {dropsBelow && (
-                      <span className="tag tag-danger ml-2">
-                        lucro passa a &lt; meta
-                      </span>
-                    )}
-                  </td>
-                  <td className="num">
-                    {formatMoney(before.cmv)} →{' '}
-                    <strong>{formatMoney(after.cmv)}</strong>
-                  </td>
-                  <td className="num">
-                    {formatPercent(before.cmvPercent)} →{' '}
-                    {formatPercent(after.cmvPercent)}
-                  </td>
-                  <td className="num">
-                    {after.salePrice ? formatMoney(after.salePrice) : '—'}
-                  </td>
-                  <td className="num">
-                    {before.pv ? formatMoney(before.pv) : '—'} →{' '}
-                    {after.pv ? formatMoney(after.pv) : '—'}
-                  </td>
-                </tr>
-              );
-            })}
+            {products.map((impact) => (
+              <ProductImpactRow key={impact.after.id} impact={impact} />
+            ))}
           </tbody>
         </table>
       </div>
@@ -164,6 +166,50 @@ function countAffectedRecipes(draft: CostDraft): number {
     ...affectedInsumos.map((s) => s.supplyId),
   ]);
   return recipeIds.size;
+}
+
+/** Salvar em cima de outro salvamento (409): recarregar mostra o que está valendo. */
+function ConflictNotice({ onReload }: { onReload(): void }) {
+  return (
+    <div className="form-error">
+      <p>
+        Os custos mudaram em outro aparelho. Recarregue para ver o que está
+        valendo.
+      </p>
+      <button type="button" className="button mt-2" onClick={onReload}>
+        Recarregar
+      </button>
+    </div>
+  );
+}
+
+function SaveCostsActions({
+  draft,
+  onClose,
+  onSave,
+}: SaveCostsDialogProps & { onSave(): void }) {
+  return (
+    <footer className="dialog-actions">
+      <button
+        type="button"
+        className="button button-secondary"
+        onClick={onClose}
+      >
+        Voltar ao rascunho
+      </button>
+      {!draft.conflict && (
+        <button
+          type="button"
+          className="button"
+          disabled={draft.saving}
+          aria-busy={draft.saving}
+          onClick={onSave}
+        >
+          Salvar alterações
+        </button>
+      )}
+    </footer>
+  );
 }
 
 /**
@@ -198,17 +244,7 @@ export function SaveCostsDialog({ draft, onClose }: SaveCostsDialogProps) {
         Confira o efeito antes de valer. Pedidos já lançados não mudam: eles
         guardam o CMV da hora.
       </p>
-      {draft.conflict && (
-        <div className="form-error">
-          <p>
-            Os custos mudaram em outro aparelho. Recarregue para ver o que está
-            valendo.
-          </p>
-          <button type="button" className="button mt-2" onClick={handleReload}>
-            Recarregar
-          </button>
-        </div>
-      )}
+      {draft.conflict && <ConflictNotice onReload={handleReload} />}
       {draft.error && <p className="form-error">{draft.error}</p>}
       <SummaryStats
         basePrices={draft.changes.basePrices.length}
@@ -218,26 +254,7 @@ export function SaveCostsDialog({ draft, onClose }: SaveCostsDialogProps) {
       />
       <SuppliesTable supplies={supplies} />
       <ProductsTable products={products} />
-      <footer className="dialog-actions">
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={onClose}
-        >
-          Voltar ao rascunho
-        </button>
-        {!draft.conflict && (
-          <button
-            type="button"
-            className="button"
-            disabled={draft.saving}
-            aria-busy={draft.saving}
-            onClick={handleSave}
-          >
-            Salvar alterações
-          </button>
-        )}
-      </footer>
+      <SaveCostsActions draft={draft} onClose={onClose} onSave={handleSave} />
     </Dialog>
   );
 }

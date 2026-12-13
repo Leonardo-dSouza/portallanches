@@ -5,8 +5,13 @@ import type {
   SupplyRecipe,
 } from '../api/cost-types';
 import { Dialog } from '../components/Dialog';
+import {
+  eligibleSuppliesFor,
+  resolveVisibleRecipes,
+} from './production-recipes';
 import { RecipeCard } from './RecipeCard';
 import type { CostDraft } from './use-cost-draft';
+import { usePendingRecipes } from './use-pending-recipes';
 
 export interface ProductionTabProps {
   view: CostSheetView;
@@ -86,26 +91,70 @@ function EmptyProduction({ onCreate }: { onCreate(): void }) {
   );
 }
 
-function resolveVisibleRecipes(
-  baseRecipes: SupplyRecipe[],
-  draftRecipes: SupplyRecipe[],
-  removedIds: number[],
+interface RecipeGridProps {
+  view: CostSheetView;
+  sheet: CostSheetView | null;
+  recipes: SupplyRecipe[];
+  cardDraft: ReturnType<typeof usePendingRecipes>['cardDraft'];
+  onNew(): void;
+}
+
+function RecipeGrid({
+  view,
+  sheet,
+  recipes,
+  cardDraft,
+  onNew,
+}: RecipeGridProps) {
+  return (
+    <>
+      <div className="flex justify-between items-center">
+        <p className="text-muted text-sm">
+          Fichas de produção: o que a casa faz vira um insumo com custo
+          calculado.
+        </p>
+        <button type="button" className="button button-sm" onClick={onNew}>
+          Nova ficha
+        </button>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {recipes.map((recipe) => (
+          <RecipeCard
+            key={recipe.supplyId}
+            recipe={recipe}
+            view={view}
+            sheet={sheet}
+            allRecipes={recipes}
+            draft={cardDraft}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** As fichas na tela e os insumos que ainda podem ganhar ficha. */
+function useVisibleRecipes(
+  view: CostSheetView,
+  draft: CostDraft,
   pending: SupplyRecipe[],
-): SupplyRecipe[] {
-  const removedSet = new Set(removedIds);
-  const map = new Map<number, SupplyRecipe>();
-  for (const r of baseRecipes) {
-    if (!removedSet.has(r.supplyId)) map.set(r.supplyId, r);
-  }
-  for (const r of draftRecipes) {
-    if (!removedSet.has(r.supplyId)) map.set(r.supplyId, r);
-  }
-  for (const r of pending) {
-    if (!map.has(r.supplyId) && !removedSet.has(r.supplyId)) {
-      map.set(r.supplyId, r);
-    }
-  }
-  return Array.from(map.values());
+) {
+  const { recipes: draftRecipes, removedRecipeSupplyIds } = draft.changes;
+  const visibleRecipes = useMemo(
+    () =>
+      resolveVisibleRecipes(
+        view.snapshot.recipes,
+        draftRecipes,
+        removedRecipeSupplyIds,
+        pending,
+      ),
+    [view.snapshot.recipes, draftRecipes, removedRecipeSupplyIds, pending],
+  );
+  const eligibleSupplies = useMemo(
+    () => eligibleSuppliesFor(view.snapshot.supplies, visibleRecipes),
+    [view.snapshot.supplies, visibleRecipes],
+  );
+  return { visibleRecipes, eligibleSupplies };
 }
 
 /**
@@ -115,103 +164,28 @@ function resolveVisibleRecipes(
  */
 export function ProductionTab({ view, draft }: ProductionTabProps) {
   const [modalOpen, setModalOpen] = useState(false);
-  const [pendingNewRecipes, setPendingNewRecipes] = useState<SupplyRecipe[]>(
-    [],
+  const recipes = usePendingRecipes(draft);
+  const { visibleRecipes, eligibleSupplies } = useVisibleRecipes(
+    view,
+    draft,
+    recipes.pending,
   );
-
-  const visibleRecipes = useMemo(
-    () =>
-      resolveVisibleRecipes(
-        view.snapshot.recipes,
-        draft.changes.recipes,
-        draft.changes.removedRecipeSupplyIds,
-        pendingNewRecipes,
-      ),
-    [
-      view.snapshot.recipes,
-      draft.changes.recipes,
-      draft.changes.removedRecipeSupplyIds,
-      pendingNewRecipes,
-    ],
-  );
-
-  const eligibleSupplies = useMemo(() => {
-    const recipeIds = new Set(visibleRecipes.map((r) => r.supplyId));
-    const ingredientIds = new Set(
-      visibleRecipes.flatMap((r) => r.items.map((i) => i.supplyId)),
-    );
-    return view.snapshot.supplies.filter(
-      (s) => !recipeIds.has(s.id) && !ingredientIds.has(s.id),
-    );
-  }, [view.snapshot.supplies, visibleRecipes]);
-
-  const handleSelectNewSupply = (supplyId: number) => {
-    setPendingNewRecipes((prev) => [
-      ...prev,
-      { supplyId, yieldQuantity: '1', items: [] },
-    ]);
+  const startRecipe = (supplyId: number) => {
+    recipes.start(supplyId);
     setModalOpen(false);
   };
-
-  const handleSetRecipe = (recipe: SupplyRecipe) => {
-    if (recipe.items.length === 0) {
-      setPendingNewRecipes((prev) =>
-        prev.map((p) => (p.supplyId === recipe.supplyId ? recipe : p)),
-      );
-      return;
-    }
-    setPendingNewRecipes((prev) =>
-      prev.filter((p) => p.supplyId !== recipe.supplyId),
-    );
-    draft.setRecipe(recipe);
-  };
-
-  const handleRemoveRecipe = (supplyId: number) => {
-    setPendingNewRecipes((prev) => prev.filter((p) => p.supplyId !== supplyId));
-    draft.removeRecipe(supplyId);
-  };
-
-  const cardDraft = useMemo(
-    () => ({
-      setRecipe: handleSetRecipe,
-      removeRecipe: handleRemoveRecipe,
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draft.setRecipe, draft.removeRecipe],
-  );
-
   return (
     <div className="flex flex-col gap-4">
       {visibleRecipes.length === 0 ? (
         <EmptyProduction onCreate={() => setModalOpen(true)} />
       ) : (
-        <>
-          <div className="flex justify-between items-center">
-            <p className="text-muted text-sm">
-              Fichas de produção: o que a casa faz vira um insumo com custo
-              calculado.
-            </p>
-            <button
-              type="button"
-              className="button button-sm"
-              onClick={() => setModalOpen(true)}
-            >
-              Nova ficha
-            </button>
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {visibleRecipes.map((recipe) => (
-              <RecipeCard
-                key={recipe.supplyId}
-                recipe={recipe}
-                view={view}
-                sheet={draft.sheet}
-                allRecipes={visibleRecipes}
-                draft={cardDraft}
-              />
-            ))}
-          </div>
-        </>
+        <RecipeGrid
+          view={view}
+          sheet={draft.sheet}
+          recipes={visibleRecipes}
+          cardDraft={recipes.cardDraft}
+          onNew={() => setModalOpen(true)}
+        />
       )}
       <p className="text-muted text-sm">
         Produzir não baixa estoque: a ficha só calcula o custo.
@@ -219,7 +193,7 @@ export function ProductionTab({ view, draft }: ProductionTabProps) {
       {modalOpen && (
         <NewRecipeModal
           supplies={eligibleSupplies}
-          onSelect={handleSelectNewSupply}
+          onSelect={startRecipe}
           onClose={() => setModalOpen(false)}
         />
       )}

@@ -339,6 +339,39 @@ function useFilteredGroups(
   return { allGroups, groups };
 }
 
+interface OpenSupplyPanelProps extends SuppliesCostTabProps {
+  supply: CostSupply;
+  s: ReturnType<typeof useSuppliesTabState>;
+}
+
+/** O painel do insumo aberto: o digitado e a embalagem escolhida ficam no estado da aba. */
+function OpenSupplyPanel({ supply, view, draft, s }: OpenSupplyPanelProps) {
+  return (
+    <SupplyCostPanel
+      supply={supply}
+      view={view}
+      draft={draft}
+      localValue={s.localValues[supply.id]}
+      error={s.errors[supply.id]}
+      selectedChoice={s.choices[supply.id]}
+      onPriceChange={(sp, t) =>
+        handlePriceInput(sp, t, s.choices, draft, s.setLocalValues, s.setErrors)
+      }
+      onPackageChange={(sp, c) =>
+        handlePackageSelect(
+          sp,
+          c,
+          draft,
+          s.localValues[sp.id],
+          s.setChoices,
+          s.setErrors,
+        )
+      }
+      onClose={s.closePanel}
+    />
+  );
+}
+
 /**
  * Aba de Insumos da planilha de custos: lista só para ler, com filtros; clicar num insumo abre o
  * painel com a embalagem, o preço base, o histórico e os lanches que o usam (2026-12-02).
@@ -387,35 +420,7 @@ export function SuppliesCostTab({ view, draft }: SuppliesCostTabProps) {
         onSelectSupply={(sp) => s.setOpenSupplyId(sp.id)}
       />
       {openSupply && (
-        <SupplyCostPanel
-          supply={openSupply}
-          view={view}
-          draft={draft}
-          localValue={s.localValues[openSupply.id]}
-          error={s.errors[openSupply.id]}
-          selectedChoice={s.choices[openSupply.id]}
-          onPriceChange={(sp, t) =>
-            handlePriceInput(
-              sp,
-              t,
-              s.choices,
-              draft,
-              s.setLocalValues,
-              s.setErrors,
-            )
-          }
-          onPackageChange={(sp, c) =>
-            handlePackageSelect(
-              sp,
-              c,
-              draft,
-              s.localValues[sp.id],
-              s.setChoices,
-              s.setErrors,
-            )
-          }
-          onClose={s.closePanel}
-        />
+        <OpenSupplyPanel supply={openSupply} view={view} draft={draft} s={s} />
       )}
     </div>
   );

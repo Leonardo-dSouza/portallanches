@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import { ApiError } from '../api/api-client';
 import type { CostApi } from '../api/cost-api';
 import type {
@@ -46,20 +54,11 @@ export interface CostDraft {
   reload(): Promise<void>;
 }
 
-/**
- * Hook do rascunho da planilha de custos: prévia com debounce de 300 ms, controle de concorrência e salvamento.
- *
- * @example const draft = useCostDraft(costApi);
- */
-export function useCostDraft(costApi: CostApi): CostDraft {
-  const [sheet, setSheet] = useState<CostSheetView | null>(null);
-  const [changes, setChanges] = useState<CostChanges>(createEmptyCostChanges);
-  const [preview, setPreview] = useState<CostPreview | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [conflict, setConflict] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const previewSeq = useRef(0);
+type SetError = (message: string | null) => void;
 
+/** A planilha do servidor, lida ao abrir; a resposta de uma API trocada no meio não chega. */
+function useSheetLoad(costApi: CostApi, setError: SetError) {
+  const [sheet, setSheet] = useState<CostSheetView | null>(null);
   useEffect(() => {
     let active = true;
     costApi
@@ -69,62 +68,167 @@ export function useCostDraft(costApi: CostApi): CostDraft {
     return () => {
       active = false;
     };
-  }, [costApi]);
+  }, [costApi, setError]);
+  return [sheet, setSheet] as const;
+}
 
+interface PreviewSink {
+  seq: RefObject<number>;
+  setPreview(preview: CostPreview): void;
+  setError: SetError;
+}
+
+/** Pede a prévia e só entrega se este ainda for o pedido mais recente. */
+async function deliverLatestPreview(
+  costApi: CostApi,
+  changes: CostChanges,
+  sink: PreviewSink,
+) {
+  const seq = ++sink.seq.current;
+  try {
+    const result = await costApi.preview(changes);
+    if (seq === sink.seq.current) sink.setPreview(result);
+  } catch (err) {
+    if (seq === sink.seq.current) sink.setError(errorMessage(err));
+  }
+}
+
+/**
+ * Prévia 300 ms depois da última mudança. O `dropPreview` invalida a prévia em voo: a resposta
+ * que chegar depois do Descartar é de um rascunho que não existe mais.
+ */
+function useDebouncedPreview(
+  costApi: CostApi,
+  changes: CostChanges,
+  setError: SetError,
+) {
+  const [preview, setPreview] = useState<CostPreview | null>(null);
+  const previewSeq = useRef(0);
   useEffect(() => {
     if (countChanges(changes) === 0) return;
-    const timer = setTimeout(async () => {
-      const seq = ++previewSeq.current;
-      try {
-        const result = await costApi.preview(changes);
-        if (seq === previewSeq.current) setPreview(result);
-      } catch (err) {
-        if (seq === previewSeq.current) setError(errorMessage(err));
-      }
-    }, 300);
+    const sink = { seq: previewSeq, setPreview, setError };
+    const timer = setTimeout(
+      () => void deliverLatestPreview(costApi, changes, sink),
+      300,
+    );
     return () => clearTimeout(timer);
-  }, [changes, costApi]);
-
-  const discard = useCallback(() => {
-    // Invalida a prévia em voo: a resposta que chegar depois do Descartar é de um rascunho que não existe mais.
+  }, [changes, costApi, setError]);
+  const dropPreview = useCallback(() => {
     previewSeq.current += 1;
-    setChanges(createEmptyCostChanges());
     setPreview(null);
+  }, []);
+  return { preview, dropPreview };
+}
+
+function useDraftStatus() {
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return {
+    view: { saving, conflict, error },
+    setSaving,
+    setConflict,
+    setError,
+  };
+}
+
+type DraftStatus = ReturnType<typeof useDraftStatus>;
+type ChangesSetter = Dispatch<SetStateAction<CostChanges>>;
+
+/** Estado do rascunho: as mudanças, a planilha lida, a prévia e o status do salvar. */
+function useDraftCore(costApi: CostApi) {
+  const [changes, setChanges] = useState<CostChanges>(createEmptyCostChanges);
+  const status = useDraftStatus();
+  const [sheet, setSheet] = useSheetLoad(costApi, status.setError);
+  const draftPreview = useDebouncedPreview(costApi, changes, status.setError);
+  return { changes, setChanges, status, sheet, setSheet, ...draftPreview };
+}
+
+type DraftCore = ReturnType<typeof useDraftCore>;
+
+interface SaveDraftInput {
+  costApi: CostApi;
+  sheet: CostSheetView | null;
+  changes: CostChanges;
+  discard(): void;
+  setSheet(sheet: CostSheetView): void;
+  status: Pick<DraftStatus, 'setSaving' | 'setConflict' | 'setError'>;
+}
+
+/** Grava o rascunho sobre a versão lida; outro salvamento no meio (409) vira o aviso de conflito. */
+async function saveDraft(input: SaveDraftInput) {
+  const { costApi, sheet, changes, status } = input;
+  if (!sheet || countChanges(changes) === 0) return;
+  status.setSaving(true);
+  status.setError(null);
+  try {
+    await costApi.apply(changes, sheet.snapshot.lastChangeSetId);
+    input.discard();
+    input.setSheet(await costApi.sheet());
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) status.setConflict(true);
+    else status.setError(errorMessage(err));
+  } finally {
+    status.setSaving(false);
+  }
+}
+
+function useDraftSave(costApi: CostApi, core: DraftCore, discard: () => void) {
+  const { sheet, changes, setSheet } = core;
+  const { setSaving, setConflict, setError } = core.status;
+  return useCallback(() => {
+    const status = { setSaving, setConflict, setError };
+    return saveDraft({ costApi, sheet, changes, discard, setSheet, status });
+  }, [
+    costApi,
+    sheet,
+    changes,
+    discard,
+    setSheet,
+    setSaving,
+    setConflict,
+    setError,
+  ]);
+}
+
+/** As mudanças do rascunho, uma por tipo (preço base, ficha, componentes). */
+function changeSetters(setChanges: ChangesSetter) {
+  return {
+    setBasePrice: (c: BasePriceChange) =>
+      setChanges((prev) => setBasePriceChange(prev, c)),
+    setRecipe: (r: SupplyRecipe) =>
+      setChanges((prev) => setRecipeChange(prev, r)),
+    removeRecipe: (id: number) =>
+      setChanges((prev) => removeRecipeChange(prev, id)),
+    setComponents: (c: ComponentsChange) =>
+      setChanges((prev) => setComponentsChange(prev, c)),
+  };
+}
+
+/** Descartar e recarregar: o rascunho volta vazio e a planilha é lida de novo. */
+function useDraftReset(costApi: CostApi, core: DraftCore) {
+  const { setChanges, setSheet, dropPreview } = core;
+  const { setConflict, setError } = core.status;
+  const discard = useCallback(() => {
+    dropPreview();
+    setChanges(createEmptyCostChanges());
     setConflict(false);
     setError(null);
-  }, []);
-
+  }, [dropPreview, setChanges, setConflict, setError]);
   const reload = useCallback(async () => {
     discard();
     try {
-      const data = await costApi.sheet();
-      setSheet(data);
+      setSheet(await costApi.sheet());
     } catch (err) {
       setError(errorMessage(err));
     }
-  }, [costApi, discard]);
+  }, [costApi, discard, setSheet, setError]);
+  return { discard, reload };
+}
 
-  const save = useCallback(async () => {
-    if (!sheet || countChanges(changes) === 0) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await costApi.apply(changes, sheet.snapshot.lastChangeSetId);
-      discard();
-      const nextSheet = await costApi.sheet();
-      setSheet(nextSheet);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setConflict(true);
-      } else {
-        setError(errorMessage(err));
-      }
-    } finally {
-      setSaving(false);
-    }
-  }, [sheet, changes, costApi, discard]);
-
-  const simulateSalePrice = useCallback(
+/** O lucro de um preço de teste com o rascunho atual; muda só quando o rascunho muda. */
+function useSalePriceSimulation(costApi: CostApi, changes: CostChanges) {
+  return useCallback(
     async (productId: number, salePrice: string) => {
       const salePrices = [{ productId, salePrice }];
       const result = await costApi.preview({ ...changes, salePrices });
@@ -132,22 +236,27 @@ export function useCostDraft(costApi: CostApi): CostDraft {
     },
     [changes, costApi],
   );
+}
 
+/**
+ * Hook do rascunho da planilha de custos: prévia com debounce de 300 ms, controle de concorrência e salvamento.
+ *
+ * @example const draft = useCostDraft(costApi);
+ */
+export function useCostDraft(costApi: CostApi): CostDraft {
+  const core = useDraftCore(costApi);
+  const { changes, setChanges } = core;
+  const reset = useDraftReset(costApi, core);
+  const save = useDraftSave(costApi, core, reset.discard);
   return {
-    sheet,
+    sheet: core.sheet,
     changes,
-    preview,
+    preview: core.preview,
     changeCount: countChanges(changes),
-    setBasePrice: (c) => setChanges((prev) => setBasePriceChange(prev, c)),
-    setRecipe: (r) => setChanges((prev) => setRecipeChange(prev, r)),
-    removeRecipe: (id) => setChanges((prev) => removeRecipeChange(prev, id)),
-    setComponents: (c) => setChanges((prev) => setComponentsChange(prev, c)),
-    simulateSalePrice,
-    discard,
+    ...changeSetters(setChanges),
+    simulateSalePrice: useSalePriceSimulation(costApi, changes),
+    ...reset,
     save,
-    saving,
-    conflict,
-    error,
-    reload,
+    ...core.status.view,
   };
 }

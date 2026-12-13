@@ -128,6 +128,55 @@ function ProductDetail({ view, product, category, sheet, draft }: DetailProps) {
   );
 }
 
+interface CostListProps extends CategoryCostTabProps {
+  rows: ProductCostView[];
+  hasTarget: boolean;
+}
+
+/** Uma linha por lanche; a linha aberta mostra a receita e a conta logo abaixo. */
+function CostList({ category, view, draft, rows, hasTarget }: CostListProps) {
+  const [openId, setOpenId] = useState<number | null>(null);
+  const products = useMemo(
+    () => new Map(view.snapshot.products.map((p) => [p.id, p])),
+    [view.snapshot.products],
+  );
+  const changedIds = new Set(draft.changes.components.map((c) => c.productId));
+  return (
+    <div className={`card card-flush cost-list ${hasTarget ? '' : 'is-plain'}`}>
+      <ListHeader hasTarget={hasTarget} />
+      <ul>
+        {rows.map((row) => (
+          <li key={row.id} className="cost-list-item">
+            <ProductCostRow
+              view={row}
+              open={openId === row.id}
+              changed={changedIds.has(row.id)}
+              detailId={`cost-detail-${row.id}`}
+              onToggle={() =>
+                setOpenId((prev) => (prev === row.id ? null : row.id))
+              }
+            />
+            {openId === row.id && (
+              <div id={`cost-detail-${row.id}`}>
+                <ProductDetail
+                  view={row}
+                  product={products.get(row.id)}
+                  category={category}
+                  sheet={view}
+                  draft={draft}
+                />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {rows.length === 0 && (
+        <p className="cost-list-empty">Nenhum lanche nesta tecla.</p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Aba de uma categoria em Custos (2026-11-18): a régua de cada R$ 10, o filtro pelo estado da meta e
  * uma linha por lanche com a barra de para onde vai o preço; a linha abre a receita e a conta.
@@ -140,7 +189,6 @@ export function CategoryCostTab({
   view,
   draft,
 }: CategoryCostTabProps) {
-  const [openId, setOpenId] = useState<number | null>(null);
   const [filter, setFilter] = useState<StatusFilter>('all');
   const hasTarget =
     category.fixedCostPercent !== null && category.profitPercent !== null;
@@ -148,12 +196,6 @@ export function CategoryCostTab({
     () => sortForCategory(view.products, category.id),
     [view.products, category.id],
   );
-  const products = useMemo(
-    () => new Map(view.snapshot.products.map((p) => [p.id, p])),
-    [view.snapshot.products],
-  );
-  const visible = filterByStatus(rows, filter);
-  const changedIds = new Set(draft.changes.components.map((c) => c.productId));
   return (
     <div className="cost-category">
       <CategoryRuler category={category} products={rows} />
@@ -166,40 +208,13 @@ export function CategoryCostTab({
         />
         <Legend hasTarget={hasTarget} />
       </div>
-      <div
-        className={`card card-flush cost-list ${hasTarget ? '' : 'is-plain'}`}
-      >
-        <ListHeader hasTarget={hasTarget} />
-        <ul>
-          {visible.map((row) => (
-            <li key={row.id} className="cost-list-item">
-              <ProductCostRow
-                view={row}
-                open={openId === row.id}
-                changed={changedIds.has(row.id)}
-                detailId={`cost-detail-${row.id}`}
-                onToggle={() =>
-                  setOpenId((prev) => (prev === row.id ? null : row.id))
-                }
-              />
-              {openId === row.id && (
-                <div id={`cost-detail-${row.id}`}>
-                  <ProductDetail
-                    view={row}
-                    product={products.get(row.id)}
-                    category={category}
-                    sheet={view}
-                    draft={draft}
-                  />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-        {visible.length === 0 && (
-          <p className="cost-list-empty">Nenhum lanche nesta tecla.</p>
-        )}
-      </div>
+      <CostList
+        category={category}
+        view={view}
+        draft={draft}
+        rows={filterByStatus(rows, filter)}
+        hasTarget={hasTarget}
+      />
     </div>
   );
 }

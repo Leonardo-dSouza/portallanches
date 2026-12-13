@@ -1,18 +1,17 @@
 import { useMemo, useState } from 'react';
-import type {
-  CostSheetView,
-  RecipeItem,
-  SupplyRecipe,
-} from '../api/cost-types';
-import { centsToMoney, formatMoney, moneyToCents } from '../api/money';
+import type { CostSheetView, SupplyRecipe } from '../api/cost-types';
+import { formatMoney } from '../api/money';
 import { formatQuantity } from '../api/quantity';
 import { Dialog } from '../components/Dialog';
-import {
-  computeIngredientSubtotal,
-  parseValidQuantity,
-} from './ingredient-items';
 import { IngredientRows } from './IngredientRows';
+import {
+  computeRecipeTotal,
+  formatTwoDecimals,
+  recipeCardFacts,
+  type RecipeCardFacts,
+} from './recipe-card-values';
 import type { CostDraft } from './use-cost-draft';
+import { useRecipeYield } from './use-recipe-yield';
 
 export interface RecipeCardProps {
   recipe: SupplyRecipe;
@@ -20,37 +19,6 @@ export interface RecipeCardProps {
   sheet?: CostSheetView | null;
   allRecipes: SupplyRecipe[];
   draft: Pick<CostDraft, 'setRecipe' | 'removeRecipe'>;
-}
-
-function countProductUsages(
-  products: CostSheetView['snapshot']['products'],
-  supplyId: number,
-): number {
-  return products.filter((p) =>
-    p.components.some((c) => c.supplyId === supplyId),
-  ).length;
-}
-
-function formatTwoDecimals(val: string): string {
-  const [intPart, decPart = '00'] = val.split('.');
-  return `${intPart},${decPart.padEnd(2, '0').slice(0, 2)}`;
-}
-
-function computeRecipeTotal(
-  items: RecipeItem[],
-  supplies: CostSheetView['snapshot']['supplies'],
-): string {
-  const supplyMap = new Map(supplies.map((s) => [s.id, s]));
-  let totalCents = 0;
-  for (const item of items) {
-    const supply = supplyMap.get(item.supplyId);
-    const subtotal = computeIngredientSubtotal(
-      item.quantity,
-      supply?.unitCost ?? null,
-    );
-    if (subtotal) totalCents += moneyToCents(subtotal);
-  }
-  return centsToMoney(totalCents);
 }
 
 interface RemoveConfirmDialogProps {
@@ -90,6 +58,97 @@ function RemoveConfirmDialog({
   );
 }
 
+interface RecipeCardPart {
+  recipe: SupplyRecipe;
+  facts: RecipeCardFacts;
+}
+
+function YieldField({
+  recipe,
+  facts,
+  setRecipe,
+}: RecipeCardPart & { setRecipe(recipe: SupplyRecipe): void }) {
+  const yieldInput = useRecipeYield(recipe, setRecipe);
+  return (
+    <div className="flex items-center gap-2 text-sm text-muted">
+      <label htmlFor={`yield-${recipe.supplyId}`}>Rende</label>
+      <input
+        id={`yield-${recipe.supplyId}`}
+        className={`cell ${yieldInput.invalid ? 'border-danger bg-danger-soft' : ''}`}
+        aria-label={`Rendimento de ${facts.supplyName}`}
+        aria-invalid={yieldInput.invalid}
+        value={yieldInput.typed}
+        onChange={(e) => yieldInput.change(e.target.value)}
+      />
+      <span>{facts.countUnit}</span>
+    </div>
+  );
+}
+
+/** Ingredientes ÷ rendimento = custo por unidade (riscado o gravado, quando o rascunho mudou). */
+function RecipeCostLine({
+  recipe,
+  facts,
+  total,
+}: RecipeCardPart & { total: string }) {
+  return (
+    <div className="flex justify-between items-baseline gap-2 pt-2 border-t border-line text-sm">
+      <span className="text-muted text-xs">
+        Ingredientes {formatMoney(total)} ÷ rende{' '}
+        {formatQuantity(recipe.yieldQuantity)} {facts.countUnit} =
+      </span>
+      <div className="flex items-baseline gap-1">
+        {facts.recordedUnitCost && (
+          <span className="line-through text-muted text-xs">
+            {formatTwoDecimals(facts.recordedUnitCost)}
+          </span>
+        )}
+        <span className="font-display text-xl font-bold">
+          {facts.unitCost ? formatTwoDecimals(facts.unitCost) : '—'}
+        </span>
+        <span className="text-muted text-xs">por {facts.countUnit}</span>
+        {facts.isIncomplete && (
+          <span className="tag tag-danger ml-2">incompleto</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** "Tirar ficha" pede confirmação antes de tirar a ficha do rascunho. */
+function RemoveRecipeKey({
+  supplyName,
+  onRemove,
+}: {
+  supplyName: string;
+  onRemove(): void;
+}) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  return (
+    <>
+      <footer className="flex justify-end pt-2">
+        <button
+          type="button"
+          className="button button-secondary button-sm"
+          onClick={() => setConfirmOpen(true)}
+        >
+          Tirar ficha
+        </button>
+      </footer>
+      {confirmOpen && (
+        <RemoveConfirmDialog
+          supplyName={supplyName}
+          onConfirm={() => {
+            onRemove();
+            setConfirmOpen(false);
+          }}
+          onClose={() => setConfirmOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * Cartão de ficha de produção com rendimento, editor de ingredientes e custo derivado.
  *
@@ -102,82 +161,25 @@ export function RecipeCard({
   allRecipes,
   draft,
 }: RecipeCardProps) {
-  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
-  const [yieldTyped, setYieldTyped] = useState(() =>
-    formatQuantity(recipe.yieldQuantity),
-  );
-  const [yieldInvalid, setYieldInvalid] = useState(false);
-
-  const producedSupply = view.snapshot.supplies.find(
-    (s) => s.id === recipe.supplyId,
-  );
-  const recordedSupply = sheet?.snapshot.supplies.find(
-    (s) => s.id === recipe.supplyId,
-  );
-
-  const supplyName = producedSupply?.name ?? `Insumo ${recipe.supplyId}`;
-  const usageCount = countProductUsages(
-    view.snapshot.products,
-    recipe.supplyId,
-  );
-  const usageText = usageCount === 1 ? '1 lanche' : `${usageCount} lanches`;
-
+  const facts = recipeCardFacts(recipe, view, sheet);
   const totalReceita = useMemo(
     () => computeRecipeTotal(recipe.items, view.snapshot.supplies),
     [recipe.items, view.snapshot.supplies],
   );
-
-  const currentUnitCost = producedSupply?.unitCost;
-  const recordedUnitCost = recordedSupply?.unitCost;
-  const costChanged = Boolean(
-    recordedUnitCost && currentUnitCost && recordedUnitCost !== currentUnitCost,
-  );
-  const isIncomplete = view.incompleteSupplyIds.includes(recipe.supplyId);
-
   const excludedIds = useMemo(
     () => [recipe.supplyId, ...allRecipes.map((r) => r.supplyId)],
     [recipe.supplyId, allRecipes],
   );
-
-  const handleYieldChange = (val: string) => {
-    setYieldTyped(val);
-    const valid = parseValidQuantity(val);
-    if (!valid) {
-      setYieldInvalid(true);
-      return;
-    }
-    setYieldInvalid(false);
-    draft.setRecipe({ ...recipe, yieldQuantity: valid });
-  };
-
-  const handleConfirmRemove = () => {
-    draft.removeRecipe(recipe.supplyId);
-    setConfirmRemoveOpen(false);
-  };
-
   return (
     <section
       className="card p-4 flex flex-col gap-3"
-      aria-label={`Ficha de ${supplyName}`}
+      aria-label={`Ficha de ${facts.supplyName}`}
     >
       <header className="flex justify-between items-baseline gap-2">
-        <h2 className="font-display text-lg font-bold">{supplyName}</h2>
-        <span className="text-muted text-xs">{usageText}</span>
+        <h2 className="font-display text-lg font-bold">{facts.supplyName}</h2>
+        <span className="text-muted text-xs">{facts.usageText}</span>
       </header>
-
-      <div className="flex items-center gap-2 text-sm text-muted">
-        <label htmlFor={`yield-${recipe.supplyId}`}>Rende</label>
-        <input
-          id={`yield-${recipe.supplyId}`}
-          className={`cell ${yieldInvalid ? 'border-danger bg-danger-soft' : ''}`}
-          aria-label={`Rendimento de ${supplyName}`}
-          aria-invalid={yieldInvalid}
-          value={yieldTyped}
-          onChange={(e) => handleYieldChange(e.target.value)}
-        />
-        <span>{producedSupply?.countUnit}</span>
-      </div>
-
+      <YieldField recipe={recipe} facts={facts} setRecipe={draft.setRecipe} />
       <IngredientRows
         items={recipe.items}
         supplies={view.snapshot.supplies}
@@ -185,47 +187,11 @@ export function RecipeCard({
         onChange={(items) => draft.setRecipe({ ...recipe, items })}
         addLabel="+ Ingrediente"
       />
-
-      <div className="flex justify-between items-baseline gap-2 pt-2 border-t border-line text-sm">
-        <span className="text-muted text-xs">
-          Ingredientes {formatMoney(totalReceita)} ÷ rende{' '}
-          {formatQuantity(recipe.yieldQuantity)} {producedSupply?.countUnit} =
-        </span>
-        <div className="flex items-baseline gap-1">
-          {costChanged && recordedUnitCost && (
-            <span className="line-through text-muted text-xs">
-              {formatTwoDecimals(recordedUnitCost)}
-            </span>
-          )}
-          <span className="font-display text-xl font-bold">
-            {currentUnitCost ? formatTwoDecimals(currentUnitCost) : '—'}
-          </span>
-          <span className="text-muted text-xs">
-            por {producedSupply?.countUnit}
-          </span>
-          {isIncomplete && (
-            <span className="tag tag-danger ml-2">incompleto</span>
-          )}
-        </div>
-      </div>
-
-      <footer className="flex justify-end pt-2">
-        <button
-          type="button"
-          className="button button-secondary button-sm"
-          onClick={() => setConfirmRemoveOpen(true)}
-        >
-          Tirar ficha
-        </button>
-      </footer>
-
-      {confirmRemoveOpen && (
-        <RemoveConfirmDialog
-          supplyName={supplyName}
-          onConfirm={handleConfirmRemove}
-          onClose={() => setConfirmRemoveOpen(false)}
-        />
-      )}
+      <RecipeCostLine recipe={recipe} facts={facts} total={totalReceita} />
+      <RemoveRecipeKey
+        supplyName={facts.supplyName}
+        onRemove={() => draft.removeRecipe(recipe.supplyId)}
+      />
     </section>
   );
 }

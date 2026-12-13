@@ -76,32 +76,6 @@
     "src/components/AppShell.tsx": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/costs/CategoryCostTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/costs/IngredientRows.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/costs/ProductionTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/costs/RecipeCard.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/costs/SaveCostsDialog.tsx": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/costs/SuppliesCostTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/costs/SupplySearch.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/costs/use-cost-draft.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/fiado/CancelFiadoPaymentDialog.tsx": {
       "eslint(max-lines-per-function)": 1
     },
