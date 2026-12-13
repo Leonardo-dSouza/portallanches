@@ -117,24 +117,28 @@ export function saleMenuOn(
   return entries.flatMap((entry) => {
     const { salePrice, sellable } = priceOnDate(entry, businessDate);
     if (!sellable || salePrice === null) return [];
-    const { id, name, menuNumber, categoryId, categoryName } = entry;
-    const { addonCategoryId, choiceCategoryId, sortOrder, removables } = entry;
-    const stockLeft = stockLeftShown(entry, stock);
-    const stockSupplies = stockSuppliesOf(entry.stockComponents, stock);
-    const item = { id, name, menuNumber, categoryId, categoryName };
-    const links = { addonCategoryId, choiceCategoryId, sortOrder };
-    const { bundleItems, ifoodPrice } = entry;
-    const prices = { salePrice, ifoodPrice };
-    return [
-      {
-        ...item,
-        ...links,
-        ...prices,
-        stockLeft,
-        stockSupplies,
-        removables,
-        bundleItems,
-      },
-    ];
+    return [saleMenuItemOf(entry, salePrice, stock)];
   });
+}
+
+/** Um item do cardápio do caixa, com o preço da época e o saldo baixo das bebidas. */
+function saleMenuItemOf(
+  entry: DatedMenuEntry,
+  salePrice: string,
+  stock: MenuStock | null,
+): SaleMenuItem {
+  const { id, name, menuNumber, categoryId, categoryName } = entry;
+  const { addonCategoryId, choiceCategoryId, sortOrder, removables } = entry;
+  const item = { id, name, menuNumber, categoryId, categoryName };
+  const links = { addonCategoryId, choiceCategoryId, sortOrder };
+  const prices = { salePrice, ifoodPrice: entry.ifoodPrice };
+  return {
+    ...item,
+    ...links,
+    ...prices,
+    stockLeft: stockLeftShown(entry, stock),
+    stockSupplies: stockSuppliesOf(entry.stockComponents, stock),
+    removables,
+    bundleItems: entry.bundleItems,
+  };
 }

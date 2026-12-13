@@ -89,6 +89,25 @@ function parsePackages(raw: unknown): SupplyPackageInput[] {
   return packages;
 }
 
+const isAbsent = (value: unknown): boolean =>
+  value === undefined || value === null;
+
+/** Booleano opcional do corpo: ausente (ou null) fica com o padrão. */
+function booleanOr(
+  fields: Record<string, unknown>,
+  name: string,
+  fallback: boolean,
+): boolean {
+  const raw = fields[name];
+  return isAbsent(raw) ? fallback : parseBoolean(raw, name);
+}
+
+/** Custo unitário: ausente = não mexer; null = sem custo; número = validar. */
+function parseOptionalUnitCost(raw: unknown): string | null | undefined {
+  if (raw === undefined) return undefined;
+  return raw === null ? null : parseUnitCost(raw, 'unitCost');
+}
+
 /**
  * Valida o corpo de um insumo; `active` ausente vale true (insumo novo nasce ativo) e
  * `deductOnSale` e `dailyCount` ausentes valem false: desde 2026-10-09 a baixa tira do estoque
@@ -98,34 +117,21 @@ function parsePackages(raw: unknown): SupplyPackageInput[] {
  */
 export function parseSupplyInput(body: unknown): SupplyInput {
   const fields = parseObject(body, 'insumo');
-  const absent = (value: unknown) => value === undefined || value === null;
-  const rawUnitCost = fields.unitCost;
-  const unitCost =
-    fields.unitCost === undefined
-      ? undefined
-      : fields.unitCost === null
-        ? null
-        : parseUnitCost(fields.unitCost, 'unitCost');
+  const unitCost = parseOptionalUnitCost(fields.unitCost);
   return {
     name: parseText(fields.name, 'name', MAX_NAME_LENGTH),
     countUnit: parseChoice(fields.countUnit, 'countUnit', COUNT_UNITS),
-    minStock: absent(fields.minStock)
+    minStock: isAbsent(fields.minStock)
       ? null
       : parseQuantity(fields.minStock, 'minStock', true),
     unitCost,
-    rawUnitCost,
-    deductOnSale: absent(fields.deductOnSale)
-      ? false
-      : parseBoolean(fields.deductOnSale, 'deductOnSale'),
-    dailyCount: absent(fields.dailyCount)
-      ? false
-      : parseBoolean(fields.dailyCount, 'dailyCount'),
-    sectionId: absent(fields.sectionId)
+    rawUnitCost: fields.unitCost,
+    deductOnSale: booleanOr(fields, 'deductOnSale', false),
+    dailyCount: booleanOr(fields, 'dailyCount', false),
+    sectionId: isAbsent(fields.sectionId)
       ? null
       : parseId(fields.sectionId, 'sectionId'),
-    active: absent(fields.active)
-      ? true
-      : parseBoolean(fields.active, 'active'),
+    active: booleanOr(fields, 'active', true),
     packages: parsePackages(fields.packages),
     salePrice: parseSalePrice(fields.salePrice),
   };

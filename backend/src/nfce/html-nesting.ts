@@ -47,10 +47,20 @@ export function measureNestingDepth(html: string): number {
 }
 
 function readTag(lower: string, at: number): TagStep {
+  return readMarkup(lower, at) ?? readElement(lower, at);
+}
+
+/** Comentário, doctype ou instrução (`<!`, `<?`): não mexem na profundidade. */
+function readMarkup(lower: string, at: number): TagStep | null {
   if (lower.startsWith('<!--', at))
     return { end: endOf(lower, '-->', at), delta: 0 };
   if (lower[at + 1] === '!' || lower[at + 1] === '?')
     return { end: endOf(lower, '>', at), delta: 0 };
+  return null;
+}
+
+/** Tag de elemento: fechar desce um nível; abrir sobe, menos as vazias e as de texto cru. */
+function readElement(lower: string, at: number): TagStep {
   const closing = lower[at + 1] === '/';
   const nameStart = at + (closing ? 2 : 1);
   const name = TAG_NAME.exec(lower.slice(nameStart, nameStart + 40))?.[0];

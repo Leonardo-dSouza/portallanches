@@ -84,6 +84,17 @@ export function parseDrawerCountInput(body: unknown): DrawerCountInput {
   return { counts, note };
 }
 
+function knownMethodOf(
+  methodMap: Map<number, KnownPaymentMethod>,
+  paymentMethodId: number,
+): KnownPaymentMethod {
+  const method = methodMap.get(paymentMethodId);
+  if (method) return method;
+  throw new BadRequestException(
+    `Forma de pagamento inexistente na contagem: ${paymentMethodId}`,
+  );
+}
+
 function assertNoForbiddenMethods(
   counts: DrawerCountItemInput[],
   toCount: DrawerToCountItem[],
@@ -92,12 +103,7 @@ function assertNoForbiddenMethods(
   const toCountIds = new Set(toCount.map((item) => item.paymentMethodId));
   const methodMap = new Map(knownMethods.map((m) => [m.id, m]));
   for (const count of counts) {
-    const method = methodMap.get(count.paymentMethodId);
-    if (!method) {
-      throw new BadRequestException(
-        `Forma de pagamento inexistente na contagem: ${count.paymentMethodId}`,
-      );
-    }
+    const method = knownMethodOf(methodMap, count.paymentMethodId);
     if (method.isFiado) {
       throw new BadRequestException(
         `Forma de pagamento fiado não pode ser contada: ${method.name} (${method.id})`,

@@ -163,6 +163,15 @@ export class ClosingService {
       );
     this.assertEditable(user, closing);
     assertCanOpenDrawer(user, closing);
+    return this.recordFirstOpening(user, closing, amount);
+  }
+
+  /** Abertura do caixa: só a primeira vale (a gravação confere que ninguém abriu antes). */
+  private async recordFirstOpening(
+    user: SessionUser,
+    closing: ClosingRecord,
+    amount: string,
+  ): Promise<ClosingRecord> {
     const opened = await this.closings.recordFirstOpening(
       closing.id,
       amount,

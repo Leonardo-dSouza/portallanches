@@ -122,6 +122,22 @@ const MENU_COMPONENTS = {
   },
 } as const;
 
+// Só os insumos com baixa (bebidas): o saldo deles vai para o aviso do caixa. O nome e o
+// adicional abrem o combo na comanda (2026-11-21).
+const MENU_BUNDLE_ITEMS = {
+  select: {
+    quantity: true,
+    item: {
+      select: {
+        name: true,
+        category: ADDON_CATEGORY,
+        components: STOCK_COMPONENTS,
+      },
+    },
+  },
+  orderBy: { id: 'asc' },
+} as const;
+
 const datedMenuSelect = (businessDate: string) =>
   ({
     id: true,
@@ -135,21 +151,7 @@ const datedMenuSelect = (businessDate: string) =>
     },
     ...datedPriceSelect(businessDate),
     components: MENU_COMPONENTS,
-    // Só os insumos com baixa (bebidas): o saldo deles vai para o aviso do caixa. O nome e o
-    // adicional abrem o combo na comanda (2026-11-21).
-    bundleItems: {
-      select: {
-        quantity: true,
-        item: {
-          select: {
-            name: true,
-            category: ADDON_CATEGORY,
-            components: STOCK_COMPONENTS,
-          },
-        },
-      },
-      orderBy: { id: 'asc' },
-    },
+    bundleItems: MENU_BUNDLE_ITEMS,
   }) as const satisfies Prisma.ProductSelect;
 
 type DatedMenuRow = Prisma.ProductGetPayload<{

@@ -29,6 +29,7 @@ import {
 } from './sale-menu.js';
 import {
   PRODUCT_REPOSITORY,
+  type BundleFacts,
   type ProductData,
   type ProductRecord,
   type ProductRepository,
@@ -167,22 +168,10 @@ export class ProductService {
         `Combo ${productId} contém a si mesmo`,
         'outros produtos',
       );
-    const facts = await this.products.bundleFacts(productId, ids);
-    if (facts.missing.length > 0)
-      throw comboError(
-        `Itens inexistentes no combo: ${facts.missing.join(', ')}`,
-        'ids de GET /products',
-      );
-    if (facts.combos.length > 0)
-      throw comboError(
-        `Itens que já são combos: ${facts.combos.join(', ')}`,
-        'só produtos comuns (combo de um nível)',
-      );
-    if (facts.usedInCombo)
-      throw comboError(
-        `Produto ${productId} está dentro de um combo e não pode virar combo`,
-        'tirar o item dos combos antes',
-      );
+    assertBundleFacts(
+      productId,
+      await this.products.bundleFacts(productId, ids),
+    );
   }
 
   private async assertSuppliesExist(supplyIds: number[]): Promise<void> {
@@ -215,6 +204,25 @@ function areComponentsEqual(
 function costedComponentsOf(record: ProductRecord): CostedComponent[] {
   if (record.bundleItems.length === 0) return record.components;
   return expandBundle(record.bundleItems);
+}
+
+/** Recusa o combo pelo que o banco disse dos itens (inexistentes, combos, produto já em combo). */
+function assertBundleFacts(productId: number | null, facts: BundleFacts): void {
+  if (facts.missing.length > 0)
+    throw comboError(
+      `Itens inexistentes no combo: ${facts.missing.join(', ')}`,
+      'ids de GET /products',
+    );
+  if (facts.combos.length > 0)
+    throw comboError(
+      `Itens que já são combos: ${facts.combos.join(', ')}`,
+      'só produtos comuns (combo de um nível)',
+    );
+  if (facts.usedInCombo)
+    throw comboError(
+      `Produto ${productId} está dentro de um combo e não pode virar combo`,
+      'tirar o item dos combos antes',
+    );
 }
 
 function comboError(

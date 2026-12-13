@@ -1,29 +1,4 @@
 {
-  "lint": {
-    "src/closing/closing.service.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/closing/drawer-count-input.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/nfce/html-nesting.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/products/prisma-product.repository.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/products/product.service.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/products/sale-menu.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/settings/app-settings.service.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/supplies/supply-input.ts": {
-      "eslint(max-lines-per-function)": 1
-    }
-  },
+  "lint": {},
   "unformatted": []
 }

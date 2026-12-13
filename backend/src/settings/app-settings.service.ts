@@ -183,6 +183,25 @@ const WRITERS: Record<
   },
 };
 
+/** Como cada campo volta da tabela; ausente ou inválido cai no padrão de cada um. */
+const READERS: {
+  [K in keyof AppSettings]: (stored: string | null) => AppSettings[K];
+} = {
+  lowStockWarning: (stored) => storedWhole(stored, DEFAULT_LOW_STOCK_WARNING),
+  artisanalMark: (stored) => stored ?? DEFAULT_ARTISANAL_MARK,
+  ticketAbbreviations: readStoredAbbreviations,
+  cashShortcuts: readStoredShortcuts,
+  cashierFixMinutes: (stored) =>
+    storedWhole(stored, DEFAULT_CASHIER_FIX_MINUTES),
+  paymentKeyLayout: readStoredPaymentKeyLayout,
+  drawerOpeningDefault: readStoredDrawerOpeningDefault,
+  drawerCashTolerance: readStoredDrawerCashTolerance,
+  ifoodProfitPercent: readStoredIfoodProfitPercent,
+  ifoodCommissionPercent: readStoredIfoodCommissionPercent,
+  deliveryCodeConfirmMessage: readStoredDeliveryCodeConfirmMessage,
+  deliveryCodeRouteMessage: readStoredDeliveryCodeRouteMessage,
+};
+
 function storedChanges(body: unknown): [string, string][] {
   const fields = parseObject(body, 'configurações');
   const names = Object.keys(WRITERS) as (keyof AppSettings)[];
@@ -212,51 +231,12 @@ export class AppSettingsService implements SettingsReader {
   ) {}
 
   async read(): Promise<AppSettings> {
-    const [
-      warning,
-      mark,
-      abbreviations,
-      shortcuts,
-      fixMinutes,
-      keyLayout,
-      drawerOpening,
-      drawerTolerance,
-      ifoodProfit,
-      ifoodCommission,
-      confirmMessage,
-      routeMessage,
-    ] = await Promise.all(
-      [
-        LOW_STOCK_WARNING_KEY,
-        ARTISANAL_MARK_KEY,
-        ABBREVIATIONS_KEY,
-        SHORTCUTS_KEY,
-        CASHIER_FIX_MINUTES_KEY,
-        PAYMENT_KEY_LAYOUT_KEY,
-        DRAWER_OPENING_DEFAULT_KEY,
-        DRAWER_CASH_TOLERANCE_KEY,
-        IFOOD_PROFIT_PERCENT_KEY,
-        IFOOD_COMMISSION_PERCENT_KEY,
-        DELIVERY_CODE_CONFIRM_MESSAGE_KEY,
-        DELIVERY_CODE_ROUTE_MESSAGE_KEY,
-      ].map((key) => this.settings.get(key)),
+    const names = Object.keys(READERS) as (keyof AppSettings)[];
+    const stored = await Promise.all(
+      names.map((name) => this.settings.get(WRITERS[name].key)),
     );
-    return {
-      lowStockWarning: storedWhole(warning, DEFAULT_LOW_STOCK_WARNING),
-      artisanalMark: mark ?? DEFAULT_ARTISANAL_MARK,
-      ticketAbbreviations: readStoredAbbreviations(abbreviations),
-      cashShortcuts: readStoredShortcuts(shortcuts),
-      cashierFixMinutes: storedWhole(fixMinutes, DEFAULT_CASHIER_FIX_MINUTES),
-      paymentKeyLayout: readStoredPaymentKeyLayout(keyLayout),
-      drawerOpeningDefault: readStoredDrawerOpeningDefault(drawerOpening),
-      drawerCashTolerance: readStoredDrawerCashTolerance(drawerTolerance),
-      ifoodProfitPercent: readStoredIfoodProfitPercent(ifoodProfit),
-      ifoodCommissionPercent: readStoredIfoodCommissionPercent(ifoodCommission),
-      deliveryCodeConfirmMessage:
-        readStoredDeliveryCodeConfirmMessage(confirmMessage),
-      deliveryCodeRouteMessage:
-        readStoredDeliveryCodeRouteMessage(routeMessage),
-    };
+    const fields = names.map((name, i) => [name, READERS[name](stored[i])]);
+    return Object.fromEntries(fields) as AppSettings;
   }
 
   async update(body: unknown): Promise<AppSettings> {
