@@ -60,23 +60,32 @@ async function returnSale(
   const signed = moves.map((m) => ({ ...m, milli: signedMilli(m.quantity) }));
   for (const back of netTakenByLot(signed)) {
     addHeld(held, back.supplyId, back.milli);
-    const quantity = fromMilli(back.milli);
-    await tx.stockLot.update({
-      where: { id: back.lotId },
-      data: { remaining: { increment: quantity } },
-    });
-    await tx.stockMovement.create({
-      data: {
-        supplyId: back.supplyId,
-        lotId: back.lotId,
-        ...ownerColumns(owner),
-        kind: 'SALE_RETURN',
-        quantity,
-        createdById: userId,
-      },
-    });
+    await returnToLot(tx, { owner, userId }, back);
   }
   return held;
+}
+
+/** Devolve ao lote o que a venda tirou, com o SALE_RETURN do dono no histórico. */
+async function returnToLot(
+  tx: Tx,
+  by: { owner: SaleOwner; userId: number },
+  back: { lotId: number; supplyId: number; milli: number },
+): Promise<void> {
+  const quantity = fromMilli(back.milli);
+  await tx.stockLot.update({
+    where: { id: back.lotId },
+    data: { remaining: { increment: quantity } },
+  });
+  await tx.stockMovement.create({
+    data: {
+      supplyId: back.supplyId,
+      lotId: back.lotId,
+      ...ownerColumns(by.owner),
+      kind: 'SALE_RETURN',
+      quantity,
+      createdById: by.userId,
+    },
+  });
 }
 
 /** Lotes com saldo do insumo, travados até o fim da transação. */

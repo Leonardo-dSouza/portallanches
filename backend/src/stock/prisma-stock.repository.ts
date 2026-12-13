@@ -161,10 +161,19 @@ async function saveCount(
   const plan = planner(lots.map(toBalance), toMilli(quantity));
   for (const take of plan.takes) await takeFromLot(tx, userId, supplyId, take);
   if (plan.surplusMilli === 0) return;
-  const surplus = fromMilli(plan.surplusMilli);
+  await createSurplusLot(tx, userId, supplyId, plan.surplusMilli);
+}
+
+/** A contagem achou mais do que os lotes: a sobra entra num lote de contagem, sem custo. */
+async function createSurplusLot(
+  tx: Tx,
+  userId: number,
+  supplyId: number,
+  surplusMilli: number,
+): Promise<void> {
   const lot = {
     supplyId,
-    quantity: surplus,
+    quantity: fromMilli(surplusMilli),
     expiresOn: null,
     createdById: userId,
     unitCost: null,

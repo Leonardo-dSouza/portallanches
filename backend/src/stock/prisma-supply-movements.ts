@@ -114,6 +114,17 @@ function toRawCountRecord(row: RawCountRow): RawStockCountRecord {
   };
 }
 
+/** Ordem cronológica (o id desempata o mesmo instante). */
+const OLDEST_FIRST: [{ createdAt: 'asc' }, { id: 'asc' }] = [
+  { createdAt: 'asc' },
+  { id: 'asc' },
+];
+const SUPPLY_HEADER_SELECT = {
+  id: true,
+  name: true,
+  countUnit: true,
+} as const satisfies Prisma.SupplySelect;
+
 /**
  * Busca os dados básicos do insumo, suas movimentações e contagens em ordem cronológica.
  *
@@ -125,24 +136,37 @@ export async function findSupplyMovementsSource(
 ): Promise<SupplyMovementsSource | null> {
   const supply = await prisma.supply.findUnique({
     where: { id: supplyId },
-    select: { id: true, name: true, countUnit: true },
+    select: SUPPLY_HEADER_SELECT,
   });
   if (!supply) return null;
   const [movements, counts] = await Promise.all([
-    prisma.stockMovement.findMany({
-      where: { supplyId },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: RAW_MOVEMENT_SELECT,
-    }),
-    prisma.stockCount.findMany({
-      where: { supplyId, status: 'COUNTED', quantity: { not: null } },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: RAW_COUNT_SELECT,
-    }),
+    findMovementRecords(prisma, supplyId),
+    findCountRecords(prisma, supplyId),
   ]);
-  return {
-    supply,
-    movements: movements.map(toRawMovementRecord),
-    counts: counts.map(toRawCountRecord),
-  };
+  return { supply, movements, counts };
+}
+
+async function findMovementRecords(
+  prisma: PrismaClient,
+  supplyId: number,
+): Promise<SupplyMovementsSource['movements']> {
+  const rows = await prisma.stockMovement.findMany({
+    where: { supplyId },
+    orderBy: OLDEST_FIRST,
+    select: RAW_MOVEMENT_SELECT,
+  });
+  return rows.map(toRawMovementRecord);
+}
+
+/** Só as contagens COUNTED com quantidade (NOT_COUNTED e NEEDS_PURCHASE ficam de fora). */
+async function findCountRecords(
+  prisma: PrismaClient,
+  supplyId: number,
+): Promise<SupplyMovementsSource['counts']> {
+  const rows = await prisma.stockCount.findMany({
+    where: { supplyId, status: 'COUNTED', quantity: { not: null } },
+    orderBy: OLDEST_FIRST,
+    select: RAW_COUNT_SELECT,
+  });
+  return rows.map(toRawCountRecord);
 }

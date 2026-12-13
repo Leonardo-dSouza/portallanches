@@ -72,6 +72,16 @@ function flagsOf(
   };
 }
 
+function toLotView(
+  lot: SupplySnapshot['lots'][number],
+): StockItem['lots'][number] {
+  return {
+    id: lot.id,
+    remaining: fromMilli(lot.remainingMilli),
+    expiresOn: lot.expiresOn,
+  };
+}
+
 /**
  * Saldo, próxima validade e alertas de um insumo na data de negócio `today`.
  *
@@ -91,11 +101,7 @@ export function buildStockItem(
     countUnit: snapshot.countUnit,
     minStock: snapshot.minStock,
     quantity: fromMilli(quantityMilli),
-    lots: lots.map((l) => ({
-      id: l.id,
-      remaining: fromMilli(l.remainingMilli),
-      expiresOn: l.expiresOn,
-    })),
+    lots: lots.map(toLotView),
     nextExpiry,
     lastMovement: snapshot.lastMovement,
     oversold:

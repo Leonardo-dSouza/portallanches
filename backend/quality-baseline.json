@@ -21,21 +21,6 @@
     "src/settings/app-settings.service.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/stock/prisma-oversale-settlement.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/stock/prisma-sale-stock.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/stock/prisma-stock.repository.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/stock/prisma-supply-movements.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/stock/stock-status.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/supplies/supply-input.ts": {
       "eslint(max-lines-per-function)": 1
     }
