@@ -86,8 +86,8 @@ export class FakeOrderRepository implements OrderRepository {
       statusChangedAt: LAUNCHED_AT,
       canceledAt: null,
       cancelReason: null,
-      paymentParts: data.paymentParts ?? [],
       ...data,
+      paymentParts: data.paymentParts ?? [],
     };
     this.records.push(record);
     this.events.push({ ...event, orderId: record.id });

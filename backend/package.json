@@ -15,6 +15,7 @@
     "start:prod": "node dist/main",
     "lint": "oxlint --type-aware src/ test/",
     "check:quality": "node ../scripts/quality/cli.ts --lint src --format \"src/**/*.ts\"",
+    "check:types": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",

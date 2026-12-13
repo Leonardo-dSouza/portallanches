@@ -87,6 +87,7 @@ describe('PrismaCostRepository mappers', () => {
       active: true,
       importSource: null,
       deactivatedOn: null,
+      ifoodPrice: null,
       createdAt: new Date(),
       updatedAt: new Date(),
       components: [

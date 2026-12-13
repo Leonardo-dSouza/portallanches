@@ -29,6 +29,14 @@ const REPORT: ClosingReport = {
     extra: '5.00',
     received: '25.00',
   },
+  splitOrdersCount: 0,
+  drawer: {
+    openingCash: null,
+    cashTolerance: '2.00',
+    countRequired: false,
+    toCount: [],
+    check: null,
+  },
 };
 
 /** O relatório pronto, como o serviço devolve para o dia selecionado. */
