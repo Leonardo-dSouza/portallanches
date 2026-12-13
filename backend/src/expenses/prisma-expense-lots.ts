@@ -63,6 +63,45 @@ export async function reverseExpenseLots(
   }
 }
 
+const LAST_REVERSAL_SELECT = {
+  id: true,
+  supplyId: true,
+  movements: {
+    where: { kind: 'REVERSAL' },
+    orderBy: { id: 'desc' },
+    take: 1,
+    select: { quantity: true },
+  },
+} as const satisfies Prisma.StockLotSelect;
+
+type LotWithReversal = Prisma.StockLotGetPayload<{
+  select: typeof LAST_REVERSAL_SELECT;
+}>;
+
+/** Devolve ao lote o último estorno, numa ENTRY; lote sem estorno fica como está. */
+async function restoreLot(
+  tx: Tx,
+  lot: LotWithReversal,
+  restoredById: number,
+): Promise<void> {
+  const [reversal] = lot.movements;
+  if (!reversal) return;
+  const quantity = reversal.quantity.negated();
+  await tx.stockLot.update({
+    where: { id: lot.id },
+    data: { remaining: { increment: quantity }, reversedAt: null },
+  });
+  await tx.stockMovement.create({
+    data: {
+      supplyId: lot.supplyId,
+      lotId: lot.id,
+      kind: 'ENTRY',
+      quantity,
+      createdById: restoredById,
+    },
+  });
+}
+
 /**
  * Restaurar o gasto devolve a cada lote o que o cancelamento estornou, numa ENTRY do gasto
  * (revisão de 2026-12-02: o gasto voltava e o estoque não). Só os lotes daquele cancelamento
@@ -78,33 +117,7 @@ export async function restoreExpenseLots(
 ): Promise<void> {
   const lots = await tx.stockLot.findMany({
     where: { reversedAt: canceledAt, OR: expenseLotsOf(expenseId) },
-    select: {
-      id: true,
-      supplyId: true,
-      movements: {
-        where: { kind: 'REVERSAL' },
-        orderBy: { id: 'desc' },
-        take: 1,
-        select: { quantity: true },
-      },
-    },
+    select: LAST_REVERSAL_SELECT,
   });
-  for (const lot of lots) {
-    const [reversal] = lot.movements;
-    if (!reversal) continue;
-    const quantity = reversal.quantity.negated();
-    await tx.stockLot.update({
-      where: { id: lot.id },
-      data: { remaining: { increment: quantity }, reversedAt: null },
-    });
-    await tx.stockMovement.create({
-      data: {
-        supplyId: lot.supplyId,
-        lotId: lot.id,
-        kind: 'ENTRY',
-        quantity,
-        createdById: restoredById,
-      },
-    });
-  }
+  for (const lot of lots) await restoreLot(tx, lot, restoredById);
 }

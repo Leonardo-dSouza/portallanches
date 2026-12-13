@@ -37,7 +37,64 @@ import {
   invoiceCreate,
   syncItemsOnUpdate,
   toExpenseRecord,
+  type Tx,
 } from './prisma-expense-helpers.js';
+
+const STOCK_TARGET_SELECT = {
+  id: true,
+  stockEnteredAt: true,
+  vendor: { select: { cnpjRoot: true } },
+  items: {
+    orderBy: { position: 'asc' },
+    select: {
+      position: true,
+      code: true,
+      quantity: true,
+      unit: true,
+      unitPrice: true,
+      outsideBusiness: true,
+    },
+  },
+} as const satisfies Prisma.PurchaseInvoiceSelect;
+
+function toStockTarget(
+  row: Prisma.PurchaseInvoiceGetPayload<{ select: typeof STOCK_TARGET_SELECT }>,
+): InvoiceStockTargetData {
+  return {
+    invoiceId: row.id,
+    cnpjRoot: row.vendor.cnpjRoot,
+    stockEnteredAt: row.stockEnteredAt,
+    items: row.items.map((i) => ({
+      ...i,
+      quantity: i.quantity.toString(),
+      unitPrice: i.unitPrice.toString(),
+    })),
+  };
+}
+
+/** Grava o gasto (com a nota, se houver) e devolve o id. */
+async function insertExpense(
+  tx: Tx,
+  fields: ExpenseData & { closingId: number; createdById: number },
+  invoice: AttachedInvoice | null,
+): Promise<number> {
+  const created = await tx.expense.create({
+    data: {
+      ...fields,
+      invoice: invoice ? { create: invoiceCreate(invoice) } : undefined,
+    },
+    select: { id: true },
+  });
+  return created.id;
+}
+
+async function readExpenseRecord(tx: Tx, id: number): Promise<ExpenseRecord> {
+  const row = await tx.expense.findUniqueOrThrow({
+    where: { id },
+    include: WITH_DETAILS,
+  });
+  return toExpenseRecord(row);
+}
 
 @Injectable()
 export class PrismaExpenseRepository implements ExpenseRepository {
@@ -102,37 +159,9 @@ export class PrismaExpenseRepository implements ExpenseRepository {
   ): Promise<InvoiceStockTargetData | null> {
     const row = await this.prisma.purchaseInvoice.findUnique({
       where: { expenseId },
-      select: {
-        id: true,
-        stockEnteredAt: true,
-        vendor: { select: { cnpjRoot: true } },
-        items: {
-          orderBy: { position: 'asc' },
-          select: {
-            position: true,
-            code: true,
-            quantity: true,
-            unit: true,
-            unitPrice: true,
-            outsideBusiness: true,
-          },
-        },
-      },
+      select: STOCK_TARGET_SELECT,
     });
-    if (!row) return null;
-    return {
-      invoiceId: row.id,
-      cnpjRoot: row.vendor.cnpjRoot,
-      stockEnteredAt: row.stockEnteredAt,
-      items: row.items.map((i) => ({
-        position: i.position,
-        code: i.code,
-        quantity: i.quantity.toString(),
-        unit: i.unit,
-        unitPrice: i.unitPrice.toString(),
-        outsideBusiness: i.outsideBusiness,
-      })),
-    };
+    return row && toStockTarget(row);
   }
 
   async create(
@@ -145,25 +174,17 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     invoiceStockLots: PlannedInvoiceStockLot[] = [],
   ): Promise<ExpenseRecord> {
     return this.prisma.$transaction(async (tx) => {
-      const created = await tx.expense.create({
-        data: {
-          ...data,
-          closingId,
-          createdById,
-          invoice: invoice ? { create: invoiceCreate(invoice) } : undefined,
-        },
-        select: { id: true },
-      });
+      const id = await insertExpense(
+        tx,
+        { ...data, closingId, createdById },
+        invoice,
+      );
       for (const item of items) {
-        await createItemAndLot(tx, created.id, item, createdById);
+        await createItemAndLot(tx, id, item, createdById);
       }
-      await enterInvoiceLots(tx, created.id, invoiceStockLots, createdById);
-      if (event) await writeExpenseEvent(tx, created.id, event);
-      const row = await tx.expense.findUniqueOrThrow({
-        where: { id: created.id },
-        include: WITH_DETAILS,
-      });
-      return toExpenseRecord(row);
+      await enterInvoiceLots(tx, id, invoiceStockLots, createdById);
+      if (event) await writeExpenseEvent(tx, id, event);
+      return readExpenseRecord(tx, id);
     });
   }
 

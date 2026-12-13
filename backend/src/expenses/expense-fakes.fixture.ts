@@ -258,19 +258,23 @@ export class FakeExpenseRepository
     }
     for (const item of items) {
       const existing = enteredByPos.get(item.position);
-      if (existing) {
-        existing.amount = item.amount;
-        const lot = this.lots.find((l) => l.expenseItemId === existing.id);
-        if (lot) {
-          lot.unitCost =
-            item.amount !== null
-              ? unitCostFromPaid(item.amount, item.quantity)
-              : null;
-        }
-      } else {
-        this.storeItem(expenseId, item, userId);
-      }
+      if (existing) this.repriceEntered(existing, item);
+      else this.storeItem(expenseId, item, userId);
     }
+  }
+
+  /** Igual ao repositório: item que já entrou no estoque só troca o valor, e o lote acompanha. */
+  private repriceEntered(
+    existing: { id: number; amount: string | null },
+    item: ResolvedExpenseItem,
+  ): void {
+    existing.amount = item.amount;
+    const lot = this.lots.find((l) => l.expenseItemId === existing.id);
+    if (!lot) return;
+    lot.unitCost =
+      item.amount !== null
+        ? unitCostFromPaid(item.amount, item.quantity)
+        : null;
   }
 
   private enterInvoiceLots(

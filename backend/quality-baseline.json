@@ -25,24 +25,6 @@
     "src/costs/prisma-cost.repository.ts": {
       "eslint(max-lines-per-function)": 5
     },
-    "src/expenses/expense-fakes.fixture.ts": {
-      "eslint(max-depth)": 1
-    },
-    "src/expenses/expense-invoice.service.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/expenses/prisma-expense-helpers.ts": {
-      "eslint(max-lines-per-function)": 4
-    },
-    "src/expenses/prisma-expense-invoice.repository.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/expenses/prisma-expense-lots.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/expenses/prisma-expense.repository.ts": {
-      "eslint(max-lines-per-function)": 2
-    },
     "src/nfce/html-nesting.ts": {
       "eslint(complexity)": 1
     },

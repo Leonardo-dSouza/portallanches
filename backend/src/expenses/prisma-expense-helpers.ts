@@ -93,6 +93,16 @@ function toItemRecord(row: ExpenseRow['items'][number]): ExpenseItemRecord {
   };
 }
 
+function invoiceItemsOf(
+  invoice: NonNullable<ExpenseRow['invoice']>,
+): ExpenseRecord['invoiceItems'] {
+  return invoice.items.map((item) => ({
+    position: item.position,
+    total: item.total.toFixed(2),
+    outsideBusiness: item.outsideBusiness,
+  }));
+}
+
 export function toExpenseRecord(row: ExpenseRow): ExpenseRecord {
   const items = row.items.map(toItemRecord);
   const amount = row.amount.toFixed(2);
@@ -112,11 +122,7 @@ export function toExpenseRecord(row: ExpenseRow): ExpenseRecord {
     canceledAt: row.canceledAt,
     canceledById: row.canceledById,
     invoiceDiscount: row.invoice?.discount.toFixed(2),
-    invoiceItems: row.invoice?.items.map((item) => ({
-      position: item.position,
-      total: item.total.toFixed(2),
-      outsideBusiness: item.outsideBusiness,
-    })),
+    invoiceItems: row.invoice ? invoiceItemsOf(row.invoice) : undefined,
   };
 }
 
@@ -156,6 +162,23 @@ function lotUnitCostOf(item: ResolvedExpenseItem): string | null {
     : null;
 }
 
+function expenseItemData(
+  expenseId: number,
+  item: ResolvedExpenseItem,
+): Prisma.ExpenseItemUncheckedCreateInput {
+  return {
+    expenseId,
+    position: item.position,
+    supplyId: item.supplyId,
+    typedAmount: item.typedAmount,
+    packageName: item.packageName,
+    quantity: item.quantity,
+    amount: item.amount,
+    expiresOn: toDbDate(item.expiresOn),
+    enterStock: item.enterStock,
+  };
+}
+
 export async function createItemAndLot(
   tx: Tx,
   expenseId: number,
@@ -163,17 +186,7 @@ export async function createItemAndLot(
   userId: number,
 ): Promise<void> {
   const created = await tx.expenseItem.create({
-    data: {
-      expenseId,
-      position: item.position,
-      supplyId: item.supplyId,
-      typedAmount: item.typedAmount,
-      packageName: item.packageName,
-      quantity: item.quantity,
-      amount: item.amount,
-      expiresOn: toDbDate(item.expiresOn),
-      enterStock: item.enterStock,
-    },
+    data: expenseItemData(expenseId, item),
     select: { id: true },
   });
   if (!item.enterStock) return;
@@ -223,6 +236,33 @@ export async function syncItemsOnUpdate(
   }
 }
 
+/** Marca a nota como lançada no estoque; 409 se outra gravação lançou antes. */
+async function markInvoiceEntered(
+  tx: Tx,
+  expenseId: number,
+  userId: number,
+): Promise<void> {
+  const marked = await tx.purchaseInvoice.updateMany({
+    where: { expenseId, stockEnteredAt: null },
+    data: { stockEnteredAt: new Date(), stockEnteredById: userId },
+  });
+  if (marked.count > 0) return;
+  throw new ConflictException(
+    `Nota fiscal do gasto #${expenseId} já foi lançada no estoque`,
+  );
+}
+
+async function invoiceItemIdsByPosition(
+  tx: Tx,
+  expenseId: number,
+): Promise<Map<number, number>> {
+  const invoice = await tx.purchaseInvoice.findUniqueOrThrow({
+    where: { expenseId },
+    select: { items: { select: { id: true, position: true } } },
+  });
+  return new Map(invoice.items.map((i) => [i.position, i.id]));
+}
+
 export async function enterInvoiceLots(
   tx: Tx,
   expenseId: number,
@@ -230,20 +270,8 @@ export async function enterInvoiceLots(
   userId: number,
 ): Promise<void> {
   if (lots.length === 0) return;
-  const marked = await tx.purchaseInvoice.updateMany({
-    where: { expenseId, stockEnteredAt: null },
-    data: { stockEnteredAt: new Date(), stockEnteredById: userId },
-  });
-  if (marked.count === 0) {
-    throw new ConflictException(
-      `Nota fiscal do gasto #${expenseId} já foi lançada no estoque`,
-    );
-  }
-  const invoice = await tx.purchaseInvoice.findUniqueOrThrow({
-    where: { expenseId },
-    select: { items: { select: { id: true, position: true } } },
-  });
-  const itemByPos = new Map(invoice.items.map((i) => [i.position, i.id]));
+  await markInvoiceEntered(tx, expenseId, userId);
+  const itemByPos = await invoiceItemIdsByPosition(tx, expenseId);
   for (const lot of lots) {
     await createEntryLot(tx, {
       supplyId: lot.supplyId,
@@ -256,28 +284,33 @@ export async function enterInvoiceLots(
   }
 }
 
+async function applyKeptInvoice(
+  tx: Tx,
+  expenseId: number,
+  change: Extract<ExpenseInvoiceChange, { kind: 'keep' }>,
+): Promise<void> {
+  // Desconto da lanchonete editado com a nota mantida (2026-11-08, card 3).
+  if (change.businessDiscount !== undefined) {
+    await tx.purchaseInvoice.update({
+      where: { expenseId },
+      data: { businessDiscount: change.businessDiscount },
+    });
+  }
+  if (change.outsidePositions) {
+    await replaceOutsideMarks(
+      tx,
+      { invoice: { expenseId } },
+      change.outsidePositions,
+    );
+  }
+}
+
 export async function applyInvoiceChange(
   tx: Tx,
   expenseId: number,
   change: ExpenseInvoiceChange,
 ): Promise<void> {
-  if (change.kind === 'keep') {
-    // Desconto da lanchonete editado com a nota mantida (2026-11-08, card 3).
-    if (change.businessDiscount !== undefined) {
-      await tx.purchaseInvoice.update({
-        where: { expenseId },
-        data: { businessDiscount: change.businessDiscount },
-      });
-    }
-    if (change.outsidePositions) {
-      await replaceOutsideMarks(
-        tx,
-        { invoice: { expenseId } },
-        change.outsidePositions,
-      );
-    }
-    return;
-  }
+  if (change.kind === 'keep') return applyKeptInvoice(tx, expenseId, change);
   await tx.purchaseInvoice.deleteMany({ where: { expenseId } });
   if (change.kind === 'attach') {
     await tx.purchaseInvoice.create({

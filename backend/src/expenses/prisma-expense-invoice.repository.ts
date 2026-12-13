@@ -23,6 +23,21 @@ type DetailRow = Prisma.PurchaseInvoiceGetPayload<{
   include: typeof DETAIL_INCLUDE;
 }>;
 
+function toDetailItem(
+  item: DetailRow['items'][number],
+): ExpenseInvoiceDetail['items'][number] {
+  return {
+    position: item.position,
+    code: item.code,
+    description: item.description,
+    quantity: item.quantity.toString(),
+    unit: item.unit,
+    unitPrice: item.unitPrice.toString(),
+    total: item.total.toFixed(2),
+    outsideBusiness: item.outsideBusiness,
+  };
+}
+
 function toDetail(row: DetailRow): ExpenseInvoiceDetail {
   return {
     id: row.id,
@@ -38,16 +53,7 @@ function toDetail(row: DetailRow): ExpenseInvoiceDetail {
     businessDiscount: row.businessDiscount.toFixed(2),
     amountDue: row.amountDue.toFixed(2),
     paymentLabel: row.paymentLabel,
-    items: row.items.map((item) => ({
-      position: item.position,
-      code: item.code,
-      description: item.description,
-      quantity: item.quantity.toString(),
-      unit: item.unit,
-      unitPrice: item.unitPrice.toString(),
-      total: item.total.toFixed(2),
-      outsideBusiness: item.outsideBusiness,
-    })),
+    items: row.items.map(toDetailItem),
     expenseId: row.expenseId,
     expenseAmount: row.expense.amount.toFixed(2),
     closingId: row.expense.closingId,
