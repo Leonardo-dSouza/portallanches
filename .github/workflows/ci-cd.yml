@@ -33,10 +33,17 @@ jobs:
     defaults:
       run:
         working-directory: ${{ matrix.app }}
+    # Base dos gates que comparam com o antes (integridade dos testes, cobertura do que mudou; 2026-12-13):
+    # a base do PR ou o sha anterior do push. Vazio (workflow_dispatch) cai em origin/main; push que cria
+    # branch manda zeros e cai no commit anterior (scripts/quality/git-changes.ts).
+    env:
+      QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Histórico inteiro: os gates leem a base (git diff/show/log).
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -49,8 +56,15 @@ jobs:
       - run: npm run lint
       # Catraca da Tarefa 0 (2026-12-11): o código antigo não pode piorar nos limites do CLAUDE.md.
       - run: npm run check:quality
+      # Gates da refatoração (2026-12-13). O front checa os tipos das specs no tsc -b do build.
+      - if: matrix.app == 'backend'
+        run: npm run check:types
+      - run: npm run check:dead-code
+      - run: npm run check:test-integrity
       # Testes com cobertura: falha se cair abaixo dos pisos do vitest.config/vite.config (Tarefa 0).
       - run: npm run test:cov
+      # Linhas novas ou alteradas desde a base: 80% de linhas e 70% de ramos (lê o lcov do test:cov).
+      - run: npm run check:changed-coverage
       - run: npm run build
 
   scripts:

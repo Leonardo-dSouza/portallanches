@@ -49,6 +49,11 @@ Quando disponíveis, utilize os MCPs e ferramentas locais de forma objetiva. Tra
   not inline stubs.
 - Tests must be F.I.R.S.T: fast, independent, repeatable,
   self-validating, timely.
+- CI gates in each app (run them before pushing): `npm run check:quality`, `check:types` (backend),
+  `check:dead-code` (knip), `check:test-integrity`, `test:cov` then `check:changed-coverage` (changed lines
+  need 80% lines / 70% branches). The diff gates compare with `origin/main` locally.
+- Never delete or disable a test to make CI pass. When removing tests on purpose (a feature was removed),
+  add the trailer `Testes-removidos: <reason>` to the commit.
 
 ## Dependencies
 
