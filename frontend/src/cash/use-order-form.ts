@@ -1,64 +1,55 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { flushSync } from 'react-dom';
 import type { CashApi } from '../api/cash-api';
-import { errorMessage } from '../api/error-message';
 import type {
   Customer,
   DeliveryZone,
   Order,
   OrderType,
   PaymentMethod,
-  SavedOrder,
 } from '../api/types';
-import { menuForType, repricedLines, samePriceList } from './menu-price-list';
-import {
-  buildOrderRequest,
-  EMPTY_ORDER_FORM,
-  findZone,
-  formTotalCents,
-  formValuesOf,
-  withOrderField,
-  type OrderFormValues,
-  type OrderRequest,
-} from './order-form-values';
-import {
-  addressDiffersFromRecord,
-  applyHomonymAnswer,
-  recordAddressLabel,
-  typedAddressLabel,
-} from './homonym-address';
-import {
-  useHomonymQuestion,
-  type HomonymQuestion,
-} from './use-homonym-question';
-import { customerOfOrder } from './customer-draft';
-import type { MenuItem } from './menu-lookup';
 import {
   useManagerRetry,
   type ManagerRetry,
 } from '../manager/use-manager-retry';
-import { linesOfOrder, type DraftLine } from './order-lines';
-import { isFiadoChoice, missingPaymentMode } from './payment-choice';
-import { prepaidByDefault } from './prepaid';
-import { addOnProblem, withAddOnParts } from './order-form-split';
-import { useSplitPayment, type SplitFormState } from './use-split-payment';
-import { receiptAfterSave, printSafely } from '../print/print-decision';
 import type { ReceiptPrinter } from '../print/receipt-printer';
 import { useTicketSettings } from '../print/ticket-settings';
-import { saveOrderRequest } from './save-order';
-import { shortfallNotice } from './stock-notice';
+import { customerOfOrder } from './customer-draft';
+import { menuForType } from './menu-price-list';
+import type { MenuItem } from './menu-lookup';
+import {
+  fieldActionsOf,
+  orderPanelsOf,
+  orderViewOf,
+} from './order-form-fields';
+import {
+  clearAll,
+  submitOrder,
+  type OrderFormContext,
+  type SavingLock,
+} from './order-form-submit';
+import {
+  EMPTY_ORDER_FORM,
+  findZone,
+  formTotalCents,
+  formValuesOf,
+  type OrderFormValues,
+} from './order-form-values';
+import { linesOfOrder, type DraftLine } from './order-lines';
+import { isFiadoChoice } from './payment-choice';
 import { snapStreet } from './street-key';
 import { fillZoneFromStreet } from './street-zone';
+import { useCustomerLookup } from './use-customer-lookup';
 import {
-  useCustomerLookup,
-  type ResolvedCustomer,
-} from './use-customer-lookup';
+  useHomonymQuestion,
+  type HomonymQuestion,
+} from './use-homonym-question';
 import { useOrderItems, type OrderItemsState } from './use-order-items';
 import {
-  stockOutItemsOf,
   useOrderStockOut,
+  type OrderStockOut,
   type OrderStockOutState,
 } from './use-order-stock-out';
+import { useSplitPayment, type SplitFormState } from './use-split-payment';
 import { useStreetSuggestions } from './use-street-suggestions';
 import { useStreetZones } from './use-street-zones';
 
@@ -71,7 +62,7 @@ export interface OrderFocusRefs {
   customerName: RefObject<HTMLInputElement | null>;
 }
 
-interface UseOrderFormArgs {
+export interface UseOrderFormArgs {
   cash: CashApi;
   zones: DeliveryZone[];
   /** Para saber se a forma escolhida é maquininha (que exige o meio). */
@@ -146,337 +137,155 @@ export interface OrderFormState {
   split: SplitFormState;
 }
 
-export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
-  const { cash, zones, editing, adding, onSaved, focus } = args;
-  const mode: 'new' | 'edit' | 'add' = adding
-    ? 'add'
-    : editing
-      ? 'edit'
-      : 'new';
-  const targetOrder = adding ?? editing;
-  const [values, setValues] = useState(() =>
-    targetOrder ? formValuesOf(targetOrder, zones) : EMPTY_ORDER_FORM,
-  );
+function modeOf(
+  editing: Order | null,
+  adding: Order | null | undefined,
+): OrderFormState['mode'] {
+  if (adding) return 'add';
+  return editing ? 'edit' : 'new';
+}
+
+type OrderTarget = Pick<
+  OrderFormContext,
+  'mode' | 'targetOrder' | 'baseLines' | 'savedLines'
+>;
+
+/** Pedido novo, edição ou acréscimo, e as linhas que o pedido já tinha. */
+function useOrderTarget(
+  editing: Order | null,
+  adding: Order | null | undefined,
+): OrderTarget {
   const [baseLines] = useState(() =>
     adding ? linesOfOrder(adding.items) : [],
   );
   const [savedLines] = useState(() =>
     editing ? linesOfOrder(editing.items) : [],
   );
-  // O iFood (2026-11-23) tem o preço do app: o cardápio do formulário segue o tipo do pedido.
-  const menu = useMemo(
-    () => menuForType(args.menu, values.type),
-    [args.menu, values.type],
-  );
-  const [error, setError] = useState<string | null>(null);
+  const targetOrder = adding ?? editing;
+  return { mode: modeOf(editing, adding), targetOrder, baseLines, savedLines };
+}
+
+/** O iFood (2026-11-23) tem o preço do app: o cardápio do formulário segue o tipo do pedido. */
+function usePricedMenu(menu: MenuItem[], orderType: OrderType): MenuItem[] {
+  return useMemo(() => menuForType(menu, orderType), [menu, orderType]);
+}
+
+/** O cardápio do tipo do pedido, as linhas digitadas e o diálogo do estoque. */
+function useComanda(
+  args: UseOrderFormArgs,
+  orderType: OrderType,
+  savedLines: DraftLine[],
+  setError: (message: string | null) => void,
+): { menu: MenuItem[]; items: OrderItemsState; stockOut: OrderStockOut } {
+  const menu = usePricedMenu(args.menu, orderType);
   const itemsRef = useRef<OrderItemsState | null>(null);
-  const stockOutManager = useOrderStockOut({
-    cash,
+  const stockOut = useOrderStockOut({
+    cash: args.cash,
     onReloadMenu: args.onReloadMenu,
-    orderType: values.type,
+    orderType,
     savedLines,
     itemsRef,
-    focusEntry: focus.entry,
+    focusEntry: args.focus.entry,
     onError: setError,
   });
-  const items = useOrderItems(menu, savedLines, stockOutManager.openAdd);
+  const items = useOrderItems(menu, savedLines, stockOut.openAdd);
   useEffect(() => {
     itemsRef.current = items;
   });
-  /** Entre listas de preço (iFood ⇄ balcão/entrega), as linhas digitadas vão para o preço novo. */
-  const repriceFor = (next: OrderType) => {
-    if (samePriceList(values.type, next)) return;
-    items.reset(repricedLines(items.lines, menuForType(args.menu, next)));
-  };
-  const retry = useManagerRetry(setError);
-  const homonym = useHomonymQuestion();
-  const [notice, setNotice] = useState<string | null>(null);
+  return { menu, items, stockOut };
+}
+
+function useSavingLock(): SavingLock {
   const [saving, setSaving] = useState(false);
   // Trava síncrona contra duplo envio antes do próximo render do React.
   const savingRef = useRef(false);
-  const stopSaving = () => {
-    savingRef.current = false;
-    setSaving(false);
+  const set = (on: boolean) => {
+    savingRef.current = on;
+    setSaving(on);
   };
+  return {
+    saving,
+    isLocked: () => savingRef.current || saving,
+    lock: () => set(true),
+    release: () => set(false),
+  };
+}
+
+/** A trava do Salvar, a senha do admin, o homônimo e a via da comanda. */
+function useOrderSupport(
+  setError: (message: string | null) => void,
+): Pick<OrderFormContext, 'lock' | 'retry' | 'homonym' | 'ticket'> {
+  const lock = useSavingLock();
+  const retry = useManagerRetry(setError);
+  const homonym = useHomonymQuestion();
   const ticket = useTicketSettings();
-  const customer = useCustomerLookup(
-    cash,
-    zones,
-    setValues,
-    targetOrder && customerOfOrder(targetOrder),
+  return { lock, retry, homonym, ticket };
+}
+
+function useOrderMessages(): Pick<
+  OrderFormContext,
+  'error' | 'setError' | 'notice' | 'setNotice'
+> {
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  return { error, setError, notice, setNotice };
+}
+
+function useOrderFormContext(args: UseOrderFormArgs): OrderFormContext {
+  const target = useOrderTarget(args.editing, args.adding);
+  const { targetOrder } = target;
+  const [values, setValues] = useState(() =>
+    targetOrder ? formValuesOf(targetOrder, args.zones) : EMPTY_ORDER_FORM,
   );
-
-  const allLines = [...baseLines, ...items.lines];
-  const split = useSplitPayment(
-    setValues,
-    adding ?? null,
-    formTotalCents(values, allLines),
+  const messages = useOrderMessages();
+  const comanda = useComanda(
+    args,
+    values.type,
+    target.savedLines,
+    messages.setError,
   );
+  const support = useOrderSupport(messages.setError);
+  const known = targetOrder && customerOfOrder(targetOrder);
+  const customer = useCustomerLookup(args.cash, args.zones, setValues, known);
+  const allLines = [...target.baseLines, ...comanda.items.lines];
+  const total = formTotalCents(values, allLines);
+  const split = useSplitPayment(setValues, args.adding ?? null, total);
+  const fiado = isFiadoChoice(values.paymentMethodId, args.methods);
+  const state = { values, setValues, customer, split, allLines, fiado };
+  return { args, ...target, ...messages, ...comanda, ...support, ...state };
+}
 
-  const setField = (field: keyof OrderFormValues, value: string) => {
-    customer.typed(field, value);
-    if (field === 'type') repriceFor(value as OrderType);
-    setValues((current) => {
-      const next = withOrderField(current, field, value, zones);
-      if (field === 'paymentMethodId') {
-        return {
-          ...next,
-          prepaid: prepaidByDefault(value, args.methods),
-        };
-      }
-      return next;
-    });
-  };
-
-  const setPrepaid = (on: boolean) =>
-    setValues((current) => ({ ...current, prepaid: on }));
-
-  const streets = useStreetSuggestions(
-    cash,
-    findZone(zones, values.neighborhood)?.id ?? null,
-    values.type === 'DELIVERY',
-  );
-  const streetZones = useStreetZones(cash, values.type === 'DELIVERY');
+/** Ruas sugeridas e o "sair da Rua" que adota a grafia cadastrada e o bairro dela. */
+function useStreetFields(
+  ctx: OrderFormContext,
+): Pick<OrderFormState, 'streets' | 'snapStreet'> {
+  const { cash, zones } = ctx.args;
+  const isDelivery = ctx.values.type === 'DELIVERY';
+  const zoneId = findZone(zones, ctx.values.neighborhood)?.id ?? null;
+  const streets = useStreetSuggestions(cash, zoneId, isDelivery);
+  const streetZones = useStreetZones(cash, isDelivery);
   const snapTypedStreet = () =>
-    setValues((current) => {
+    ctx.setValues((current) => {
       const street = snapStreet(current.street, streets);
       return fillZoneFromStreet({ ...current, street }, streetZones, zones);
     });
+  return { streets, snapStreet: snapTypedStreet };
+}
 
-  const reportingErrors = (search: () => Promise<void>) => async () => {
-    try {
-      await search();
-    } catch (failure) {
-      setError(errorMessage(failure));
-    }
-  };
-  const lookupName = reportingErrors(() => customer.lookupName(values));
-
-  const toggleType = () => {
-    const next = values.type === 'COUNTER' ? 'DELIVERY' : 'COUNTER';
-    repriceFor(next);
-    // O Nome do cliente só existe depois de renderizar a entrega: grava o tipo antes de focar.
-    flushSync(() =>
-      setValues((current) => withOrderField(current, 'type', next, zones)),
-    );
-    (next === 'DELIVERY' ? focus.customerName : focus.entry).current?.focus();
-  };
-
-  const toggleDining = () => {
-    if (values.type !== 'COUNTER') return;
-    setValues((current) => ({
-      ...current,
-      diningOption: current.diningOption === 'TAKEAWAY' ? 'EAT_IN' : 'TAKEAWAY',
-    }));
-  };
-
-  const fiado = isFiadoChoice(values.paymentMethodId, args.methods);
-  const chooseFiado = () =>
-    setValues((current) =>
-      current.type === 'COUNTER' && !current.customerName.trim()
-        ? { ...current, customerName: current.counterName }
-        : current,
-    );
-
-  /** O fiado do balcão procura o cliente antes de gravar (Enter direto no Nome do cliente). */
-  const customerToSave = async (): Promise<ResolvedCustomer | null> => {
-    if (values.type !== 'COUNTER' || !fiado)
-      return { known: customer.known, values };
-    try {
-      return await customer.resolve(values);
-    } catch (failure) {
-      setError(errorMessage(failure));
-      return null;
-    }
-  };
-
-  /** Comanda em branco: balcão, sem itens nem pagamento, foco no Qtd. */
-  const blankForm = () => {
-    setValues(EMPTY_ORDER_FORM);
-    items.reset([]);
-    customer.reset();
-    setError(null);
-    split.resetAddOn();
-    focus.entry.current?.focus();
-  };
-
-  /** Pedido novo inteiro, ou a comanda ALTERADO da edição (ver `receiptAfterSave`); erro vira aviso. */
-  const printAfterSave = (saved: SavedOrder) => {
-    if (!args.autoPrint) return;
-    const day = {
-      paymentMethods: args.methods,
-      zones,
-      ticket,
-      menu: args.menu,
-    };
-    const receipt = receiptAfterSave(saved, targetOrder, day, mode);
-    const problem = receipt && printSafely(args.printer, receipt);
-    if (problem) setNotice(problem);
-  };
-
-  /** + Item em pedido dividido: a forma do acréscimo entra nas partes (card 2); null = erro. */
-  const withAddOn = (typed: OrderFormValues): OrderFormValues | null => {
-    const target = adding ?? null;
-    const problem = addOnProblem(
-      target,
-      split.addedCents,
-      split.addOn,
-      args.methods,
-    );
-    if (problem) {
-      setError(problem);
-      return null;
-    }
-    return withAddOnParts(typed, target, split.addedCents, split.addOn);
-  };
-
-  /** O pedido para gravar; o erro de validação vira o aviso do formulário (null). */
-  const requestOf = (resolved: ResolvedCustomer): OrderRequest | null => {
-    const formValues = withAddOn(resolved.values);
-    if (!formValues) return null;
-    const built = buildOrderRequest(
-      formValues,
-      allLines,
-      zones,
-      resolved.known,
-      args.methods,
-    );
-    const problem = built.ok
-      ? missingPaymentMode(formValues, args.methods)
-      : built.error;
-    if (problem) setError(problem);
-    return built.ok && !problem ? built.request : null;
-  };
-
-  /**
-   * S5-11 (2026-11-06): o cliente achado pelo nome pode ser um homônimo. Com outra rua, número
-   * ou bairro, a janela pergunta antes de gravar, e o salvar segue com a resposta.
-   */
-  const asksHomonym = (resolved: ResolvedCustomer): boolean => {
-    const { known } = resolved;
-    if (values.type !== 'DELIVERY' || !customer.byName || !known) return false;
-    if (!addressDiffersFromRecord(known, resolved.values, zones)) return false;
-    const view = {
-      name: known.name,
-      recordAddress: recordAddressLabel(known, zones),
-      typedAddress: typedAddressLabel(resolved.values),
-    };
-    // Solta a trava enquanto a janela do homônimo espera a resposta do caixa.
-    stopSaving();
-    homonym.ask(view, (answer) => {
-      void saveResolved(applyHomonymAnswer(resolved, answer));
-    });
-    return true;
-  };
-
-  const saveResolved = async (resolved: ResolvedCustomer) => {
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      const request = requestOf(resolved);
-      if (request) await saveRequest(request);
-    } finally {
-      stopSaving();
-    }
-  };
-
-  const submit = async () => {
-    if (savingRef.current || saving) return;
-    if (mode === 'add' && items.lines.length === 0) {
-      setError('Digite o item a acrescentar');
-      return;
-    }
-    // Artesanal sem o pão (2026-11-08): a pergunta reabre e nada é gravado.
-    const pendingChoice = items.askPending();
-    if (pendingChoice) return setError(pendingChoice);
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      const resolved = await customerToSave();
-      if (!resolved || !requestOf(resolved)) {
-        stopSaving();
-        return;
-      }
-      if (!asksHomonym(resolved)) await saveResolved(resolved);
-    } catch (failure) {
-      stopSaving();
-      setError(errorMessage(failure));
-    }
-  };
-
-  const saveRequest = async (request: OrderRequest) => {
-    const persist = async (managerPassword?: string) => {
-      try {
-        const saved = await saveOrderRequest(
-          cash,
-          targetOrder?.id ?? null,
-          request,
-          managerPassword,
-        );
-        stockOutManager.clear();
-        // A venda sai mesmo além do saldo; o aviso fica até o próximo pedido salvo.
-        setNotice(shortfallNotice(saved.stockShortfalls));
-        // Próxima comanda do monte: tudo limpo (inclusive o pagamento, para não herdar o
-        // da anterior sem perceber), balcão e foco no Qtd.
-        blankForm();
-        onSaved();
-        printAfterSave(saved);
-      } catch (failure) {
-        const shortfall = stockOutItemsOf(failure);
-        if (!shortfall) throw failure;
-        stockOutManager.openSave(shortfall, () => persist(managerPassword));
-      }
-    };
-    // Fora da trava, baixar o valor ou trocar a forma pede a senha do admin (2026-10-15).
-    await retry.run(
-      persist,
-      `Salvar o #${targetOrder?.dayNumber}: baixa o valor ou troca a forma de pagamento`,
-    );
-  };
-
-  const typedZone = values.neighborhood.trim();
-  const isNew =
-    values.type === 'DELIVERY' && typedZone && !findZone(zones, typedZone);
+/**
+ * A comanda do Caixa: os valores, as linhas, o cliente e o salvar (novo, edição e acréscimo).
+ *
+ * @example const form = useOrderForm({ cash, zones, methods, menu, editing: null, onSaved, focus, printer, autoPrint });
+ */
+export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
+  const ctx = useOrderFormContext(args);
+  const streets = useStreetFields(ctx);
   return {
-    values,
-    items,
-    error,
-    notice,
-    saving,
-    newZoneName: isNew ? typedZone : null,
-    knownCustomer: customer.known !== null,
-    knownCustomerId: customer.known?.id ?? null,
-    fiado,
-    chooseFiado,
-    customerChoices: customer.candidates,
-    chooseCustomer: customer.choose,
-    streets,
-    snapStreet: snapTypedStreet,
-    setField,
-    menu,
-    toggleType,
-    toggleDining,
-    setDeliveryCode: (on) =>
-      setValues((current) => ({ ...current, deliveryCode: on })),
-    setPrepaid,
-    lookupName,
-    submit,
-    clearAll: () => {
-      setNotice(null);
-      if (mode === 'add') {
-        items.reset([]);
-        setError(null);
-        focus.entry.current?.focus();
-        return;
-      }
-      blankForm();
-    },
-    mode,
-    baseLines,
-    savedLines,
-    retry,
-    homonym,
-    stockOut: stockOutManager.stockOut,
-    split,
+    ...orderViewOf(ctx),
+    ...orderPanelsOf(ctx),
+    ...fieldActionsOf(ctx),
+    ...streets,
+    submit: () => submitOrder(ctx),
+    clearAll: () => clearAll(ctx),
   };
 }
