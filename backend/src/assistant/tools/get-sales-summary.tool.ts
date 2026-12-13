@@ -1,6 +1,7 @@
 import type { AnalyticsReport } from '../../analytics/analytics-report.js';
 import type { SalesTotals } from '../../analytics/sales-summary.js';
-import type { IfoodSummary } from '../../report/ifood-summary.js';
+import type { PaymentMode } from '../../orders/order-input.js';
+import type { PeriodTotals } from '../../report/period-report.js';
 import type {
   AssistantTool,
   BusinessToday,
@@ -25,7 +26,23 @@ export type SalesSummaryOutput = {
     deliveries: string | null;
   };
   ifood: { orders: number; gross: string; commission: string; net: string };
+  /**
+   * O que entrou por forma de pagamento nos caixas do período, como no Relatório do período (12/12: "quanto
+   * entrou em dinheiro"). Inclui o fiado recebido, por isso a soma pode passar do faturamento.
+   */
+  payments: {
+    byMethod: {
+      name: string;
+      orders: number;
+      total: string;
+      /** Crédito, débito e PIX das maquininhas; vazio nas outras formas. */
+      byMode: { mode: PaymentMode; orders: number; total: string }[];
+    }[];
+    withoutMethod: { orders: number; total: string };
+  };
 };
+
+type PaymentFields = 'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod';
 
 type SalesFields =
   'from' | 'to' | 'elapsedTo' | 'totals' | 'previous' | 'changes';
@@ -41,7 +58,7 @@ const totalsView = (totals: SalesTotals): SalesTotals => ({
 
 function summaryView(
   sales: Pick<AnalyticsReport, SalesFields>,
-  ifood: IfoodSummary,
+  period: Pick<PeriodTotals, PaymentFields>,
 ): SalesSummaryOutput {
   const { previous, changes } = sales;
   return {
@@ -55,7 +72,8 @@ function summaryView(
       totals: totalsView(previous.totals),
     },
     changePercent: changesView(changes),
-    ifood: ifoodView(ifood),
+    ifood: ifoodView(period.ifood),
+    payments: paymentsView(period),
   };
 }
 
@@ -68,7 +86,28 @@ const changesView = (
   deliveries: changes.deliveries,
 });
 
-const ifoodView = (ifood: IfoodSummary): SalesSummaryOutput['ifood'] => ({
+const paymentsView = (
+  period: Pick<PeriodTotals, 'byPaymentMethod' | 'withoutPaymentMethod'>,
+): SalesSummaryOutput['payments'] => ({
+  byMethod: period.byPaymentMethod.map((method) => ({
+    name: method.name,
+    orders: method.ordersCount,
+    total: method.total,
+    byMode: method.byMode.map(({ mode, ordersCount, total }) => ({
+      mode,
+      orders: ordersCount,
+      total,
+    })),
+  })),
+  withoutMethod: {
+    orders: period.withoutPaymentMethod.count,
+    total: period.withoutPaymentMethod.total,
+  },
+});
+
+const ifoodView = (
+  ifood: PeriodTotals['ifood'],
+): SalesSummaryOutput['ifood'] => ({
   orders: ifood.count,
   gross: ifood.gross,
   commission: ifood.commission,
@@ -88,7 +127,7 @@ export class GetSalesSummaryTool implements AssistantTool<
 
   constructor(
     private readonly analytics: AnalyticsReader<SalesFields>,
-    private readonly reports: PeriodTotalsReader<'ifood'>,
+    private readonly reports: PeriodTotalsReader<PaymentFields>,
     private readonly today: BusinessToday,
   ) {}
 
@@ -98,6 +137,6 @@ export class GetSalesSummaryTool implements AssistantTool<
       this.analytics.forRange(from, to),
       this.reports.forRange(from, to),
     ]);
-    return summaryView(sales, period.totals.ifood);
+    return summaryView(sales, period.totals);
   }
 }

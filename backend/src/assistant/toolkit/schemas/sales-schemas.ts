@@ -62,6 +62,23 @@ export const salesSummaryOutput: z.ZodType<SalesSummaryOutput> = z.strictObject(
       commission: moneySchema,
       net: moneySchema,
     }),
+    payments: z.strictObject({
+      byMethod: z.array(
+        z.strictObject({
+          name: z.string(),
+          orders: z.int(),
+          total: moneySchema,
+          byMode: z.array(
+            z.strictObject({
+              mode: z.enum(['CREDIT', 'DEBIT', 'PIX']),
+              orders: z.int(),
+              total: moneySchema,
+            }),
+          ),
+        }),
+      ),
+      withoutMethod: z.strictObject({ orders: z.int(), total: moneySchema }),
+    }),
   },
 );
 

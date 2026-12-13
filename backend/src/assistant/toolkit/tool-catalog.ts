@@ -40,7 +40,13 @@ export type ToolDependencies = {
     | 'topProducts'
     | 'byCategory'
   >;
-  reports: PeriodTotalsReader<'ifood' | 'expenses' | 'motoboy'>;
+  reports: PeriodTotalsReader<
+    | 'ifood'
+    | 'byPaymentMethod'
+    | 'withoutPaymentMethod'
+    | 'expenses'
+    | 'motoboy'
+  >;
   costs: MenuReader & ProductCostsReader;
   stock: StockReader;
   purchases: PriceBoardReader;

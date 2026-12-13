@@ -112,6 +112,26 @@ export class FakeAnalytics implements AnalyticsReader<AnalyticsFields> {
 
 const PERIOD_TOTALS = {
   ifood: { count: 12, gross: '480.00', commission: '96.00', net: '384.00' },
+  byPaymentMethod: [
+    {
+      paymentMethodId: 1,
+      name: 'Dinheiro',
+      ordersCount: 40,
+      total: '1200.00',
+      byMode: [],
+    },
+    {
+      paymentMethodId: 2,
+      name: 'Maquininha',
+      ordersCount: 60,
+      total: '1800.00',
+      byMode: [
+        { mode: 'CREDIT' as const, ordersCount: 20, total: '700.00' },
+        { mode: 'PIX' as const, ordersCount: 40, total: '1100.00' },
+      ],
+    },
+  ],
+  withoutPaymentMethod: { count: 2, total: '50.00' },
   expenses: { count: 5, total: '1250.00' },
   motoboy: {
     dailyRates: '300.00',
@@ -120,9 +140,9 @@ const PERIOD_TOTALS = {
   },
 };
 
-/** `PeriodReportService.forRange`: iFood, gastos e motoboy do período. */
+/** `PeriodReportService.forRange`: iFood, formas de pagamento, gastos e motoboy do período. */
 export class FakePeriodReports implements PeriodTotalsReader<
-  'ifood' | 'expenses' | 'motoboy'
+  'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod' | 'expenses' | 'motoboy'
 > {
   async forRange(from: string, to: string) {
     return { from, to, totals: PERIOD_TOTALS };

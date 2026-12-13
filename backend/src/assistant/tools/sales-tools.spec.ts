@@ -37,6 +37,32 @@ describe('ferramentas de vendas e gastos', () => {
     });
   });
 
+  it('get_sales_summary: o que entrou por forma de pagamento, com o meio da maquininha', async () => {
+    const tool = new GetSalesSummaryTool(
+      new FakeAnalytics(),
+      new FakePeriodReports(),
+      today,
+    );
+
+    const output = await tool.handle(callWith(thisMonth));
+
+    expect(output.payments).toEqual({
+      byMethod: [
+        { name: 'Dinheiro', orders: 40, total: '1200.00', byMode: [] },
+        {
+          name: 'Maquininha',
+          orders: 60,
+          total: '1800.00',
+          byMode: [
+            { mode: 'CREDIT', orders: 20, total: '700.00' },
+            { mode: 'PIX', orders: 40, total: '1100.00' },
+          ],
+        },
+      ],
+      withoutMethod: { orders: 2, total: '50.00' },
+    });
+  });
+
   it('get_sales_by_weekday: dia da semana pelo nome', async () => {
     const tool = new GetSalesByWeekdayTool(new FakeAnalytics(), today);
 
