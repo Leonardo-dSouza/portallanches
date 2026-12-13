@@ -155,9 +155,19 @@ export function lineLabel(lines: DraftLine[], line: DraftLine): string {
   return `${line.name} (linha ${same.indexOf(line) + 1})`;
 }
 
-/** Linhas de um pedido gravado, para editar (mantêm o preço da época; adicional por unidade). */
-export function linesOfOrder(items: OrderItem[]): DraftLine[] {
-  return items.map((item, index) => ({
+/** O pedido grava o adicional pelo total da linha; a comanda conta por unidade do lanche. */
+function addonsPerUnit(item: OrderItem): DraftLine['addons'] {
+  return item.addons.map((addon) => ({
+    productId: addon.productId,
+    name: addon.productName,
+    unitPrice: addon.unitPrice,
+    quantity: addon.quantity / item.quantity,
+  }));
+}
+
+/** Uma linha gravada virando linha da comanda; o adicional volta a ser por unidade do lanche. */
+function draftLineOf(item: OrderItem, index: number): DraftLine {
+  return {
     id: index + 1,
     savedId: index + 1,
     productId: item.productId,
@@ -172,17 +182,17 @@ export function linesOfOrder(items: OrderItem[]): DraftLine[] {
       name: item.choice.productName,
       unitPrice: item.choice.unitPrice,
     },
-    addons: item.addons.map((addon) => ({
-      productId: addon.productId,
-      name: addon.productName,
-      unitPrice: addon.unitPrice,
-      quantity: addon.quantity / item.quantity,
-    })),
+    addons: addonsPerUnit(item),
     removals: item.removals.map(({ supplyId, supplyName }) => ({
       supplyId,
       name: supplyName,
     })),
-  }));
+  };
+}
+
+/** Linhas de um pedido gravado, para editar (mantêm o preço da época; adicional por unidade). */
+export function linesOfOrder(items: OrderItem[]): DraftLine[] {
+  return items.map(draftLineOf);
 }
 
 /**

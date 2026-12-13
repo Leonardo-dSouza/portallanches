@@ -211,13 +211,15 @@ type BuiltRow =
   | { ok: true; item: ExpenseItemInput; confirm: StockConfirmEntry | null }
   | { ok: false; error: string };
 
-/** Uma linha digitada virando item do gasto (e a entrada da confirmação, se entra no estoque). */
-function buildExpenseItem(
+type CheckedRow =
+  { ok: true; supply: Supply; qty: string } | { ok: false; error: string };
+
+/** Insumo ativo da lista e quantidade maior que zero, ou o erro da linha. */
+function checkRowBasics(
   row: ExpenseItemDraft,
   index: number,
   supplies: readonly Supply[],
-  roles: { isAdmin: boolean; isEditing: boolean },
-): BuiltRow {
+): CheckedRow {
   const supply = resolveSupplyForRow(row, supplies);
   if (!supply)
     return {
@@ -225,12 +227,52 @@ function buildExpenseItem(
       error: `Item ${index + 1}: escolha um insumo ativo da lista`,
     };
   const qty = toApiQuantity(row.typedAmount);
-  if (qty === null || !/[1-9]/.test(qty)) {
+  if (qty === null || !/[1-9]/.test(qty))
     return {
       ok: false,
       error: `Quantidade inválida "${row.typedAmount}" para "${supply.name}"`,
     };
-  }
+  return { ok: true, supply, qty };
+}
+
+/** Validade e entrada no estoque só valem para insumo que controla estoque. */
+function expenseItemOf(
+  row: ExpenseItemDraft,
+  supply: Supply,
+  qty: string,
+  amount: string | null | undefined,
+): ExpenseItemInput {
+  return {
+    supplyId: supply.id,
+    typedAmount: qty,
+    packageName: row.packageName || null,
+    expiresOn: supply.deductOnSale && row.expiresOn ? row.expiresOn : null,
+    enterStock: supply.deductOnSale ? row.enterStock : false,
+    ...(amount !== undefined ? { amount } : {}),
+  };
+}
+
+/** A linha nova que entra no estoque vai para a confirmação; a que já entrou (travada) não. */
+function stockConfirmOf(
+  row: ExpenseItemDraft,
+  item: ExpenseItemInput,
+  supply: Supply,
+): StockConfirmEntry | null {
+  if (!item.enterStock || row.lockedStock) return null;
+  const unitQty = convertedQuantity(item.typedAmount, item.packageName, supply);
+  return { label: `${formatQuantity(unitQty)} ${supply.name}` };
+}
+
+/** Uma linha digitada virando item do gasto (e a entrada da confirmação, se entra no estoque). */
+function buildExpenseItem(
+  row: ExpenseItemDraft,
+  index: number,
+  supplies: readonly Supply[],
+  roles: { isAdmin: boolean; isEditing: boolean },
+): BuiltRow {
+  const checked = checkRowBasics(row, index, supplies);
+  if (!checked.ok) return checked;
+  const { supply, qty } = checked;
   const parsedAmount = parseRowAmount(
     row,
     supply.name,
@@ -238,25 +280,8 @@ function buildExpenseItem(
     roles.isEditing,
   );
   if (!parsedAmount.ok) return parsedAmount;
-  const packageName = row.packageName || null;
-  const enterStock = supply.deductOnSale ? row.enterStock : false;
-  const item: ExpenseItemInput = {
-    supplyId: supply.id,
-    typedAmount: qty,
-    packageName,
-    expiresOn: supply.deductOnSale && row.expiresOn ? row.expiresOn : null,
-    enterStock,
-    ...(parsedAmount.amount !== undefined
-      ? { amount: parsedAmount.amount }
-      : {}),
-  };
-  if (!enterStock || row.lockedStock) return { ok: true, item, confirm: null };
-  const unitQty = convertedQuantity(qty, packageName, supply);
-  return {
-    ok: true,
-    item,
-    confirm: { label: `${formatQuantity(unitQty)} ${supply.name}` },
-  };
+  const item = expenseItemOf(row, supply, qty, parsedAmount.amount);
+  return { ok: true, item, confirm: stockConfirmOf(row, item, supply) };
 }
 
 /**

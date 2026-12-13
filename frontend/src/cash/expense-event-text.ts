@@ -17,54 +17,81 @@ function invoiceSummary(snapshot: ExpenseSnapshot): string | null {
   return `${snapshot.invoice.vendorName}${outside}`;
 }
 
+type ChangePair = [string, string];
+type InvoiceSnapshot = NonNullable<ExpenseSnapshot['invoice']>;
+type PairRule = (
+  before: ExpenseSnapshot,
+  after: ExpenseSnapshot,
+  types: ExpenseType[],
+) => ChangePair[];
+
+const amountPairs: PairRule = (before, after) =>
+  before.amount === after.amount
+    ? []
+    : [[formatMoney(before.amount), formatMoney(after.amount)]];
+
+const typePairs: PairRule = (before, after, types) =>
+  before.expenseTypeId === after.expenseTypeId
+    ? []
+    : [
+        [
+          typeNameOf(before.expenseTypeId, types),
+          typeNameOf(after.expenseTypeId, types),
+        ],
+      ];
+
+const descriptionPairs: PairRule = (before, after) =>
+  (before.description ?? '') === (after.description ?? '')
+    ? []
+    : [
+        [
+          before.description || 'sem descrição',
+          after.description || 'sem descrição',
+        ],
+      ];
+
+const paymentPairs: PairRule = (before, after) => {
+  if (before.paymentLabel === after.paymentLabel) return [];
+  if (!before.paymentLabel && !after.paymentLabel) return [];
+  return [
+    [before.paymentLabel || 'sem forma', after.paymentLabel || 'sem forma'],
+  ];
+};
+
+function keptInvoicePairs(
+  before: InvoiceSnapshot,
+  after: InvoiceSnapshot,
+): ChangePair[] {
+  const pairs: ChangePair[] = [];
+  if (before.vendorName !== after.vendorName)
+    pairs.push([before.vendorName, after.vendorName]);
+  if (before.outsideCount !== after.outsideCount)
+    pairs.push([`${before.outsideCount} fora`, `${after.outsideCount} fora`]);
+  return pairs;
+}
+
+const invoicePairs: PairRule = (before, after) => {
+  if (!before.invoice && after.invoice)
+    return [['sem nota', `nota anexada (${invoiceSummary(after)})`]];
+  if (before.invoice && !after.invoice) return [['com nota', 'nota tirada']];
+  if (!before.invoice || !after.invoice) return [];
+  return keptInvoicePairs(before.invoice, after.invoice);
+};
+
+const PAIR_RULES: PairRule[] = [
+  amountPairs,
+  typePairs,
+  descriptionPairs,
+  paymentPairs,
+  invoicePairs,
+];
+
 function changePairs(
   before: ExpenseSnapshot,
   after: ExpenseSnapshot,
   types: ExpenseType[],
-): [string, string][] {
-  const pairs: [string, string][] = [];
-  if (before.amount !== after.amount) {
-    pairs.push([formatMoney(before.amount), formatMoney(after.amount)]);
-  }
-  if (before.expenseTypeId !== after.expenseTypeId) {
-    pairs.push([
-      typeNameOf(before.expenseTypeId, types),
-      typeNameOf(after.expenseTypeId, types),
-    ]);
-  }
-  if ((before.description ?? '') !== (after.description ?? '')) {
-    pairs.push([
-      before.description || 'sem descrição',
-      after.description || 'sem descrição',
-    ]);
-  }
-  if (
-    before.paymentLabel !== after.paymentLabel &&
-    (before.paymentLabel || after.paymentLabel)
-  ) {
-    pairs.push([
-      before.paymentLabel || 'sem forma',
-      after.paymentLabel || 'sem forma',
-    ]);
-  }
-  const beforeInv = before.invoice;
-  const afterInv = after.invoice;
-  if (!beforeInv && afterInv) {
-    pairs.push(['sem nota', `nota anexada (${invoiceSummary(after)})`]);
-  } else if (beforeInv && !afterInv) {
-    pairs.push(['com nota', 'nota tirada']);
-  } else if (beforeInv && afterInv) {
-    if (beforeInv.vendorName !== afterInv.vendorName) {
-      pairs.push([beforeInv.vendorName, afterInv.vendorName]);
-    }
-    if (beforeInv.outsideCount !== afterInv.outsideCount) {
-      pairs.push([
-        `${beforeInv.outsideCount} fora`,
-        `${afterInv.outsideCount} fora`,
-      ]);
-    }
-  }
-  return pairs;
+): ChangePair[] {
+  return PAIR_RULES.flatMap((rule) => rule(before, after, types));
 }
 
 function changesText(

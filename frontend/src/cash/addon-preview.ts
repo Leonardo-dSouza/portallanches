@@ -8,6 +8,11 @@ import { removalChoices, searchRemovals } from './removal-lookup';
 const clampIndex = (index: number, length: number) =>
   Math.max(0, Math.min(index, length - 1));
 
+const problem = (message: string): ItemPreview => ({
+  kind: 'problem',
+  message,
+});
+
 /**
  * Prévia do "+bacon": os adicionais aceitos pela última linha que casam com o texto, ou o
  * aviso do porquê não dá.
@@ -20,17 +25,15 @@ export function addonPreview(
   active: number,
   line: DraftLine | undefined,
 ): ItemPreview {
-  if (!line)
-    return { kind: 'problem', message: 'Lance o lanche antes do adicional' };
+  if (!line) return problem('Lance o lanche antes do adicional');
   const choices = addonChoices(menu, line);
   if (choices.length === 0)
-    return { kind: 'problem', message: `"${line.name}" não aceita adicionais` };
+    return problem(`"${line.name}" não aceita adicionais`);
   const items = searchMenu(choices, command.query);
   if (items.length === 0)
-    return {
-      kind: 'problem',
-      message: `Nenhum adicional com "${command.query}" para "${line.name}"`,
-    };
+    return problem(
+      `Nenhum adicional com "${command.query}" para "${line.name}"`,
+    );
   return {
     kind: 'addons',
     items,
@@ -51,20 +54,15 @@ export function removalPreview(
   active: number,
   line: DraftLine | undefined,
 ): ItemPreview {
-  if (!line)
-    return { kind: 'problem', message: 'Lance o lanche antes de retirar' };
+  if (!line) return problem('Lance o lanche antes de retirar');
   const all = removalChoices(menu, line);
   if (all.length === 0)
-    return {
-      kind: 'problem',
-      message: `"${line.name}" não tem ingrediente para retirar`,
-    };
+    return problem(`"${line.name}" não tem ingrediente para retirar`);
   const choices = searchRemovals(all, command.query);
   if (choices.length === 0)
-    return {
-      kind: 'problem',
-      message: `Nenhum ingrediente com "${command.query}" em "${line.name}"`,
-    };
+    return problem(
+      `Nenhum ingrediente com "${command.query}" em "${line.name}"`,
+    );
   return {
     kind: 'removals',
     choices,
@@ -82,7 +80,6 @@ export function notePreview(
   command: Extract<ItemCommand, { kind: 'note' }>,
   line: DraftLine | undefined,
 ): ItemPreview {
-  if (!line)
-    return { kind: 'problem', message: 'Lance o item antes da observação' };
+  if (!line) return problem('Lance o item antes da observação');
   return { kind: 'note', note: command.note, line };
 }

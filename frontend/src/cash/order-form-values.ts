@@ -103,41 +103,62 @@ export const EMPTY_ORDER_FORM: OrderFormValues = {
 export const typedMoney = (apiMoney: string): string =>
   apiMoney.replace('.', ',');
 
+type CustomerFormFields = Pick<
+  OrderFormValues,
+  'counterName' | 'customerName' | 'street' | 'houseNumber' | 'reference'
+>;
+
+function customerFormFields(order: Order): CustomerFormFields {
+  // O balcão com cliente (fiado) mostra o cliente; sem ele, o nome digitado no balcão. O iFood
+  // guarda o nome do cliente do app no mesmo campo do nome do balcão.
+  const isCounter =
+    (order.type === 'COUNTER' || order.type === 'IFOOD') &&
+    order.customerId === null;
+  const name = order.customerName ?? '';
+  return {
+    counterName: isCounter ? name : '',
+    customerName: isCounter ? '' : name,
+    street: order.customerStreet ?? '',
+    houseNumber: order.customerNumber ?? '',
+    reference: order.customerReference ?? '',
+  };
+}
+
+/** Troco e taxa voltam como o caixa digita (com vírgula); a taxa só vale na entrega. */
+function typedMoneyFields(
+  order: Order,
+): Pick<OrderFormValues, 'changeFor' | 'fee'> {
+  return {
+    changeFor: order.changeFor ? typedMoney(order.changeFor) : '',
+    fee:
+      order.type === 'DELIVERY' && order.deliveryFee
+        ? typedMoney(order.deliveryFee)
+        : '',
+  };
+}
+
 /** Preenche o formulário com um pedido existente, para edição. */
 export function formValuesOf(
   order: Order,
   zones: DeliveryZone[],
 ): OrderFormValues {
   const zone = zones.find((z) => z.id === order.deliveryZoneId);
-  // O balcão com cliente (fiado) mostra o cliente; sem ele, o nome digitado no balcão. O iFood
-  // guarda o nome do cliente do app no mesmo campo do nome do balcão.
-  const isCounter =
-    (order.type === 'COUNTER' || order.type === 'IFOOD') &&
-    order.customerId === null;
   return {
     // Pedido importado não tem tipo nem pagamento: o caixa escolhe ao corrigir.
     type: order.type ?? 'COUNTER',
     diningOption: order.diningOption ?? 'TAKEAWAY',
     paymentMethodId: paymentChoiceOf(order),
-    counterName: isCounter ? (order.customerName ?? '') : '',
-    changeFor: order.changeFor ? typedMoney(order.changeFor) : '',
     paymentMode: order.paymentMode ?? '',
     neighborhood: zone?.neighborhood ?? '',
-    fee:
-      order.type === 'DELIVERY' && order.deliveryFee
-        ? typedMoney(order.deliveryFee)
-        : '',
     deliveryCode: order.deliveryCode !== null,
-    customerName: isCounter ? '' : (order.customerName ?? ''),
-    street: order.customerStreet ?? '',
-    houseNumber: order.customerNumber ?? '',
-    reference: order.customerReference ?? '',
     fiadoDueDate: order.fiadoDueDate ?? '',
     splitParts: isSplitOrder(order)
       ? toSplitPartDrafts(order.paymentParts)
       : [],
     ifoodCode: order.ifoodCode ?? '',
     prepaid: order.prepaid ?? false,
+    ...customerFormFields(order),
+    ...typedMoneyFields(order),
   };
 }
 
@@ -270,6 +291,25 @@ function chooseZone(
   };
 }
 
+type DeliveryPayment =
+  | { ok: true; fields: Pick<OrderInput, 'prepaid' | 'changeFor'> }
+  | { ok: false; error: string };
+
+/** Entrega já paga não leva troco; a outra leva o troco digitado, que tem que ser número. */
+function deliveryPaymentOf(
+  values: OrderFormValues,
+  methods: PaymentMethod[],
+): DeliveryPayment {
+  const prepaid = values.prepaid && prepaidAllowed(values, methods);
+  if (prepaid) return { ok: true, fields: { prepaid } };
+  const changeFor = typedChangeFor(values.changeFor);
+  if (changeFor === undefined)
+    return fail(
+      `Troco inválido "${values.changeFor}": digite só números (ex.: 50,00)`,
+    );
+  return { ok: true, fields: { prepaid, ...(changeFor && { changeFor }) } };
+}
+
 function deliveryRequest(
   base: OrderInput,
   values: OrderFormValues,
@@ -282,18 +322,13 @@ function deliveryRequest(
   const { newZone, zoneId, deliveryFee } = chosen.zone;
   const customer = buildCustomerDraft(values, known, zoneId);
   if (!customer.ok) return customer;
-  const prepaid = values.prepaid && prepaidAllowed(values, methods);
-  const changeFor = !prepaid ? typedChangeFor(values.changeFor) : undefined;
-  if (!prepaid && changeFor === undefined)
-    return fail(
-      `Troco inválido "${values.changeFor}": digite só números (ex.: 50,00)`,
-    );
+  const payment = deliveryPaymentOf(values, methods);
+  if (!payment.ok) return payment;
   const input: OrderInput = {
     ...base,
     requiresDeliveryCode: values.deliveryCode,
-    prepaid,
+    ...payment.fields,
     ...(deliveryFee !== null && { deliveryFee }),
-    ...(changeFor && { changeFor }),
   };
   return {
     ok: true,

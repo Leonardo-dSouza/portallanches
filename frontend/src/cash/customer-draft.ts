@@ -117,6 +117,22 @@ export function buildCustomerDraft(
   return { ok: true, draft: { id: known?.id ?? null, ...base, changed } };
 }
 
+/** Id, telefone e endereço que o cadastro achado já tinha (tudo nulo no cliente novo). */
+function knownContactOf(
+  known: Customer | null,
+): Pick<CustomerDraft, 'id' | 'phone' | 'street' | 'number' | 'reference'> {
+  if (!known)
+    return {
+      id: null,
+      phone: null,
+      street: null,
+      number: null,
+      reference: null,
+    };
+  const { id, phone, street, number, reference } = known;
+  return { id, phone, street, number, reference };
+}
+
 /**
  * Cliente do fiado no balcão (2026-10-25): o nome digitado; o telefone e o endereço são os que o
  * cadastro achado já tinha (nulos no cliente novo), e só o nome muda o cadastro.
@@ -129,15 +145,6 @@ export function buildCounterCustomerDraft(
 ): DraftResult {
   const name = fields.customerName.trim();
   if (!name) return { ok: false, error: NO_FIADO_CUSTOMER };
-  const phone = known?.phone ?? null;
-  const address = {
-    street: known?.street ?? null,
-    number: known?.number ?? null,
-    reference: known?.reference ?? null,
-  };
   const changed = !known || known.name !== name;
-  return {
-    ok: true,
-    draft: { id: known?.id ?? null, name, phone, ...address, changed },
-  };
+  return { ok: true, draft: { name, ...knownContactOf(known), changed } };
 }

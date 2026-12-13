@@ -103,33 +103,8 @@
     "src/cash/StockOutDialog.tsx": {
       "eslint(max-lines-per-function)": 2
     },
-    "src/cash/addon-preview.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/customer-draft.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/cash/expense-event-text.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/expense-form-values.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/expense-invoice-draft.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/cash/kept-invoice-stock.ts": {
       "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/order-form-values.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/cash/order-lines.ts": {
-      "eslint(max-lines-per-function)": 2
     },
     "src/cash/use-cash-day.ts": {
       "eslint(max-lines-per-function)": 1

@@ -101,43 +101,41 @@ export function withOutsideMarks(
   return draft;
 }
 
+type InvoiceRequestFields = Pick<
+  ExpenseInput,
+  'invoiceCode' | 'invoicePage' | 'outsidePositions' | 'businessDiscount'
+>;
+
+/** As marcas de fora; o desconto da lanchonete só vai com item marcado e nota com desconto. */
+function outsideFields(
+  outside: OutsideMarks,
+  invoiceDiscount: string,
+): InvoiceRequestFields {
+  const showDiscount =
+    outside.positions.length > 0 && moneyToCents(invoiceDiscount) > 0;
+  return {
+    outsidePositions: outside.positions,
+    ...(showDiscount ? { businessDiscount: outside.businessDiscount } : {}),
+  };
+}
+
 /**
  * Campos da nota no pedido: ausente mantém a nota salva, null tira, texto lê de novo e prende;
  * as marcas de fora vão com a nota lida e com a mantida depois que o caixa mexeu.
  *
  * @example invoiceFields({ kind: 'removed' }) // { invoiceCode: null }
  */
-export function invoiceFields(
-  draft: InvoiceDraft,
-): Pick<
-  ExpenseInput,
-  'invoiceCode' | 'invoicePage' | 'outsidePositions' | 'businessDiscount'
-> {
+export function invoiceFields(draft: InvoiceDraft): InvoiceRequestFields {
   if (draft.kind === 'read') {
-    const showDiscount =
-      draft.outside.positions.length > 0 &&
-      moneyToCents(draft.preview.invoice.discount) > 0;
     return {
       invoiceCode: draft.code,
       ...(draft.savedPage === null ? {} : { invoicePage: draft.savedPage }),
-      outsidePositions: draft.outside.positions,
-      ...(showDiscount
-        ? { businessDiscount: draft.outside.businessDiscount }
-        : {}),
+      ...outsideFields(draft.outside, draft.preview.invoice.discount),
     };
   }
   if (draft.kind === 'removed') return { invoiceCode: null };
-  if (draft.kind === 'kept' && draft.outside) {
-    const showDiscount =
-      draft.outside.positions.length > 0 &&
-      moneyToCents(draft.summary.discount ?? '0.00') > 0;
-    return {
-      outsidePositions: draft.outside.positions,
-      ...(showDiscount
-        ? { businessDiscount: draft.outside.businessDiscount }
-        : {}),
-    };
-  }
+  if (draft.kind === 'kept' && draft.outside)
+    return outsideFields(draft.outside, draft.summary.discount ?? '0.00');
   return {};
 }
 
