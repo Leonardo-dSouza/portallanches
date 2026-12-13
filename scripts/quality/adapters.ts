@@ -1,4 +1,5 @@
-// Adaptadores reais da catraca: processo (spawnSync), arquivo da base (JSON) e argumentos da linha de comando.
+// Adaptadores reais da catraca e dos gates: processo (spawnSync), arquivo da base (JSON), leitura de arquivo e
+// argumentos da linha de comando.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -9,6 +10,7 @@ import type {
   QualityBaseline,
   RatchetOptions,
 } from './run-ratchet.ts';
+import type { FileReader } from './run-test-integrity.ts';
 
 /** Roda o comando no diretório atual (o do app) e devolve a saída padrão. */
 export class SpawnCommandRunner implements CommandRunner {
@@ -60,6 +62,13 @@ export class JsonFileBaselineStore implements BaselineStore {
   write(baseline: QualityBaseline): void {
     const text = JSON.stringify(sortedBaseline(baseline), null, 2);
     writeFileSync(this.file, `${text}\n`);
+  }
+}
+
+/** Lê arquivos a partir do diretório atual (o do app); arquivo apagado = `undefined`. */
+export class FsFileReader implements FileReader {
+  read(path: string): string | undefined {
+    return existsSync(path) ? readFileSync(path, 'utf8') : undefined;
   }
 }
 

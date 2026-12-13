@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "check:quality": "node ../scripts/quality/cli.ts --lint src --format \"src/**/*.{ts,tsx,css}\"",
+    "check:test-integrity": "node ../scripts/quality/integrity-cli.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
