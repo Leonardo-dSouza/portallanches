@@ -205,6 +205,17 @@ function choiceLine(
   return priceLine(item.choiceProductId, item.quantity, products, kept);
 }
 
+/** Adicionais da linha: a quantidade por unidade × a da linha. */
+function addonLines(
+  item: OrderItemInput,
+  products: Map<number, SaleProduct>,
+  kept: Map<number, OrderLine>,
+): OrderLine[] {
+  return item.addons.map((addon) =>
+    priceLine(addon.productId, addon.quantity * item.quantity, products, kept),
+  );
+}
+
 /**
  * Linhas do pedido com o preço do cadastro no dia do pedido e os adicionais (quantidade por
  * unidade × a da linha). Na edição, todo produto que já estava no pedido guarda o preço e o CMV
@@ -229,14 +240,7 @@ export function priceOrderEntries(
       removals: removalsOf(item, product, previous),
       note: item.note,
       choice: choiceLine(item, products, kept),
-      addons: item.addons.map((addon) =>
-        priceLine(
-          addon.productId,
-          addon.quantity * item.quantity,
-          products,
-          kept,
-        ),
-      ),
+      addons: addonLines(item, products, kept),
     };
   });
 }

@@ -1,4 +1,10 @@
-import { describeEntries, snapshotOf } from './order-events.js';
+import {
+  createdOrderEvent,
+  describeEntries,
+  editEventsOf,
+  snapshotOf,
+  statusEvent,
+} from './order-events.js';
 import type { OrderEntry } from './order-pricing.js';
 
 const entry = (overrides: Partial<OrderEntry>): OrderEntry => ({
@@ -78,5 +84,61 @@ describe('snapshotOf', () => {
       paymentParts: parts,
     });
     expect(snap.paymentParts).toEqual(parts);
+  });
+});
+
+describe('createdOrderEvent', () => {
+  it('grava o retrato do pedido sem autorização de gerente', () => {
+    const order = {
+      amount: '30.00',
+      paymentMethodId: 1,
+      paymentMode: null,
+      items: [],
+    };
+    expect(createdOrderEvent(4, order)).toEqual({
+      userId: 4,
+      managerAuthorized: false,
+      details: { kind: 'CREATED', order: snapshotOf(order) },
+    });
+  });
+});
+
+describe('editEventsOf', () => {
+  const before = {
+    amount: '30.00',
+    paymentMethodId: 1,
+    paymentMode: null,
+    items: [],
+    status: 'DELIVERED' as const,
+  };
+  const after = { ...before, amount: '35.00' };
+
+  it('só o EDITED quando o pedido não volta para a chapa', () => {
+    const events = editEventsOf(4, null, { before, after, reverted: false });
+    expect(events).toHaveLength(1);
+    expect(events[0].details).toEqual({
+      kind: 'EDITED',
+      before: snapshotOf(before),
+      after: snapshotOf(after),
+    });
+  });
+
+  it('acrescenta o STATUS de volta para Em preparo quando reverte', () => {
+    const events = editEventsOf(4, 9, { before, after, reverted: true });
+    expect(events[1]).toEqual({
+      userId: 4,
+      managerAuthorized: false,
+      details: { kind: 'STATUS', from: 'DELIVERED', to: 'PREPARING' },
+    });
+  });
+});
+
+describe('statusEvent', () => {
+  it('passo de status sem autorização de gerente', () => {
+    expect(statusEvent(2, 'PREPARING', 'OUT_FOR_DELIVERY')).toEqual({
+      userId: 2,
+      managerAuthorized: false,
+      details: { kind: 'STATUS', from: 'PREPARING', to: 'OUT_FOR_DELIVERY' },
+    });
   });
 });

@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
 import {
   CLOSING_LOOKUP,
@@ -21,10 +16,17 @@ import { findUncanceledOrder } from './editable-order.js';
 import { findViewableOrder } from './viewable-order.js';
 import { isSensitiveEdit } from './order-lock.js';
 import {
-  managerFieldsOf,
-  snapshotOf,
-  type OrderEventInput,
-} from './order-events.js';
+  COUNTER_DELIVERY,
+  counterCustomer,
+  deliveryZoneOf,
+  editContextOf,
+  keptForPriceList,
+  orderDataOf,
+  type DeliveryData,
+  type PaidWith,
+  type ResolveContext,
+} from './order-assembly.js';
+import { createdOrderEvent, editEventsOf } from './order-events.js';
 import {
   assertNoFiadoPayment,
   withFiado,
@@ -40,7 +42,7 @@ import {
 import { priceListOf } from './price-list.js';
 import { assertPaymentCovers } from './payment-parts.js';
 import { flattenEntries } from './order-item-tree.js';
-import { orderAmount, type OrderEntry } from './order-pricing.js';
+import { orderAmount } from './order-pricing.js';
 import { priceItemsForDay } from './priced-items.js';
 import {
   ORDER_CATALOG,
@@ -52,111 +54,11 @@ import {
   type OrderRecord,
   type OrderRepository,
   type OrderSaveResponse,
-  type PaymentMethodEntry,
 } from './order-repository.js';
 import { isLiveNight } from '../closing/live-night.js';
 import { hasAddedEntries } from './added-entries.js';
-import {
-  initialStatus,
-  statusForType,
-  type OrderStatus,
-} from './order-status.js';
+import { initialStatus } from './order-status.js';
 import { stockChangeFor, type SaleNeed } from './stock-needs.js';
-
-const COUNTER_DELIVERY = {
-  deliveryZoneId: null,
-  deliveryFee: '0.00',
-  customerId: null,
-  customerName: null,
-  customerPhone: null,
-  customerStreet: null,
-  customerNumber: null,
-  customerReference: null,
-  deliveryCode: null,
-} as const;
-
-/** O que o pedido copia do cliente e da zona (ou a falta deles, no balcão). */
-type DeliveryData = Omit<
-  OrderData,
-  | 'amount'
-  | 'items'
-  | 'type'
-  | 'paymentMethodId'
-  | 'paymentMode'
-  | 'paymentParts'
-  | 'diningOption'
-  | 'status'
-  | 'changeFor'
-  | 'fiadoDueDate'
-  | 'ifoodCode'
-  | 'ifoodCommissionPercent'
-  | 'prepaid'
->;
-
-/**
- * Balcão com cliente (fiado, 2026-10-25): copia só o nome e o telefone; sem bairro e com taxa 0
- * (o endereço, se o cadastro tiver, é da entrega).
- *
- * @example counterCustomer(maria).customerName // 'Maria'
- */
-function counterCustomer(customer: CustomerEntry): DeliveryData {
-  return {
-    ...COUNTER_DELIVERY,
-    customerId: customer.id,
-    customerName: customer.name,
-    customerPhone: customer.phone,
-  };
-}
-
-/**
- * O que montar o pedido precisa além do corpo: o dia, o status e, na edição, as linhas da época
- * e o código de entrega que o cliente já recebeu.
- */
-interface ResolveContext {
-  businessDate: string;
-  status: OrderStatus;
-  previous?: OrderEntry[];
-  previousCode?: string | null;
-  /** O pedido em edição: o tipo (a lista de preços) e a comissão do iFood da época. */
-  before?: Pick<OrderRecord, 'type' | 'ifoodCommissionPercent'>;
-}
-
-/** A forma do pedido já conferida, com a comissão do iFood da época (null fora do iFood). */
-interface PaidWith {
-  input: OrderInput;
-  method: PaymentMethodEntry | null;
-  commission: string | null;
-}
-
-/**
- * Linhas da edição que guardam o preço da época: só se a lista de preços não mudou. Trocar
- * balcão por iFood (ou o contrário) cobra tudo pela lista nova (2026-11-23).
- *
- * @example keptForPriceList('IFOOD', { previous: lines, before: { type: 'COUNTER', … } }) // []
- */
-function keptForPriceList(
-  type: OrderInput['type'],
-  context: ResolveContext,
-): OrderEntry[] {
-  const previous = context.previous ?? [];
-  const beforeType = context.before?.type ?? type;
-  if (priceListOf(beforeType) === priceListOf(type)) return previous;
-  return [];
-}
-
-/**
- * O bairro da entrega, que vem do cadastro: o cliente do balcão (fiado, 2026-10-25) não tem
- * endereço, e o caixa completa o cadastro antes de mandar a entrega.
- *
- * @example deliveryZoneOf({ id: 5, street: 'Rua A', deliveryZoneId: 3, … }) // 3
- */
-function deliveryZoneOf(customer: CustomerEntry): number {
-  if (customer.street !== null && customer.deliveryZoneId !== null)
-    return customer.deliveryZoneId;
-  throw new UnprocessableEntityException(
-    `Cliente ${customer.id} sem endereço: entrega precisa de rua e bairro (complete o cadastro do cliente)`,
-  );
-}
 
 @Injectable()
 export class OrderService {
@@ -190,11 +92,7 @@ export class OrderService {
       status: initialStatus(live),
     });
     const stock = stockChangeFor(live, user.id, needs);
-    const event: OrderEventInput = {
-      userId: user.id,
-      managerAuthorized: false,
-      details: { kind: 'CREATED', order: snapshotOf(data) },
-    };
+    const event = createdOrderEvent(user.id, data);
     const saved = await this.orders.create(
       closing.id,
       user.id,
@@ -224,35 +122,6 @@ export class OrderService {
     };
   }
 
-  /** Histórico da edição: o EDITED e, quando volta para a chapa, o STATUS na mesma transação. */
-  private buildEditEvents(
-    userId: number,
-    managerId: number | null,
-    before: OrderRecord,
-    after: OrderData,
-    reverted: boolean,
-  ): OrderEventInput[] {
-    const events: OrderEventInput[] = [
-      {
-        userId,
-        ...managerFieldsOf(managerId),
-        details: {
-          kind: 'EDITED',
-          before: snapshotOf(before),
-          after: snapshotOf(after),
-        },
-      },
-    ];
-    if (reverted) {
-      events.push({
-        userId,
-        managerAuthorized: false,
-        details: { kind: 'STATUS', from: before.status, to: 'PREPARING' },
-      });
-    }
-    return events;
-  }
-
   /**
    * Editar mantém o status (o que não existe no tipo novo volta para Em preparo). Baixar o
    * valor ou trocar a forma fora da trava do caixa pede a senha do admin (2026-10-15). Fiado com
@@ -268,25 +137,17 @@ export class OrderService {
     const { order, closing } = await this.findEditable(user, id);
     await assertNoFiadoPayment(this.orders, order);
     const live = this.isLive(closing.businessDate);
-    const resolved = await this.resolveOrderData(input, {
-      businessDate: closing.businessDate,
-      status: statusForType(input.type, order.status),
-      previous: order.items,
-      previousCode: order.deliveryCode,
-      before: order,
-    });
+    const resolved = await this.resolveOrderData(
+      input,
+      editContextOf(order, closing.businessDate, input.type),
+    );
     const { data, reverted } = this.withAddedStatus(order, resolved.data, live);
     const managerId = isSensitiveEdit(order, data)
       ? await this.lock.authorize(user, order, body)
       : null;
     const stock = stockChangeFor(live, user.id, resolved.needs);
-    const events = this.buildEditEvents(
-      user.id,
-      managerId,
-      order,
-      data,
-      reverted,
-    );
+    const edit = { before: order, after: data, reverted };
+    const events = editEventsOf(user.id, managerId, edit);
     const saved = await this.orders.update(order.id, data, stock, events);
     return this.attachFiado({ ...saved, live });
   }
@@ -349,35 +210,26 @@ export class OrderService {
       input,
       context.previousCode ?? null,
     );
-    const { items, needs } = await priceItemsForDay(
+    const { items, needs } = await this.priceItems(input, context);
+    const amount = orderAmount(flattenEntries(items), delivery.deliveryFee);
+    await assertPaymentCovers(this.catalog, paid.input, paid.method, amount);
+    assertPrepaid(input.prepaid, paid.method, paid.input);
+    const priced = { amount, items, delivery, status: context.status };
+    return { data: orderDataOf(input, paid, priced), needs };
+  }
+
+  /** Linhas com o preço do dia do fechamento; as da edição guardam o da época (ver keptForPriceList). */
+  private priceItems(
+    input: OrderInput,
+    context: ResolveContext,
+  ): ReturnType<typeof priceItemsForDay> {
+    return priceItemsForDay(
       this.catalog,
       input.items,
       context.businessDate,
       keptForPriceList(input.type, context),
       priceListOf(input.type),
     );
-    const amount = orderAmount(flattenEntries(items), delivery.deliveryFee);
-    await assertPaymentCovers(this.catalog, paid.input, paid.method, amount);
-    assertPrepaid(input.prepaid, paid.method, paid.input);
-    const { type, paymentMethodId, paymentMode, paymentParts } = paid.input;
-    const { diningOption, changeFor, fiadoDueDate, ifoodCode, prepaid } = input;
-    const { status } = context;
-    const data = {
-      amount,
-      items,
-      type,
-      paymentMethodId,
-      paymentMode,
-      paymentParts,
-      diningOption,
-      status,
-      prepaid,
-    };
-    const ifood = { ifoodCode, ifoodCommissionPercent: paid.commission };
-    return {
-      data: { ...data, changeFor, fiadoDueDate, ...ifood, ...delivery },
-      needs,
-    };
   }
 
   /**

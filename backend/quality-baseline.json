@@ -12,27 +12,6 @@
     "src/nfce/html-nesting.ts": {
       "eslint(complexity)": 1
     },
-    "src/orders/order-addons.ts": {
-      "eslint(max-depth)": 1
-    },
-    "src/orders/order-pricing.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/orders/order-removals.ts": {
-      "eslint(max-depth)": 1
-    },
-    "src/orders/order-status.service.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/orders/order.service.ts": {
-      "eslint(max-lines-per-function)": 4
-    },
-    "src/orders/prisma-order.catalog.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/orders/prisma-order.repository.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/products/prisma-product.repository.ts": {
       "eslint(max-lines-per-function)": 1
     },

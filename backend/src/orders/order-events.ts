@@ -120,3 +120,69 @@ export function snapshotOf(order: {
     ...parts,
   };
 }
+
+type SnapshotSource = Parameters<typeof snapshotOf>[0];
+
+/**
+ * Evento de criação do pedido, com o retrato do que foi lançado.
+ *
+ * @example createdOrderEvent(1, data).details.kind // 'CREATED'
+ */
+export function createdOrderEvent(
+  userId: number,
+  order: SnapshotSource,
+): OrderEventInput {
+  return {
+    userId,
+    managerAuthorized: false,
+    details: { kind: 'CREATED', order: snapshotOf(order) },
+  };
+}
+
+/** Edição do pedido: o antes, o depois e se a edição o devolveu para a chapa. */
+export interface OrderEdit {
+  before: SnapshotSource & { status: OrderStatus };
+  after: SnapshotSource;
+  /** Acrescentar item na noite ao vivo volta para Em preparo (card 8, 2026-11-08). */
+  reverted: boolean;
+}
+
+/**
+ * Histórico da edição: o EDITED e, quando volta para a chapa, o STATUS na mesma transação.
+ *
+ * @example editEventsOf(1, null, { before, after, reverted: true }).length // 2
+ */
+export function editEventsOf(
+  userId: number,
+  managerId: number | null,
+  edit: OrderEdit,
+): OrderEventInput[] {
+  const edited: OrderEventInput = {
+    userId,
+    ...managerFieldsOf(managerId),
+    details: {
+      kind: 'EDITED',
+      before: snapshotOf(edit.before),
+      after: snapshotOf(edit.after),
+    },
+  };
+  if (!edit.reverted) return [edited];
+  return [edited, statusEvent(userId, edit.before.status, 'PREPARING')];
+}
+
+/**
+ * Passo de status do pedido no histórico (pela lista do caixa ou pela volta para a chapa).
+ *
+ * @example statusEvent(1, 'PREPARING', 'OUT_FOR_DELIVERY').details.kind // 'STATUS'
+ */
+export function statusEvent(
+  userId: number,
+  from: OrderStatus,
+  to: OrderStatus,
+): OrderEventInput {
+  return {
+    userId,
+    managerAuthorized: false,
+    details: { kind: 'STATUS', from, to },
+  };
+}

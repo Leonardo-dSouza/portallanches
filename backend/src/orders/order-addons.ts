@@ -46,11 +46,21 @@ export function assertAddonsAllowed(
   const kept = keptPairs(previous);
   for (const item of items) {
     const parent = products.get(item.productId);
-    for (const { productId } of item.addons) {
-      const addon = products.get(productId);
-      if (!parent || !addon || kept.has(pairKey(item.productId, productId)))
-        continue;
+    if (!parent) continue;
+    for (const addon of newAddonsOf(item, products, kept))
       assertAddonAllowed(parent, addon);
-    }
   }
+}
+
+/** Adicionais da linha que existem no cadastro e não estavam no pedido gravado. */
+function newAddonsOf(
+  item: OrderItemInput,
+  products: Map<number, SaleProduct>,
+  kept: Set<string>,
+): SaleProduct[] {
+  return item.addons.flatMap(({ productId }) => {
+    const addon = products.get(productId);
+    const isNew = !kept.has(pairKey(item.productId, productId));
+    return addon && isNew ? [addon] : [];
+  });
 }

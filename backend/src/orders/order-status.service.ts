@@ -12,6 +12,7 @@ import {
 import { CLOCK, type Clock } from '../common/clock.js';
 import { parseChoice, parseObject } from '../common/input-parsers.js';
 import { findUncanceledOrder } from './editable-order.js';
+import { statusEvent } from './order-events.js';
 import {
   ORDER_REPOSITORY,
   type OrderRecord,
@@ -41,6 +42,30 @@ function staleStatus(order: OrderRecord, from: OrderStatus): never {
   throw new ConflictException(
     `Pedido #${order.dayNumber} já está em ${order.status}, não em ${from}: esperado o status que a tela mostrava (outro clique ou outra tela já mudou)`,
   );
+}
+
+/**
+ * Status de destino do passo: 422 para pedido sem tipo (importado da planilha), 409 se a tela
+ * estava desatualizada ou se não há passo nessa direção.
+ *
+ * @example nextStatusOf(order, 'PREPARING', 1) // 'OUT_FOR_DELIVERY' (entrega)
+ */
+function nextStatusOf(
+  order: OrderRecord,
+  from: OrderStatus,
+  direction: 1 | -1,
+): OrderStatus {
+  if (order.type === null)
+    throw new UnprocessableEntityException(
+      `Pedido ${order.id} importado da planilha não tem status: esperado um pedido com tipo (balcão ou entrega)`,
+    );
+  if (order.status !== from) staleStatus(order, from);
+  const to = stepStatus(order.type, from, direction);
+  if (!to)
+    throw new ConflictException(
+      `Pedido ${order.id} já está em ${from}: esperado um status com ${STEP_LABEL[direction]}`,
+    );
+  return to;
 }
 
 /**
@@ -78,24 +103,11 @@ export class OrderStatusService {
       user,
       id,
     );
-    if (order.type === null)
-      throw new UnprocessableEntityException(
-        `Pedido ${id} importado da planilha não tem status: esperado um pedido com tipo (balcão ou entrega)`,
-      );
-    if (order.status !== from) staleStatus(order, from);
-    const to = stepStatus(order.type, from, direction);
-    if (!to)
-      throw new ConflictException(
-        `Pedido ${id} já está em ${from}: esperado um status com ${STEP_LABEL[direction]}`,
-      );
+    const to = nextStatusOf(order, from, direction);
     const changed = await this.orders.updateStatus(
       id,
       { from, to, at: this.clock() },
-      {
-        userId: user.id,
-        managerAuthorized: false,
-        details: { kind: 'STATUS', from, to },
-      },
+      statusEvent(user.id, from, to),
     );
     return changed ?? staleStatus(order, from);
   }

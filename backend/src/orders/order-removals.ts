@@ -38,9 +38,9 @@ export function assertRemovalsAllowed(
   const kept = keptPairs(previous);
   for (const item of items) {
     const product = products.get(item.productId);
-    for (const supplyId of item.removedSupplyIds) {
-      if (!product || kept.has(pairKey(item.productId, supplyId))) continue;
-      assertRemovalAllowed(product, supplyId);
-    }
+    if (!product) continue;
+    item.removedSupplyIds
+      .filter((supplyId) => !kept.has(pairKey(item.productId, supplyId)))
+      .forEach((supplyId) => assertRemovalAllowed(product, supplyId));
   }
 }

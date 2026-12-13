@@ -86,25 +86,43 @@ function toSaleProduct(row: SaleProductRow, businessDate: string): SaleProduct {
     toDatedProduct(row),
     businessDate,
   );
+  const isBundle = row.bundleItems.length > 0;
   return {
     id: row.id,
     name: row.name,
     menuNumber: row.menuNumber,
+    ...categoryFieldsOf(row),
+    isBundle,
+    salePrice,
+    ifoodPrice: row.ifoodPrice?.toFixed(2) ?? null,
+    active: sellable,
+    components: saleComponentsOf(row),
+    removables: removablesOf(
+      { menuNumber: row.menuNumber, isBundle },
+      row.components,
+    ),
+  };
+}
+
+/** A categoria do produto e as categorias de adicional e de escolha ligadas a ela. */
+function categoryFieldsOf(
+  row: SaleProductRow,
+): Pick<
+  SaleProduct,
+  | 'categoryId'
+  | 'categoryName'
+  | 'categorySortOrder'
+  | 'addonCategoryId'
+  | 'choiceCategoryId'
+  | 'choiceCategoryName'
+> {
+  return {
     categoryId: row.categoryId,
     categoryName: row.category.name,
     categorySortOrder: row.category.sortOrder,
     addonCategoryId: row.category.addonCategoryId,
     choiceCategoryId: row.category.choiceCategoryId,
     choiceCategoryName: row.category.choiceCategory?.name ?? null,
-    isBundle: row.bundleItems.length > 0,
-    salePrice,
-    ifoodPrice: row.ifoodPrice?.toFixed(2) ?? null,
-    active: sellable,
-    components: saleComponentsOf(row),
-    removables: removablesOf(
-      { menuNumber: row.menuNumber, isBundle: row.bundleItems.length > 0 },
-      row.components,
-    ),
   };
 }
 

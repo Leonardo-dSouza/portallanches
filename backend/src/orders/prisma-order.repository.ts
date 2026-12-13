@@ -36,6 +36,36 @@ const WITH_ITEMS = {
 
 type OrderRow = Prisma.OrderGetPayload<typeof WITH_ITEMS>;
 
+type DeliveryFields = Pick<
+  OrderRecord,
+  | 'deliveryZoneId'
+  | 'deliveryFee'
+  | 'changeFor'
+  | 'customerId'
+  | 'customerName'
+  | 'customerPhone'
+  | 'customerStreet'
+  | 'customerNumber'
+  | 'customerReference'
+  | 'deliveryCode'
+>;
+
+/** Entrega e cliente copiados no pedido (bairro, taxa, troco e o cadastro naquele momento). */
+function deliveryFieldsOf(row: OrderRow): DeliveryFields {
+  return {
+    deliveryZoneId: row.deliveryZoneId,
+    deliveryFee: row.deliveryFee?.toFixed(2) ?? null,
+    changeFor: row.changeFor?.toFixed(2) ?? null,
+    customerId: row.customerId,
+    customerName: row.customerName,
+    customerPhone: row.customerPhone,
+    customerStreet: row.customerStreet,
+    customerNumber: row.customerNumber,
+    customerReference: row.customerReference,
+    deliveryCode: row.deliveryCode,
+  };
+}
+
 function toRecord(row: OrderRow): OrderRecord {
   return {
     id: row.id,
@@ -54,16 +84,7 @@ function toRecord(row: OrderRow): OrderRecord {
     paymentMethodId: row.paymentMethodId,
     paymentMode: row.paymentMode,
     diningOption: row.diningOption,
-    deliveryZoneId: row.deliveryZoneId,
-    deliveryFee: row.deliveryFee?.toFixed(2) ?? null,
-    changeFor: row.changeFor?.toFixed(2) ?? null,
-    customerId: row.customerId,
-    customerName: row.customerName,
-    customerPhone: row.customerPhone,
-    customerStreet: row.customerStreet,
-    customerNumber: row.customerNumber,
-    customerReference: row.customerReference,
-    deliveryCode: row.deliveryCode,
+    ...deliveryFieldsOf(row),
     fiadoDueDate: row.fiadoDueDate && fromDbDate(row.fiadoDueDate),
     ifoodCode: row.ifoodCode,
     ifoodCommissionPercent: row.ifoodCommissionPercent?.toFixed(2) ?? null,
