@@ -39,6 +39,36 @@ function OpenAccountsWarning({ open }: { open: Order[] }) {
   );
 }
 
+interface ClosePanelProps extends ReportTabProps {
+  report: ClosingReport;
+}
+
+/** Fechamento: contagem da gaveta (quando Cadastros pede) ou só a tecla de fechar. */
+function ClosePanel({ cash, day, report, onChanged }: ClosePanelProps) {
+  const blocked = openAccountsOf(day.orders).length > 0;
+  return (
+    <section className="card close-panel">
+      <h2>Fechamento</h2>
+      <p className="hint">
+        {report.drawer.countRequired
+          ? 'Conte a gaveta, o PIX e cada maquininha. Fechar o dia grava a contagem.'
+          : 'Confira os totais acima antes de fechar o dia.'}
+      </p>
+      <OpenAccountsWarning open={openAccountsOf(day.orders)} />
+      {report.drawer.countRequired ? (
+        <DrawerCountForm
+          cash={cash}
+          toCount={report.drawer.toCount}
+          onClosed={onChanged}
+          blocked={blocked}
+        />
+      ) : (
+        <CloseDayButton cash={cash} onClosed={onChanged} blocked={blocked} />
+      )}
+    </section>
+  );
+}
+
 /** Confere os totais do dia antes de fechar; recarrega quando pedidos ou gastos mudam. */
 export function ReportTab({ cash, day, onChanged }: ReportTabProps) {
   const [report, setReport] = useState<ClosingReport | null>(null);
@@ -68,29 +98,12 @@ export function ReportTab({ cash, day, onChanged }: ReportTabProps) {
         }
       />
       {day.closing.status === 'OPEN' && (
-        <section className="card close-panel">
-          <h2>Fechamento</h2>
-          <p className="hint">
-            {report.drawer.countRequired
-              ? 'Conte a gaveta, o PIX e cada maquininha. Fechar o dia grava a contagem.'
-              : 'Confira os totais acima antes de fechar o dia.'}
-          </p>
-          <OpenAccountsWarning open={openAccountsOf(day.orders)} />
-          {report.drawer.countRequired ? (
-            <DrawerCountForm
-              cash={cash}
-              toCount={report.drawer.toCount}
-              onClosed={onChanged}
-              blocked={openAccountsOf(day.orders).length > 0}
-            />
-          ) : (
-            <CloseDayButton
-              cash={cash}
-              onClosed={onChanged}
-              blocked={openAccountsOf(day.orders).length > 0}
-            />
-          )}
-        </section>
+        <ClosePanel
+          cash={cash}
+          day={day}
+          report={report}
+          onChanged={onChanged}
+        />
       )}
     </div>
   );

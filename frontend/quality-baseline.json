@@ -15,24 +15,6 @@
     "src/auth/use-auth-state.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/cash/DrawerCountForm.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/OrderDetails.tsx": {
-      "eslint(complexity)": 1
-    },
-    "src/cash/OrderFormFields.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/OrderRow.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/ReportFigures.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cash/ReportTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/catalog/CatalogTab.tsx": {
       "eslint(complexity)": 1,
       "eslint(max-lines-per-function)": 1

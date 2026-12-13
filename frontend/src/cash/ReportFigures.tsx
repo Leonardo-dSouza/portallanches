@@ -152,6 +152,39 @@ function SalesFigures({ report }: { report: ClosingReport }) {
   );
 }
 
+/** Contagem cega (card 7): o caixa vê as vendas só depois de fechar o dia. */
+function SalesOrBlind({ report }: { report: ClosingReport }) {
+  if (report.byPaymentMethod) return <SalesFigures report={report} />;
+  return (
+    <section className="report-section">
+      <h2>Vendas</h2>
+      <p className="hint">
+        As vendas aparecem depois de fechar (contagem cega).
+      </p>
+    </section>
+  );
+}
+
+function DeliveryFigures({ report }: { report: ClosingReport }) {
+  return (
+    <section className="report-section">
+      <h2>Entregas e motoboy</h2>
+      {/* Diária primeiro, depois as taxas e o total (pedido do usuário, 2026-10-10). */}
+      <dl className="report">
+        <Figure label="Diária" value={formatMoney(report.motoboy.dailyRate)} />
+        <Figure
+          label={`Taxas (${deliveriesLabel(report.delivery.count)})`}
+          value={formatMoney(report.delivery.feesTotal)}
+        />
+        <Figure
+          label="Total do motoboy"
+          value={formatMoney(report.motoboy.totalCost)}
+        />
+      </dl>
+    </section>
+  );
+}
+
 export interface ReportFiguresProps {
   report: ClosingReport;
   action?: ReactNode;
@@ -165,17 +198,7 @@ export interface ReportFiguresProps {
 export function ReportFigures({ report, action }: ReportFiguresProps) {
   return (
     <div className="report-sections">
-      {report.byPaymentMethod ? (
-        <SalesFigures report={report} />
-      ) : (
-        // Contagem cega (card 7): o caixa vê as vendas só depois de fechar o dia.
-        <section className="report-section">
-          <h2>Vendas</h2>
-          <p className="hint">
-            As vendas aparecem depois de fechar (contagem cega).
-          </p>
-        </section>
-      )}
+      <SalesOrBlind report={report} />
       <DrawerFigures
         drawer={report.drawer}
         status={report.status}
@@ -183,24 +206,7 @@ export function ReportFigures({ report, action }: ReportFiguresProps) {
       />
       <FiadoSoldFigures report={report} />
       <FiadoReceivedFigures report={report} />
-      <section className="report-section">
-        <h2>Entregas e motoboy</h2>
-        {/* Diária primeiro, depois as taxas e o total (pedido do usuário, 2026-10-10). */}
-        <dl className="report">
-          <Figure
-            label="Diária"
-            value={formatMoney(report.motoboy.dailyRate)}
-          />
-          <Figure
-            label={`Taxas (${deliveriesLabel(report.delivery.count)})`}
-            value={formatMoney(report.delivery.feesTotal)}
-          />
-          <Figure
-            label="Total do motoboy"
-            value={formatMoney(report.motoboy.totalCost)}
-          />
-        </dl>
-      </section>
+      <DeliveryFigures report={report} />
       <section className="report-section">
         <h2>Gastos</h2>
         <dl className="report">

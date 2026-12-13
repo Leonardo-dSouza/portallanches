@@ -157,9 +157,43 @@ function OpenAccountKey(props: OrderDetailsProps) {
   );
 }
 
+/** Na noite aberta, com o pedido valendo: Adicionar item (onde a tela deixa), Editar e Cancelar. */
+function NightOrderKeys({ order, onAdd, onEdit, onCancel }: OrderDetailsProps) {
+  return (
+    <>
+      {onAdd && (
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => onAdd(order)}
+        >
+          <ListPlus aria-hidden />
+          Adicionar item
+        </button>
+      )}
+      <button
+        type="button"
+        className="button button-secondary"
+        onClick={() => onEdit(order)}
+      >
+        <Pencil aria-hidden />
+        Editar pedido
+      </button>
+      <button
+        type="button"
+        className="button-ghost button-danger"
+        onClick={() => onCancel(order)}
+      >
+        <Ban aria-hidden />
+        Cancelar pedido
+      </button>
+    </>
+  );
+}
+
 /** Rodapé: as teclas do fiado ou do A pagar, Reimprimir e, na noite aberta, Editar e Cancelar. */
 function DetailActions(props: OrderDetailsProps) {
-  const { order, locked, onEdit, onCancel, onReprint } = props;
+  const { order, locked, onReprint } = props;
   const canceled = order.canceledAt !== null;
   return (
     <div className="dialog-actions">
@@ -175,36 +209,7 @@ function DetailActions(props: OrderDetailsProps) {
           Reimprimir
         </button>
       )}
-      {!locked && !canceled && props.onAdd && (
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={() => props.onAdd!(order)}
-        >
-          <ListPlus aria-hidden />
-          Adicionar item
-        </button>
-      )}
-      {!locked && !canceled && (
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={() => onEdit(order)}
-        >
-          <Pencil aria-hidden />
-          Editar pedido
-        </button>
-      )}
-      {!locked && !canceled && (
-        <button
-          type="button"
-          className="button-ghost button-danger"
-          onClick={() => onCancel(order)}
-        >
-          <Ban aria-hidden />
-          Cancelar pedido
-        </button>
-      )}
+      {!locked && !canceled && <NightOrderKeys {...props} />}
     </div>
   );
 }

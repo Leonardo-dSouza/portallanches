@@ -194,6 +194,41 @@ function CustomerFields({
   );
 }
 
+/** Referência, Bairro (com os bairros ativos de sugestão) e Taxa, numa fileira só. */
+function PlaceFields({
+  form,
+  zones,
+}: Pick<OrderFormFieldsProps, 'form' | 'zones'>) {
+  return (
+    <div className="field-trio place-trio">
+      <TextField
+        label="Referência"
+        value={form.values.reference}
+        onChange={(value) => form.setField('reference', value)}
+      />
+      <TextField
+        label="Bairro"
+        list="delivery-zones"
+        value={form.values.neighborhood}
+        onChange={(value) => form.setField('neighborhood', value)}
+      />
+      <datalist id="delivery-zones">
+        {zones
+          .filter((z) => z.active)
+          .map((zone) => (
+            <option key={zone.id} value={zone.neighborhood} />
+          ))}
+      </datalist>
+      <TextField
+        label="Taxa"
+        inputMode="decimal"
+        value={form.values.fee}
+        onChange={(value) => form.setField('fee', value)}
+      />
+    </div>
+  );
+}
+
 function DeliveryFields({
   form,
   zones,
@@ -206,32 +241,7 @@ function DeliveryFields({
         zones={zones}
         customerNameRef={customerNameRef}
       />
-      <div className="field-trio place-trio">
-        <TextField
-          label="Referência"
-          value={form.values.reference}
-          onChange={(value) => form.setField('reference', value)}
-        />
-        <TextField
-          label="Bairro"
-          list="delivery-zones"
-          value={form.values.neighborhood}
-          onChange={(value) => form.setField('neighborhood', value)}
-        />
-        <datalist id="delivery-zones">
-          {zones
-            .filter((z) => z.active)
-            .map((zone) => (
-              <option key={zone.id} value={zone.neighborhood} />
-            ))}
-        </datalist>
-        <TextField
-          label="Taxa"
-          inputMode="decimal"
-          value={form.values.fee}
-          onChange={(value) => form.setField('fee', value)}
-        />
-      </div>
+      <PlaceFields form={form} zones={zones} />
       {form.newZoneName && (
         <p className="hint">
           Bairro novo: "{form.newZoneName}" será cadastrado com esta taxa.

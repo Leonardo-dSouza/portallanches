@@ -104,8 +104,34 @@ function CanceledActions({ order, onRestore }: OrderRowProps) {
   );
 }
 
+/** As duas teclas que mexem no pedido, escritas: Adicionar item e Editar. */
+function ChangeOrderKeys({ order, onAdd, onEdit }: OrderRowProps) {
+  return (
+    <>
+      <button
+        type="button"
+        className="button button-secondary button-sm row-add-item"
+        title="Acrescentar item ao pedido"
+        onClick={() => onAdd(order)}
+      >
+        <ListPlus aria-hidden />
+        Adicionar item
+      </button>
+      <button
+        type="button"
+        className="button button-secondary button-sm row-edit"
+        title="Editar pedido"
+        onClick={() => onEdit(order)}
+      >
+        <Pencil aria-hidden />
+        Editar
+      </button>
+    </>
+  );
+}
+
 function RowActions(props: OrderRowProps) {
-  const { order, locked, onAdd, onEdit, onCancel, onReprint } = props;
+  const { order, locked, onCancel, onReprint } = props;
   if (isCanceled(order)) return <CanceledActions {...props} />;
   return (
     <td className="row-actions">
@@ -114,28 +140,7 @@ function RowActions(props: OrderRowProps) {
           dono: o ícone sozinho, ≡+ ou o lápis, não dizia o que faz); as outras são só ícone, com
           nome e dica, porque a lista divide a tela com a comanda larga. */}
       <div className="row-action-keys">
-        {!locked && (
-          <>
-            <button
-              type="button"
-              className="button button-secondary button-sm row-add-item"
-              title="Acrescentar item ao pedido"
-              onClick={() => onAdd(order)}
-            >
-              <ListPlus aria-hidden />
-              Adicionar item
-            </button>
-            <button
-              type="button"
-              className="button button-secondary button-sm row-edit"
-              title="Editar pedido"
-              onClick={() => onEdit(order)}
-            >
-              <Pencil aria-hidden />
-              Editar
-            </button>
-          </>
-        )}
+        {!locked && <ChangeOrderKeys {...props} />}
         <button
           type="button"
           className="button-ghost button-sm"
