@@ -10,7 +10,7 @@ import { StockOutDialog } from './StockOutDialog';
 import { ItemTree } from './ItemTree';
 import { treeOfOrderItems } from './item-tree';
 import { useCashShortcuts } from '../settings/app-settings-context';
-import { OrderFormActions } from './OrderFormActions';
+import { OrderFormClosing } from './OrderFormClosing';
 import { OrderFormFields } from './OrderFormFields';
 import { OrderFormPayment } from './OrderFormPayment';
 import { OrderItemField } from './OrderItemField';
@@ -18,7 +18,6 @@ import { OrderLines } from './OrderLines';
 import { focusChoice } from './choice-keys';
 import { formatOrderTime } from './order-time';
 import { SplitAddonPayment } from './OrderSplitPayment';
-import { OrderTotals } from './OrderTotals';
 import { matchesShortcut } from './shortcut-keys';
 import type { ConfirmTwice } from './use-confirm-twice';
 import type { AddonPanelState } from './use-addon-panel';
@@ -29,7 +28,6 @@ import {
   type OrderFormSetupInput,
 } from './use-order-form-setup';
 import { PhoneOrderSteps } from './PhoneOrderSteps';
-import { FormError } from '../components/FormError';
 
 interface OrderFormProps extends OrderFormSetupInput {
   onCancelEdit(): void;
@@ -192,19 +190,12 @@ function OrderFormFooter(props: OrderFormViewProps) {
       {form.split.asksAddOn && (
         <SplitAddonPayment form={form} methods={day.paymentMethods} />
       )}
-      <OrderTotals form={form} editing={adding ?? editing} />
-      {form.notice && (
-        <p className="form-notice" role="status">
-          {form.notice}
-        </p>
-      )}
-      <FormError message={form.error} />
-      <OrderFormActions
+      <OrderFormClosing
         form={form}
         editing={editing}
         adding={adding}
-        onCancelEdit={props.onCancelEdit}
         clear={clear}
+        onCancelEdit={props.onCancelEdit}
       />
     </>
   );
@@ -290,6 +281,7 @@ function DeskOrderForm(props: OrderFormViewProps) {
             editing={props.editing}
             refs={refs}
             onCancelSplit={focusPayment}
+            withPrepaid
           />
         )}
         <OrderFormFooter {...props} />

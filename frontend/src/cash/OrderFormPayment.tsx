@@ -16,10 +16,13 @@ interface OrderFormPaymentProps {
   refs: OrderFormRefs;
   /** Esc na divisão volta para as teclas de pagamento. */
   onCancelSplit(): void;
+  /** A tecla "Já pago" ao lado das formas (só no PC). */
+  withPrepaid?: boolean;
 }
 
 /** Teclas de pagamento da comanda; cada forma leva o foco ao campo que ela pede. */
-function OrderPaymentKeys({ form, day, refs }: OrderFormPaymentProps) {
+function OrderPaymentKeys(props: OrderFormPaymentProps) {
+  const { form, day, refs } = props;
   return (
     <PaymentKeys
       methods={day.paymentMethods}
@@ -40,13 +43,17 @@ function OrderPaymentKeys({ form, day, refs }: OrderFormPaymentProps) {
         form.chooseFiado();
         refs.fiadoName.current?.focus();
       }}
-      trailing={<PrepaidKey form={form} methods={day.paymentMethods} />}
+      trailing={
+        props.withPrepaid ? (
+          <PrepaidKey form={form} methods={day.paymentMethods} />
+        ) : undefined
+      }
     />
   );
 }
 
 /**
- * O pagamento da comanda no PC: as teclas e o que a forma escolhida abre (divisão, ou fiado e
+ * O pagamento da comanda (PC e celular): as teclas e o que a forma escolhida abre (divisão, ou fiado e
  * troco).
  */
 export function OrderFormPayment(props: OrderFormPaymentProps) {

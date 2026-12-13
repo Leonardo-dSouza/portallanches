@@ -62,7 +62,8 @@ interface ComandaWiring {
   autoPrint: boolean;
 }
 
-function useOrderFormRefs(): OrderFormRefs {
+/** Os campos focáveis da comanda; no celular o Qtd nunca monta (os `focus()` não abrem o teclado). */
+export function useOrderFormRefs(): OrderFormRefs {
   return {
     quantity: useRef<HTMLInputElement>(null),
     item: useRef<HTMLInputElement>(null),

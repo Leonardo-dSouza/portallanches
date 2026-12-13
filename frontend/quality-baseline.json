@@ -61,10 +61,6 @@
     "src/cash/PaymentKeys.tsx": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/cash/PhoneOrderSteps.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/cash/ReceiveFiadoDialog.tsx": {
       "eslint(max-lines-per-function)": 1
     },

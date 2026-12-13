@@ -1,27 +1,24 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { Order } from '../api/types';
 import { ItemTree } from './ItemTree';
 import { treeOfOrderItems } from './item-tree';
 import { ComandaBar } from './ComandaBar';
 import { MenuGrid } from './MenuGrid';
-import { OrderFormActions } from './OrderFormActions';
+import { OrderFormClosing } from './OrderFormClosing';
 import { OrderFormFields } from './OrderFormFields';
 import { OrderItemField } from './OrderItemField';
 import { OrderLines } from './OrderLines';
-import { FiadoFields } from './FiadoFields';
-import { PaymentKeys } from './PaymentKeys';
-import { ChangeForField } from './ChangeForField';
-import { SPLIT } from './payment-choice';
+import { OrderFormPayment } from './OrderFormPayment';
 import { focusChoice } from './choice-keys';
-import { OrderSplitPanel, SplitAddonPayment } from './OrderSplitPayment';
-import { OrderTotals } from './OrderTotals';
+import { SplitAddonPayment } from './OrderSplitPayment';
 import { categoriesOf } from './menu-grid';
 import { sellableMenu } from './line-choice';
-import { useConfirmTwice } from './use-confirm-twice';
-import { useAddonPanel } from './use-addon-panel';
+import { useConfirmTwice, type ConfirmTwice } from './use-confirm-twice';
+import { useAddonPanel, type AddonPanelState } from './use-addon-panel';
 import type { CashDay } from './use-cash-day';
 import type { OrderFormState } from './use-order-form';
+import { useOrderFormRefs, type OrderFormRefs } from './use-order-form-setup';
 import type { PhoneOrderStep } from './use-phone-order-step';
 import { FormError } from '../components/FormError';
 
@@ -75,66 +72,51 @@ export interface PhoneOrderStepsProps {
   onCancelEdit(): void;
 }
 
-/**
- * Duas telas do modo garçom no celular (2026-11-05):
- *   MONTAR — campo de busca, chips de categoria, grade de itens e barra fixa de resumo.
- *   FECHAR — linhas da comanda, pagamento, totais e botão Salvar.
- */
-export function PhoneOrderSteps({
-  day,
-  editing,
-  adding,
-  form,
-  step,
-  onGoToClose,
-  onGoToBuild,
-  onCancelEdit,
-}: PhoneOrderStepsProps) {
-  const categories = categoriesOf(sellableMenu(day.menu));
-  const [activeCategory, setActiveCategory] = useState(categories[0] ?? '');
-  const customerNameRef = useRef<HTMLInputElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const changeRef = useRef<HTMLInputElement>(null);
-  const paymentRef = useRef<HTMLFieldSetElement>(null);
-  const fiadoNameRef = useRef<HTMLInputElement>(null);
-  // No celular (2026-11-05): sem campo Qtd, o nullRef garante que os focus() de
-  // use-order-form.ts não abram o teclado móvel automaticamente.
-  const nullQuantityRef = useRef<HTMLInputElement>(null);
-  const itemInputRef = useRef<HTMLInputElement>(null);
-  const panel = useAddonPanel(nullQuantityRef);
-  const clear = useConfirmTwice(form.clearAll);
+/** A categoria escolhida fica no pai: voltar do FECHAR mantém a mesma aba do cardápio. */
+interface PhoneBuildProps extends PhoneOrderStepsProps {
+  refs: OrderFormRefs;
+  activeCategory: string;
+  onCategoryChange(category: string): void;
+}
 
-  const choosePaymentMethod = (value: string) =>
-    form.setField('paymentMethodId', value);
+interface PhoneCloseProps extends PhoneOrderStepsProps {
+  refs: OrderFormRefs;
+  panel: AddonPanelState;
+  clear: ConfirmTwice;
+}
 
-  if (step === 'build') {
-    return (
-      <>
-        {adding && <PhoneBuildBanner adding={adding} onCancel={onCancelEdit} />}
-        <div className="phone-build-search">
-          <OrderItemField
-            items={form.items}
-            quantityRef={nullQuantityRef}
-            inputRef={itemInputRef}
-            onDone={adding ? () => void form.submit() : onGoToClose}
-            phoneMode
-          />
-        </div>
-        <FormError message={form.error} />
-        <MenuGrid
-          menu={sellableMenu(day.menu)}
-          lines={form.items.lines}
-          searchText={form.items.text}
-          activeCategory={activeCategory}
-          onCategoryChange={setActiveCategory}
-          onPick={(item) => form.items.pick(item)}
+/** Tela MONTAR: busca, chips de categoria, grade de itens e a barra da comanda. */
+function PhoneBuildScreen(props: PhoneBuildProps) {
+  const { day, adding, form, onGoToClose } = props;
+  return (
+    <>
+      {adding && (
+        <PhoneBuildBanner adding={adding} onCancel={props.onCancelEdit} />
+      )}
+      <div className="phone-build-search">
+        <OrderItemField
+          items={form.items}
+          quantityRef={props.refs.quantity}
+          inputRef={props.refs.item}
+          onDone={adding ? () => void form.submit() : onGoToClose}
+          phoneMode
         />
-        <ComandaBar lines={form.items.lines} onOpenClose={onGoToClose} />
-      </>
-    );
-  }
+      </div>
+      <FormError message={form.error} />
+      <MenuGrid
+        menu={sellableMenu(day.menu)}
+        lines={form.items.lines}
+        searchText={form.items.text}
+        activeCategory={props.activeCategory}
+        onCategoryChange={props.onCategoryChange}
+        onPick={(item) => form.items.pick(item)}
+      />
+      <ComandaBar lines={form.items.lines} onOpenClose={onGoToClose} />
+    </>
+  );
+}
 
-  // Tela FECHAR
+function PhoneCloseHead({ editing, adding, onGoToBuild }: PhoneCloseProps) {
   return (
     <>
       <div className="phone-close-head">
@@ -153,86 +135,85 @@ export function PhoneOrderSteps({
           <ItemTree rows={treeOfOrderItems(adding.items)} />
         </div>
       )}
+    </>
+  );
+}
+
+/** Pedido novo ou edição: tipo, cliente e pagamento (acrescentar item não mexe neles). */
+function PhoneClosePayment({ day, editing, form, refs }: PhoneCloseProps) {
+  return (
+    <>
+      <OrderFormFields
+        form={form}
+        zones={day.zones}
+        customerNameRef={refs.customerName}
+        nameRef={refs.name}
+      />
+      <OrderFormPayment
+        form={form}
+        day={day}
+        editing={editing}
+        refs={refs}
+        onCancelSplit={() => focusChoice(refs.payment.current)}
+      />
+    </>
+  );
+}
+
+/** Tela FECHAR: linhas da comanda, pagamento, totais e o Salvar. */
+function PhoneCloseScreen(props: PhoneCloseProps) {
+  const { day, form, adding } = props;
+  return (
+    <>
+      <PhoneCloseHead {...props} />
       {/* O OrderLines já abre o painel de adicionais embaixo da linha; no celular ele não foca
           a Observação, para o teclado não cobrir os adicionais. */}
       <OrderLines
         items={form.items}
         menu={day.menu}
-        panel={panel}
+        panel={props.panel}
         saved={form.savedLines}
         autoFocusNote={false}
       />
       {form.split.asksAddOn && (
         <SplitAddonPayment form={form} methods={day.paymentMethods} />
       )}
-      {!adding && (
-        <>
-          <OrderFormFields
-            form={form}
-            zones={day.zones}
-            customerNameRef={customerNameRef}
-            nameRef={nameRef}
-          />
-          <PaymentKeys
-            methods={day.paymentMethods}
-            value={form.values.paymentMethodId}
-            mode={form.values.paymentMode}
-            onChange={choosePaymentMethod}
-            onModeChange={(mode) => form.setField('paymentMode', mode)}
-            onSubmit={() => void form.submit()}
-            groupRef={paymentRef}
-            onSplitChosen={form.split.open}
-            onOpenChosen={
-              form.values.type === 'COUNTER'
-                ? () => nameRef.current?.focus()
-                : undefined
-            }
-            onCashChosen={() => changeRef.current?.focus()}
-            onFiadoChosen={() => {
-              form.chooseFiado();
-              fiadoNameRef.current?.focus();
-            }}
-          />
-          {form.values.paymentMethodId === SPLIT ? (
-            <OrderSplitPanel
-              form={form}
-              methods={day.paymentMethods}
-              onCancel={() => focusChoice(paymentRef.current)}
-            />
-          ) : (
-            <>
-              <FiadoFields
-                form={form}
-                zones={day.zones}
-                businessDate={day.closing.businessDate}
-                debtors={day.fiadoDebtors}
-                editing={editing}
-                customerNameRef={fiadoNameRef}
-              />
-              <ChangeForField
-                form={form}
-                methods={day.paymentMethods}
-                changeRef={changeRef}
-              />
-            </>
-          )}
-        </>
-      )}
-      <OrderTotals form={form} editing={adding ?? editing} />
-      {form.notice && (
-        <p className="form-notice" role="status">
-          {form.notice}
-        </p>
-      )}
-      <FormError message={form.error} />
-      <OrderFormActions
+      {!adding && <PhoneClosePayment {...props} />}
+      <OrderFormClosing
         form={form}
-        editing={editing}
+        editing={props.editing}
         adding={adding}
-        onCancelEdit={onCancelEdit}
-        clear={clear}
+        clear={props.clear}
+        onCancelEdit={props.onCancelEdit}
       />
       <div className="phone-close-extra-space" aria-hidden />
     </>
+  );
+}
+
+/**
+ * Duas telas do modo garçom no celular (2026-11-05):
+ *   MONTAR — campo de busca, chips de categoria, grade de itens e barra fixa de resumo.
+ *   FECHAR — linhas da comanda, pagamento, totais e botão Salvar.
+ */
+export function PhoneOrderSteps(props: PhoneOrderStepsProps) {
+  const categories = categoriesOf(sellableMenu(props.day.menu));
+  const [activeCategory, setActiveCategory] = useState(categories[0] ?? '');
+  // No celular (2026-11-05): sem campo Qtd, o `refs.quantity` nunca monta e os focus() de
+  // use-order-form.ts não abrem o teclado móvel automaticamente.
+  const refs = useOrderFormRefs();
+  const panel = useAddonPanel(refs.quantity);
+  const clear = useConfirmTwice(props.form.clearAll);
+  if (props.step === 'build')
+    return (
+      <PhoneBuildScreen
+        {...props}
+        refs={refs}
+        activeCategory={activeCategory}
+        onCategoryChange={setActiveCategory}
+      />
+    );
+  return (
+    <PhoneCloseScreen {...props} refs={refs} panel={panel} clear={clear} />
   );
 }
