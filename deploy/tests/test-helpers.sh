@@ -1,6 +1,7 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Ajudante dos testes das funções de deploy/lib (deploy/tests/*.test.sh), carregado com `source`.
-# O teste termina com `exit "$FAILED"`: 0 se tudo passou.
+# O teste termina com `exit "$FAILED"`: 0 se tudo passou. O SC2034 fica desligado no arquivo porque quem lê o
+# FAILED é o teste que carrega este arquivo; o shellcheck, olhando só este, acha que ninguém usa.
 
 FAILED=0
 
