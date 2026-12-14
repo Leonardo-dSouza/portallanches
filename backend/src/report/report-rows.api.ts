@@ -2,7 +2,7 @@
 // gaveta com as mesmas linhas do relatório (card 7), mas não pode injetar a fonte: o ReportModule já
 // importa o ClosingModule. Por isso as três consultas ficam aqui como funções sobre o Prisma.
 import { fromDbDate } from '../common/db-date.js';
-import type { PrismaClient } from '../generated/prisma/client.js';
+import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import {
   PAYMENT_PARTS_IN_ORDER,
   toPaymentPart,
@@ -63,6 +63,29 @@ export function listPaymentMethodRows(
   });
 }
 
+/** O pedido pago de cada recebimento: número, cliente e a noite dele. */
+const PAID_ORDER = {
+  select: {
+    dayNumber: true,
+    customerName: true,
+    closing: { select: { businessDate: true } },
+  },
+} as const;
+
+type FiadoReceiptDbRow = Prisma.FiadoPaymentGetPayload<{
+  include: { order: typeof PAID_ORDER };
+}>;
+
+const toFiadoReceipt = (row: FiadoReceiptDbRow): ReportFiadoReceiptRow => ({
+  amount: row.amount.toFixed(2),
+  extra: row.extra.toFixed(2),
+  paymentMethodId: row.paymentMethodId,
+  paymentMode: row.paymentMode,
+  orderDayNumber: row.order.dayNumber,
+  orderBusinessDate: fromDbDate(row.order.closing.businessDate),
+  customerName: row.order.customerName,
+});
+
 /**
  * Recebimentos de fiado não estornados da noite, com quem pagou e a noite do pedido.
  *
@@ -74,24 +97,8 @@ export async function listFiadoReceiptRows(
 ): Promise<ReportFiadoReceiptRow[]> {
   const rows = await prisma.fiadoPayment.findMany({
     where: { closingId, canceledAt: null },
-    include: {
-      order: {
-        select: {
-          dayNumber: true,
-          customerName: true,
-          closing: { select: { businessDate: true } },
-        },
-      },
-    },
+    include: { order: PAID_ORDER },
     orderBy: { id: 'asc' },
   });
-  return rows.map((row) => ({
-    amount: row.amount.toFixed(2),
-    extra: row.extra.toFixed(2),
-    paymentMethodId: row.paymentMethodId,
-    paymentMode: row.paymentMode,
-    orderDayNumber: row.order.dayNumber,
-    orderBusinessDate: fromDbDate(row.order.closing.businessDate),
-    customerName: row.order.customerName,
-  }));
+  return rows.map(toFiadoReceipt);
 }
