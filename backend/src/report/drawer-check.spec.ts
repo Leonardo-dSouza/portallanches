@@ -1,5 +1,5 @@
 import type { PaymentMethodTotal } from './payment-totals.js';
-import type { ReportPaymentMethodRow } from './report-source.js';
+import type { ReportPaymentMethodRow } from './report.api.js';
 import {
   buildDrawerReport,
   toCountPaymentMethods,

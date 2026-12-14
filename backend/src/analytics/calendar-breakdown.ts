@@ -5,7 +5,7 @@ import { sumCents } from '../report/report-builder.js';
 import type {
   ClosingFiadoPaymentRow,
   ClosingOrderRow,
-} from '../report/period-report-source.js';
+} from '../report/report.api.js';
 import { revenueCents, type FiadoCash } from '../report/revenue.js';
 
 export interface DaySales {

@@ -11,10 +11,11 @@ import {
 } from '../closing/closing.api.js';
 import { BUSINESS_TIMEZONE, CLOCK, type Clock } from '../common/clock.js';
 import {
-  PERIOD_REPORT_SOURCE,
-  type PeriodReportSource,
-} from '../report/period-report-source.js';
-import { REPORT_SOURCE, type ReportSource } from '../report/report-source.js';
+  PAYMENT_METHODS_READER,
+  PERIOD_SALES_READER,
+  type PaymentMethodsReader,
+  type PeriodSalesReader,
+} from '../report/report.api.js';
 import {
   buildAnalyticsReport,
   type AnalyticsInput,
@@ -46,13 +47,9 @@ type FiadoReads = Pick<
 export class AnalyticsService {
   constructor(
     @Inject(ANALYTICS_SOURCE) private readonly source: AnalyticsSource,
-    @Inject(PERIOD_REPORT_SOURCE)
-    private readonly totals: Pick<
-      PeriodReportSource,
-      'listOrders' | 'listFiadoPayments'
-    >,
-    @Inject(REPORT_SOURCE)
-    private readonly methods: Pick<ReportSource, 'listPaymentMethods'>,
+    @Inject(PERIOD_SALES_READER) private readonly totals: PeriodSalesReader,
+    @Inject(PAYMENT_METHODS_READER)
+    private readonly methods: PaymentMethodsReader,
     @Inject(CLOSING_RANGE_LOOKUP) private readonly closings: ClosingRangeLookup,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(BUSINESS_TIMEZONE)

@@ -10,12 +10,12 @@ import {
   withoutPaymentMethodSummary,
   type ClosingReport,
 } from './report-builder.js';
+import type { ClosingExpenseRow } from './period-report-source.js';
 import type {
-  ClosingExpenseRow,
   ClosingFiadoPaymentRow,
   ClosingOrderRow,
-} from './period-report-source.js';
-import type { ReportPaymentMethodRow } from './report-source.js';
+  ReportPaymentMethodRow,
+} from './report.api.js';
 import {
   cashByPaymentMethod,
   countSplitOrders,

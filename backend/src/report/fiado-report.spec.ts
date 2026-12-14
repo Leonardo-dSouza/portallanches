@@ -1,9 +1,9 @@
 import { fiadoNight, fiadoReceivedSummary } from './fiado-report.js';
+import type { ReportFiadoSoldRow } from './report-source.js';
 import type {
   ReportFiadoReceiptRow,
-  ReportFiadoSoldRow,
   ReportPaymentMethodRow,
-} from './report-source.js';
+} from './report.api.js';
 
 const METHODS: ReportPaymentMethodRow[] = [
   {

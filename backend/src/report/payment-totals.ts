@@ -1,9 +1,6 @@
 import { formatCents, toCents } from '../common/money.js';
 import type { PaymentMode } from '../orders/order-input.js';
-import type {
-  ReportOrderRow,
-  ReportPaymentMethodRow,
-} from './report-source.js';
+import type { ReportOrderRow, ReportPaymentMethodRow } from './report.api.js';
 
 // Ordem dos meios no relatório, a mesma das teclas do caixa.
 const PAYMENT_MODES: readonly PaymentMode[] = ['CREDIT', 'DEBIT', 'PIX'];

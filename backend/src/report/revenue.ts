@@ -10,7 +10,7 @@ import type {
   ReportFiadoPaymentRow,
   ReportOrderRow,
   ReportPaymentMethodRow,
-} from './report-source.js';
+} from './report.api.js';
 
 // Faturamento por recebimento (decisão do usuário, 2026-11-01): a venda fiada só baixa o estoque
 // na noite do pedido; o dinheiro entra no faturamento da noite em que foi pago, com o adicional.

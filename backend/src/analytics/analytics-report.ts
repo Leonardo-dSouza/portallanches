@@ -1,10 +1,10 @@
-import type { ClosingFiadoPaymentRow } from '../report/period-report-source.js';
-import type { PaymentMethodTotal } from '../report/report-builder.js';
-import { withoutPaymentMethodSummary } from '../report/report-builder.js';
 import type {
+  ClosingFiadoPaymentRow,
   ReportOrderRow,
   ReportPaymentMethodRow,
-} from '../report/report-source.js';
+} from '../report/report.api.js';
+import type { PaymentMethodTotal } from '../report/report-builder.js';
+import { withoutPaymentMethodSummary } from '../report/report-builder.js';
 import { cashByPaymentMethod, countSplitOrders } from '../report/revenue.js';
 import type {
   AnalyticsFiadoBalanceRow,

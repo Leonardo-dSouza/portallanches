@@ -1,7 +1,7 @@
 import { formatCents, toCents } from '../common/money.js';
 import { remainingCents } from '../orders/order-fiado.js';
 import { sumCents } from '../report/report-builder.js';
-import type { ReportOrderRow } from '../report/report-source.js';
+import type { ReportOrderRow } from '../report/report.api.js';
 import {
   paidOnTheSpot,
   revenueCents,

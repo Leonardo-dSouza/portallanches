@@ -1,9 +1,6 @@
 import type { ClosingRecord } from '../closing/closing.api.js';
 import { buildClosingReport } from './report-builder.js';
-import type {
-  ReportOrderRow,
-  ReportPaymentMethodRow,
-} from './report-source.js';
+import type { ReportOrderRow, ReportPaymentMethodRow } from './report.api.js';
 
 const CLOSING: ClosingRecord = {
   id: 1,

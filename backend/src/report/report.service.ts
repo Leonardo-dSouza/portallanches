@@ -20,10 +20,10 @@ import {
 } from './report-builder.js';
 import {
   REPORT_SOURCE,
-  type ReportFiadoReceiptRow,
   type ReportFiadoSoldRow,
   type ReportSource,
 } from './report-source.js';
+import type { ReportFiadoReceiptRow } from './report.api.js';
 
 type NightSales = Pick<
   ReportInput,

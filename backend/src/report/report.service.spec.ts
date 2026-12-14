@@ -1,12 +1,14 @@
 import type { ClosingLookup, ClosingRecord } from '../closing/closing.api.js';
 import type {
   ReportClosingCountRow,
-  ReportFiadoReceiptRow,
   ReportFiadoSoldRow,
-  ReportOrderRow,
-  ReportPaymentMethodRow,
   ReportSource,
 } from './report-source.js';
+import type {
+  ReportFiadoReceiptRow,
+  ReportOrderRow,
+  ReportPaymentMethodRow,
+} from './report.api.js';
 import type { SessionUser } from '../auth/session-user.js';
 import { FixedSettings } from '../settings/settings-fakes.fixture.js';
 import { ReportService } from './report.service.js';

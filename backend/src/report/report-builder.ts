@@ -27,12 +27,12 @@ import {
   paidOnTheSpot,
   revenueCents,
 } from './revenue.js';
+import type { ReportClosingCountRow } from './report-source.js';
 import type {
-  ReportClosingCountRow,
   ReportFiadoPaymentRow,
   ReportOrderRow,
   ReportPaymentMethodRow,
-} from './report-source.js';
+} from './report.api.js';
 
 // Somas por forma de pagamento: em `payment-totals.ts` (o fiado usa as mesmas, 2026-10-25).
 export { sumCents, type PaymentMethodTotal } from './payment-totals.js';

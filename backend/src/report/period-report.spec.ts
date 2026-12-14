@@ -5,12 +5,14 @@ import type {
 } from '../closing/closing.api.js';
 import type {
   ClosingExpenseRow,
-  ClosingFiadoPaymentRow,
-  ClosingOrderRow,
   PeriodReportSource,
 } from './period-report-source.js';
+import type {
+  ClosingFiadoPaymentRow,
+  ClosingOrderRow,
+  ReportPaymentMethodRow,
+} from './report.api.js';
 import { PeriodReportService } from './period-report.service.js';
-import type { ReportPaymentMethodRow } from './report-source.js';
 
 const closing = (id: number, businessDate: string): ClosingRecord => ({
   id,

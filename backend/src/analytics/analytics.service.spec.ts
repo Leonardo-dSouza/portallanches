@@ -8,8 +8,8 @@ import type {
 import type {
   ClosingFiadoPaymentRow,
   ClosingOrderRow,
-  PeriodReportSource,
-} from '../report/period-report-source.js';
+  PeriodSalesReader,
+} from '../report/report.api.js';
 import {
   ANALYTICS_METHODS,
   analyticsOrder,
@@ -120,10 +120,7 @@ class FakeAnalyticsSource implements AnalyticsSource {
 }
 
 /** Totais da semana anterior: um pedido de R$ 33,25 na terça 7. */
-class FakePreviousWeekOrders implements Pick<
-  PeriodReportSource,
-  'listOrders' | 'listFiadoPayments'
-> {
+class FakePreviousWeekOrders implements PeriodSalesReader {
   constructor(private readonly payments: ClosingFiadoPaymentRow[] = []) {}
 
   async listFiadoPayments(

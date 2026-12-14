@@ -1,6 +1,6 @@
 import { formatCents, toCents } from '../common/money.js';
 import type { PaymentMethodTotal } from './payment-totals.js';
-import type { ReportPaymentMethodRow } from './report-source.js';
+import type { ReportPaymentMethodRow } from './report.api.js';
 
 export type DrawerVerdict = 'MATCH' | 'OVER' | 'SHORT';
 

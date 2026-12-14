@@ -14,12 +14,14 @@ import {
 } from '../staff-consumption/consumption-cost.js';
 import type {
   ReportClosingCountRow,
-  ReportFiadoReceiptRow,
   ReportFiadoSoldRow,
-  ReportOrderRow,
-  ReportPaymentMethodRow,
   ReportSource,
 } from './report-source.js';
+import type {
+  ReportFiadoReceiptRow,
+  ReportOrderRow,
+  ReportPaymentMethodRow,
+} from './report.api.js';
 
 @Injectable()
 export class PrismaReportSource implements ReportSource {

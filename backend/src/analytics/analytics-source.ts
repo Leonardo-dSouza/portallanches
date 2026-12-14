@@ -1,5 +1,5 @@
 import type { OrderEntry } from '../orders/order-pricing.js';
-import type { ClosingOrderRow } from '../report/period-report-source.js';
+import type { ClosingOrderRow } from '../report/report.api.js';
 
 export const ANALYTICS_SOURCE = Symbol('ANALYTICS_SOURCE');
 

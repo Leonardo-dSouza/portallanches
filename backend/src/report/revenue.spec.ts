@@ -2,7 +2,7 @@ import type {
   ReportFiadoPaymentRow,
   ReportOrderRow,
   ReportPaymentMethodRow,
-} from './report-source.js';
+} from './report.api.js';
 import {
   cashByPaymentMethod,
   countSplitOrders,

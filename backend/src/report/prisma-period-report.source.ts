@@ -7,10 +7,9 @@ import {
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type {
   ClosingExpenseRow,
-  ClosingFiadoPaymentRow,
-  ClosingOrderRow,
   PeriodReportSource,
 } from './period-report-source.js';
+import type { ClosingFiadoPaymentRow, ClosingOrderRow } from './report.api.js';
 
 @Injectable()
 export class PrismaPeriodReportSource implements PeriodReportSource {

@@ -1,4 +1,4 @@
-import type { ReportPaymentMethodRow } from '../report/report-source.js';
+import type { ReportPaymentMethodRow } from '../report/report.api.js';
 import type {
   AnalyticsItemRow,
   AnalyticsOrderRow,

@@ -2,12 +2,12 @@ import { formatCents, toCents } from '../common/money.js';
 import type { PaymentMode } from '../orders/order-input.js';
 import { remainingCents } from '../orders/order-fiado.js';
 import { sumCents } from './payment-totals.js';
+import type { ReportFiadoSoldRow } from './report-source.js';
 import type {
   ReportFiadoPaymentRow,
   ReportFiadoReceiptRow,
-  ReportFiadoSoldRow,
   ReportPaymentMethodRow,
-} from './report-source.js';
+} from './report.api.js';
 
 /** O recebido de fiado da noite (2026-10-25); soma no faturamento desde 2026-11-01. */
 export interface FiadoReceived {

@@ -1,5 +1,5 @@
 import { formatCents, toCents } from '../common/money.js';
-import type { ReportOrderRow } from './report-source.js';
+import type { ReportOrderRow } from './report.api.js';
 
 /**
  * O iFood à parte (2026-11-23): o cliente quer ver o canal isolado das vendas e do faturamento,
