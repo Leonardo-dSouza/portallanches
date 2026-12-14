@@ -1,9 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import {
-  CLOSING_LOOKUP,
-  type ClosingLookup,
-} from '../closing/closing-lookup.js';
+import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import {
   buildStockCandidates,

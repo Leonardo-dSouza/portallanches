@@ -8,7 +8,7 @@ import {
 import {
   CLOSING_RANGE_LOOKUP,
   type ClosingRangeLookup,
-} from '../closing/closing-lookup.js';
+} from '../closing/closing.api.js';
 import { BUSINESS_TIMEZONE, CLOCK, type Clock } from '../common/clock.js';
 import {
   PERIOD_REPORT_SOURCE,

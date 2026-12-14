@@ -1,4 +1,4 @@
-import type { ClosingRecord } from '../closing/closing-repository.js';
+import type { ClosingRecord } from '../closing/closing.api.js';
 import { buildClosingReport } from './report-builder.js';
 import type {
   ReportOrderRow,

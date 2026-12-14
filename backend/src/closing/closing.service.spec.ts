@@ -9,12 +9,12 @@ import { FakeManagerAuthorizer } from '../auth/auth-fakes.fixture.js';
 import type { SessionUser } from '../auth/session-user.js';
 import type { DayGroup } from './business-date.js';
 import type {
-  ClosingRecord,
   ClosingRepository,
   DrawerClosingContext,
   NewClosing,
   OpenOrderRef,
 } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 import type {
   DrawerCountItemInput,
   KnownPaymentMethod,

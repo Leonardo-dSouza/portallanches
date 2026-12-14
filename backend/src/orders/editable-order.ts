@@ -1,7 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import type { ClosingLookup } from '../closing/closing-lookup.js';
-import type { ClosingRecord } from '../closing/closing-repository.js';
+import type { ClosingLookup, ClosingRecord } from '../closing/closing.api.js';
 import type { OrderRecord, OrderRepository } from './order-repository.js';
 
 /**

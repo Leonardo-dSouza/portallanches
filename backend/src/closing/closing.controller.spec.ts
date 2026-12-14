@@ -1,6 +1,6 @@
 import type { SessionUser } from '../auth/session-user.js';
 import { ClosingController } from './closing.controller.js';
-import type { ClosingRecord } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 import type { ClosingService } from './closing.service.js';
 
 const CAIXA: SessionUser = { id: 2, name: 'caixa', role: 'CAIXA' };

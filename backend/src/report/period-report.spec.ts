@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import type { ClosingRangeLookup } from '../closing/closing-lookup.js';
-import type { ClosingRecord } from '../closing/closing-repository.js';
+import type {
+  ClosingRangeLookup,
+  ClosingRecord,
+} from '../closing/closing.api.js';
 import type {
   ClosingExpenseRow,
   ClosingFiadoPaymentRow,

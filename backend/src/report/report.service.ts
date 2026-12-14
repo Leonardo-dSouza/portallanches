@@ -4,8 +4,8 @@ import { DEFAULT_BUSINESS_TIMEZONE } from '../closing/business-date.js';
 import {
   CLOSING_LOOKUP,
   type ClosingLookup,
-} from '../closing/closing-lookup.js';
-import type { ClosingRecord } from '../closing/closing-repository.js';
+  type ClosingRecord,
+} from '../closing/closing.api.js';
 import { isLiveNight } from '../closing/live-night.js';
 import { BUSINESS_TIMEZONE, CLOCK, type Clock } from '../common/clock.js';
 import {

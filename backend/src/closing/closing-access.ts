@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import type { ClosingRecord } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 
 /**
  * Datas que o usuário abre: admin qualquer uma; caixa só a noite em andamento (`liveNightDates`:

@@ -3,8 +3,7 @@ import {
   assertCanEditClosing,
   assertCanSelectDate,
 } from '../closing/closing-access.js';
-import type { ClosingRecord } from '../closing/closing-repository.js';
-import type { ClosingLookup } from '../closing/closing-lookup.js';
+import type { ClosingRecord, ClosingLookup } from '../closing/closing.api.js';
 
 export class FakeClosingLookup implements ClosingLookup {
   today: ClosingRecord = {

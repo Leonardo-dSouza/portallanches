@@ -5,10 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import {
-  CLOSING_LOOKUP,
-  type ClosingLookup,
-} from '../closing/closing-lookup.js';
+import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
 import { findUncanceledOrder } from './editable-order.js';
 import { snapshotOf, type OrderEventInput } from './order-events.js';
 import { withFiado, type WithFiado } from './order-fiado.js';

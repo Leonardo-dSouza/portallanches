@@ -1,5 +1,4 @@
-import type { ClosingLookup } from '../closing/closing-lookup.js';
-import type { ClosingRecord } from '../closing/closing-repository.js';
+import type { ClosingLookup, ClosingRecord } from '../closing/closing.api.js';
 import type {
   ReportClosingCountRow,
   ReportFiadoReceiptRow,

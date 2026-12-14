@@ -5,7 +5,7 @@ import {
   assertCanReopen,
   assertCanSelectDate,
 } from './closing-access.js';
-import type { ClosingRecord } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 
 const CAIXA: SessionUser = { id: 2, name: 'caixa', role: 'CAIXA' };
 const ADMIN: SessionUser = { id: 1, name: 'admin', role: 'ADMIN' };

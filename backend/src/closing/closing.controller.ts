@@ -12,7 +12,7 @@ import {
 import { Roles } from '../auth/auth-decorators.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { SessionUser } from '../auth/session-user.js';
-import type { ClosingRecord } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 import { ClosingService } from './closing.service.js';
 
 /** Caixa opera a noite em andamento; o admin, qualquer dia (`?date=`). Histórico é só do admin; o caixa reabre só com a senha do admin. */

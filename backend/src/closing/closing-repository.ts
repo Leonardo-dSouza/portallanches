@@ -1,4 +1,5 @@
 import type { DayGroup } from './business-date.js';
+import type { ClosingRecord } from './closing.api.js';
 import type { DrawerToCountItem } from '../report/drawer-check.js';
 import type {
   DrawerCountItemInput,
@@ -7,29 +8,9 @@ import type {
 
 export const CLOSING_REPOSITORY = Symbol('CLOSING_REPOSITORY');
 
-export type ClosingStatus = 'OPEN' | 'CLOSED';
-
 export interface DrawerClosingContext {
   toCount: DrawerToCountItem[];
   knownMethods: KnownPaymentMethod[];
-}
-
-/** Fechamento diário como a aplicação o enxerga (datas em `YYYY-MM-DD`, dinheiro em string). */
-export interface ClosingRecord {
-  id: number;
-  businessDate: string;
-  status: ClosingStatus;
-  motoboyDailyRate: string;
-  closedById: number | null;
-  closedAt: Date | null;
-  reopenedById: number | null;
-  reopenedAt: Date | null;
-  notes: string | null;
-  openingCash: string | null;
-  openedById: number | null;
-  openedAt: Date | null;
-  countedById: number | null;
-  countedAt: Date | null;
 }
 
 export interface NewClosing {

@@ -1,5 +1,27 @@
+// Contrato público do fechamento (Bloco 6 da refatoração, 2026-12-14): o que outro módulo pode ler daqui.
+// Repositório e adaptador Prisma ficam internos; quem está fora injeta CLOSING_LOOKUP/CLOSING_RANGE_LOOKUP,
+// que o ClosingModule liga ao ClosingService.
 import type { SessionUser } from '../auth/session-user.js';
-import type { ClosingRecord } from './closing-repository.js';
+
+export type ClosingStatus = 'OPEN' | 'CLOSED';
+
+/** Fechamento diário como a aplicação o enxerga (datas em `YYYY-MM-DD`, dinheiro em string). */
+export interface ClosingRecord {
+  id: number;
+  businessDate: string;
+  status: ClosingStatus;
+  motoboyDailyRate: string;
+  closedById: number | null;
+  closedAt: Date | null;
+  reopenedById: number | null;
+  reopenedAt: Date | null;
+  notes: string | null;
+  openingCash: string | null;
+  openedById: number | null;
+  openedAt: Date | null;
+  countedById: number | null;
+  countedAt: Date | null;
+}
 
 export const CLOSING_LOOKUP = Symbol('CLOSING_LOOKUP');
 

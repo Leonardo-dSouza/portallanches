@@ -22,10 +22,10 @@ import {
 import { liveNightDates } from './live-night.js';
 import {
   CLOSING_REPOSITORY,
-  type ClosingRecord,
   type ClosingRepository,
   type OpenOrderRef,
 } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 import {
   assertCanEditClosing,
   assertCanReopen,

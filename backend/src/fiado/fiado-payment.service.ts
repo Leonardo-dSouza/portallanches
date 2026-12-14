@@ -7,10 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import {
-  CLOSING_LOOKUP,
-  type ClosingLookup,
-} from '../closing/closing-lookup.js';
+import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
 import { CLOCK, type Clock } from '../common/clock.js';
 import { formatCents, toCents } from '../common/money.js';
 import { CashierLockGuard } from '../orders/cashier-lock.guard.js';

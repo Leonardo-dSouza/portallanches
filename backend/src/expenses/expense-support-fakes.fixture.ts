@@ -1,10 +1,9 @@
 import type { SessionUser } from '../auth/session-user.js';
-import type { ClosingLookup } from '../closing/closing-lookup.js';
+import type { ClosingLookup, ClosingRecord } from '../closing/closing.api.js';
 import {
   assertCanEditClosing,
   assertCanSelectDate,
 } from '../closing/closing-access.js';
-import type { ClosingRecord } from '../closing/closing-repository.js';
 import { formatCents, toCents } from '../common/money.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import type { ExpenseSupply } from './expense-repository.js';

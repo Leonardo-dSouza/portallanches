@@ -4,7 +4,7 @@ import {
   type IfoodSummary,
 } from './ifood-summary.js';
 import { formatCents, toCents } from '../common/money.js';
-import type { ClosingRecord } from '../closing/closing-repository.js';
+import type { ClosingRecord } from '../closing/closing.api.js';
 import { hadBusiness } from '../closing/had-business.js';
 import {
   sumConsumptionCosts,

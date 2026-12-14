@@ -10,12 +10,12 @@ import { PrismaReportSource } from '../report/prisma-report.source.js';
 import { cashByPaymentMethod } from '../report/revenue.js';
 import type { DayGroup } from './business-date.js';
 import type {
-  ClosingRecord,
   ClosingRepository,
   DrawerClosingContext,
   NewClosing,
   OpenOrderRef,
 } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 import type { DrawerCountItemInput } from './drawer-count-input.js';
 
 function toRecord(row: DailyClosing): ClosingRecord {

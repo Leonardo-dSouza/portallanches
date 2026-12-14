@@ -2,7 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
 import { parseObject } from '../common/input-parsers.js';
 import { parseMoney } from '../common/money.js';
-import type { ClosingRecord } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 
 /** Formata o valor monetário da API no padrão brasileiro ('30.00' → 'R$ 30,00'). */
 export function formatBrlCurrency(amount: string): string {

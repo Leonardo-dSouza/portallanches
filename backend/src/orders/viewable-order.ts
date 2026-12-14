@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import type { ClosingLookup } from '../closing/closing-lookup.js';
+import type { ClosingLookup } from '../closing/closing.api.js';
 import { withFiado, type WithFiado } from './order-fiado.js';
 import type { OrderRecord, OrderRepository } from './order-repository.js';
 

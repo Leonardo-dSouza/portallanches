@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import type { ClosingRecord } from './closing-repository.js';
+import type { ClosingRecord } from './closing.api.js';
 import {
   assertCanOpenDrawer,
   formatBrlCurrency,
