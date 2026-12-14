@@ -1,13 +1,13 @@
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { CostApplyInput } from './cost-repository.js';
 import { costSnapshotFixture } from './cost-fakes.fixture.js';
-import { PrismaProductChangeWriter } from '../products/prisma-product-change.js';
+import { FakeProductChangeWriter } from '../products/product-change-fakes.fixture.js';
+import { PrismaCostRepository } from './prisma-cost.repository.js';
 import { applyCostChanges } from './prisma-cost-writes.js';
 
-// O gravador real: a transação fake já guarda o que ele escreve no produto e no histórico.
-const PRODUCTS = new PrismaProductChangeWriter();
+const PRODUCTS = new FakeProductChangeWriter();
 
 interface RecordedCall {
   model: string;
@@ -259,5 +259,30 @@ describe('applyCostChanges', () => {
     expect(tx.argsOf('productComponent', 'createMany')).toEqual([
       { data: [{ productId: 3, supplyId: 1, quantity: '0.1' }] },
     ]);
+  });
+});
+
+describe('preço de venda no lote de Custos (Bloco 6, 2026-12-14)', () => {
+  it('grava cada preço novo pela porta do produto, com a data do lote', async () => {
+    const products = new FakeProductChangeWriter();
+    const input = applyInput();
+    input.changes.salePrices = [{ productId: 9, salePrice: '19.90' }];
+
+    await applyCostChanges(new FakeCostTx().asTx(), input, products);
+
+    expect(products.changes).toEqual([
+      { productId: 9, change: { salePrice: '19.90' }, today: '2026-12-13' },
+    ]);
+  });
+
+  it('o repositório aplica o lote numa transação e devolve o id dele', async () => {
+    const tx = new FakeCostTx();
+    const db = { $transaction: <T>(work: (t: unknown) => T): T => work(tx) };
+    const repo = new PrismaCostRepository(
+      db as unknown as PrismaClient,
+      new FakeProductChangeWriter(),
+    );
+
+    await expect(repo.apply(applyInput())).resolves.toBe(8);
   });
 });

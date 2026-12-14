@@ -1,6 +1,12 @@
-import type { PrismaClient } from '../generated/prisma/client.js';
+import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { OrderEntry, OrderLine } from './order-pricing.js';
-import { lastPaidNights, nestedItemData } from './order-rows.api.js';
+import {
+  lastPaidNights,
+  nestedItemData,
+  paidByOrder,
+  toEntries,
+  toPaymentPart,
+} from './order-rows.api.js';
 
 const line = (productId: number, productName: string): OrderLine => ({
   productId,
@@ -93,5 +99,82 @@ describe('lastPaidNights', () => {
   it('pedido sem recebimento não entra', async () => {
     const nights = await lastPaidNights(prismaWith([]), [12]);
     expect(nights.has(12)).toBe(false);
+  });
+});
+
+describe('toEntries', () => {
+  it('monta a árvore: o adicional embaixo do item, com dinheiro em 2 casas', () => {
+    const row = (id: number, parentItemId: number | null, name: string) => ({
+      id,
+      parentItemId,
+      note: null,
+      isChoice: false,
+      productId: id,
+      productName: name,
+      menuNumber: null,
+      categoryName: 'Tradicional',
+      quantity: 1,
+      unitPrice: new Prisma.Decimal('6'),
+      unitCmv: null,
+      cmvComplete: false,
+      removals: [],
+      staffConsumptionId: null,
+    });
+
+    const entries = toEntries([
+      row(1, null, 'X Salada'),
+      row(2, 1, 'Add bacon'),
+    ]);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      productName: 'X Salada',
+      unitPrice: '6.00',
+    });
+    expect(entries[0].addons.map((a) => a.productName)).toEqual(['Add bacon']);
+  });
+});
+
+describe('toPaymentPart', () => {
+  it('devolve a parte com o valor em 2 casas', () => {
+    const part = toPaymentPart({
+      paymentMethodId: 1,
+      paymentMode: 'PIX',
+      amount: new Prisma.Decimal('20'),
+    });
+
+    expect(part).toEqual({
+      paymentMethodId: 1,
+      paymentMode: 'PIX',
+      amount: '20.00',
+    });
+  });
+});
+
+/** Recebimentos agrupados por pedido, como o `groupBy` devolve. */
+class FakePaymentSums {
+  constructor(
+    private readonly sums: {
+      orderId: number;
+      _sum: { amount: Prisma.Decimal | null };
+    }[],
+  ) {}
+
+  readonly fiadoPayment = { groupBy: async () => this.sums };
+}
+
+describe('paidByOrder', () => {
+  it('soma por pedido; soma nula vira 0.00', async () => {
+    const fake = new FakePaymentSums([
+      { orderId: 12, _sum: { amount: new Prisma.Decimal('20') } },
+      { orderId: 13, _sum: { amount: null } },
+    ]);
+
+    const paid = await paidByOrder(fake as unknown as PrismaClient, [12, 13]);
+
+    expect([...paid]).toEqual([
+      [12, '20.00'],
+      [13, '0.00'],
+    ]);
   });
 });

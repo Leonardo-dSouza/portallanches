@@ -4,6 +4,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { PrismaPurchaseRepository } from './prisma-purchase.repository.js';
 import { PrismaOutsideMarksWriter } from '../expenses/prisma-outside-marks.js';
+import type { OutsideMarksWriter } from '../expenses/expenses.api.js';
+import type { OutsideItemsChange } from './purchase-records.js';
 
 class FakePrismaForPurchases {
   lastWhereInvoices: unknown;
@@ -206,5 +208,75 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
     );
     await expect(repo.deleteItemLink(1, '1128810')).resolves.toBe(true);
     await expect(repo.deleteItemLink(1, 'not-found')).resolves.toBe(false);
+  });
+});
+
+/** A porta dos gastos (Bloco 6): guarda cada troca de marcas da nota. */
+class FakeOutsideMarksWriter implements OutsideMarksWriter {
+  readonly replaced: { items: unknown; positions: number[] }[] = [];
+
+  async replace(
+    _tx: Prisma.TransactionClient,
+    items: Prisma.PurchaseInvoiceItemWhereInput,
+    positions: number[],
+  ): Promise<void> {
+    this.replaced.push({ items, positions });
+  }
+}
+
+/** Banco de "fora da lanchonete": `matched` = quantos gastos ainda têm o valor de antes. */
+class FakeOutsideItemsDb {
+  readonly invoiceUpdates: unknown[] = [];
+
+  constructor(private readonly matched: number) {}
+
+  readonly expense = { updateMany: async () => ({ count: this.matched }) };
+
+  readonly purchaseInvoice = {
+    update: async (args: unknown) => {
+      this.invoiceUpdates.push(args);
+    },
+  };
+
+  async $transaction<T>(work: (tx: this) => Promise<T>): Promise<T> {
+    return work(this);
+  }
+}
+
+const OUTSIDE_CHANGE: OutsideItemsChange = {
+  expenseId: 30,
+  invoiceId: 12,
+  previousAmount: '100.00',
+  expenseAmount: '80.00',
+  businessDiscount: '0.00',
+  positions: [9, 10],
+};
+
+describe('PrismaPurchaseRepository.saveOutsideItems (marcas pela porta, Bloco 6)', () => {
+  it('troca valor, desconto e marcas da nota na mesma transação', async () => {
+    const db = new FakeOutsideItemsDb(1);
+    const marks = new FakeOutsideMarksWriter();
+    const repo = new PrismaPurchaseRepository(
+      db as unknown as PrismaClient,
+      marks,
+    );
+
+    await expect(repo.saveOutsideItems(OUTSIDE_CHANGE)).resolves.toBe(true);
+    expect(db.invoiceUpdates).toHaveLength(1);
+    expect(marks.replaced).toEqual([
+      { items: { invoiceId: 12 }, positions: [9, 10] },
+    ]);
+  });
+
+  it('gasto mudado por outra tela no meio: false e nada gravado', async () => {
+    const db = new FakeOutsideItemsDb(0);
+    const marks = new FakeOutsideMarksWriter();
+    const repo = new PrismaPurchaseRepository(
+      db as unknown as PrismaClient,
+      marks,
+    );
+
+    await expect(repo.saveOutsideItems(OUTSIDE_CHANGE)).resolves.toBe(false);
+    expect(marks.replaced).toEqual([]);
   });
 });
