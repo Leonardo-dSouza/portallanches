@@ -67,6 +67,32 @@ function ViewKey({ label, count, active, onClick }: ViewKeyProps) {
   );
 }
 
+interface ViewKeysProps {
+  view: ClientView;
+  debtors: number;
+  settled: number;
+  onChange(view: ClientView): void;
+}
+
+function ViewKeys({ view, debtors, settled, onChange }: ViewKeysProps) {
+  return (
+    <div className="fiado-views" role="group" aria-label="Ver clientes">
+      <ViewKey
+        label="Quem deve"
+        count={debtors}
+        active={view === 'open'}
+        onClick={() => onChange('open')}
+      />
+      <ViewKey
+        label="Quitados"
+        count={settled}
+        active={view === 'settled'}
+        onClick={() => onChange('settled')}
+      />
+    </div>
+  );
+}
+
 /**
  * Quem deve (2026-10-25) e quem quitou (2026-11-01), com a mesma busca por nome ou telefone.
  * Escolher abre o extrato ao lado: quitar não pode tirar o caminho até o Estornar.
@@ -82,20 +108,12 @@ export function DebtorList(props: DebtorListProps) {
   const shown = rows.filter((row) => matchesDebtor(row, query));
   return (
     <section className="card fiado-debtors" aria-label="Clientes do fiado">
-      <div className="fiado-views" role="group" aria-label="Ver clientes">
-        <ViewKey
-          label="Quem deve"
-          count={debtors.length}
-          active={view === 'open'}
-          onClick={() => setView('open')}
-        />
-        <ViewKey
-          label="Quitados"
-          count={settled.length}
-          active={view === 'settled'}
-          onClick={() => setView('settled')}
-        />
-      </div>
+      <ViewKeys
+        view={view}
+        debtors={debtors.length}
+        settled={settled.length}
+        onChange={setView}
+      />
       <TextField
         label="Buscar cliente"
         type="search"

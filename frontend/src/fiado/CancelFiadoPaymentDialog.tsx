@@ -4,8 +4,9 @@ import type { CashApi } from '../api/cash-api';
 import type { FiadoPayment } from '../api/fiado-types';
 import { formatMoney, moneyToCents } from '../api/money';
 import { Dialog } from '../components/Dialog';
-import { fiadoOrderLabel } from '../cash/fiado-labels';
+import { paidOrderLabel } from '../cash/fiado-labels';
 import { ManagerField, ReasonField } from '../cash/ManagerCancelFields';
+import { SubmitBackActions } from '../cash/SubmitBackActions';
 import { useManagerCancel } from '../cash/use-manager-cancel';
 import { formatDayMonth } from '../history/date-keys';
 
@@ -51,13 +52,9 @@ export function CancelFiadoPaymentDialog(props: CancelFiadoPaymentDialogProps) {
     event.preventDefault();
     void state.submit();
   };
-  const order = {
-    dayNumber: payment.orderDayNumber,
-    businessDate: payment.orderBusinessDate,
-  };
   return (
     <Dialog
-      title={`Estornar ${formatMoney(payment.amount)} do ${fiadoOrderLabel(order)}`}
+      title={`Estornar ${formatMoney(payment.amount)} do ${paidOrderLabel(payment)}`}
       onClose={props.onClose}
     >
       <form className="cancel-order" onSubmit={submit}>
@@ -76,24 +73,13 @@ export function CancelFiadoPaymentDialog(props: CancelFiadoPaymentDialogProps) {
             {state.error}
           </p>
         )}
-        <div className="dialog-actions">
-          <button
-            type="submit"
-            className="button button-danger"
-            disabled={state.busy}
-            aria-busy={state.busy}
-          >
-            <Undo2 aria-hidden />
-            Estornar
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={props.onClose}
-          >
-            Voltar
-          </button>
-        </div>
+        <SubmitBackActions
+          Icon={Undo2}
+          label="Estornar"
+          busy={state.busy}
+          danger
+          onBack={props.onClose}
+        />
       </form>
     </Dialog>
   );

@@ -119,6 +119,20 @@ export function fiadoOrderLabel(
 }
 
 /**
+ * O pedido de um recebimento (do extrato ou do relatório), no mesmo formato de `fiadoOrderLabel`.
+ *
+ * @example paidOrderLabel({ orderDayNumber: 2, orderBusinessDate: '2026-09-10' }) // '#2 de qui 10/09'
+ */
+export function paidOrderLabel(
+  paid: Pick<FiadoPayment, 'orderDayNumber' | 'orderBusinessDate'>,
+): string {
+  return fiadoOrderLabel({
+    dayNumber: paid.orderDayNumber,
+    businessDate: paid.orderBusinessDate,
+  });
+}
+
+/**
  * O pedido no topo do Receber e do Remarcar: número e noite, valor, o já pago e o que falta.
  *
  * @example fiadoSummary(target) // '#5 de dom 20/09 · R$ 50,00 · já pago R$ 3,00 · falta R$ 47,00'

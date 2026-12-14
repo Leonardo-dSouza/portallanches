@@ -2,9 +2,9 @@ import { Fragment } from 'react';
 import { formatMoney } from '../api/money';
 import type { ClosingReport } from '../api/types';
 import {
-  fiadoOrderLabel,
   fiadoReceiptText,
   fiadoSoldText,
+  paidOrderLabel,
 } from './fiado-labels';
 import { Figure, FigureNote } from './PaymentFigures';
 
@@ -24,7 +24,7 @@ export function FiadoReceivedFigures({ report }: { report: ClosingReport }) {
             key={`${receipt.orderBusinessDate}-${receipt.orderDayNumber}-${receipt.received}`}
           >
             <Figure
-              label={`${fiadoOrderLabel({ dayNumber: receipt.orderDayNumber, businessDate: receipt.orderBusinessDate })} · ${receipt.customerName ?? '—'}`}
+              label={`${paidOrderLabel(receipt)} · ${receipt.customerName ?? '—'}`}
               value={formatMoney(receipt.received)}
             />
             <FigureNote text={fiadoReceiptText(receipt)} />

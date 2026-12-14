@@ -3,18 +3,6 @@
     "src/components/AppShell.tsx": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/fiado/CancelFiadoPaymentDialog.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/fiado/DebtorList.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/fiado/FiadoStatementPanel.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/fiado/FiadoTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/history/DayActionButton.tsx": {
       "eslint(max-lines-per-function)": 1
     },

@@ -4,6 +4,7 @@ import { orderFixture } from '../test-support/order-fixture';
 import {
   dueStatusText,
   fiadoOrderLabel,
+  paidOrderLabel,
   fiadoPaidText,
   fiadoReceiptText,
   fiadoSoldText,
@@ -165,4 +166,10 @@ describe('fiadoReceiptText (2026-11-01)', () => {
       }),
     ).toBe('R$ 183,90 · PIX');
   });
+});
+
+it('paidOrderLabel: o pedido do recebimento, como o fiadoOrderLabel', () => {
+  expect(
+    paidOrderLabel({ orderDayNumber: 2, orderBusinessDate: '2026-09-10' }),
+  ).toBe('#2 de qui 10/09');
 });

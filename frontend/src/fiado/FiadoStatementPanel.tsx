@@ -9,6 +9,7 @@ import type { PaymentMethod } from '../api/types';
 import {
   fiadoOrderLabel,
   fiadoPaidText,
+  paidOrderLabel,
   type FiadoTarget,
 } from '../cash/fiado-labels';
 import { openUnlessButton } from '../cash/row-click';
@@ -172,15 +173,11 @@ function PaymentItem({
   actions: StatementActions;
 }) {
   const canceled = payment.canceledAt !== null;
-  const order = {
-    dayNumber: payment.orderDayNumber,
-    businessDate: payment.orderBusinessDate,
-  };
   return (
     <li className="fiado-payment" data-canceled={canceled || undefined}>
       <span>
         Noite de {formatDayMonth(payment.businessDate)}
-        <small>{fiadoOrderLabel(order)}</small>
+        <small>{paidOrderLabel(payment)}</small>
       </span>
       <span>
         <span className="fiado-paid-amount">
@@ -204,6 +201,30 @@ function PaymentItem({
         </button>
       )}
     </li>
+  );
+}
+
+/** Os pedidos já pagos, no pé do extrato: clicar abre o pedido. */
+function PaidOrders({
+  orders,
+  onView,
+}: {
+  orders: FiadoStatement['paidOrders'];
+  onView: StatementActions['onView'];
+}) {
+  if (orders.length === 0) return null;
+  return (
+    <>
+      <h3>Pagos</h3>
+      <ul className="fiado-paid">
+        {orders.map((order) => (
+          <li key={order.orderId}>
+            <OrderLink order={order} onView={onView} /> ·{' '}
+            {formatMoney(order.amount)}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -247,19 +268,7 @@ export function FiadoStatementPanel({
           </ol>
         </>
       )}
-      {statement.paidOrders.length > 0 && (
-        <>
-          <h3>Pagos</h3>
-          <ul className="fiado-paid">
-            {statement.paidOrders.map((order) => (
-              <li key={order.orderId}>
-                <OrderLink order={order} onView={actions.onView} /> ·{' '}
-                {formatMoney(order.amount)}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <PaidOrders orders={statement.paidOrders} onView={actions.onView} />
     </section>
   );
 }

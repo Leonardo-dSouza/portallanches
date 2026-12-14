@@ -4,6 +4,8 @@ interface SubmitBackActionsProps {
   Icon: LucideIcon;
   label: string;
   busy: boolean;
+  /** Tecla vermelha: o estorno do fiado desfaz um recebimento. */
+  danger?: boolean;
   onBack(): void;
 }
 
@@ -12,11 +14,17 @@ export function SubmitBackActions({
   Icon,
   label,
   busy,
+  danger = false,
   onBack,
 }: SubmitBackActionsProps) {
   return (
     <div className="dialog-actions">
-      <button type="submit" className="button" disabled={busy} aria-busy={busy}>
+      <button
+        type="submit"
+        className={danger ? 'button button-danger' : 'button'}
+        disabled={busy}
+        aria-busy={busy}
+      >
         <Icon aria-hidden />
         {label}
       </button>
