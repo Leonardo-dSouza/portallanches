@@ -6,11 +6,8 @@ import {
 } from './manager-authorizer.js';
 import { hashPassword } from './password-hasher.js';
 import type { SecurityEvent } from './security-log.js';
-import type {
-  AdminPin,
-  StoredUser,
-  UserRepository,
-} from './user-repository.js';
+import type { StoredUser, UserRepository } from './user-repository.js';
+import type { AdminPin } from './auth.api.js';
 
 /** Usuários em memória, procurados pelo nome (como o `username` da tabela), e os códigos do gerente. */
 export class FakeUserRepository implements UserRepository {

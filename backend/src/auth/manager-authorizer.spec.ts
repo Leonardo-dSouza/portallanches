@@ -15,7 +15,7 @@ import {
   ManagerPinAuthorizer,
 } from './manager-authorizer.js';
 import { hashPassword } from './password-hasher.js';
-import type { AdminPin } from './user-repository.js';
+import type { AdminPin } from './auth.api.js';
 
 function build(
   origin = new FakeOrigin(),

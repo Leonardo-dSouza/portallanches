@@ -1,6 +1,9 @@
 // Spec de arquitetura (Tarefa 0 do assistente, 2026-12-11). Duas regras:
 // 1. Import de porta de outro módulo só se estiver em cross-module-ports.json (congelada em 11/12: nenhuma
 //    nova entra; ao remover uma dependência, tire a linha da lista).
+//    Vazia desde o Bloco 6 da refatoração (2026-12-14): o que um módulo publica fica no `<módulo>.api.ts`
+//    (tokens, interfaces e tipos de domínio) ou num `*-rows.api.ts` (selects e mapeadores que adaptadores
+//    Prisma de outros módulos usam); escrita na transação de outro módulo passa por porta injetada.
 // 2. Camadas do assistente (ver import-rules.fixture.ts).
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';

@@ -17,6 +17,7 @@ import { jsonSecurityLog, SECURITY_LOG } from './security-log.js';
 import { SessionStore } from './session-store.js';
 import { SESSION_REVOKER } from './session-revoker.js';
 import { USER_REPOSITORY } from './user-repository.js';
+import { ADMIN_PIN_READER } from './auth.api.js';
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // um turno de trabalho
 
@@ -26,6 +27,7 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // um turno de trabalho
     AuthService,
     { provide: SESSION_REVOKER, useExisting: AuthService },
     { provide: USER_REPOSITORY, useClass: PrismaUserRepository },
+    { provide: ADMIN_PIN_READER, useExisting: USER_REPOSITORY },
     {
       provide: SessionStore,
       useFactory: () => new SessionStore(Date.now, SESSION_TTL_MS),
@@ -37,6 +39,6 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // um turno de trabalho
     // Global: toda rota exige login, exceto as marcadas com @Public().
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [AuthService, SESSION_REVOKER, MANAGER_AUTHORIZER, USER_REPOSITORY],
+  exports: [AuthService, SESSION_REVOKER, MANAGER_AUTHORIZER, ADMIN_PIN_READER],
 })
 export class AuthModule {}

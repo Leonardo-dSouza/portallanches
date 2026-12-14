@@ -7,11 +7,8 @@ import { AttemptLimiter } from './attempt-limiter.js';
 import { managerAttemptRules } from './attempt-rules.js';
 import { verifyPassword } from './password-hasher.js';
 import { SECURITY_LOG, type SecurityLog } from './security-log.js';
-import {
-  USER_REPOSITORY,
-  type AdminPin,
-  type UserRepository,
-} from './user-repository.js';
+import { USER_REPOSITORY, type UserRepository } from './user-repository.js';
+import type { AdminPin } from './auth.api.js';
 
 export const MANAGER_AUTHORIZER = Symbol('MANAGER_AUTHORIZER');
 

@@ -1,11 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
-import type {
-  AdminPin,
-  StoredUser,
-  UserRepository,
-} from './user-repository.js';
+import type { StoredUser, UserRepository } from './user-repository.js';
+import type { AdminPin } from './auth.api.js';
 
 @Injectable()
 export class PrismaUserRepository implements UserRepository {

@@ -2,10 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { parseManagerPin } from '../auth/credential-rules.js';
 import { hashPassword, verifyPassword } from '../auth/password-hasher.js';
 import type { SessionUser } from '../auth/session-user.js';
-import {
-  USER_REPOSITORY,
-  type UserRepository,
-} from '../auth/user-repository.js';
+import { ADMIN_PIN_READER, type AdminPinReader } from '../auth/auth.api.js';
 import { parseObject } from '../common/input-parsers.js';
 import { assertCurrentPassword } from './current-password.js';
 import { USERS_REPOSITORY, type UsersRepository } from './users-repository.js';
@@ -25,7 +22,7 @@ export interface ManagerPinStatus {
 export class ManagerPinService {
   constructor(
     @Inject(USERS_REPOSITORY) private readonly users: UsersRepository,
-    @Inject(USER_REPOSITORY) private readonly admins: UserRepository,
+    @Inject(ADMIN_PIN_READER) private readonly admins: AdminPinReader,
   ) {}
 
   async statusFor(actor: SessionUser): Promise<ManagerPinStatus> {
