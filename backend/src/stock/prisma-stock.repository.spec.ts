@@ -4,6 +4,7 @@ import {
   createEntryLot,
   PrismaStockRepository,
 } from './prisma-stock.repository.js';
+import { PrismaEntryLotWriter } from './prisma-entry-lot.writer.js';
 
 interface MockSupplyRow {
   id: number;
@@ -134,5 +135,27 @@ describe('createEntryLot (2026-11-13, área Custos)', () => {
 
     expect(fake.createdLots).toMatchObject([{ unitCost: '1.2444' }]);
     expect(fake.supplyUpdates).toEqual([]);
+  });
+});
+
+describe('PrismaEntryLotWriter (Bloco 6, 2026-12-14)', () => {
+  it('lança o lote do gasto na transação recebida, ligado ao item', async () => {
+    const fake = new FakePrismaForEntry();
+
+    await new PrismaEntryLotWriter().createEntry(
+      fake as unknown as Prisma.TransactionClient,
+      {
+        supplyId: 24,
+        quantity: '36',
+        expiresOn: null,
+        createdById: 4,
+        unitCost: '2.00',
+        expenseItemId: 81,
+      },
+    );
+
+    expect(fake.createdLots).toMatchObject([
+      { supplyId: 24, quantity: '36', unitCost: '2.00', expenseItemId: 81 },
+    ]);
   });
 });

@@ -7,6 +7,7 @@ import type {
 } from '../purchases/invoice-stock-entry.js';
 import { findInvoiceSupplyLinks } from '../purchases/invoice-supply-links.js';
 import { unitCostFromPaid } from '../stock/entry-cost.js';
+import { ENTRY_LOT_WRITER, type EntryLotWriter } from '../stock/stock.api.js';
 import type {
   ExpenseEventInput,
   ExpenseEventRecord,
@@ -98,7 +99,10 @@ async function readExpenseRecord(tx: Tx, id: number): Promise<ExpenseRecord> {
 
 @Injectable()
 export class PrismaExpenseRepository implements ExpenseRepository {
-  constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(ENTRY_LOT_WRITER) private readonly lots: EntryLotWriter,
+  ) {}
 
   async findExpenseSupplies(ids: number[]): Promise<ExpenseSupply[]> {
     const rows = await this.prisma.supply.findMany({
@@ -180,9 +184,9 @@ export class PrismaExpenseRepository implements ExpenseRepository {
         invoice,
       );
       for (const item of items) {
-        await createItemAndLot(tx, id, item, createdById);
+        await createItemAndLot(tx, this.lots, id, item, createdById);
       }
-      await enterInvoiceLots(tx, id, invoiceStockLots, createdById);
+      await enterInvoiceLots(tx, this.lots, id, invoiceStockLots, createdById);
       if (event) await writeExpenseEvent(tx, id, event);
       return readExpenseRecord(tx, id);
     });
@@ -208,8 +212,8 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     const actorId = userId ?? event?.userId ?? 0;
     return this.prisma.$transaction(async (tx) => {
       await applyInvoiceChange(tx, id, change);
-      await syncItemsOnUpdate(tx, id, items, actorId);
-      await enterInvoiceLots(tx, id, invoiceStockLots, actorId);
+      await syncItemsOnUpdate(tx, this.lots, id, items, actorId);
+      await enterInvoiceLots(tx, this.lots, id, invoiceStockLots, actorId);
       const record = await this.updateFields(tx, id, data);
       if (event) await writeExpenseEvent(tx, id, event);
       return record;

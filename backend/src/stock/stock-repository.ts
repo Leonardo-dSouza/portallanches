@@ -5,6 +5,7 @@ import type {
   RawStockCountRecord,
   RawStockMovementRecord,
 } from './supply-movements.js';
+import type { NewLot } from './stock.api.js';
 
 export const STOCK_REPOSITORY = Symbol('STOCK_REPOSITORY');
 
@@ -16,20 +17,6 @@ export interface SupplyMovementsSource {
   };
   movements: RawStockMovementRecord[];
   counts?: RawStockCountRecord[];
-}
-
-export interface NewLot {
-  supplyId: number;
-  /** Já convertida para a unidade de contagem. */
-  quantity: string;
-  expiresOn: string | null;
-  createdById: number;
-  /** R$ por unidade de contagem pago nesta entrada; fica no lote (o custo do insumo vem da área Custos). */
-  unitCost: string | null;
-  /** Item da nota fiscal de compra que deu origem a este lote (opcional). */
-  invoiceItemId?: number | null;
-  /** Item do gasto sem nota que deu origem a este lote (opcional). */
-  expenseItemId?: number | null;
 }
 
 export interface LotRecord extends NewLot {

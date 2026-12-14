@@ -10,10 +10,10 @@ import type { StockCountItemInput } from './stock-input.js';
 import type {
   CountPlanner,
   LotRecord,
-  NewLot,
   StockRepository,
   SupplyMovementsSource,
 } from './stock-repository.js';
+import type { NewLot } from './stock.api.js';
 import type { SupplySnapshot } from './stock-status.js';
 import { signedMilliOf, signedQuantityFromMilli } from './supply-movements.js';
 

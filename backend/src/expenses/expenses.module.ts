@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { StockModule } from '../stock/stock.module.js';
 import { ClosingModule } from '../closing/closing.module.js';
 import { BUSINESS_CLOCK_PROVIDERS } from '../common/clock-providers.js';
 import { NfceModule } from '../nfce/nfce.module.js';
@@ -17,7 +18,7 @@ import { ExpensesController } from './expenses.controller.js';
 import { PrismaExpenseRepository } from './prisma-expense.repository.js';
 
 @Module({
-  imports: [ClosingModule, NfceModule],
+  imports: [ClosingModule, NfceModule, StockModule],
   controllers: [
     ExpensesController,
     ExpenseTypesController,

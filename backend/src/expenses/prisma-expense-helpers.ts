@@ -5,7 +5,7 @@ import { fromMilli, toMilli } from '../common/quantity.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PlannedInvoiceStockLot } from '../purchases/invoice-stock-entry.js';
 import { unitCostFromPaid } from '../stock/entry-cost.js';
-import { createEntryLot } from '../stock/prisma-stock.repository.js';
+import type { EntryLotWriter } from '../stock/stock.api.js';
 import type {
   AttachedInvoice,
   ExpenseInvoiceChange,
@@ -181,6 +181,7 @@ function expenseItemData(
 
 export async function createItemAndLot(
   tx: Tx,
+  lots: EntryLotWriter,
   expenseId: number,
   item: ResolvedExpenseItem,
   userId: number,
@@ -190,7 +191,7 @@ export async function createItemAndLot(
     select: { id: true },
   });
   if (!item.enterStock) return;
-  await createEntryLot(tx, {
+  await lots.createEntry(tx, {
     supplyId: item.supplyId,
     quantity: item.quantity,
     expiresOn: item.expiresOn,
@@ -218,6 +219,7 @@ async function repriceEnteredItem(
 
 export async function syncItemsOnUpdate(
   tx: Tx,
+  lots: EntryLotWriter,
   expenseId: number,
   items: ResolvedExpenseItem[],
   userId: number,
@@ -232,7 +234,7 @@ export async function syncItemsOnUpdate(
     const existingId = enteredByPos.get(item.position);
     if (existingId !== undefined)
       await repriceEnteredItem(tx, existingId, item);
-    else await createItemAndLot(tx, expenseId, item, userId);
+    else await createItemAndLot(tx, lots, expenseId, item, userId);
   }
 }
 
@@ -265,6 +267,7 @@ async function invoiceItemIdsByPosition(
 
 export async function enterInvoiceLots(
   tx: Tx,
+  writer: EntryLotWriter,
   expenseId: number,
   lots: PlannedInvoiceStockLot[],
   userId: number,
@@ -273,7 +276,7 @@ export async function enterInvoiceLots(
   await markInvoiceEntered(tx, expenseId, userId);
   const itemByPos = await invoiceItemIdsByPosition(tx, expenseId);
   for (const lot of lots) {
-    await createEntryLot(tx, {
+    await writer.createEntry(tx, {
       supplyId: lot.supplyId,
       quantity: lot.quantity,
       expiresOn: lot.expiresOn,
