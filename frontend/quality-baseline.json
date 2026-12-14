@@ -12,12 +12,6 @@
     "src/pages/CostsPage.tsx": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/staff-consumption/StaffConsumptionForm.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/staff-consumption/StaffConsumptionList.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/test-support/fake-api-client.ts": {
       "eslint(complexity)": 1
     },

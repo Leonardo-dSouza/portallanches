@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  type FormEvent,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react';
+import type { FormEvent, KeyboardEvent, RefObject } from 'react';
 import { Printer, UtensilsCrossed } from 'lucide-react';
 import type { CashApi } from '../api/cash-api';
 import type { StaffConsumption } from '../api/staff-consumption-types';
@@ -12,18 +6,16 @@ import type { CashShortcuts } from '../api/types';
 import { OrderItemField } from '../cash/OrderItemField';
 import { OrderLines } from '../cash/OrderLines';
 import { matchesShortcut } from '../cash/shortcut-keys';
-import { useAddonPanel, type AddonPanelState } from '../cash/use-addon-panel';
+import type { AddonPanelState } from '../cash/use-addon-panel';
 import type { CashDay } from '../cash/use-cash-day';
 import { SwitchField } from '../components/SwitchField';
 import { TextField } from '../components/TextField';
-import { usePrinter } from '../print/printer-context';
-import { useAutoPrint } from '../print/use-auto-print';
 import { useCashShortcuts } from '../settings/app-settings-context';
-import { useIsPhone } from '../cash/use-phone-layout';
 import {
-  useStaffConsumptionForm,
-  type StaffConsumptionFormState,
-} from './use-staff-consumption-form';
+  useConsumptionFormSetup,
+  type ConsumptionFormSetup,
+} from './use-consumption-form-setup';
+import type { StaffConsumptionFormState } from './use-staff-consumption-form';
 
 interface StaffConsumptionFormProps {
   cash: CashApi;
@@ -116,66 +108,76 @@ function FormActions({
   );
 }
 
-/**
- * Lançamento do consumo interno (2026-10-23): para quem e os itens, com o mesmo teclado da
- * comanda do pedido (Qtd → Item, "+bacon", "/obs", F4), sem pagamento e sem preços. Enter com o
- * Qtd e o Item vazios salva.
- */
-export function StaffConsumptionForm({
-  cash,
-  day,
+function FormHead({
   editing,
-  onSaved,
-  onCancelEdit,
-}: StaffConsumptionFormProps) {
-  const isPhone = useIsPhone();
-  const nameRef = useRef<HTMLInputElement>(null);
-  const quantityRef = useRef<HTMLInputElement>(null);
-  const itemRef = useRef<HTMLInputElement>(null);
-  const panel = useAddonPanel(quantityRef);
-  const [autoPrint, setAutoPrint] = useAutoPrint();
-  // No celular (2026-11-05): passa ref nula para não focar automaticamente após salvar o consumo.
-  const formNameRef = isPhone ? { current: null } : nameRef;
-  const form = useStaffConsumptionForm({
-    cash,
-    menu: day.menu,
-    editing,
-    onSaved,
-    nameRef: formNameRef,
-    printer: usePrinter(),
-    autoPrint,
-  });
-  const shortcuts = useCashShortcuts();
-  useEffect(() => {
-    // No celular (2026-11-05): não foca automaticamente para o teclado virtual não abrir sozinho na abertura da aba.
-    if (!isPhone) nameRef.current?.focus();
-  }, [isPhone]);
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    void form.submit();
-  };
+  autoPrint,
+  onAutoPrint,
+}: {
+  editing: StaffConsumption | null;
+  autoPrint: boolean;
+  onAutoPrint(on: boolean): void;
+}) {
   return (
-    <form
-      className="card order-form"
-      onSubmit={handleSubmit}
-      onKeyDownCapture={shortcutHandler(shortcuts, form, panel)}
-    >
-      <div
-        className="order-form-head"
-        data-editing={editing ? true : undefined}
-      >
-        <h2>
-          {editing
-            ? `Editando o consumo de ${editing.consumerName}`
-            : 'Novo consumo'}
-        </h2>
-        <SwitchField
-          label="Imprimir ao salvar"
-          checked={autoPrint}
-          onChange={setAutoPrint}
-          Icon={Printer}
-        />
-      </div>
+    <div className="order-form-head" data-editing={editing ? true : undefined}>
+      <h2>
+        {editing
+          ? `Editando o consumo de ${editing.consumerName}`
+          : 'Novo consumo'}
+      </h2>
+      <SwitchField
+        label="Imprimir ao salvar"
+        checked={autoPrint}
+        onChange={onAutoPrint}
+        Icon={Printer}
+      />
+    </div>
+  );
+}
+
+/** Os itens com o teclado da comanda (Qtd → Item); Enter com os dois vazios salva. */
+function ConsumptionItems({
+  setup,
+  menu,
+}: {
+  setup: ConsumptionFormSetup;
+  menu: CashDay['menu'];
+}) {
+  const { form, panel, refs } = setup;
+  return (
+    <>
+      <OrderItemField
+        items={form.items}
+        quantityRef={refs.quantity}
+        inputRef={refs.item}
+        onDone={() => void form.submit()}
+      />
+      <OrderLines
+        items={form.items}
+        menu={menu}
+        panel={panel}
+        saved={form.savedLines}
+        prices={false}
+      />
+    </>
+  );
+}
+
+interface ConsumerNameFieldProps {
+  form: StaffConsumptionFormState;
+  /** Nomes já usados no "Para quem": as sugestões do campo. */
+  names: string[];
+  nameRef: RefObject<HTMLInputElement | null>;
+  quantityRef: RefObject<HTMLInputElement | null>;
+}
+
+function ConsumerNameField({
+  form,
+  names,
+  nameRef,
+  quantityRef,
+}: ConsumerNameFieldProps) {
+  return (
+    <>
       <TextField
         label="Para quem"
         ref={nameRef}
@@ -188,23 +190,51 @@ export function StaffConsumptionForm({
         onKeyDown={(event) => focusQuantityOnEnter(event, quantityRef)}
       />
       <datalist id={NAMES_LIST_ID}>
-        {day.consumerNames.map((name) => (
+        {names.map((name) => (
           <option key={name} value={name} />
         ))}
       </datalist>
-      <OrderItemField
-        items={form.items}
-        quantityRef={quantityRef}
-        inputRef={itemRef}
-        onDone={() => void form.submit()}
+    </>
+  );
+}
+
+/**
+ * Lançamento do consumo interno (2026-10-23): para quem e os itens, com o mesmo teclado da
+ * comanda do pedido (Qtd → Item, "+bacon", "/obs", F4), sem pagamento e sem preços. Enter com o
+ * Qtd e o Item vazios salva.
+ */
+export function StaffConsumptionForm({
+  cash,
+  day,
+  editing,
+  onSaved,
+  onCancelEdit,
+}: StaffConsumptionFormProps) {
+  const setup = useConsumptionFormSetup({ cash, day, editing, onSaved });
+  const { form, panel, refs } = setup;
+  const shortcuts = useCashShortcuts();
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void form.submit();
+  };
+  return (
+    <form
+      className="card order-form"
+      onSubmit={handleSubmit}
+      onKeyDownCapture={shortcutHandler(shortcuts, form, panel)}
+    >
+      <FormHead
+        editing={editing}
+        autoPrint={setup.autoPrint}
+        onAutoPrint={setup.setAutoPrint}
       />
-      <OrderLines
-        items={form.items}
-        menu={day.menu}
-        panel={panel}
-        saved={form.savedLines}
-        prices={false}
+      <ConsumerNameField
+        form={form}
+        names={day.consumerNames}
+        nameRef={refs.name}
+        quantityRef={refs.quantity}
       />
+      <ConsumptionItems setup={setup} menu={day.menu} />
       <FormMessages form={form} />
       <FormActions
         form={form}

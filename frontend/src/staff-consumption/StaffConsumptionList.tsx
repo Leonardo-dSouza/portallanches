@@ -105,12 +105,18 @@ function RowActions(props: RowActionsProps) {
   );
 }
 
+interface ListActions {
+  error: string | null;
+  remove(consumption: StaffConsumption): Promise<void>;
+  reprint(consumption: StaffConsumption): void;
+}
+
 /** As chamadas da lista: apagar e reimprimir, com o erro numa faixa só. */
 function useListActions(
   cash: CashApi,
   menu: MenuItem[],
   onChanged: () => void,
-) {
+): ListActions {
   const [error, setError] = useState<string | null>(null);
   const printer = usePrinter();
   const ticket = useTicketSettings();
@@ -128,6 +134,54 @@ function useListActions(
       printSafely(printer, staffConsumptionReceipt(consumption, ticket, menu)),
     );
   return { error, remove, reprint };
+}
+
+/** O custo (CMV) só tem coluna quando a API mandou: o caixa não vê. */
+function ConsumptionHead({ showCost }: { showCost: boolean }) {
+  return (
+    <thead>
+      <tr>
+        <th>Hora</th>
+        <th>Para quem</th>
+        <th>Itens</th>
+        {showCost && <th className="num">Custo</th>}
+        <th />
+      </tr>
+    </thead>
+  );
+}
+
+interface ConsumptionRowProps {
+  consumption: StaffConsumption;
+  showCost: boolean;
+  locked: boolean;
+  onEdit(): void;
+  actions: ListActions;
+}
+
+function ConsumptionRow(props: ConsumptionRowProps) {
+  const { consumption, actions } = props;
+  return (
+    <tr>
+      <td className="tabular-nums" data-label="Hora">
+        {formatOrderTime(consumption.createdAt)}
+      </td>
+      <td className="strong" data-label="Para quem">
+        {consumption.consumerName}
+      </td>
+      <td data-label="Itens">
+        <ItemTree rows={treeOfOrderItems(consumption.items)} />
+      </td>
+      {props.showCost && <ConsumptionCostCell cost={costOf(consumption)} />}
+      <RowActions
+        consumption={consumption}
+        locked={props.locked}
+        onEdit={props.onEdit}
+        onReprint={() => actions.reprint(consumption)}
+        onRemove={() => void actions.remove(consumption)}
+      />
+    </tr>
+  );
 }
 
 /**
@@ -164,36 +218,17 @@ export function StaffConsumptionList({
           className="table table-stack"
           aria-label="Consumo interno do dia"
         >
-          <thead>
-            <tr>
-              <th>Hora</th>
-              <th>Para quem</th>
-              <th>Itens</th>
-              {showCost && <th className="num">Custo</th>}
-              <th />
-            </tr>
-          </thead>
+          <ConsumptionHead showCost={showCost} />
           <tbody>
             {consumptions.map((consumption) => (
-              <tr key={consumption.id}>
-                <td className="tabular-nums" data-label="Hora">
-                  {formatOrderTime(consumption.createdAt)}
-                </td>
-                <td className="strong" data-label="Para quem">
-                  {consumption.consumerName}
-                </td>
-                <td data-label="Itens">
-                  <ItemTree rows={treeOfOrderItems(consumption.items)} />
-                </td>
-                {showCost && <ConsumptionCostCell cost={costOf(consumption)} />}
-                <RowActions
-                  consumption={consumption}
-                  locked={locked}
-                  onEdit={() => onEdit(consumption)}
-                  onReprint={() => actions.reprint(consumption)}
-                  onRemove={() => void actions.remove(consumption)}
-                />
-              </tr>
+              <ConsumptionRow
+                key={consumption.id}
+                consumption={consumption}
+                showCost={showCost}
+                locked={locked}
+                onEdit={() => onEdit(consumption)}
+                actions={actions}
+              />
             ))}
           </tbody>
         </table>
