@@ -164,6 +164,36 @@ function fakePreview(data: FakeCostData, changes: CostChanges): CostPreview {
   };
 }
 
+/** Gravar o rascunho: conflito de outro aparelho (409) e recusa (422) vêm antes. */
+function fakeApply(
+  data: FakeCostData,
+  body: Record<string, unknown>,
+): ApplyCostResult {
+  if (data.conflictOnApply)
+    throw new ApiError(
+      409,
+      'Os custos mudaram em outro aparelho. Recarregue para ver o que está valendo.',
+    );
+  if (data.errorOnApply) throw new ApiError(422, data.errorOnApply);
+  data.lastAppliedChanges = {
+    changes: body.changes as CostChanges,
+    basedOnChangeSetId: (body.basedOnChangeSetId as number | null) ?? null,
+  };
+  return { changeSetId: data.nextChangeSetId++ };
+}
+
+type CostCall = (data: FakeCostData, body: Record<string, unknown>) => unknown;
+
+const COST_CALLS = new Map<string, CostCall>([
+  ['GET /costs', (data) => data.sheet],
+  [
+    'POST /costs/preview',
+    (data, body) => fakePreview(data, (body.changes ?? {}) as CostChanges),
+  ],
+  ['POST /costs/apply', fakeApply],
+  ['GET /costs/history', (data) => data.historyRows],
+]);
+
 /**
  * Trata requisições às rotas `/costs/*` simulando o comportamento da API do backend.
  *
@@ -176,31 +206,7 @@ export function fakeCostRoute(
   _query: string,
   body: Record<string, unknown>,
 ): unknown {
-  if (method === 'GET' && path === '/costs') {
-    return data.sheet;
-  }
-  if (method === 'POST' && path === '/costs/preview') {
-    return fakePreview(data, (body.changes ?? {}) as CostChanges);
-  }
-  if (method === 'POST' && path === '/costs/apply') {
-    if (data.conflictOnApply) {
-      throw new ApiError(
-        409,
-        'Os custos mudaram em outro aparelho. Recarregue para ver o que está valendo.',
-      );
-    }
-    if (data.errorOnApply) {
-      throw new ApiError(422, data.errorOnApply);
-    }
-    data.lastAppliedChanges = {
-      changes: body.changes as CostChanges,
-      basedOnChangeSetId: (body.basedOnChangeSetId as number | null) ?? null,
-    };
-    const result: ApplyCostResult = { changeSetId: data.nextChangeSetId++ };
-    return result;
-  }
-  if (method === 'GET' && path === '/costs/history') {
-    return data.historyRows;
-  }
+  const call = COST_CALLS.get(`${method} ${path}`);
+  if (call) return call(data, body);
   throw new ApiError(404, `Rota não encontrada: ${method} ${path}`);
 }

@@ -1,33 +1,4 @@
 {
-  "lint": {
-    "src/test-support/fake-api-client.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/test-support/fake-catalog-routes.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/test-support/fake-cost-routes.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/test-support/fake-expenses.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/test-support/fake-fiado.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/test-support/fake-orders.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/test-support/fake-products.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/test-support/fake-purchases.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 4
-    },
-    "src/test-support/fake-stock.ts": {
-      "eslint(max-depth)": 1
-    }
-  },
+  "lint": {},
   "unformatted": []
 }

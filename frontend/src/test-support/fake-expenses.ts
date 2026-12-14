@@ -142,40 +142,63 @@ function expenseViewFor(role: UserRole | undefined, expense: Expense): Expense {
   };
 }
 
+type FakeSupply = NonNullable<FakeExpenseStore['supplies']>[number];
+
+/** Embalagem escolhida: a quantidade é o digitado vezes o conteúdo dela. */
+function fakeItemQuantity(
+  item: ExpenseItemInput,
+  supply: FakeSupply | undefined,
+): ExpenseItemRecord['quantity'] {
+  const pack = item.packageName
+    ? supply?.packages.find((p) => p.name === item.packageName)
+    : undefined;
+  if (!pack) return item.typedAmount;
+  return (
+    multiplyQuantities(item.typedAmount, pack.quantity) ?? item.typedAmount
+  );
+}
+
+/** Só o admin manda o valor do item; o caixa mantém o gravado. */
+function fakeItemAmount(
+  store: FakeExpenseStore,
+  item: ExpenseItemInput,
+  prevSame: ExpenseItemRecord | undefined,
+): ExpenseItemRecord['amount'] {
+  if (store.role === 'ADMIN') return item.amount ?? prevSame?.amount ?? null;
+  return prevSame?.amount ?? null;
+}
+
+function fakeExpenseItem(
+  store: FakeExpenseStore,
+  item: ExpenseItemInput,
+  idx: number,
+  prevSame: ExpenseItemRecord | undefined,
+): ExpenseItemRecord {
+  const supply = store.supplies?.find((s) => s.id === item.supplyId);
+  return {
+    id: prevSame?.id ?? store.takeId(),
+    position: idx + 1,
+    supplyId: item.supplyId,
+    supplyName: supply?.name ?? `Insumo ${item.supplyId}`,
+    countUnit: supply?.countUnit ?? 'un',
+    typedAmount: item.typedAmount,
+    packageName: item.packageName,
+    quantity: fakeItemQuantity(item, supply),
+    amount: fakeItemAmount(store, item, prevSame),
+    expiresOn: item.expiresOn,
+    enterStock: item.enterStock,
+  };
+}
+
 function resolveFakeItems(
   store: FakeExpenseStore,
   rawItems: ExpenseItemInput[] | undefined,
   previous: Expense | undefined,
 ): ExpenseItemRecord[] | undefined {
   if (rawItems === undefined) return previous?.items;
-  return rawItems.map((item, idx) => {
-    const supply = store.supplies?.find((s) => s.id === item.supplyId);
-    const pack = item.packageName
-      ? supply?.packages.find((p) => p.name === item.packageName)
-      : undefined;
-    const quantity = pack
-      ? (multiplyQuantities(item.typedAmount, pack.quantity) ??
-        item.typedAmount)
-      : item.typedAmount;
-    const prevSame = previous?.items?.[idx];
-    const amount =
-      store.role === 'ADMIN'
-        ? (item.amount ?? prevSame?.amount ?? null)
-        : (prevSame?.amount ?? null);
-    return {
-      id: prevSame?.id ?? store.takeId(),
-      position: idx + 1,
-      supplyId: item.supplyId,
-      supplyName: supply?.name ?? `Insumo ${item.supplyId}`,
-      countUnit: supply?.countUnit ?? 'un',
-      typedAmount: item.typedAmount,
-      packageName: item.packageName,
-      quantity,
-      amount,
-      expiresOn: item.expiresOn,
-      enterStock: item.enterStock,
-    };
-  });
+  return rawItems.map((item, idx) =>
+    fakeExpenseItem(store, item, idx, previous?.items?.[idx]),
+  );
 }
 
 function saveExpense(

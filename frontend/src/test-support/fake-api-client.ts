@@ -65,6 +65,23 @@ interface RecordedCall {
 
 type Body = Record<string, unknown>;
 
+/** Um pedido ao fake já separado em método, caminho, corpo, consulta e o id do 2º trecho. */
+interface FakeRequest {
+  method: HttpMethod;
+  path: string;
+  body: Body;
+  query: string;
+  id: number;
+}
+
+type ExactCall = (body: Body, query: string) => unknown;
+type PrefixCall = (request: FakeRequest) => unknown;
+
+/** Não é rota de dia (o `undefined` não serve: há rotas que respondem sem corpo). */
+const NOT_A_DAY_ROUTE = Symbol('not-a-day-route');
+
+const dateOf = (query: string) => new URLSearchParams(query).get('date');
+
 const DAY_ROUTE = /^\/closings\/(\d{4}-\d{2}-\d{2})\/(close|reopen)$/;
 const DAY_VIEW_ROUTE =
   /^\/closings\/(\d{4}-\d{2}-\d{2})\/(orders|expenses|staff-consumptions|report)$/;
@@ -221,6 +238,83 @@ export class FakeApiClient
     return this.route(method, barePath, (body ?? {}) as Body, query) as T;
   }
 
+  /** Rotas de método + caminho exatos (vêm antes dos prefixos, como antes vinham na lista). */
+  private readonly exactCalls = new Map<string, ExactCall>([
+    ['POST /auth/login', () => this.login()],
+    ['GET /closings/today', (_body, query) => this.closing(dateOf(query))],
+    [
+      'PUT /closings/today/opening',
+      (body, query) => this.openDrawer(body.amount as string, dateOf(query)),
+    ],
+    ['POST /closings/today/close', () => this.closeDay()],
+    ['GET /closings/today/report', () => this.report()],
+    [
+      'GET /products/for-sale',
+      (_body, query) =>
+        fakeMenuForSale(
+          this.products,
+          this.saleMenus,
+          dateOf(query),
+          this.productCategories,
+        ),
+    ],
+  ]);
+
+  /** Rotas que casam só pelo caminho, com qualquer método. */
+  private readonly pathCalls = new Map<string, ExactCall>([
+    ['/analytics', () => this.analytics()],
+    [
+      '/customers/streets',
+      (_body, query) => fakeStreets(this.customers, query),
+    ],
+    ['/customers/street-zones', () => fakeStreetZones(this.customers)],
+  ]);
+
+  /** Rotas por prefixo do caminho, na ordem em que são tentadas. */
+  private readonly prefixCalls: [string, PrefixCall][] = [
+    ['/reports', () => this.period()],
+    ['/orders', (r) => fakeOrderRoute(this, r.method, r.path, r.id, r.body)],
+    ['/fiado', (r) => fakeFiadoRoute(this.fiado, r.method, r.path, r.body)],
+    ['/users', (r) => fakeUsersRoute(this, r.method, r.path, r.body)],
+    ['/supplies', (r) => this.stockRoute(r)],
+    ['/stock', (r) => this.stockRoute(r)],
+    [
+      '/product-categories',
+      (r) => this.categoryRoute(r.method, r.path, r.body),
+    ],
+    ['/products', (r) => this.productRoute(r.method, r.id, r.body)],
+    ['/customers', (r) => this.customerRoute(r.method, r.id, r.body, r.query)],
+    [
+      '/expenses',
+      (r) => fakeExpenseRoute(this, r.method, r.path, r.id, r.body),
+    ],
+    [
+      '/staff-consumptions',
+      (r) => fakeStaffConsumptionRoute(this, r.method, r.path, r.id, r.body),
+    ],
+    [
+      '/expense-invoices',
+      (r) => fakeExpenseInvoiceRoute(this, r.method, r.path, r.body),
+    ],
+    [
+      '/purchases',
+      (r) =>
+        fakePurchaseRoute(
+          this.purchases,
+          r.method,
+          r.path,
+          r.query,
+          r.body,
+          this.invoiceDetails,
+        ),
+    ],
+    [
+      '/costs',
+      (r) => fakeCostRoute(this.costs, r.method, r.path, r.query, r.body),
+    ],
+    ['/assistant', (r) => fakeAssistantRoute(this.assistant, r.method, r.path)],
+  ];
+
   private route(
     method: HttpMethod,
     path: string,
@@ -228,67 +322,37 @@ export class FakeApiClient
     query: string,
   ): unknown {
     const key = `${method} ${path}`;
-    const date = new URLSearchParams(query).get('date');
-    const id = Number(path.split('/')[2]);
-    if (key === 'POST /auth/login') return this.login();
-    if (key === 'GET /closings/today') return this.closing(date);
-    if (key === 'PUT /closings/today/opening')
-      return this.openDrawer(body.amount as string, date);
-    if (key === 'POST /closings/today/close') return this.closeDay();
-    if (key === 'GET /closings/today/report') return this.report();
-    if (path.startsWith('/reports')) return this.period();
-    if (path === '/analytics') return this.analytics();
+    const exact = this.exactCalls.get(key) ?? this.pathCalls.get(path);
+    if (exact) return exact(body, query);
+    const day = this.dayRoute(method, path, body);
+    if (day !== NOT_A_DAY_ROUTE) return day;
+    const request = {
+      method,
+      path,
+      body,
+      query,
+      id: Number(path.split('/')[2]),
+    };
+    const prefixed = this.prefixCalls.find(([prefix]) =>
+      path.startsWith(prefix),
+    );
+    if (prefixed) return prefixed[1](request);
+    return fakeCatalogRoute(this, method, path, key, body);
+  }
+
+  /** O dia de outra data: a vista (GET) e fechar ou reabrir (POST). */
+  private dayRoute(method: HttpMethod, path: string, body: Body): unknown {
     const dayView = DAY_VIEW_ROUTE.exec(path);
     if (method === 'GET' && dayView)
       return fakeDayView(this, dayView[1], dayView[2]);
     const dayRoute = DAY_ROUTE.exec(path);
     if (method === 'POST' && dayRoute)
       return this.setDay(dayRoute[1], dayRoute[2], body);
-    if (path.startsWith('/orders'))
-      return fakeOrderRoute(this, method, path, id, body);
-    if (path.startsWith('/fiado'))
-      return fakeFiadoRoute(this.fiado, method, path, body);
-    if (path.startsWith('/users'))
-      return fakeUsersRoute(this, method, path, body);
-    if (path === '/customers/streets')
-      return fakeStreets(this.customers, query);
-    if (path === '/customers/street-zones')
-      return fakeStreetZones(this.customers);
-    if (path.startsWith('/supplies') || path.startsWith('/stock'))
-      return fakeStockRoute(this, method, path, body, query);
-    if (path.startsWith('/product-categories'))
-      return this.categoryRoute(method, path, body);
-    if (key === 'GET /products/for-sale')
-      return fakeMenuForSale(
-        this.products,
-        this.saleMenus,
-        date,
-        this.productCategories,
-      );
-    if (path.startsWith('/products'))
-      return this.productRoute(method, id, body);
-    if (path.startsWith('/customers'))
-      return this.customerRoute(method, id, body, query);
-    if (path.startsWith('/expenses'))
-      return fakeExpenseRoute(this, method, path, id, body);
-    if (path.startsWith('/staff-consumptions'))
-      return fakeStaffConsumptionRoute(this, method, path, id, body);
-    if (path.startsWith('/expense-invoices'))
-      return fakeExpenseInvoiceRoute(this, method, path, body);
-    if (path.startsWith('/purchases'))
-      return fakePurchaseRoute(
-        this.purchases,
-        method,
-        path,
-        query,
-        body,
-        this.invoiceDetails,
-      );
-    if (path.startsWith('/costs'))
-      return fakeCostRoute(this.costs, method, path, query, body);
-    if (path.startsWith('/assistant'))
-      return fakeAssistantRoute(this.assistant, method, path);
-    return fakeCatalogRoute(this, method, path, key, body);
+    return NOT_A_DAY_ROUTE;
+  }
+
+  private stockRoute(r: FakeRequest): unknown {
+    return fakeStockRoute(this, r.method, r.path, r.body, r.query);
   }
 
   private login(): unknown {

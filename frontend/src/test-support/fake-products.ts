@@ -21,22 +21,23 @@ export function fakeProductFrom(
   products: Product[],
   existing?: Product,
 ): Product {
-  const currentComponents =
-    input.components === undefined
-      ? (existing?.components ?? [])
-      : input.components.map((c) => {
-          const supply = supplies.find((s) => s.id === c.supplyId);
-          return {
-            ...c,
-            supplyName: supply?.name ?? '',
-            countUnit: supply?.countUnit ?? '',
-            unitCost: supply?.unitCost ?? null,
-          };
-        });
   return {
     ...input,
     id,
-    // Como a API: meta ausente no PUT mantém a gravada.
+    ...keptGoals(input, existing),
+    bundleItems: fakeBundleItems(input, categories, products),
+    categoryName: categories.find((c) => c.id === input.categoryId)?.name ?? '',
+    components: fakeComponents(input, supplies, existing),
+    ...keptCmv(existing),
+  };
+}
+
+/** Como a API: meta ausente no PUT mantém a gravada. */
+function keptGoals(
+  input: ProductInput,
+  existing: Product | undefined,
+): Pick<Product, 'profitPercent' | 'ifoodPrice'> {
+  return {
     profitPercent:
       input.profitPercent === undefined
         ? (existing?.profitPercent ?? null)
@@ -45,20 +46,50 @@ export function fakeProductFrom(
       input.ifoodPrice === undefined
         ? (existing?.ifoodPrice ?? null)
         : input.ifoodPrice,
-    bundleItems: input.bundleItems.map((item) => {
-      const product = products.find((p) => p.id === item.productId);
-      // Como a API: adicional = a categoria do item é a de adicionais de outra.
-      const addon = categories.some(
-        (c) => c.addonCategoryId === product?.categoryId,
-      );
-      return { ...item, productName: product?.name ?? '', addon };
-    }),
-    categoryName: categories.find((c) => c.id === input.categoryId)?.name ?? '',
-    components: currentComponents,
+  };
+}
+
+function keptCmv(
+  existing: Product | undefined,
+): Pick<Product, 'cmv' | 'cmvComplete' | 'cmvPercent'> {
+  return {
     cmv: existing?.cmv ?? '0.00',
     cmvComplete: existing?.cmvComplete ?? true,
     cmvPercent: existing?.cmvPercent ?? null,
   };
+}
+
+/** A composição com os dados do insumo; sem `components` no PUT, fica a gravada. */
+function fakeComponents(
+  input: ProductInput,
+  supplies: Supply[],
+  existing: Product | undefined,
+): Product['components'] {
+  if (input.components === undefined) return existing?.components ?? [];
+  return input.components.map((c) => {
+    const supply = supplies.find((s) => s.id === c.supplyId);
+    return {
+      ...c,
+      supplyName: supply?.name ?? '',
+      countUnit: supply?.countUnit ?? '',
+      unitCost: supply?.unitCost ?? null,
+    };
+  });
+}
+
+function fakeBundleItems(
+  input: ProductInput,
+  categories: ProductCategory[],
+  products: Product[],
+): Product['bundleItems'] {
+  return input.bundleItems.map((item) => {
+    const product = products.find((p) => p.id === item.productId);
+    // Como a API: adicional = a categoria do item é a de adicionais de outra.
+    const addon = categories.some(
+      (c) => c.addonCategoryId === product?.categoryId,
+    );
+    return { ...item, productName: product?.name ?? '', addon };
+  });
 }
 
 /** Só lanche tem o que tirar, como o backend; o fake não separa embalagem. */

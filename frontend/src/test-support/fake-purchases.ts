@@ -119,6 +119,14 @@ function markedOutside(
   return { invoiceId, expenseId, expenseAmount, outsideItemCount: next.size };
 }
 
+/** Os itens das notas do mercado com este código: a ligação vale para todos eles. */
+function itemsWithCode(data: FakePurchaseData, vendorId: number, code: string) {
+  return data.invoices
+    .filter((inv) => inv.vendorId === vendorId)
+    .flatMap((inv) => inv.items ?? [])
+    .filter((item) => item.code === code);
+}
+
 function saveLink(data: FakePurchaseData, body: Record<string, unknown>) {
   if (data.linkSaveRefusal) throw new ApiError(422, data.linkSaveRefusal);
   const vendorId = Number(body.vendorId);
@@ -135,13 +143,7 @@ function saveLink(data: FakePurchaseData, body: Record<string, unknown>) {
     deductOnSale: !data.countOnlySupplyIds.includes(supplyId),
   };
   data.links[`${vendorId}|${code}`] = link;
-  for (const inv of data.invoices) {
-    if (inv.vendorId === vendorId && inv.items) {
-      for (const item of inv.items) {
-        if (item.code === code) item.link = link;
-      }
-    }
-  }
+  for (const item of itemsWithCode(data, vendorId, code)) item.link = link;
   return link;
 }
 
@@ -159,16 +161,52 @@ function linkProductsOf(data: FakePurchaseData): LinkProduct[] {
 
 function removeLink(data: FakePurchaseData, vendorId: number, code: string) {
   delete data.links[`${vendorId}|${code}`];
-  for (const inv of data.invoices) {
-    if (inv.vendorId === vendorId && inv.items) {
-      for (const item of inv.items) {
-        if (item.code === code) {
-          item.link = null;
-          item.alert = null;
-        }
-      }
-    }
+  for (const item of itemsWithCode(data, vendorId, code)) {
+    item.link = null;
+    item.alert = null;
   }
+}
+
+type PurchaseRead = (data: FakePurchaseData) => unknown;
+
+/** Leituras de caminho fixo que vêm antes das ligações (nenhuma cruza com as outras rotas). */
+const LINK_AND_PRICE_READS = new Map<string, PurchaseRead>([
+  ['/purchases/supplies/last-prices', (data) => data.lastPrices],
+  ['/purchases/item-links/products', linkProductsOf],
+  ['/purchases/supplies/price-board', (data) => data.priceBoard],
+]);
+
+/** As listas do período (o fake não filtra pelas datas). */
+const PERIOD_READS = new Map<string, PurchaseRead>([
+  ['/purchases/invoices', (data) => data.invoices],
+  ['/purchases/expense-purchases', (data) => data.expensePurchases],
+  ['/purchases/products', (data) => data.products],
+  ['/purchases/vendors', (data) => data.vendors],
+]);
+
+const SUPPLY_PRICES = /^\/purchases\/supplies\/(\d+)\/prices$/;
+
+function removeLinkAt(data: FakePurchaseData, path: string) {
+  const [, , , rawVendor, rawCode] = path.split('/');
+  return removeLink(data, Number(rawVendor), rawCode);
+}
+
+/** Notas e mercados: itens de fora, apelido, listas do período e o histórico do produto. */
+function fakeInvoiceRoute(
+  data: FakePurchaseData,
+  method: HttpMethod,
+  path: string,
+  query: string,
+  body: Record<string, unknown>,
+  details: Record<number, ExpenseInvoiceDetail>,
+): unknown {
+  const id = Number(path.split('/')[3]);
+  if (path.endsWith('/outside-items')) return markedOutside(details, id, body);
+  if (method === 'PUT') return renamed(data, id, body);
+  const periodRead = PERIOD_READS.get(path);
+  if (periodRead) return periodRead(data);
+  const params = new URLSearchParams(query);
+  return data.history[`${params.get('vendorId')}|${params.get('code')}`] ?? [];
 }
 
 /**
@@ -185,24 +223,13 @@ export function fakePurchaseRoute(
   body: Record<string, unknown>,
   details: Record<number, ExpenseInvoiceDetail>,
 ): unknown {
-  if (path === '/purchases/supplies/last-prices') return data.lastPrices;
-  const supplyMatch = /^\/purchases\/supplies\/(\d+)\/prices$/.exec(path);
+  const read = LINK_AND_PRICE_READS.get(path);
+  if (read) return read(data);
+  const supplyMatch = SUPPLY_PRICES.exec(path);
   if (supplyMatch) return data.supplyPrices[Number(supplyMatch[1])] ?? [];
   if (method === 'PUT' && path === '/purchases/item-links')
     return saveLink(data, body);
-  if (path === '/purchases/item-links/products') return linkProductsOf(data);
-  if (path === '/purchases/supplies/price-board') return data.priceBoard;
-  if (method === 'DELETE' && path.startsWith('/purchases/item-links/')) {
-    const [, , , rawVendor, rawCode] = path.split('/');
-    return removeLink(data, Number(rawVendor), rawCode);
-  }
-  const id = Number(path.split('/')[3]);
-  if (path.endsWith('/outside-items')) return markedOutside(details, id, body);
-  if (method === 'PUT') return renamed(data, id, body);
-  if (path === '/purchases/invoices') return data.invoices;
-  if (path === '/purchases/expense-purchases') return data.expensePurchases;
-  if (path === '/purchases/products') return data.products;
-  if (path === '/purchases/vendors') return data.vendors;
-  const params = new URLSearchParams(query);
-  return data.history[`${params.get('vendorId')}|${params.get('code')}`] ?? [];
+  if (method === 'DELETE' && path.startsWith('/purchases/item-links/'))
+    return removeLinkAt(data, path);
+  return fakeInvoiceRoute(data, method, path, query, body, details);
 }

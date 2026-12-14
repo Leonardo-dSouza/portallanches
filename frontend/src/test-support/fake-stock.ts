@@ -30,6 +30,27 @@ export interface FakeStockStore {
 
 type Body = Record<string, unknown>;
 
+/** Um item do cardápio do dia com o saldo contado: o aviso de "restam N" sai do novo saldo. */
+function recountMenuItem(
+  item: SaleMenuItem,
+  bySupply: Map<number, string>,
+  warnBelow: number,
+): void {
+  const updated = item.stockSupplies.map((s) => ({
+    ...s,
+    available: bySupply.get(s.supplyId) ?? s.available,
+  }));
+  const units = Math.min(
+    ...updated.map((s) => Number(toMilli(s.available) / toMilli(s.perUnit))),
+  );
+  // Como o back (2026-12-02): os insumos vêm sempre; só o stockLeft some com o saldo bom.
+  item.stockLeft = units < warnBelow ? units : null;
+  item.stockSupplies = updated.map((s) => ({
+    ...s,
+    available: fromMilli(toMilli(s.available)),
+  }));
+}
+
 function updateSaleMenusAfterCount(
   store: FakeStockStore,
   counted: StockCountItem[],
@@ -37,25 +58,9 @@ function updateSaleMenusAfterCount(
   if (!store.saleMenus) return;
   const bySupply = new Map(counted.map((c) => [c.supplyId, c.quantity]));
   const warnBelow = store.settings?.lowStockWarning ?? 6;
-  for (const menu of Object.values(store.saleMenus)) {
-    for (const item of menu) {
-      if (!item.stockSupplies.some((s) => bySupply.has(s.supplyId))) continue;
-      const updated = item.stockSupplies.map((s) => ({
-        ...s,
-        available: bySupply.get(s.supplyId) ?? s.available,
-      }));
-      const units = Math.min(
-        ...updated.map((s) =>
-          Number(toMilli(s.available) / toMilli(s.perUnit)),
-        ),
-      );
-      // Como o back (2026-12-02): os insumos vêm sempre; só o stockLeft some com o saldo bom.
-      item.stockLeft = units < warnBelow ? units : null;
-      item.stockSupplies = updated.map((s) => ({
-        ...s,
-        available: fromMilli(toMilli(s.available)),
-      }));
-    }
+  for (const item of Object.values(store.saleMenus).flat()) {
+    if (!item.stockSupplies.some((s) => bySupply.has(s.supplyId))) continue;
+    recountMenuItem(item, bySupply, warnBelow);
   }
 }
 

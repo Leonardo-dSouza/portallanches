@@ -113,57 +113,98 @@ export function fakeOrderFrom(
   identity: OrderIdentity,
   sources: FakeOrderSources,
 ): Order {
-  const customer = sources.customers.find((c) => c.id === body.customerId);
-  const delivery = body.type === 'DELIVERY' ? customer : undefined;
-  const zone = sources.zones.find((z) => z.id === delivery?.deliveryZoneId);
-  const deliveryFee = String(body.deliveryFee ?? zone?.fee ?? '0.00');
   const items = priceFakeItems(
     sources.products,
     body.items as OrderItemInput[],
   );
-  const amount = fakeOrderAmount(items, deliveryFee);
+  const delivery = fakeDeliveryOf(body, sources);
+  const amount = fakeOrderAmount(items, delivery.deliveryFee);
   const { counterName, ...fields } = body;
-  const parts = Array.isArray(body.paymentParts)
-    ? (body.paymentParts as PaymentPart[])
-    : [];
-  const firstPart = parts[0];
-  const paymentMethodId =
-    parts.length >= 2 && firstPart
-      ? firstPart.paymentMethodId
-      : body.paymentMethodId !== undefined
-        ? body.paymentMethodId === null
-          ? null
-          : Number(body.paymentMethodId)
-        : null;
-  const paymentMode =
-    parts.length >= 2 && firstPart
-      ? (firstPart.paymentMode ?? null)
-      : ((body.paymentMode as Order['paymentMode']) ?? null);
   return {
     ...identity,
     ...fields,
-    paymentMethodId,
-    paymentMode,
-    paymentParts: parts,
+    ...fakePaymentOf(body),
     changeFor: body.changeFor ?? null,
     prepaid: Boolean(body.prepaid),
     items,
     amount,
-    diningOption:
-      body.type === 'COUNTER'
-        ? ((body.diningOption as Order['diningOption']) ?? 'TAKEAWAY')
-        : null,
-    deliveryZoneId: zone?.id ?? null,
-    deliveryFee,
-    customerId: customer?.id ?? null,
-    customerName: customer?.name ?? counterName ?? null,
-    customerPhone: customer?.phone ?? null,
-    customerStreet: delivery?.street ?? null,
-    customerNumber: delivery?.number ?? null,
-    customerReference: delivery?.reference ?? null,
+    diningOption: fakeDiningOption(body),
+    ...delivery,
+    ...fakeCustomerOf(body, sources, counterName),
     fiadoDueDate: body.fiadoDueDate ?? null,
     fiado: fakeOrderFiado(body, amount, sources.paymentMethods, sources.fiado),
   } as Order;
+}
+
+type FakePayment = Pick<
+  Order,
+  'paymentMethodId' | 'paymentMode' | 'paymentParts'
+>;
+
+/** Duas partes ou mais: a 1ª forma vira a do pedido (como o backend); senão, a forma enviada. */
+function fakePaymentOf(body: Body): FakePayment {
+  const parts = Array.isArray(body.paymentParts)
+    ? (body.paymentParts as PaymentPart[])
+    : [];
+  const first = parts.length >= 2 ? parts[0] : undefined;
+  if (first)
+    return {
+      paymentMethodId: first.paymentMethodId,
+      paymentMode: first.paymentMode ?? null,
+      paymentParts: parts,
+    };
+  return {
+    paymentMethodId: sentMethodId(body.paymentMethodId),
+    paymentMode: (body.paymentMode as Order['paymentMode']) ?? null,
+    paymentParts: parts,
+  };
+}
+
+function sentMethodId(value: unknown): number | null {
+  if (value === undefined || value === null) return null;
+  return Number(value);
+}
+
+/** Só o balcão tem "comer aqui ou levar"; sem escolha, leva. */
+function fakeDiningOption(body: Body): Order['diningOption'] {
+  if (body.type !== 'COUNTER') return null;
+  return (body.diningOption as Order['diningOption']) ?? 'TAKEAWAY';
+}
+
+/** Entrega: a taxa do bairro do cliente (ou a sobrescrita) e o endereço copiado. */
+function fakeDeliveryOf(body: Body, sources: FakeOrderSources) {
+  const customer =
+    body.type === 'DELIVERY'
+      ? sources.customers.find((c) => c.id === body.customerId)
+      : undefined;
+  const zone = sources.zones.find((z) => z.id === customer?.deliveryZoneId);
+  return {
+    deliveryZoneId: zone?.id ?? null,
+    deliveryFee: String(body.deliveryFee ?? zone?.fee ?? '0.00'),
+    ...fakeAddressOf(customer),
+  };
+}
+
+function fakeAddressOf(customer: Customer | undefined) {
+  return {
+    customerStreet: customer?.street ?? null,
+    customerNumber: customer?.number ?? null,
+    customerReference: customer?.reference ?? null,
+  };
+}
+
+/** O balcão com cliente (fiado) copia só o nome e o telefone; sem cliente, o nome digitado. */
+function fakeCustomerOf(
+  body: Body,
+  sources: FakeOrderSources,
+  counterName: unknown,
+) {
+  const customer = sources.customers.find((c) => c.id === body.customerId);
+  return {
+    customerId: customer?.id ?? null,
+    customerName: customer?.name ?? counterName ?? null,
+    customerPhone: customer?.phone ?? null,
+  };
 }
 
 function newIdentity(store: FakeOrderStore): OrderIdentity {

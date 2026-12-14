@@ -154,6 +154,24 @@ function orderRoute(data: FakeFiadoData, path: string, body: Body): unknown {
   return { orderId: Number(id), dueDate: body.dueDate ?? null };
 }
 
+/** As listas da aba Fiado e do "Já deve" da comanda. */
+const FIADO_LISTS = new Map<string, (data: FakeFiadoData) => unknown>([
+  ['/fiado/open', (data) => data.debtors],
+  ['/fiado/settled', (data) => data.settled],
+  ['/fiado/due', (data) => data.due],
+]);
+
+const noFiadoFake = (method: HttpMethod, path: string) =>
+  new ApiError(404, `Rota do fiado sem fake: ${method} ${path}`);
+
+function fiadoRead(data: FakeFiadoData, path: string): unknown {
+  const list = FIADO_LISTS.get(path);
+  if (list) return list(data);
+  const statement = STATEMENT_ROUTE.exec(path);
+  if (statement) return statementOf(data, Number(statement[1]));
+  throw noFiadoFake('GET', path);
+}
+
 /**
  * Rotas `/fiado` do fake: quem deve, os do dia, o extrato, o Receber e o Remarcar.
  *
@@ -165,16 +183,10 @@ export function fakeFiadoRoute(
   path: string,
   body: Body,
 ): unknown {
-  if (method === 'GET' && path === '/fiado/open') return data.debtors;
-  if (method === 'GET' && path === '/fiado/settled') return data.settled;
-  if (method === 'GET' && path === '/fiado/due') return data.due;
-  const statement = STATEMENT_ROUTE.exec(path);
-  if (method === 'GET' && statement)
-    return statementOf(data, Number(statement[1]));
-  if (method !== 'GET' && ORDER_ROUTE.test(path))
-    return orderRoute(data, path, body);
+  if (method === 'GET') return fiadoRead(data, path);
+  if (ORDER_ROUTE.test(path)) return orderRoute(data, path, body);
   const cancel = CANCEL_ROUTE.exec(path);
   if (method === 'POST' && cancel)
     return cancelPayment(data, Number(cancel[1]), body);
-  throw new ApiError(404, `Rota do fiado sem fake: ${method} ${path}`);
+  throw noFiadoFake(method, path);
 }

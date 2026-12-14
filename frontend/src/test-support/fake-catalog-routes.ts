@@ -48,6 +48,34 @@ export function fakeCatalogWrite(
   return undefined;
 }
 
+type CatalogCall = (store: FakeCatalogStore, body: Body) => unknown;
+
+/** Rotas de caminho exato (método + caminho). */
+const CATALOG_CALLS = new Map<string, CatalogCall>([
+  ['GET /payment-methods', (store) => store.paymentMethods],
+  ['GET /delivery-zones', (store) => store.zones],
+  ['GET /expense-types', (store) => store.expenseTypes],
+  // Antes do PUT por id, como no controller do backend.
+  [
+    'PUT /payment-methods/order',
+    (store, body) =>
+      (store.paymentMethods = reorderedPayments(
+        store.paymentMethods,
+        body.ids as number[],
+      )),
+  ],
+  ['POST /payment-methods', addPayment],
+  ['GET /motoboy-rates', (store) => store.rates],
+  ['POST /motoboy-rates', saveRate],
+  ['GET /settings', (store) => store.settings],
+  // Parcial como no backend: cada tela manda só o que é dela.
+  [
+    'PUT /settings',
+    (store, body) =>
+      (store.settings = { ...store.settings, ...body } as AppSettings),
+  ],
+]);
+
 export function fakeCatalogRoute(
   store: FakeCatalogStore,
   method: HttpMethod,
@@ -55,26 +83,12 @@ export function fakeCatalogRoute(
   key: string,
   body: Body,
 ): unknown {
-  if (key === 'GET /payment-methods') return store.paymentMethods;
-  if (key === 'GET /delivery-zones') return store.zones;
-  if (key === 'GET /expense-types') return store.expenseTypes;
+  const call = CATALOG_CALLS.get(key);
+  if (call) return call(store, body);
   const catalogWrite = fakeCatalogWrite(store, method, path, body);
   if (catalogWrite) return catalogWrite;
-  // Antes do PUT por id, como no controller do backend.
-  if (key === 'PUT /payment-methods/order')
-    return (store.paymentMethods = reorderedPayments(
-      store.paymentMethods,
-      body.ids as number[],
-    ));
   if (method === 'PUT' && path.startsWith('/payment-methods/'))
     return updatePayment(store, Number(path.split('/')[2]), body);
-  if (key === 'POST /payment-methods') return addPayment(store, body);
-  if (key === 'GET /motoboy-rates') return store.rates;
-  if (key === 'POST /motoboy-rates') return saveRate(store, body);
-  if (key === 'GET /settings') return store.settings;
-  // Parcial como no backend: cada tela manda só o que é dela.
-  if (key === 'PUT /settings')
-    return (store.settings = { ...store.settings, ...body } as AppSettings);
   return undefined;
 }
 
