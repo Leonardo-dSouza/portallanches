@@ -1,0 +1,14 @@
+# Renovação do certificado do HTTPS da loja (deploy/tls-renew.sh). Unidade de usuário, como a do backup:
+#   cp deploy/systemd/portallanches-tls-renew.* ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now portallanches-tls-renew.timer
+[Unit]
+Description=Renovação do certificado HTTPS da loja (lego)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# TLS_DOMAIN, ACME_EMAIL, LEGO_DNS_PROVIDER e o token do provedor (fora do git, modo 600).
+EnvironmentFile=%h/.config/portallanches-https/env
+ExecStart=%h/portallanches/deploy/tls-renew.sh
+TimeoutStartSec=15min

@@ -1,0 +1,12 @@
+# Uma vez por dia; o lego só renova com 30 dias ou menos (o certificado vale 90). Persistent=true roda ao ligar
+# se o note estava desligado no horário. O reload do nginx não derruba quem está usando o caixa.
+[Unit]
+Description=Renovação diária do certificado HTTPS da loja
+
+[Timer]
+OnCalendar=*-*-* 18:30
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
