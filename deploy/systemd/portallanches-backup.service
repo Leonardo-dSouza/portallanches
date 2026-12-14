@@ -1,0 +1,16 @@
+# Backup diário da produção (deploy/backup-daily.sh). Unidade de usuário: instalar no note com
+#   mkdir -p ~/.config/systemd/user && cp deploy/systemd/portallanches-backup.* ~/.config/systemd/user/
+#   sudo loginctl enable-linger "$USER"   # o timer roda sem ninguém logado
+#   systemctl --user daemon-reload && systemctl --user enable --now portallanches-backup.timer
+[Unit]
+Description=Backup diário do banco da produção (local + R2 cifrado)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# AGE_RECIPIENT e BACKUP_REMOTE (fora do git, modo 600). Modelo em docs/plano-cloudflare.md.
+EnvironmentFile=%h/.config/portallanches-backup/env
+ExecStart=%h/portallanches/deploy/backup-daily.sh
+# Um dump de ~200 KB leva segundos; 10 min cobre a rede lenta da loja.
+TimeoutStartSec=10min

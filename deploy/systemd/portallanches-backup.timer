@@ -1,0 +1,12 @@
+# O note só fica ligado no expediente. Persistent=true roda ao ligar se as 23h30 passaram com ele desligado,
+# e OnBootSec garante uma cópia em todo dia em que ele ligou.
+[Unit]
+Description=Backup diário do banco da produção
+
+[Timer]
+OnCalendar=*-*-* 23:30
+OnBootSec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
