@@ -1,5 +1,6 @@
 import type { InvoiceStockCandidate } from './invoice-types';
 import type { ApiClient } from './api-client';
+import { cancelBody } from './cancel-body';
 import type {
   Closing,
   ClosingReport,
@@ -110,18 +111,26 @@ function withDate(path: string, date: string | null): string {
   return date === null ? path : `${path}?date=${date}`;
 }
 
-/**
- * @param date data escolhida (`YYYY-MM-DD`) ou `null` para o "hoje" do servidor.
- * @example const cash = createCashApi(api, '2026-09-20'); const orders = await cash.listOrders();
- */
-export function createCashApi(
-  api: ApiClient,
-  date: string | null = null,
-): CashApi {
-  const save = <T>(base: string, id: number | null, body: unknown) =>
+/** Gravar na noite do caixa: sem id cria (POST com a data), com id substitui (PUT). */
+type SaveOnNight = <T>(
+  base: string,
+  id: number | null,
+  body: unknown,
+) => Promise<T>;
+
+function saveOnNight(api: ApiClient, date: string | null): SaveOnNight {
+  return <T>(base: string, id: number | null, body: unknown) =>
     id === null
       ? api.request<T>('POST', withDate(base, date), body)
       : api.request<T>('PUT', `${base}/${id}`, body);
+}
+
+type ClosingCalls = Pick<
+  CashApi,
+  'openDrawer' | 'closingToday' | 'closeToday' | 'reportToday'
+>;
+
+function closingCalls(api: ApiClient, date: string | null): ClosingCalls {
   return {
     openDrawer: (amount) =>
       api.request('PUT', withDate('/closings/today/opening', date), { amount }),
@@ -130,15 +139,34 @@ export function createCashApi(
       api.request('POST', withDate('/closings/today/close', date), count),
     reportToday: () =>
       api.request('GET', withDate('/closings/today/report', date)),
+  };
+}
+
+type OrderCalls = Pick<
+  CashApi,
+  | 'listOrders'
+  | 'saveOrder'
+  | 'payOrder'
+  | 'cancelOrder'
+  | 'restoreOrder'
+  | 'listOrderEvents'
+  | 'getOrder'
+  | 'advanceOrderStatus'
+  | 'revertOrderStatus'
+>;
+
+function orderCalls(api: ApiClient, date: string | null): OrderCalls {
+  return {
     listOrders: () => api.request('GET', withDate('/orders/today', date)),
-    saveOrder: (id, input) => save('/orders', id, input),
+    saveOrder: (id, input) => saveOnNight(api, date)('/orders', id, input),
     payOrder: (id, input) =>
       api.request('POST', `/orders/${id}/payment`, input),
     cancelOrder: (id, reason, managerPassword) =>
-      api.request('POST', `/orders/${id}/cancel`, {
-        reason,
-        ...(managerPassword === undefined ? {} : { managerPassword }),
-      }),
+      api.request(
+        'POST',
+        `/orders/${id}/cancel`,
+        cancelBody(reason, managerPassword),
+      ),
     restoreOrder: (id) => api.request('POST', `/orders/${id}/restore`),
     listOrderEvents: (id) => api.request('GET', `/orders/${id}/events`),
     getOrder: (id) => api.request('GET', `/orders/${id}`),
@@ -146,8 +174,25 @@ export function createCashApi(
       api.request('POST', `/orders/${id}/status/next`, { from }),
     revertOrderStatus: (id, from) =>
       api.request('POST', `/orders/${id}/status/previous`, { from }),
+  };
+}
+
+type ExpenseCalls = Pick<
+  CashApi,
+  | 'listExpenses'
+  | 'saveExpense'
+  | 'cancelExpense'
+  | 'restoreExpense'
+  | 'listExpenseEvents'
+  | 'listInvoiceStockCandidates'
+  | 'listExpenseTypes'
+  | 'createExpenseType'
+>;
+
+function expenseCalls(api: ApiClient, date: string | null): ExpenseCalls {
+  return {
     listExpenses: () => api.request('GET', withDate('/expenses/today', date)),
-    saveExpense: (id, input) => save('/expenses', id, input),
+    saveExpense: (id, input) => saveOnNight(api, date)('/expenses', id, input),
     cancelExpense: (id) => api.request('POST', `/expenses/${id}/cancel`),
     restoreExpense: (id) => api.request('POST', `/expenses/${id}/restore`),
     listExpenseEvents: (id) => api.request('GET', `/expenses/${id}/events`),
@@ -156,17 +201,46 @@ export function createCashApi(
         await api.request('GET', `/expenses/${id}/invoice-stock-candidates`);
       return found.stockCandidates;
     },
+    listExpenseTypes: () => api.request('GET', '/expense-types'),
+    createExpenseType: (name) =>
+      api.request('POST', '/expense-types', { name }),
+  };
+}
+
+type StaffConsumptionCalls = Pick<
+  CashApi,
+  | 'listStaffConsumptions'
+  | 'saveStaffConsumption'
+  | 'deleteStaffConsumption'
+  | 'listConsumerNames'
+>;
+
+function staffConsumptionCalls(
+  api: ApiClient,
+  date: string | null,
+): StaffConsumptionCalls {
+  return {
     listStaffConsumptions: () =>
       api.request('GET', withDate('/staff-consumptions/today', date)),
-    saveStaffConsumption: (id, input) => save('/staff-consumptions', id, input),
+    saveStaffConsumption: (id, input) =>
+      saveOnNight(api, date)('/staff-consumptions', id, input),
     deleteStaffConsumption: (id) =>
       api.request('DELETE', `/staff-consumptions/${id}`),
     listConsumerNames: () => api.request('GET', '/staff-consumptions/names'),
-    listPaymentMethods: () => api.request('GET', '/payment-methods'),
-    listMenu: () => api.request('GET', withDate('/products/for-sale', date)),
-    listDeliveryZones: () => api.request('GET', '/delivery-zones'),
-    createDeliveryZone: (neighborhood, fee) =>
-      api.request('POST', '/delivery-zones', { neighborhood, fee }),
+  };
+}
+
+type CustomerCalls = Pick<
+  CashApi,
+  | 'findCustomersByPhone'
+  | 'findCustomersByName'
+  | 'saveCustomer'
+  | 'listStreets'
+  | 'listStreetZones'
+>;
+
+function customerCalls(api: ApiClient): CustomerCalls {
+  return {
     findCustomersByPhone: (phone) =>
       api.request('GET', `/customers?phone=${encodeURIComponent(phone)}`),
     findCustomersByName: (name) =>
@@ -183,9 +257,39 @@ export function createCashApi(
           : `/customers/streets?deliveryZoneId=${deliveryZoneId}`,
       ),
     listStreetZones: () => api.request('GET', '/customers/street-zones'),
-    listExpenseTypes: () => api.request('GET', '/expense-types'),
-    createExpenseType: (name) =>
-      api.request('POST', '/expense-types', { name }),
+  };
+}
+
+type MenuCalls = Pick<
+  CashApi,
+  'listPaymentMethods' | 'listMenu' | 'listDeliveryZones' | 'createDeliveryZone'
+>;
+
+function menuCalls(api: ApiClient, date: string | null): MenuCalls {
+  return {
+    listPaymentMethods: () => api.request('GET', '/payment-methods'),
+    listMenu: () => api.request('GET', withDate('/products/for-sale', date)),
+    listDeliveryZones: () => api.request('GET', '/delivery-zones'),
+    createDeliveryZone: (neighborhood, fee) =>
+      api.request('POST', '/delivery-zones', { neighborhood, fee }),
+  };
+}
+
+/**
+ * @param date data escolhida (`YYYY-MM-DD`) ou `null` para o "hoje" do servidor.
+ * @example const cash = createCashApi(api, '2026-09-20'); const orders = await cash.listOrders();
+ */
+export function createCashApi(
+  api: ApiClient,
+  date: string | null = null,
+): CashApi {
+  return {
+    ...closingCalls(api, date),
+    ...orderCalls(api, date),
+    ...expenseCalls(api, date),
+    ...staffConsumptionCalls(api, date),
+    ...customerCalls(api),
+    ...menuCalls(api, date),
     ...fiadoCalls(api, date),
   };
 }

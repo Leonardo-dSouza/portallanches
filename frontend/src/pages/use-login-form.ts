@@ -16,11 +16,11 @@ const messageOf = (error: unknown): string =>
     ? error.message
     : 'Não foi possível entrar. Tente novamente.';
 
-/** Estado e envio do formulário de login; o erro exibido é a mensagem do backend. */
-export function useLoginForm(): LoginForm {
+type LoginSubmit = Pick<LoginForm, 'error' | 'submitting' | 'submit'>;
+
+/** O envio: a mensagem do backend vira o erro; deu certo, a sessão troca de tela sozinha. */
+function useLoginSubmit(username: string, password: string): LoginSubmit {
   const { login } = useAuth();
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -36,13 +36,13 @@ export function useLoginForm(): LoginForm {
     }
   }
 
-  return {
-    username,
-    password,
-    error,
-    submitting,
-    setUsername,
-    setPassword,
-    submit,
-  };
+  return { error, submitting, submit };
+}
+
+/** Estado e envio do formulário de login; o erro exibido é a mensagem do backend. */
+export function useLoginForm(): LoginForm {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const sending = useLoginSubmit(username, password);
+  return { username, password, setUsername, setPassword, ...sending };
 }

@@ -101,14 +101,16 @@ function bundleTextOf(
   };
 }
 
-function ticketItemOf(
+type TicketItemPrice = Pick<TicketItem, 'layout' | 'unitPrice' | 'total'>;
+
+/** O que sai igual nos dois jeitos: título, pão, adicionais, retiradas, observação e combo. */
+function ticketItemText(
   row: ItemTreeRow,
   ticket: TicketSettings,
-  menu: SaleMenuItem[],
-): TicketItem {
-  const addons = addonLines(row, ticket);
-  const bundle = bundleTextOf(row, ticket, menu);
-  const base = {
+  addons: TicketAddonLine[],
+  bundle: TicketBundle,
+): Omit<TicketItem, keyof TicketItemPrice> {
+  return {
     key: row.key,
     title: titleOf(row, ticket),
     choice: row.choice
@@ -121,20 +123,34 @@ function ticketItemOf(
     note: row.note,
     bundle,
   };
+}
+
+function ticketItemPrice(
+  row: ItemTreeRow,
+  addons: TicketAddonLine[],
+  bundle: TicketBundle,
+): TicketItemPrice {
   // O combo aberto sai como o lanche: os itens embaixo e o valor na última linha.
   if (!row.lanche && bundle.main.length === 0)
-    return {
-      ...base,
-      layout: 'inline',
-      unitPrice: row.unitPrice,
-      total: row.total,
-    };
+    return { layout: 'inline', unitPrice: row.unitPrice, total: row.total };
   const unitPrice = lancheUnitPrice(row, addons);
   return {
-    ...base,
     layout: 'lanche',
     unitPrice,
     total: multiplyMoney(unitPrice, row.quantity),
+  };
+}
+
+function ticketItemOf(
+  row: ItemTreeRow,
+  ticket: TicketSettings,
+  menu: SaleMenuItem[],
+): TicketItem {
+  const addons = addonLines(row, ticket);
+  const bundle = bundleTextOf(row, ticket, menu);
+  return {
+    ...ticketItemText(row, ticket, addons, bundle),
+    ...ticketItemPrice(row, addons, bundle),
   };
 }
 

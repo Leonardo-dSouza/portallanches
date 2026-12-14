@@ -32,6 +32,66 @@ const staysInDialog = (failure: unknown) =>
   codeOf(failure) === 'MANAGER_DENIED' ||
   (failure instanceof ApiError && failure.status === 429);
 
+/** A janela do código: a ação que espera por ele e o aviso de código errado. */
+function useManagerDialog() {
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const ask = (action: ManagedAction, reason: string) => {
+    setError(null);
+    setPending({ action, reason });
+  };
+  return { pending, setPending, error, setError, ask };
+}
+
+type ManagerDialog = ReturnType<typeof useManagerDialog>;
+
+/** Tenta sem o código; só o `MANAGER_REQUIRED` abre a janela, o resto vai para `onError`. */
+async function tryWithoutCode(
+  pending: PendingAction,
+  ask: ManagerDialog['ask'],
+  onError: (message: string) => void,
+): Promise<void> {
+  try {
+    await pending.action();
+  } catch (failure) {
+    if (codeOf(failure) === 'MANAGER_REQUIRED')
+      return ask(pending.action, pending.reason);
+    onError(errorMessage(failure));
+  }
+}
+
+/** Código errado fica na janela; qualquer outra recusa fecha a janela e vai para `onError`. */
+function reportCodeFailure(
+  failure: unknown,
+  dialog: ManagerDialog,
+  onError: (message: string) => void,
+): void {
+  if (staysInDialog(failure)) return dialog.setError(errorMessage(failure));
+  dialog.setPending(null);
+  onError(errorMessage(failure));
+}
+
+/** Repete a ação que espera com o código digitado. */
+function useCodeSubmit(
+  dialog: ManagerDialog,
+  onError: (message: string) => void,
+) {
+  const [busy, setBusy] = useState(false);
+  const submit = async (password: string) => {
+    if (!dialog.pending) return;
+    setBusy(true);
+    try {
+      await dialog.pending.action(password);
+      dialog.setPending(null);
+    } catch (failure) {
+      reportCodeFailure(failure, dialog, onError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, submit };
+}
+
 /**
  * O código do gerente digitado na hora no PC do caixa (2026-10-15). Erro que não é do código vai
  * para `onError`, como qualquer outra recusa da ação.
@@ -41,44 +101,16 @@ const staysInDialog = (failure: unknown) =>
 export function useManagerRetry(
   onError: (message: string) => void,
 ): ManagerRetry {
-  const [pending, setPending] = useState<PendingAction | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const ask = (action: ManagedAction, reason: string) => {
-    setError(null);
-    setPending({ action, reason });
-  };
-  const run = async (action: ManagedAction, reason: string) => {
-    try {
-      await action();
-    } catch (failure) {
-      if (codeOf(failure) === 'MANAGER_REQUIRED') return ask(action, reason);
-      onError(errorMessage(failure));
-    }
-  };
-  const submit = async (password: string) => {
-    if (!pending) return;
-    setBusy(true);
-    try {
-      await pending.action(password);
-      setPending(null);
-    } catch (failure) {
-      if (staysInDialog(failure)) setError(errorMessage(failure));
-      else {
-        setPending(null);
-        onError(errorMessage(failure));
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
+  const dialog = useManagerDialog();
+  const { busy, submit } = useCodeSubmit(dialog, onError);
   return {
-    reason: pending?.reason ?? null,
-    error,
+    reason: dialog.pending?.reason ?? null,
+    error: dialog.error,
     busy,
-    run,
-    ask,
+    run: (action, reason) =>
+      tryWithoutCode({ action, reason }, dialog.ask, onError),
+    ask: dialog.ask,
     submit,
-    cancel: () => setPending(null),
+    cancel: () => dialog.setPending(null),
   };
 }

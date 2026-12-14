@@ -16,6 +16,46 @@ export interface RangeDataState<T> {
   reload(): void;
 }
 
+/** A última resposta, marcada com o período que a pediu; a de um período antigo é descartada. */
+function useRangeOutcome<T>(
+  load: (range: DateRange) => Promise<T>,
+  range: DateRange | null,
+  rangeKey: string,
+  attempt: number,
+): Outcome<T> | null {
+  const [outcome, setOutcome] = useState<Outcome<T> | null>(null);
+  const from = range?.from;
+  const to = range?.to;
+  useEffect(() => {
+    if (!from || !to) return;
+    let active = true;
+    load({ from, to }).then(
+      (data) => active && setOutcome({ rangeKey, data, error: null }),
+      (failure) =>
+        active &&
+        setOutcome({ rangeKey, data: null, error: errorMessage(failure) }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [load, from, to, rangeKey, attempt]);
+  return outcome;
+}
+
+/** O que a tela mostra: a resposta só vale se for do período pedido agora. */
+function rangeStateOf<T>(
+  outcome: Outcome<T> | null,
+  rangeKey: string,
+  searching: boolean,
+): Omit<RangeDataState<T>, 'reload'> {
+  const current = outcome?.rangeKey === rangeKey ? outcome : null;
+  return {
+    data: current?.data ?? null,
+    error: current?.error ?? null,
+    loading: searching && current === null,
+  };
+}
+
 /**
  * Carrega os dados de um período (histórico, análise). Respostas de períodos antigos são
  * descartadas (o admin troca de atalho mais rápido que a API responde). `range: null` =
@@ -30,32 +70,9 @@ export function useRangeData<T>(
   /** O que mais muda a busca além das datas (ex.: o dia da semana), para não mostrar resposta velha. */
   variant = '',
 ): RangeDataState<T> {
-  const [outcome, setOutcome] = useState<Outcome<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const from = range?.from;
-  const to = range?.to;
-  const rangeKey = `${from}|${to}|${variant}`;
-
-  useEffect(() => {
-    if (!from || !to) return;
-    let active = true;
-    load({ from, to }).then(
-      (data) => active && setOutcome({ rangeKey, data, error: null }),
-      (failure) =>
-        active &&
-        setOutcome({ rangeKey, data: null, error: errorMessage(failure) }),
-    );
-    return () => {
-      active = false;
-    };
-  }, [load, from, to, rangeKey, attempt]);
-
+  const rangeKey = `${range?.from}|${range?.to}|${variant}`;
+  const outcome = useRangeOutcome(load, range, rangeKey, attempt);
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
-  const current = outcome?.rangeKey === rangeKey ? outcome : null;
-  return {
-    data: current?.data ?? null,
-    error: current?.error ?? null,
-    loading: range !== null && current === null,
-    reload,
-  };
+  return { ...rangeStateOf(outcome, rangeKey, range !== null), reload };
 }

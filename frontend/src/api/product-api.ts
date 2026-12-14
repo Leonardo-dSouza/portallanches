@@ -41,8 +41,12 @@ export interface ProductApi {
   saveProduct(id: number | null, input: ProductInput): Promise<Product>;
 }
 
-/** @example const products = await createProductApi(api).listProducts(); */
-export function createProductApi(api: ApiClient): ProductApi {
+type CategoryCalls = Omit<
+  ProductApi,
+  'listProductOrder' | 'reorderProducts' | 'listProducts' | 'saveProduct'
+>;
+
+function categoryCalls(api: ApiClient): CategoryCalls {
   return {
     listCategories: () => api.request('GET', '/product-categories'),
     createCategory: (input) => {
@@ -61,6 +65,13 @@ export function createProductApi(api: ApiClient): ProductApi {
       api.request('PUT', `/product-categories/${id}/choice-category`, {
         choiceCategoryId,
       }),
+  };
+}
+
+/** @example const products = await createProductApi(api).listProducts(); */
+export function createProductApi(api: ApiClient): ProductApi {
+  return {
+    ...categoryCalls(api),
     listProductOrder: (categoryId) =>
       api.request('GET', `/product-categories/${categoryId}/product-order`),
     reorderProducts: (categoryId, ids) =>

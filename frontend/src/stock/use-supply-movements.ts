@@ -28,6 +28,55 @@ export interface SupplyMovementsState {
   error: string | null;
 }
 
+type MovementsReport = Pick<SupplyMovementsState, 'report' | 'error'>;
+
+interface MovementsView {
+  setReport(report: SupplyMovementsReport): void;
+  setError(error: string | null): void;
+}
+
+/** Mostra a resposta só se o filtro ainda for o atual; a falha mantém a lista anterior. */
+function showMovements(
+  request: Promise<SupplyMovementsReport>,
+  isCurrent: () => boolean,
+  view: MovementsView,
+): void {
+  request.then(
+    (data) => {
+      if (!isCurrent()) return;
+      view.setReport(data);
+      view.setError(null);
+    },
+    (failure) => {
+      if (!isCurrent()) return;
+      view.setError(errorMessage(failure));
+    },
+  );
+}
+
+/** Busca de novo a cada filtro; resposta de um filtro antigo é descartada. */
+function useMovementsReport(
+  stock: StockApi,
+  supplyId: number,
+  range: DateRange,
+  kind: SupplyMovementKind | '',
+): MovementsReport {
+  const [report, setReport] = useState<SupplyMovementsReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    const filter = { from: range.from, to: range.to, kind: kind || undefined };
+    showMovements(stock.getMovements(supplyId, filter), () => current, {
+      setReport,
+      setError,
+    });
+    return () => {
+      current = false;
+    };
+  }, [stock, supplyId, range.from, range.to, kind]);
+  return { report, error };
+}
+
 /**
  * Consulta de movimentações de um insumo com filtros de período e tipo.
  *
@@ -40,33 +89,7 @@ export function useSupplyMovements(
 ): SupplyMovementsState {
   const [range, setRange] = useState<DateRange>(() => initialRange(today));
   const [kind, setKind] = useState<SupplyMovementKind | ''>('');
-  const [report, setReport] = useState<SupplyMovementsReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    stock
-      .getMovements(supplyId, {
-        from: range.from,
-        to: range.to,
-        kind: kind || undefined,
-      })
-      .then(
-        (data) => {
-          if (!current) return;
-          setReport(data);
-          setError(null);
-        },
-        (failure) => {
-          if (!current) return;
-          setError(errorMessage(failure));
-        },
-      );
-    return () => {
-      current = false;
-    };
-  }, [stock, supplyId, range.from, range.to, kind]);
-
+  const { report, error } = useMovementsReport(stock, supplyId, range, kind);
   return {
     range,
     setRange,

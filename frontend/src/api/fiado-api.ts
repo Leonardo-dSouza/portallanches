@@ -1,4 +1,5 @@
 import type { ApiClient } from './api-client';
+import { cancelBody } from './cancel-body';
 import type {
   FiadoDebtor,
   FiadoDueOrder,
@@ -35,12 +36,12 @@ export interface FiadoCalls {
   ): Promise<{ orderId: number; dueDate: string | null }>;
 }
 
-/**
- * @param date noite escolhida (`AAAA-MM-DD`) ou null para a noite em andamento do servidor.
- * @example await fiadoCalls(api, null).listFiadoDebtors();
- */
-export function fiadoCalls(api: ApiClient, date: string | null): FiadoCalls {
-  const onNight = date === null ? {} : { date };
+type FiadoReads = Pick<
+  FiadoCalls,
+  'listFiadoDebtors' | 'listFiadoSettled' | 'listFiadoDue' | 'fiadoStatement'
+>;
+
+function fiadoReads(api: ApiClient, date: string | null): FiadoReads {
   return {
     listFiadoDebtors: () => api.request('GET', '/fiado/open'),
     listFiadoSettled: () => api.request('GET', '/fiado/settled'),
@@ -51,17 +52,37 @@ export function fiadoCalls(api: ApiClient, date: string | null): FiadoCalls {
       ),
     fiadoStatement: (customerId) =>
       api.request('GET', `/fiado/customers/${customerId}`),
+  };
+}
+
+type FiadoWrites = Pick<
+  FiadoCalls,
+  'receiveFiado' | 'cancelFiadoPayment' | 'rescheduleFiado'
+>;
+
+function fiadoWrites(api: ApiClient, date: string | null): FiadoWrites {
+  const onNight = date === null ? {} : { date };
+  return {
     receiveFiado: (orderId, input) =>
       api.request('POST', `/fiado/orders/${orderId}/payments`, {
         ...input,
         ...onNight,
       }),
     cancelFiadoPayment: (paymentId, reason, managerPassword) =>
-      api.request('POST', `/fiado/payments/${paymentId}/cancel`, {
-        reason,
-        ...(managerPassword === undefined ? {} : { managerPassword }),
-      }),
+      api.request(
+        'POST',
+        `/fiado/payments/${paymentId}/cancel`,
+        cancelBody(reason, managerPassword),
+      ),
     rescheduleFiado: (orderId, dueDate) =>
       api.request('PUT', `/fiado/orders/${orderId}/due-date`, { dueDate }),
   };
+}
+
+/**
+ * @param date noite escolhida (`AAAA-MM-DD`) ou null para a noite em andamento do servidor.
+ * @example await fiadoCalls(api, null).listFiadoDebtors();
+ */
+export function fiadoCalls(api: ApiClient, date: string | null): FiadoCalls {
+  return { ...fiadoReads(api, date), ...fiadoWrites(api, date) };
 }
