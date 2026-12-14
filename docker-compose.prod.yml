@@ -100,6 +100,12 @@ services:
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-18480}:80"
+      # HTTPS na rede da loja (2026-12-14): só liga com o certificado no volume (frontend/nginx-entrypoint/40-tls.sh).
+      - "${WEB_TLS_PORT:-443}:443"
+    # Cópia do certificado do Let's Encrypt, de dono root (deploy/tls-install.sh): o nginx, sem CAP_DAC_OVERRIDE,
+    # não leria a chave do lego, que é do usuário do note e tem modo 600.
+    volumes:
+      - web_tls:/etc/nginx/tls:ro
     networks: [web]
     <<: *hardening
     # O mestre do nginx é root: precisa abrir a porta 80 e trocar para o usuário nginx; o resto sai.
@@ -117,3 +123,4 @@ networks:
 
 volumes:
   pgdata_prod:
+  web_tls:

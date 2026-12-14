@@ -7,23 +7,11 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=deploy/lib/prod-common.sh
 source "$REPO_DIR/deploy/lib/prod-common.sh"
 
+# shellcheck source=deploy/tests/test-helpers.sh
+source "$REPO_DIR/deploy/tests/test-helpers.sh"
+
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
-FAILED=0
-
-# Roda num subshell (o `fail` encerra o processo) e compara com o esperado: pass ou fail.
-# Ex.: expect fail "sha vazio" require_commit_ref ""
-expect() {
-  local expected="$1" name="$2" actual=pass
-  shift 2
-  ("$@") >/dev/null 2>&1 || actual=fail
-  if [[ "$actual" == "$expected" ]]; then
-    echo "ok   - $name"
-    return 0
-  fi
-  echo "FAIL - $name (esperado $expected, veio $actual)"
-  FAILED=1
-}
 
 test_require_commit_ref() {
   expect pass "sha curto" require_commit_ref 93e40bd
