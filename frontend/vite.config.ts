@@ -38,8 +38,8 @@ export default defineConfig({
       // quando sobe, o vitest regrava os pisos aqui (arredondados para baixo). Commite junto.
       thresholds: {
         autoUpdate: (newThreshold: number) => Math.floor(newThreshold),
-        statements: 94,
-        branches: 89,
+        statements: 95,
+        branches: 90,
         functions: 95,
         lines: 96,
       },
