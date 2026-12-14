@@ -1,4 +1,6 @@
+import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
+import type { OutsideMarksWriter } from './expenses.api.js';
 
 /**
  * Troca as marcas dos itens de uma nota (2026-10-25): tudo da lanchonete, depois as posições de
@@ -19,4 +21,21 @@ export async function replaceOutsideMarks(
     where: { ...items, position: { in: positions } },
     data: { outsideBusiness: true },
   });
+}
+
+/**
+ * A porta `OUTSIDE_MARKS_WRITER` (Bloco 6, 2026-12-14): Compras troca as marcas na transação dela
+ * sem importar este adaptador.
+ *
+ * @example await writer.replace(tx, { invoiceId: 12 }, [9, 10])
+ */
+@Injectable()
+export class PrismaOutsideMarksWriter implements OutsideMarksWriter {
+  replace(
+    tx: Prisma.TransactionClient,
+    items: Prisma.PurchaseInvoiceItemWhereInput,
+    positions: number[],
+  ): Promise<void> {
+    return replaceOutsideMarks(tx, items, positions);
+  }
 }

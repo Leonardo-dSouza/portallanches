@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { PrismaPurchaseRepository } from './prisma-purchase.repository.js';
+import { PrismaOutsideMarksWriter } from '../expenses/prisma-outside-marks.js';
 
 class FakePrismaForPurchases {
   lastWhereInvoices: unknown;
@@ -88,7 +89,10 @@ class FakePrismaForPurchases {
 describe('PrismaPurchaseRepository ignora gastos cancelados (2026-11-08)', () => {
   it('filtra expense: { canceledAt: null } em notas, preços, histórico e mercados', async () => {
     const fake = new FakePrismaForPurchases();
-    const repo = new PrismaPurchaseRepository(fake as unknown as PrismaClient);
+    const repo = new PrismaPurchaseRepository(
+      fake as unknown as PrismaClient,
+      new PrismaOutsideMarksWriter(),
+    );
     const range = {
       from: new Date('2026-10-01T00:00:00Z'),
       until: new Date('2026-11-01T00:00:00Z'),
@@ -124,7 +128,10 @@ describe('PrismaPurchaseRepository ignora gastos cancelados (2026-11-08)', () =>
 describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
   it('lança 422 quando mercado não existe', async () => {
     const fake = new FakePrismaForPurchases();
-    const repo = new PrismaPurchaseRepository(fake as unknown as PrismaClient);
+    const repo = new PrismaPurchaseRepository(
+      fake as unknown as PrismaClient,
+      new PrismaOutsideMarksWriter(),
+    );
     await expect(
       repo.saveItemLink(1, {
         vendorId: 999,
@@ -142,7 +149,10 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
 
   it('lança 422 quando insumo não existe', async () => {
     const fake = new FakePrismaForPurchases();
-    const repo = new PrismaPurchaseRepository(fake as unknown as PrismaClient);
+    const repo = new PrismaPurchaseRepository(
+      fake as unknown as PrismaClient,
+      new PrismaOutsideMarksWriter(),
+    );
     await expect(
       repo.saveItemLink(1, {
         vendorId: 1,
@@ -160,7 +170,10 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
 
   it('persiste upsert da ligação no banco', async () => {
     const fake = new FakePrismaForPurchases();
-    const repo = new PrismaPurchaseRepository(fake as unknown as PrismaClient);
+    const repo = new PrismaPurchaseRepository(
+      fake as unknown as PrismaClient,
+      new PrismaOutsideMarksWriter(),
+    );
     const saved = await repo.saveItemLink(1, {
       vendorId: 1,
       code: '1128810',
@@ -187,7 +200,10 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
 
   it('deleteItemLink devolve true quando remove e false quando não existe (P2025)', async () => {
     const fake = new FakePrismaForPurchases();
-    const repo = new PrismaPurchaseRepository(fake as unknown as PrismaClient);
+    const repo = new PrismaPurchaseRepository(
+      fake as unknown as PrismaClient,
+      new PrismaOutsideMarksWriter(),
+    );
     await expect(repo.deleteItemLink(1, '1128810')).resolves.toBe(true);
     await expect(repo.deleteItemLink(1, 'not-found')).resolves.toBe(false);
   });

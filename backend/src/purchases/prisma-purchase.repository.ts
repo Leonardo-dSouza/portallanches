@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { replaceOutsideMarks } from '../expenses/prisma-outside-marks.js';
+import {
+  OUTSIDE_MARKS_WRITER,
+  type OutsideMarksWriter,
+} from '../expenses/expenses.api.js';
 import { vendorDisplayName } from '../expenses/vendor-display.js';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
@@ -179,7 +182,10 @@ function businessPart(invoice: {
 
 @Injectable()
 export class PrismaPurchaseRepository implements PurchaseRepository {
-  constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(OUTSIDE_MARKS_WRITER) private readonly marks: OutsideMarksWriter,
+  ) {}
 
   async listInvoices(range: IssuedRange): Promise<PurchaseInvoiceRow[]> {
     // Compras ignora notas de gastos cancelados (2026-11-08).
@@ -320,7 +326,7 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
         where: { id: change.invoiceId },
         data: { businessDiscount: change.businessDiscount },
       });
-      await replaceOutsideMarks(
+      await this.marks.replace(
         tx,
         { invoiceId: change.invoiceId },
         change.positions,

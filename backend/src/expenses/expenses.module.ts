@@ -16,6 +16,8 @@ import { PrismaExpenseTypeRepository } from './prisma-expense-type.repository.js
 import { ExpenseService } from './expense.service.js';
 import { ExpensesController } from './expenses.controller.js';
 import { PrismaExpenseRepository } from './prisma-expense.repository.js';
+import { OUTSIDE_MARKS_WRITER } from './expenses.api.js';
+import { PrismaOutsideMarksWriter } from './prisma-outside-marks.js';
 
 @Module({
   imports: [ClosingModule, NfceModule, StockModule],
@@ -38,7 +40,10 @@ import { PrismaExpenseRepository } from './prisma-expense.repository.js';
       useClass: PrismaExpenseTypeRepository,
     },
     { provide: EXPENSE_REPOSITORY, useClass: PrismaExpenseRepository },
+    { provide: OUTSIDE_MARKS_WRITER, useClass: PrismaOutsideMarksWriter },
     ...BUSINESS_CLOCK_PROVIDERS,
   ],
+  // Compras troca as marcas "fora da lanchonete" da nota pelo mesmo adaptador (Bloco 6, 2026-12-14).
+  exports: [OUTSIDE_MARKS_WRITER],
 })
 export class ExpensesModule {}
