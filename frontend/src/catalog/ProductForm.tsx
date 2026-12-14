@@ -24,13 +24,24 @@ interface ProductFormProps {
   onClose(): void;
 }
 
-function ProductMainFields(props: {
+interface ProductFieldsProps {
   form: ProductFormState;
   categories: ProductCategory[];
-}) {
-  const { form, categories } = props;
+}
+
+function ProductMainFields(props: ProductFieldsProps) {
   return (
     <div className="product-fields">
+      <ProductIdentityFields {...props} />
+      <ProductPriceFields {...props} />
+    </div>
+  );
+}
+
+/** Número no cardápio, categoria e nome. */
+function ProductIdentityFields({ form, categories }: ProductFieldsProps) {
+  return (
+    <>
       {/* Combo não tem número: o caixa acha pela busca ("combo"). */}
       {!form.values.isCombo && (
         <TextField
@@ -54,6 +65,14 @@ function ProductMainFields(props: {
         value={form.values.name}
         onChange={(value) => form.setField('name', value)}
       />
+    </>
+  );
+}
+
+/** Preços (balcão e iFood), a meta de lucro própria e a descrição. */
+function ProductPriceFields({ form, categories }: ProductFieldsProps) {
+  return (
+    <>
       <TextField
         label="Preço de venda (opcional)"
         inputMode="decimal"
@@ -81,7 +100,7 @@ function ProductMainFields(props: {
         value={form.values.description}
         onChange={(value) => form.setField('description', value)}
       />
-    </div>
+    </>
   );
 }
 
@@ -109,6 +128,29 @@ function ProfitTargetField(props: {
         sugerido em Custos, não o preço do cardápio.
       </p>
     </>
+  );
+}
+
+function ProductFormActions(props: {
+  editing: boolean;
+  busy: boolean;
+  onClose(): void;
+}) {
+  const { editing, busy } = props;
+  return (
+    <div className="supply-form-actions">
+      <button
+        type="button"
+        className="button button-secondary"
+        onClick={props.onClose}
+      >
+        {editing ? 'Cancelar edição' : 'Fechar'}
+      </button>
+      <button type="submit" className="button" disabled={busy} aria-busy={busy}>
+        {editing ? <Check aria-hidden /> : <Plus aria-hidden />}
+        {editing ? 'Salvar alterações' : 'Adicionar item'}
+      </button>
+    </div>
   );
 }
 
@@ -143,24 +185,11 @@ export function ProductForm(props: ProductFormProps) {
           <a href="/custos">Receita e custo ficam em Custos</a>
         </p>
       )}
-      <div className="supply-form-actions">
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={onClose}
-        >
-          {editing ? 'Cancelar edição' : 'Fechar'}
-        </button>
-        <button
-          type="submit"
-          className="button"
-          disabled={form.busy}
-          aria-busy={form.busy}
-        >
-          {editing ? <Check aria-hidden /> : <Plus aria-hidden />}
-          {editing ? 'Salvar alterações' : 'Adicionar item'}
-        </button>
-      </div>
+      <ProductFormActions
+        editing={editing !== null}
+        busy={form.busy}
+        onClose={onClose}
+      />
     </form>
   );
 }

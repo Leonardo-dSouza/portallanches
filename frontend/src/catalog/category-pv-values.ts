@@ -1,6 +1,6 @@
 import { toApiDecimal } from '../api/quantity';
 import type { ProductCategory } from '../api/types';
-import type { Parsed } from './catalog-values';
+import { parseEntryName, type Parsed } from './catalog-values';
 
 const MAX_PERCENT_DECIMALS = 2;
 
@@ -32,6 +32,21 @@ export function parsePercentValue(raw: string, label: string): Parsed<string> {
   return { ok: true, value: decimal };
 }
 
+function parseBothPercentages(
+  fixed: string,
+  profit: string,
+): Parsed<CategoryPercentages> {
+  const parsedFixed = parsePercentValue(fixed, 'Custo fixo');
+  if (!parsedFixed.ok) return parsedFixed;
+  const parsedProfit = parsePercentValue(profit, 'Lucro desejado');
+  if (!parsedProfit.ok) return parsedProfit;
+  const fixedCostPercent = parsedFixed.value;
+  return {
+    ok: true,
+    value: { fixedCostPercent, profitPercent: parsedProfit.value },
+  };
+}
+
 /**
  * Valida os percentuais de PV da categoria: os dois preenchidos ou os dois vazios.
  *
@@ -54,17 +69,7 @@ export function parseCategoryPercentages(
         'Informe os dois percentuais (custo fixo e lucro) ou deixe ambos vazios',
     };
   }
-  const parsedFixed = parsePercentValue(fixed, 'Custo fixo');
-  if (!parsedFixed.ok) return parsedFixed;
-  const parsedProfit = parsePercentValue(profit, 'Lucro desejado');
-  if (!parsedProfit.ok) return parsedProfit;
-  return {
-    ok: true,
-    value: {
-      fixedCostPercent: parsedFixed.value,
-      profitPercent: parsedProfit.value,
-    },
-  };
+  return parseBothPercentages(fixed, profit);
 }
 
 /**
@@ -81,4 +86,37 @@ export function formatCategoryPv(
   const fixed = fixedCostPercent.replace('.', ',');
   const profit = profitPercent.replace('.', ',');
   return `${fixed}% + ${profit}%`;
+}
+
+/**
+ * Percentual gravado como o campo mostra: vírgula no lugar do ponto; vazio sem PV.
+ *
+ * @example percentFieldText('41.07') // '41,07'
+ */
+export function percentFieldText(stored: string | null): string {
+  return stored?.replace('.', ',') ?? '';
+}
+
+/** Os três campos da categoria como texto digitado. */
+export interface CategoryFormText {
+  name: string;
+  fixedCost: string;
+  profit: string;
+}
+
+export type CategoryFormInput = { name: string } & CategoryPercentages;
+
+/**
+ * Nome e PV digitados no formato de gravação; avisa o nome antes dos percentuais.
+ *
+ * @example parseCategoryForm({ name: 'Combos', fixedCost: '41,07', profit: '16' }) // { ok: true, value: { name: 'Combos', fixedCostPercent: '41.07', profitPercent: '16' } }
+ */
+export function parseCategoryForm(
+  text: CategoryFormText,
+): Parsed<CategoryFormInput> {
+  const name = parseEntryName(text.name, 'nome da categoria');
+  if (!name.ok) return name;
+  const pv = parseCategoryPercentages(text.fixedCost, text.profit);
+  if (!pv.ok) return pv;
+  return { ok: true, value: { name: name.value, ...pv.value } };
 }

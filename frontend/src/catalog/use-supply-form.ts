@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { SupplyApi } from '../api/supply-api';
 import type { Supply } from '../api/types';
 import {
@@ -36,6 +36,40 @@ interface UseSupplyFormArgs {
   onDone(): void;
 }
 
+type SupplyEditors = Omit<SupplyFormState, 'values' | 'busy' | 'submit'>;
+
+/** Os campos, o interruptor e as embalagens do insumo (mudar, acrescentar e tirar linhas). */
+function supplyEditors(
+  setValues: Dispatch<SetStateAction<SupplyFormValues>>,
+): SupplyEditors {
+  const updatePackages = (
+    change: (rows: PackageRowValues[]) => PackageRowValues[],
+  ) =>
+    setValues((current) => ({
+      ...current,
+      packages: change(current.packages),
+    }));
+  return {
+    setField: (field, value) =>
+      setValues((current) => ({ ...current, [field]: value })),
+    setSwitch: (field, value) =>
+      setValues((current) => ({ ...current, [field]: value })),
+    setPackage: (index, field, value) =>
+      updatePackages((rows) => replaceRowField(rows, index, field, value)),
+    addPackage: () => updatePackages((rows) => [...rows, EMPTY_PACKAGE]),
+    removePackage: (index) => updatePackages((rows) => withoutRow(rows, index)),
+  };
+}
+
+/** O insumo no formato de gravação; na edição, mantém o ativo e o vínculo com o item vendido. */
+function supplyInputOf(values: SupplyFormValues, editing: Supply | null) {
+  return buildSupplyInput(
+    values,
+    editing?.active ?? true,
+    editing?.saleProduct != null,
+  );
+}
+
 /**
  * Estado do formulário de insumo (novo ou edição) com a lista de embalagens.
  *
@@ -47,20 +81,8 @@ export function useSupplyForm(args: UseSupplyFormArgs): SupplyFormState {
     editing ? supplyFormValuesOf(editing) : EMPTY_SUPPLY_FORM,
   );
   const { busy, run } = useRowAction(context);
-  const updatePackages = (
-    change: (rows: PackageRowValues[]) => PackageRowValues[],
-  ) =>
-    setValues((current) => ({
-      ...current,
-      packages: change(current.packages),
-    }));
-
   const submit = async () => {
-    const built = buildSupplyInput(
-      values,
-      editing?.active ?? true,
-      editing?.saleProduct != null,
-    );
+    const built = supplyInputOf(values, editing);
     if (!built.ok) return context.onError(built.error);
     const saved = await run(() =>
       supplies.saveSupply(editing?.id ?? null, built.value),
@@ -69,18 +91,10 @@ export function useSupplyForm(args: UseSupplyFormArgs): SupplyFormState {
     setValues(EMPTY_SUPPLY_FORM);
     onDone();
   };
-
   return {
     values,
     busy,
-    setField: (field, value) =>
-      setValues((current) => ({ ...current, [field]: value })),
-    setSwitch: (field, value) =>
-      setValues((current) => ({ ...current, [field]: value })),
-    setPackage: (index, field, value) =>
-      updatePackages((rows) => replaceRowField(rows, index, field, value)),
-    addPackage: () => updatePackages((rows) => [...rows, EMPTY_PACKAGE]),
-    removePackage: (index) => updatePackages((rows) => withoutRow(rows, index)),
+    ...supplyEditors(setValues),
     submit,
   };
 }

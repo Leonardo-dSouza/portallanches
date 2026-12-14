@@ -218,6 +218,17 @@ function PaymentKeyRows({ keys, visible, all, admin, context }: KeyRowsProps) {
   );
 }
 
+function PaymentColumns() {
+  return (
+    <>
+      <th>Tecla</th>
+      <th>Forma de pagamento</th>
+      <th>Ordem</th>
+      <th />
+    </>
+  );
+}
+
 export function PaymentMethodsTab(props: PaymentMethodsTabProps) {
   const { cash, admin } = props;
   const list = useCatalogList(cash.listPaymentMethods);
@@ -240,14 +251,7 @@ export function PaymentMethodsTab(props: PaymentMethodsTabProps) {
       list={list}
       labelOf={(method) => method.name}
       order={inSortOrder}
-      columns={
-        <>
-          <th>Tecla</th>
-          <th>Forma de pagamento</th>
-          <th>Ordem</th>
-          <th />
-        </>
-      }
+      columns={<PaymentColumns />}
       newLabel="Nova forma de pagamento"
       renderForm={(context) => (
         <NewNameForm

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { ProductApi } from '../api/product-api';
 import type { Product } from '../api/types';
 import {
@@ -38,6 +38,38 @@ interface UseProductFormArgs {
   onDone(): void;
 }
 
+type ValuesSetter = Dispatch<SetStateAction<ProductFormValues>>;
+type BundleEditors = Pick<
+  ProductFormState,
+  'setCombo' | 'setBundleRow' | 'addBundleRow' | 'removeBundleRow'
+>;
+
+/** Os itens do combo: liga/desliga o combo e mexe nas linhas. */
+function bundleEditors(setValues: ValuesSetter): BundleEditors {
+  const updateBundle = (
+    change: (rows: BundleRowValues[]) => BundleRowValues[],
+  ) =>
+    setValues((current) => ({
+      ...current,
+      bundleItems: change(current.bundleItems),
+    }));
+  return {
+    setCombo: (isCombo) =>
+      setValues((current) => ({
+        ...current,
+        isCombo,
+        bundleItems:
+          isCombo && current.bundleItems.length === 0
+            ? [EMPTY_BUNDLE_ROW]
+            : current.bundleItems,
+      })),
+    setBundleRow: (index, field, value) =>
+      updateBundle((rows) => replaceRowField(rows, index, field, value)),
+    addBundleRow: () => updateBundle((rows) => [...rows, EMPTY_BUNDLE_ROW]),
+    removeBundleRow: (index) => updateBundle((rows) => withoutRow(rows, index)),
+  };
+}
+
 /**
  * Estado do formulário de lanche (novo ou edição) com os itens do combo se for o caso.
  *
@@ -49,24 +81,6 @@ export function useProductForm(args: UseProductFormArgs): ProductFormState {
     editing ? productFormValuesOf(editing) : EMPTY_PRODUCT_FORM,
   );
   const { busy, run } = useRowAction(context);
-
-  const updateBundle = (
-    change: (rows: BundleRowValues[]) => BundleRowValues[],
-  ) =>
-    setValues((current) => ({
-      ...current,
-      bundleItems: change(current.bundleItems),
-    }));
-  const setCombo = (isCombo: boolean) =>
-    setValues((current) => ({
-      ...current,
-      isCombo,
-      bundleItems:
-        isCombo && current.bundleItems.length === 0
-          ? [EMPTY_BUNDLE_ROW]
-          : current.bundleItems,
-    }));
-
   const submit = async () => {
     const built = buildProductInput(values, editing?.active ?? true);
     if (!built.ok) return context.onError(built.error);
@@ -78,17 +92,12 @@ export function useProductForm(args: UseProductFormArgs): ProductFormState {
     setValues({ ...EMPTY_PRODUCT_FORM, categoryId: values.categoryId });
     onDone();
   };
-
   return {
     values,
     busy,
     setField: (field, value) =>
       setValues((current) => ({ ...current, [field]: value })),
-    setCombo,
-    setBundleRow: (index, field, value) =>
-      updateBundle((rows) => replaceRowField(rows, index, field, value)),
-    addBundleRow: () => updateBundle((rows) => [...rows, EMPTY_BUNDLE_ROW]),
-    removeBundleRow: (index) => updateBundle((rows) => withoutRow(rows, index)),
+    ...bundleEditors(setValues),
     submit,
   };
 }

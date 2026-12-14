@@ -18,6 +18,7 @@ import {
 } from './product-menu';
 import { useCatalogList } from './use-catalog-list';
 import type { RowContext } from './use-row-action';
+import { useRowFeedback } from './use-row-feedback';
 
 /** Produto aberto no painel: um existente, `'new'` para cadastrar, ou null (painel fechado). */
 type Editing = Product | 'new' | null;
@@ -66,25 +67,65 @@ function EditorPanel(
   );
 }
 
+/** A ficha aberta no painel; abrir outra (ou fechar) apaga o aviso da gravação anterior. */
+function useMenuEditor(reload: () => void) {
+  const feedback = useRowFeedback(reload);
+  const [editing, setEditing] = useState<Editing>(null);
+  const open = (next: Editing) => {
+    feedback.clear();
+    setEditing(next);
+  };
+  return { editing, open, error: feedback.error, context: feedback.context };
+}
+
+interface MenuListProps {
+  products: ProductApi;
+  items: Product[];
+  sections: ReturnType<typeof menuSections>;
+  filter: MenuFilter;
+  editor: ReturnType<typeof useMenuEditor>;
+}
+
+/** O cardápio por seção, ou o vazio: nada cadastrado ou nada na busca. */
+function MenuList({
+  products,
+  items,
+  sections,
+  filter,
+  editor,
+}: MenuListProps) {
+  if (sections.length === 0)
+    return (
+      <EmptyState
+        title="Nenhum item encontrado"
+        hint={
+          items.length === 0
+            ? 'Use "Novo item" para cadastrar o primeiro.'
+            : 'Mude a busca ou a categoria para ver outros itens.'
+        }
+      />
+    );
+  const { editing } = editor;
+  return (
+    <ProductMenuTable
+      sections={sections}
+      products={products}
+      context={editor.context}
+      selectedId={editing && editing !== 'new' ? editing.id : null}
+      display={filter}
+      onEdit={editor.open}
+    />
+  );
+}
+
 function MenuBoard(props: MenuBoardProps) {
   const list = useCatalogList(props.products.listProducts);
-  const [editing, setEditing] = useState<Editing>(null);
+  const editor = useMenuEditor(list.reload);
   const [filter, setFilter] = useState<MenuFilter>(EMPTY_MENU_FILTER);
-  const [error, setError] = useState<string | null>(null);
   if (list.error)
     return <LoadFailure message={list.error} onRetry={list.reload} />;
   if (!list.items) return <Skeleton label="Carregando cardápio…" rows={6} />;
-  const context: RowContext = {
-    onSaved: () => {
-      setError(null);
-      list.reload();
-    },
-    onError: setError,
-  };
-  const open = (next: Editing) => {
-    setError(null);
-    setEditing(next);
-  };
+  const { editing, error } = editor;
   const sections = menuSections(
     filterMenu(list.items, filter),
     props.categories,
@@ -97,32 +138,20 @@ function MenuBoard(props: MenuBoardProps) {
           filter={filter}
           counts={countByCategory(list.items, filter)}
           onChange={setFilter}
-          onNew={() => open('new')}
+          onNew={() => editor.open('new')}
         />
         {error && !editing && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
-        {sections.length === 0 ? (
-          <EmptyState
-            title="Nenhum item encontrado"
-            hint={
-              list.items.length === 0
-                ? 'Use "Novo item" para cadastrar o primeiro.'
-                : 'Mude a busca ou a categoria para ver outros itens.'
-            }
-          />
-        ) : (
-          <ProductMenuTable
-            sections={sections}
-            products={props.products}
-            context={context}
-            selectedId={editing && editing !== 'new' ? editing.id : null}
-            display={filter}
-            onEdit={open}
-          />
-        )}
+        <MenuList
+          products={props.products}
+          items={list.items}
+          sections={sections}
+          filter={filter}
+          editor={editor}
+        />
       </div>
       {editing && (
         <EditorPanel
@@ -130,8 +159,8 @@ function MenuBoard(props: MenuBoardProps) {
           editing={editing}
           menu={list.items}
           error={error}
-          context={context}
-          onClose={() => open(null)}
+          context={editor.context}
+          onClose={() => editor.open(null)}
         />
       )}
     </div>

@@ -142,16 +142,33 @@ function buildComboInput(
   };
 }
 
-function buildPlainInput(
+/** Categoria, número no cardápio e nome, nessa ordem de aviso. */
+function parseProductIdentity(
   values: ProductFormValues,
-  active: boolean,
-): Parsed<Omit<ProductInput, 'bundleItems'>> {
+): Parsed<Pick<ProductInput, 'categoryId' | 'menuNumber' | 'name'>> {
   const categoryId = parseCategory(values.categoryId);
   if (!categoryId.ok) return categoryId;
   const menuNumber = parseMenuNumber(values.menuNumber);
   if (!menuNumber.ok) return menuNumber;
   const name = parseEntryName(values.name, 'nome do item');
   if (!name.ok) return name;
+  const value = {
+    categoryId: categoryId.value,
+    menuNumber: menuNumber.value,
+    name: name.value,
+  };
+  return { ok: true, value };
+}
+
+type ProductPricing = Pick<
+  ProductInput,
+  'salePrice' | 'ifoodPrice' | 'profitPercent' | 'description'
+>;
+
+/** Preço, preço iFood, meta de lucro e descrição, nessa ordem de aviso. */
+function parseProductPricing(
+  values: ProductFormValues,
+): Parsed<ProductPricing> {
   const salePrice = parseSalePrice(values.salePrice);
   if (!salePrice.ok) return salePrice;
   const ifoodPrice = parsePriceText(values.ifoodPrice, 'Preço iFood');
@@ -160,19 +177,24 @@ function buildPlainInput(
   if (!profitPercent.ok) return profitPercent;
   const description = parseDescription(values.description);
   if (!description.ok) return description;
-  return {
-    ok: true,
-    value: {
-      categoryId: categoryId.value,
-      menuNumber: menuNumber.value,
-      name: name.value,
-      description: description.value,
-      salePrice: salePrice.value,
-      ifoodPrice: ifoodPrice.value,
-      profitPercent: profitPercent.value,
-      active,
-    },
+  const value = {
+    salePrice: salePrice.value,
+    ifoodPrice: ifoodPrice.value,
+    profitPercent: profitPercent.value,
+    description: description.value,
   };
+  return { ok: true, value };
+}
+
+function buildPlainInput(
+  values: ProductFormValues,
+  active: boolean,
+): Parsed<Omit<ProductInput, 'bundleItems'>> {
+  const identity = parseProductIdentity(values);
+  if (!identity.ok) return identity;
+  const pricing = parseProductPricing(values);
+  if (!pricing.ok) return pricing;
+  return { ok: true, value: { ...identity.value, ...pricing.value, active } };
 }
 
 /**

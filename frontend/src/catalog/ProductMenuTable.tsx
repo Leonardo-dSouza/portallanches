@@ -60,6 +60,48 @@ interface MenuRowProps {
   onEdit(product: Product): void;
 }
 
+function MenuNumberCell({ menuNumber }: { menuNumber: number | null }) {
+  return (
+    <td className="menu-number">
+      {/* Sem número (bebidas, adicionais) fica a plaquinha vazia: a coluna segue alinhada. */}
+      {menuNumber === null ? (
+        <span className="menu-plate-blank" aria-hidden />
+      ) : (
+        <span>{menuNumber}</span>
+      )}
+    </td>
+  );
+}
+
+function MenuItemCell({
+  product,
+  showIngredients,
+}: {
+  product: Product;
+  showIngredients: boolean;
+}) {
+  return (
+    <td className="menu-item">
+      <span className="menu-name">{product.name}</span>
+      {!product.active && <span className="tag">Inativo</span>}
+      {/* Combo aberto (2026-11-21): um item por linha, o adicional recuado com "+". */}
+      {bundleLines(product.bundleItems).map((item) => (
+        <span
+          key={item.productId}
+          className="menu-description menu-bundle-line"
+          data-addon={item.addon}
+        >
+          {item.addon ? '+ ' : ''}
+          {item.quantity} {item.productName}
+        </span>
+      ))}
+      {showIngredients && product.description && (
+        <span className="menu-description">{product.description}</span>
+      )}
+    </td>
+  );
+}
+
 function MenuRow(props: MenuRowProps) {
   const { product, products, context, selected, display, onEdit } = props;
   const { busy, run } = useRowAction(context);
@@ -76,32 +118,11 @@ function MenuRow(props: MenuRowProps) {
       data-inactive={!product.active}
       data-selected={selected}
     >
-      <td className="menu-number">
-        {/* Sem número (bebidas, adicionais) fica a plaquinha vazia: a coluna segue alinhada. */}
-        {product.menuNumber === null ? (
-          <span className="menu-plate-blank" aria-hidden />
-        ) : (
-          <span>{product.menuNumber}</span>
-        )}
-      </td>
-      <td className="menu-item">
-        <span className="menu-name">{product.name}</span>
-        {!product.active && <span className="tag">Inativo</span>}
-        {/* Combo aberto (2026-11-21): um item por linha, o adicional recuado com "+". */}
-        {bundleLines(product.bundleItems).map((item) => (
-          <span
-            key={item.productId}
-            className="menu-description menu-bundle-line"
-            data-addon={item.addon}
-          >
-            {item.addon ? '+ ' : ''}
-            {item.quantity} {item.productName}
-          </span>
-        ))}
-        {display.showIngredients && product.description && (
-          <span className="menu-description">{product.description}</span>
-        )}
-      </td>
+      <MenuNumberCell menuNumber={product.menuNumber} />
+      <MenuItemCell
+        product={product}
+        showIngredients={display.showIngredients}
+      />
       <td className="menu-price">
         {product.salePrice === null ? '—' : formatMoney(product.salePrice)}
       </td>

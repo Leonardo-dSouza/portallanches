@@ -36,6 +36,53 @@ const samePositions = (a: PaymentKeyLayout, b: PaymentKeyLayout): boolean =>
   a.openAccount.position === b.openAccount.position &&
   a.split.position === b.split.position;
 
+interface LayoutSavers {
+  reorder(ids: number[]): Promise<unknown>;
+  saveLayout(layout: PaymentKeyLayout): Promise<void>;
+}
+
+/**
+ * Subir/descer a tecla da posição `index`: grava a ordem das formas e o lugar das especiais, só o
+ * que mudou; null na ponta.
+ */
+function moveAction(
+  current: { order: PaymentKeyEntry[]; layout: PaymentKeyLayout },
+  index: number,
+  direction: -1 | 1,
+  savers: LayoutSavers,
+): (() => Promise<void>) | null {
+  const { order, layout } = current;
+  const moved = moveKeyEntry(order, index, direction);
+  if (!moved) return null;
+  const next = layoutFromKeyOrder(moved, layout);
+  const before = layoutFromKeyOrder(order, layout);
+  return async () => {
+    if (methodIds(moved) !== methodIds(order)) await savers.reorder(next.ids);
+    if (!samePositions(next.layout, before.layout))
+      await savers.saveLayout(next.layout);
+  };
+}
+
+/**
+ * O lugar das teclas especiais: começa no do contexto; gravar (mover ou ligar/desligar) atualiza
+ * a tela e o contexto.
+ */
+function useStoredLayout(settings: SettingsApi) {
+  const merge = useMergeAppSettings();
+  const [layout, setLayout] = useState(useAppSettings().paymentKeyLayout);
+  const saveLayout = async (paymentKeyLayout: PaymentKeyLayout) => {
+    const saved = await settings.saveSettings({ paymentKeyLayout });
+    setLayout(saved.paymentKeyLayout);
+    merge({ paymentKeyLayout: saved.paymentKeyLayout });
+  };
+  const toggle = (kind: SpecialKeyKind) => () =>
+    saveLayout({
+      ...layout,
+      [kind]: { ...layout[kind], active: !layout[kind].active },
+    });
+  return { layout, saveLayout, toggle };
+}
+
 /**
  * Lê o lugar das teclas especiais do contexto e grava: a ordem das formas no
  * `PUT /payment-methods/order` e o lugar/liga-desliga no `PUT /settings` (só o que mudou).
@@ -47,39 +94,19 @@ export function usePaymentKeyLayout(
   admin: CatalogAdminApi,
   settings: SettingsApi,
 ): PaymentKeyLayoutState {
-  const merge = useMergeAppSettings();
-  const [layout, setLayout] = useState(useAppSettings().paymentKeyLayout);
+  const { layout, saveLayout, toggle } = useStoredLayout(settings);
   const order = paymentKeyOrder(all, layout);
   const numbers = new Map(
     numberedPaymentKeys(all, layout).map((key) => [entryKey(key), key.number]),
   );
-  const saveLayout = async (paymentKeyLayout: PaymentKeyLayout) => {
-    const saved = await settings.saveSettings({ paymentKeyLayout });
-    setLayout(saved.paymentKeyLayout);
-    merge({ paymentKeyLayout: saved.paymentKeyLayout });
-  };
-  const move = (index: number, direction: -1 | 1) => {
-    const moved = moveKeyEntry(order, index, direction);
-    if (!moved) return null;
-    const next = layoutFromKeyOrder(moved, layout);
-    const before = layoutFromKeyOrder(order, layout);
-    return async () => {
-      if (methodIds(moved) !== methodIds(order))
-        await admin.reorderPaymentMethods(next.ids);
-      if (!samePositions(next.layout, before.layout))
-        await saveLayout(next.layout);
-    };
-  };
-  const toggle = (kind: SpecialKeyKind) => () =>
-    saveLayout({
-      ...layout,
-      [kind]: { ...layout[kind], active: !layout[kind].active },
-    });
+  const reorder = (ids: number[]) => admin.reorderPaymentMethods(ids);
+  const savers = { reorder, saveLayout };
   return {
     layout,
     order,
     numberOf: (entry) => numbers.get(entryKey(entry)) ?? null,
-    move,
+    move: (index, direction) =>
+      moveAction({ order, layout }, index, direction, savers),
     toggle,
   };
 }

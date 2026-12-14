@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { CategoryInput, ProductApi } from '../api/product-api';
 import type { ProductCategory } from '../api/types';
 import { TextField } from '../components/TextField';
@@ -9,15 +9,16 @@ import { ChoiceKeysOrder } from './ChoiceKeysOrder';
 import { EntryActions } from './EntryActions';
 import { InactiveTag } from './InactiveTag';
 import { MoveButtons } from './MoveButtons';
-import { parseEntryName } from './catalog-values';
-import {
-  formatCategoryPv,
-  parseCategoryPercentages,
-} from './category-pv-values';
-import { inMenuOrder, isChoiceList, moveCategory } from './category-list';
+import { formatCategoryPv } from './category-pv-values';
+import { inMenuOrder, isChoiceList } from './category-list';
 import { NewEntryForm } from './NewEntryForm';
 import { useCatalogList } from './use-catalog-list';
-import { useRowAction, type RowContext } from './use-row-action';
+import {
+  useCategoryEdit,
+  useNewCategory,
+  type CategoryEditState,
+} from './use-category-form';
+import type { RowContext } from './use-row-action';
 
 interface CategoryRowProps {
   category: ProductCategory;
@@ -51,6 +52,11 @@ interface CategoryPvInputsProps {
   onProfitChange(value: string): void;
 }
 
+interface CategoryCellProps {
+  edit: CategoryEditState;
+  category: ProductCategory;
+}
+
 function CategoryPvInputs(props: CategoryPvInputsProps) {
   return (
     <div className="category-pv-edit">
@@ -72,85 +78,48 @@ function CategoryPvInputs(props: CategoryPvInputsProps) {
   );
 }
 
+function CategoryNameCell({ edit, category }: CategoryCellProps) {
+  if (!edit.editing)
+    return (
+      <td>
+        {category.name}
+        <InactiveTag active={category.active} />
+      </td>
+    );
+  return (
+    <td>
+      <input
+        className="cell-input"
+        aria-label={`Nome da categoria ${category.name}`}
+        value={edit.text.name}
+        onChange={(event) => edit.setText('name', event.target.value)}
+      />
+    </td>
+  );
+}
+
+function CategoryPvCell({ edit, category }: CategoryCellProps) {
+  if (!edit.editing) return <td>{formatCategoryPv(category)}</td>;
+  return (
+    <td>
+      <CategoryPvInputs
+        name={category.name}
+        fixedCost={edit.text.fixedCost}
+        profit={edit.text.profit}
+        onFixedCostChange={(value) => edit.setText('fixedCost', value)}
+        onProfitChange={(value) => edit.setText('profit', value)}
+      />
+    </td>
+  );
+}
+
 function CategoryRow(props: CategoryRowProps) {
   const { category, all, products, context } = props;
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(category.name);
-  const [fixedCost, setFixedCost] = useState(
-    category.fixedCostPercent?.replace('.', ',') ?? '',
-  );
-  const [profit, setProfit] = useState(
-    category.profitPercent?.replace('.', ',') ?? '',
-  );
-  const { busy, run } = useRowAction(context);
-
-  const move = (direction: -1 | 1) => {
-    const ids = moveCategory(all, category.id, direction);
-    if (!ids) return null;
-    return () => void run(() => products.reorderCategories(ids));
-  };
-
-  const startEditing = () => {
-    setName(category.name);
-    setFixedCost(category.fixedCostPercent?.replace('.', ',') ?? '');
-    setProfit(category.profitPercent?.replace('.', ',') ?? '');
-    setEditing(true);
-  };
-
-  const save = async () => {
-    const parsedName = parseEntryName(name, 'nome da categoria');
-    if (!parsedName.ok) return context.onError(parsedName.error);
-    const parsedPv = parseCategoryPercentages(fixedCost, profit);
-    if (!parsedPv.ok) return context.onError(parsedPv.error);
-    const ok = await run(() =>
-      products.updateCategory(category.id, {
-        name: parsedName.value,
-        active: category.active,
-        fixedCostPercent: parsedPv.value.fixedCostPercent,
-        profitPercent: parsedPv.value.profitPercent,
-      }),
-    );
-    if (ok) setEditing(false);
-  };
-
-  const toggleActive = () =>
-    run(() =>
-      products.updateCategory(category.id, {
-        name: category.name,
-        active: !category.active,
-      }),
-    );
-
+  const edit = useCategoryEdit(props);
   return (
     <tr data-inactive={!category.active}>
-      <td>
-        {editing ? (
-          <input
-            className="cell-input"
-            aria-label={`Nome da categoria ${category.name}`}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        ) : (
-          <>
-            {category.name}
-            <InactiveTag active={category.active} />
-          </>
-        )}
-      </td>
-      <td>
-        {editing ? (
-          <CategoryPvInputs
-            name={category.name}
-            fixedCost={fixedCost}
-            profit={profit}
-            onFixedCostChange={setFixedCost}
-            onProfitChange={setProfit}
-          />
-        ) : (
-          formatCategoryPv(category)
-        )}
-      </td>
+      <CategoryNameCell edit={edit} category={category} />
+      <CategoryPvCell edit={edit} category={category} />
       <td>
         <AddonCategorySelect
           category={category}
@@ -170,21 +139,21 @@ function CategoryRow(props: CategoryRowProps) {
       <td>
         <MoveButtons
           name={category.name}
-          busy={busy}
-          onUp={move(-1)}
-          onDown={move(1)}
+          busy={edit.busy}
+          onUp={edit.move(-1)}
+          onDown={edit.move(1)}
         />
       </td>
       <td className="row-actions">
         <EntryActions
           name={category.name}
-          editing={editing}
+          editing={edit.editing}
           active={category.active}
-          busy={busy}
-          onEdit={startEditing}
-          onSave={() => void save()}
-          onCancel={() => setEditing(false)}
-          onToggleActive={() => void toggleActive()}
+          busy={edit.busy}
+          onEdit={edit.startEditing}
+          onSave={() => void edit.save()}
+          onCancel={edit.cancel}
+          onToggleActive={() => void edit.toggleActive()}
         />
       </td>
     </tr>
@@ -197,55 +166,32 @@ interface NewCategoryFormProps {
 }
 
 function NewCategoryForm({ context, create }: NewCategoryFormProps) {
-  const [name, setName] = useState('');
-  const [fixedCost, setFixedCost] = useState('');
-  const [profit, setProfit] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
-  const { busy, run } = useRowAction(context);
-
-  const submit = async () => {
-    const parsedName = parseEntryName(name, 'nome da categoria');
-    if (!parsedName.ok) return context.onError(parsedName.error);
-    const parsedPv = parseCategoryPercentages(fixedCost, profit);
-    if (!parsedPv.ok) return context.onError(parsedPv.error);
-    const ok = await run(() =>
-      create({
-        name: parsedName.value,
-        fixedCostPercent: parsedPv.value.fixedCostPercent,
-        profitPercent: parsedPv.value.profitPercent,
-      }),
-    );
-    if (!ok) return;
-    setName('');
-    setFixedCost('');
-    setProfit('');
-    nameRef.current?.focus();
-  };
-
+  const form = useNewCategory(context, create, () => nameRef.current?.focus());
   return (
     <NewEntryForm
       title="Nova categoria"
       submitLabel="Adicionar categoria"
-      busy={busy}
-      onSubmit={() => void submit()}
+      busy={form.busy}
+      onSubmit={() => void form.submit()}
     >
       <TextField
         label="Nome da categoria"
         ref={nameRef}
-        value={name}
-        onChange={setName}
+        value={form.text.name}
+        onChange={(value) => form.setText('name', value)}
       />
       <TextField
         label="Custo fixo %"
         inputMode="decimal"
-        value={fixedCost}
-        onChange={setFixedCost}
+        value={form.text.fixedCost}
+        onChange={(value) => form.setText('fixedCost', value)}
       />
       <TextField
         label="Lucro desejado %"
         inputMode="decimal"
-        value={profit}
-        onChange={setProfit}
+        value={form.text.profit}
+        onChange={(value) => form.setText('profit', value)}
       />
     </NewEntryForm>
   );

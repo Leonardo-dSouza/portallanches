@@ -83,6 +83,36 @@ function useSupplySections(supplies: SupplyApi): SupplySection[] {
   return useCatalogList(supplies.listSections).items ?? [];
 }
 
+function SupplyColumns() {
+  return (
+    <>
+      <th>Insumo</th>
+      <th>Contagem</th>
+      <th>Embalagens</th>
+      <th className="num">Mínimo</th>
+      <th className="num">Custo</th>
+      <th className="num">Venda</th>
+      <th title="Controla estoque">Controla</th>
+      <th />
+    </>
+  );
+}
+
+function supplyRowRenderer(
+  supplies: SupplyApi,
+  onEdit: (supply: Supply) => void,
+) {
+  return (supply: Supply, context: RowContext) => (
+    <SupplyRow
+      key={supply.id}
+      supply={supply}
+      supplies={supplies}
+      context={context}
+      onEdit={onEdit}
+    />
+  );
+}
+
 /** Insumos do estoque: o painel ao lado cadastra ("Novo insumo") ou altera o escolhido ("Editar"). */
 interface SuppliesTabProps {
   supplies: SupplyApi;
@@ -93,15 +123,7 @@ export function SuppliesTab({ supplies }: SuppliesTabProps) {
   const sections = useSupplySections(supplies);
   const [filter, setFilter] = useState(EMPTY_SECTION_FILTER);
   const [editing, setEditing] = useState<Supply | null>(null);
-  const renderRow = (supply: Supply, context: RowContext) => (
-    <SupplyRow
-      key={supply.id}
-      supply={supply}
-      supplies={supplies}
-      context={context}
-      onEdit={setEditing}
-    />
-  );
+  const renderRow = supplyRowRenderer(supplies, setEditing);
   return (
     <>
       <CatalogTab
@@ -109,18 +131,7 @@ export function SuppliesTab({ supplies }: SuppliesTabProps) {
         hint="O estoque é contado sempre na unidade de contagem; as embalagens convertem compras (1 fardo = 6 un). Estoque mínimo em branco = sem alerta de baixa. O custo por unidade de contagem é a base do CMV dos lanches. Venda = preço do item do Cardápio que é o próprio insumo (bebidas, adicionais), editável aqui. Controla estoque = aparece no Estoque, baixa na venda e trava a venda quando zera."
         list={list}
         labelOf={(supply) => supply.name}
-        columns={
-          <>
-            <th>Insumo</th>
-            <th>Contagem</th>
-            <th>Embalagens</th>
-            <th className="num">Mínimo</th>
-            <th className="num">Custo</th>
-            <th className="num">Venda</th>
-            <th title="Controla estoque">Controla</th>
-            <th />
-          </>
-        }
+        columns={<SupplyColumns />}
         toolbar={(shown) => (
           <SectionFilterBar
             sections={sections}

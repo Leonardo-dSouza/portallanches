@@ -4,8 +4,9 @@ import { EmptyState } from '../components/EmptyState';
 import { SwitchField } from '../components/SwitchField';
 import { Skeleton } from '../components/Skeleton';
 import { LoadFailure } from './LoadFailure';
-import { sortByLabel } from './catalog-values';
+import { catalogRows } from './catalog-tab-rows';
 import type { RowContext } from './use-row-action';
+import { useRowFeedback } from './use-row-feedback';
 import type { CatalogList } from './use-catalog-list';
 
 interface CatalogItem {
@@ -130,29 +131,51 @@ function usePanel(editing: boolean, onPanelClose?: () => void) {
   };
 }
 
+interface CatalogContentProps<T extends CatalogItem> {
+  tab: CatalogTabProps<T>;
+  visible: T[];
+  context: RowContext;
+}
+
+/** A tabela, ou o vazio: sem nada cadastrado ou com tudo inativo escondido. */
+function CatalogContent<T extends CatalogItem>({
+  tab,
+  visible,
+  context,
+}: CatalogContentProps<T>) {
+  if (visible.length === 0)
+    return (
+      <EmptyState
+        title={`Nenhum item em ${tab.noun}`}
+        hint={
+          tab.list.items?.length === 0
+            ? `Use o "${tab.newLabel}" para cadastrar o primeiro.`
+            : 'Todos estão inativos: marque "Mostrar inativos" para reativar.'
+        }
+      />
+    );
+  const body = tab.renderBody?.(visible, context) ?? (
+    <tbody>{visible.map((item) => tab.renderRow(item, context))}</tbody>
+  );
+  return (
+    <CatalogTable
+      columns={tab.columns}
+      body={body}
+      className={tab.tableClassName}
+    />
+  );
+}
+
 /** Estrutura comum dos cadastros: ações, tabela, painel do formulário e estados. */
 export function CatalogTab<T extends CatalogItem>(props: CatalogTabProps<T>) {
-  const { noun, list, labelOf, renderRow } = props;
+  const { noun, list } = props;
   const [showInactive, setShowInactive] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const feedback = useRowFeedback(list.reload);
   const panel = usePanel(Boolean(props.editing), props.onPanelClose);
   if (list.error)
     return <LoadFailure message={list.error} onRetry={list.reload} />;
   if (!list.items) return <Skeleton label={`Carregando ${noun}…`} rows={4} />;
-  const context: RowContext = {
-    onSaved: () => {
-      setError(null);
-      list.reload();
-    },
-    onError: setError,
-  };
-  const narrow = props.narrow ?? ((items: T[]) => items);
-  const order = props.order ?? ((items: T[]) => sortByLabel(items, labelOf));
-  const shown = list.items.filter((item) => item.active || showInactive);
-  const visible = order(narrow(shown));
-  const body = props.renderBody?.(visible, context) ?? (
-    <tbody>{visible.map((item) => renderRow(item, context))}</tbody>
-  );
+  const { shown, visible } = catalogRows(list.items, showInactive, props);
   return (
     <div className="catalog-tab">
       <p className="hint">{props.hint}</p>
@@ -163,31 +186,20 @@ export function CatalogTab<T extends CatalogItem>(props: CatalogTabProps<T>) {
         newLabel={props.newLabel}
         onNew={panel.openNew}
       />
-      {error && (
+      {feedback.error && (
         <p className="form-error" role="alert">
-          {error}
+          {feedback.error}
         </p>
       )}
       <div className="catalog-layout" data-panel={panel.open}>
-        {visible.length === 0 ? (
-          <EmptyState
-            title={`Nenhum item em ${noun}`}
-            hint={
-              list.items.length === 0
-                ? `Use o "${props.newLabel}" para cadastrar o primeiro.`
-                : 'Todos estão inativos: marque "Mostrar inativos" para reativar.'
-            }
-          />
-        ) : (
-          <CatalogTable
-            columns={props.columns}
-            body={body}
-            className={props.tableClassName}
-          />
-        )}
+        <CatalogContent
+          tab={props}
+          visible={visible}
+          context={feedback.context}
+        />
         {panel.open && (
           <CatalogPanel onClose={panel.close}>
-            {props.renderForm(context)}
+            {props.renderForm(feedback.context)}
           </CatalogPanel>
         )}
       </div>

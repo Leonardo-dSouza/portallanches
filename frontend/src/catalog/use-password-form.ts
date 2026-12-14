@@ -20,6 +20,41 @@ export interface PasswordFormState {
   submit(event: FormEvent): Promise<void>;
 }
 
+/** Os dois campos da senha nova; `clear` limpa os dois depois de gravar. */
+function usePasswordFields() {
+  const [typed, setTyped] = useState('');
+  const [repeated, setRepeated] = useState('');
+  const clear = () => {
+    setTyped('');
+    setRepeated('');
+  };
+  return { fields: { typed, setTyped, repeated, setRepeated }, clear };
+}
+
+/** Grava a senha já conferida: ocupado, a mensagem de pronto ou o erro do servidor. */
+function usePasswordSave(
+  save: (password: string) => Promise<void>,
+  done: string,
+) {
+  const [message, setMessage] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const store = async (password: string, onStored: () => void) => {
+    setBusy(true);
+    try {
+      await save(password);
+      onStored();
+      setSaved(true);
+      setMessage(done);
+    } catch (failure) {
+      setMessage(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { view: { message, saved, busy }, fail: setMessage, store };
+}
+
 /**
  * Senha nova digitada duas vezes e gravada por `save`; os campos se limpam ao trocar.
  *
@@ -32,37 +67,18 @@ export function usePasswordForm(
   done: string,
   role: PasswordRole,
 ): PasswordFormState {
-  const [typed, setTyped] = useState('');
-  const [repeated, setRepeated] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { fields, clear } = usePasswordFields();
+  const saving = usePasswordSave(save, done);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const parsed = parseNewPassword(typed, repeated, role);
-    if (!parsed.ok) return setMessage(parsed.error);
-    setBusy(true);
-    try {
-      await save(parsed.value);
-      setTyped('');
-      setRepeated('');
-      setSaved(true);
-      setMessage(done);
-    } catch (failure) {
-      setMessage(errorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
+    const parsed = parseNewPassword(fields.typed, fields.repeated, role);
+    if (!parsed.ok) return saving.fail(parsed.error);
+    await saving.store(parsed.value, clear);
   };
   return {
-    typed,
-    setTyped,
-    repeated,
-    setRepeated,
-    message,
+    ...fields,
+    ...saving.view,
     minLength: MIN_PASSWORD_LENGTH[role],
-    saved,
-    busy,
     submit,
   };
 }

@@ -44,6 +44,19 @@ function useTicketSave(settings: SettingsApi, show: (s: AppSettings) => void) {
   return { message, busy, save };
 }
 
+/** Mudar, acrescentar e tirar linhas da tabela de abreviações. */
+function abbreviationEditors(
+  rows: TicketAbbreviation[],
+  setRows: (rows: TicketAbbreviation[]) => void,
+): Pick<TicketFormState, 'setRow' | 'addRow' | 'removeRow'> {
+  return {
+    setRow: (index, field, value) =>
+      setRows(replaceRowField(rows, index, field, value)),
+    addRow: () => setRows([...rows, { from: '', to: '' }]),
+    removeRow: (index) => setRows(withoutRow(rows, index)),
+  };
+}
+
 /**
  * Formulário da aba Comanda: a marca do artesanal e as abreviações, num Salvar só. Este PC
  * passa a usar na hora; os outros, ao recarregar a página.
@@ -65,10 +78,7 @@ export function useTicketForm(
     mark,
     setMark,
     rows,
-    setRow: (index, field, value) =>
-      setRows(replaceRowField(rows, index, field, value)),
-    addRow: () => setRows([...rows, { from: '', to: '' }]),
-    removeRow: (index) => setRows(withoutRow(rows, index)),
+    ...abbreviationEditors(rows, setRows),
     message,
     busy,
     submit: async (event) => {

@@ -11,6 +11,23 @@ export interface TicketLoad {
   error: string | null;
 }
 
+/** Lê as configurações e o cardápio ativo; a falha vira a mensagem da aba. */
+async function readTicketLoad(
+  settings: SettingsApi,
+  products: ProductApi,
+): Promise<TicketLoad> {
+  try {
+    const [stored, menu] = await Promise.all([
+      settings.readSettings(),
+      products.listProducts(),
+    ]);
+    const menuNames = menu.filter((p) => p.active).map((p) => p.name);
+    return { stored, menuNames, error: null };
+  } catch (failure) {
+    return { stored: null, menuNames: [], error: errorMessage(failure) };
+  }
+}
+
 /**
  * O que a aba Comanda mostra ao abrir: as configurações gravadas e os nomes do cardápio.
  *
@@ -27,15 +44,7 @@ export function useTicketLoad(
   });
   useEffect(() => {
     let current = true;
-    Promise.all([settings.readSettings(), products.listProducts()]).then(
-      ([stored, menu]) => {
-        const menuNames = menu.filter((p) => p.active).map((p) => p.name);
-        if (current) setLoad({ stored, menuNames, error: null });
-      },
-      (failure) =>
-        current &&
-        setLoad({ stored: null, menuNames: [], error: errorMessage(failure) }),
-    );
+    readTicketLoad(settings, products).then((next) => current && setLoad(next));
     return () => {
       current = false;
     };

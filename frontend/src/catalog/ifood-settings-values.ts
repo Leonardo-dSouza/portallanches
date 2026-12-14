@@ -25,25 +25,17 @@ export function parseIfoodPercent(
 ): Parsed<string> {
   const text = typed.trim();
   const example = label.includes('lucro') ? '10' : '28';
-  if (text.length === 0) {
-    return {
-      ok: false,
-      error: `Informe ${label}: esperado número de 0 a 100 com até ${MAX_PERCENT_DECIMALS} casas (ex.: ${example})`,
-    };
-  }
+  const shape = `esperado número de 0 a 100 com até ${MAX_PERCENT_DECIMALS} casas`;
+  if (text.length === 0)
+    return { ok: false, error: `Informe ${label}: ${shape} (ex.: ${example})` };
   const decimal = toApiDecimal(text, MAX_PERCENT_DECIMALS);
-  if (decimal === null) {
+  const invalid = `Valor inválido para ${label} "${typed}"`;
+  if (decimal === null) return { ok: false, error: `${invalid}: ${shape}` };
+  if (Number(decimal) > 100)
     return {
       ok: false,
-      error: `Valor inválido para ${label} "${typed}": esperado número de 0 a 100 com até ${MAX_PERCENT_DECIMALS} casas`,
+      error: `${invalid}: o valor não pode passar de 100%`,
     };
-  }
-  if (Number(decimal) > 100) {
-    return {
-      ok: false,
-      error: `Valor inválido para ${label} "${typed}": o valor não pode passar de 100%`,
-    };
-  }
   return { ok: true, value: decimal };
 }
 

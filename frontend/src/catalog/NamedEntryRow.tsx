@@ -1,8 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { EntryActions } from './EntryActions';
 import { InactiveTag } from './InactiveTag';
-import { parseEntryName } from './catalog-values';
-import { useRowAction, type RowContext } from './use-row-action';
+import type { RowContext } from './use-row-action';
+import {
+  useNamedEntryEdit,
+  type NamedEntryEditState,
+  type NamedEntrySave,
+} from './use-named-entry-edit';
 
 export interface NamedEntry {
   id: number;
@@ -17,7 +21,7 @@ interface NamedEntryRowProps {
   /** Prefixo do rótulo do campo em edição ("Nome do tipo" → "Nome do tipo Gás"). */
   fieldLabel: string;
   context: RowContext;
-  save(next: { name: string; active: boolean }): Promise<unknown>;
+  save: NamedEntrySave;
   lockedReason?: string;
   /** Marca ao lado do nome (ex.: o ícone da maquininha). */
   badge?: ReactNode;
@@ -29,55 +33,63 @@ interface NamedEntryRowProps {
   extraCells?: ReactNode;
 }
 
+function EntryNameCell({
+  entry,
+  edit,
+  fieldLabel,
+  badge,
+}: {
+  entry: NamedEntry;
+  edit: NamedEntryEditState;
+  fieldLabel: string;
+  badge?: ReactNode;
+}) {
+  if (!edit.editing)
+    return (
+      <td>
+        {entry.name}
+        {badge}
+        <InactiveTag active={entry.active} />
+      </td>
+    );
+  return (
+    <td>
+      <input
+        className="cell-input"
+        aria-label={`${fieldLabel} ${entry.name}`}
+        value={edit.text.name}
+        onChange={(event) => edit.setText('name', event.target.value)}
+      />
+    </td>
+  );
+}
+
 /** Linha de cadastro que só tem nome e situação (tipos de gasto, formas de pagamento, categorias). */
 export function NamedEntryRow(props: NamedEntryRowProps) {
-  const { entry, what, fieldLabel, context, save } = props;
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(entry.name);
-  const { busy, run } = useRowAction(context);
-  const saveName = async () => {
-    const parsed = parseEntryName(name, `nome da ${what}`);
-    if (!parsed.ok) return context.onError(parsed.error);
-    if (await run(() => save({ name: parsed.value, active: entry.active })))
-      setEditing(false);
-  };
+  const { entry } = props;
+  const edit = useNamedEntryEdit(props);
   return (
     <tr data-inactive={!entry.active}>
       {props.leadingCell}
-      <td>
-        {editing ? (
-          <input
-            className="cell-input"
-            aria-label={`${fieldLabel} ${entry.name}`}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        ) : (
-          <>
-            {entry.name}
-            {props.badge}
-            <InactiveTag active={entry.active} />
-          </>
-        )}
-      </td>
+      <EntryNameCell
+        entry={entry}
+        edit={edit}
+        fieldLabel={props.fieldLabel}
+        badge={props.badge}
+      />
       {props.extraCells}
       {props.orderControls && <td>{props.orderControls}</td>}
       <td className="row-actions">
         <EntryActions
           name={entry.name}
-          editing={editing}
+          editing={edit.editing}
           active={entry.active}
-          busy={busy}
+          busy={edit.busy}
           lockedReason={entry.active ? props.lockedReason : undefined}
-          onEdit={() => {
-            setName(entry.name);
-            setEditing(true);
-          }}
-          onSave={() => void saveName()}
-          onCancel={() => setEditing(false)}
-          onToggleActive={() =>
-            void run(() => save({ name: entry.name, active: !entry.active }))
-          }
+          onEdit={edit.startEditing}
+          onSave={() => void edit.save()}
+          onCancel={edit.cancel}
+          onToggleActive={edit.toggleActive}
         />
       </td>
     </tr>

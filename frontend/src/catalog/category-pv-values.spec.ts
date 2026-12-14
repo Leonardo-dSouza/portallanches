@@ -1,7 +1,9 @@
 import type { ProductCategory } from '../api/types';
 import {
   formatCategoryPv,
+  parseCategoryForm,
   parseCategoryPercentages,
+  percentFieldText,
 } from './category-pv-values';
 
 describe('parseCategoryPercentages', () => {
@@ -94,5 +96,41 @@ describe('formatCategoryPv', () => {
         profitPercent: '16',
       } as ProductCategory),
     ).toBe('sem PV');
+  });
+});
+
+describe('percentFieldText', () => {
+  it('troca o ponto pela vírgula; sem PV fica vazio', () => {
+    expect(percentFieldText('41.07')).toBe('41,07');
+    expect(percentFieldText('16')).toBe('16');
+    expect(percentFieldText(null)).toBe('');
+  });
+});
+
+describe('parseCategoryForm', () => {
+  it('nome e PV no formato de gravação', () => {
+    expect(
+      parseCategoryForm({ name: ' Combos ', fixedCost: '41,07', profit: '16' }),
+    ).toEqual({
+      ok: true,
+      value: { name: 'Combos', fixedCostPercent: '41.07', profitPercent: '16' },
+    });
+  });
+
+  it('avisa o nome vazio antes do PV pela metade', () => {
+    const parsed = parseCategoryForm({ name: '', fixedCost: '41', profit: '' });
+    expect(parsed.ok).toBe(false);
+    expect(!parsed.ok && parsed.error).toMatch(/nome da categoria/);
+  });
+
+  it('PV pela metade avisa os dois percentuais', () => {
+    const parsed = parseCategoryForm({
+      name: 'Combos',
+      fixedCost: '41',
+      profit: '',
+    });
+    expect(!parsed.ok && parsed.error).toBe(
+      'Informe os dois percentuais (custo fixo e lucro) ou deixe ambos vazios',
+    );
   });
 });

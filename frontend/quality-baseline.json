@@ -15,64 +15,6 @@
     "src/auth/use-auth-state.ts": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/catalog/CatalogTab.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/CategoriesTab.tsx": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/catalog/NamedEntryRow.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/PaymentMethodsTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/ProductForm.tsx": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/catalog/ProductMenuTable.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/ProductsTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/StockWarningSetting.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/SuppliesTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/ZonesTab.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/category-pv-values.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/ifood-settings-values.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/product-form-values.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/use-password-form.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/use-payment-key-layout.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/use-product-form.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/use-supply-form.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/use-ticket-form.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/catalog/use-ticket-load.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/components/AppShell.tsx": {
       "eslint(max-lines-per-function)": 1
     },
