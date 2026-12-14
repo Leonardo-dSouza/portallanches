@@ -6,7 +6,11 @@ import {
 } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import { toCountPaymentMethods } from '../report/drawer-check.js';
-import { PrismaReportSource } from '../report/prisma-report.source.js';
+import {
+  listFiadoReceiptRows,
+  listOrderRows,
+  listPaymentMethodRows,
+} from '../report/report-rows.api.js';
 import { cashByPaymentMethod } from '../report/revenue.js';
 import type { DayGroup } from './business-date.js';
 import type {
@@ -52,12 +56,7 @@ async function closeInTransaction(
 
 @Injectable()
 export class PrismaClosingRepository implements ClosingRepository {
-  /** As mesmas linhas do relatório: o que se conta no fechamento sai da mesma soma (card 7). */
-  private readonly reportRows: PrismaReportSource;
-
-  constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {
-    this.reportRows = new PrismaReportSource(prisma);
-  }
+  constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
 
   async findByDate(businessDate: string): Promise<ClosingRecord | null> {
     const row = await this.prisma.dailyClosing.findUnique({
@@ -176,10 +175,11 @@ export class PrismaClosingRepository implements ClosingRepository {
   async findDrawerCountContext(
     closingId: number,
   ): Promise<DrawerClosingContext> {
+    // As mesmas linhas do relatório: o que se conta no fechamento sai da mesma soma (card 7).
     const [methods, orders, fiados] = await Promise.all([
-      this.reportRows.listPaymentMethods(),
-      this.reportRows.listOrders(closingId),
-      this.reportRows.listFiadoPayments(closingId),
+      listPaymentMethodRows(this.prisma),
+      listOrderRows(this.prisma, closingId),
+      listFiadoReceiptRows(this.prisma, closingId),
     ]);
     const totals = cashByPaymentMethod(orders, fiados, methods);
     return {

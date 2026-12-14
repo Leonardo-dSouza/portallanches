@@ -1,5 +1,4 @@
 [
-  "src/closing/prisma-closing.repository.ts -> src/report/prisma-report.source.ts",
   "src/costs/prisma-cost-writes.ts -> src/products/prisma-product-change.ts",
   "src/expenses/prisma-expense-helpers.ts -> src/stock/prisma-stock.repository.ts",
   "src/fiado/fiado-payment.service.ts -> src/orders/order-repository.ts",

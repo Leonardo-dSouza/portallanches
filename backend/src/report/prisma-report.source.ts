@@ -1,14 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { fromDbDate } from '../common/db-date.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import {
   lastPaidNights,
   paidByOrder,
   toEntries,
-  PAYMENT_PARTS_IN_ORDER,
-  toPaymentPart,
 } from '../orders/order-rows.api.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
+import {
+  listFiadoReceiptRows,
+  listOrderRows,
+  listPaymentMethodRows,
+} from './report-rows.api.js';
 import {
   consumptionCost,
   type ConsumptionCost,
@@ -28,23 +30,8 @@ import type {
 export class PrismaReportSource implements ReportSource {
   constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
 
-  async listOrders(closingId: number): Promise<ReportOrderRow[]> {
-    const rows = await this.prisma.order.findMany({
-      where: { closingId },
-      include: { paymentParts: PAYMENT_PARTS_IN_ORDER },
-    });
-    return rows.map((row) => ({
-      amount: row.amount.toFixed(2),
-      type: row.type,
-      paymentMethodId: row.paymentMethodId,
-      paymentMode: row.paymentMode,
-      deliveryFee: row.deliveryFee?.toFixed(2) ?? null,
-      paymentParts: row.paymentParts.map(toPaymentPart),
-      ifoodCommissionPercent: row.ifoodCommissionPercent?.toFixed(2) ?? null,
-      ...(row.canceledAt && {
-        canceled: { dayNumber: row.dayNumber, reason: row.cancelReason },
-      }),
-    }));
+  listOrders(closingId: number): Promise<ReportOrderRow[]> {
+    return listOrderRows(this.prisma, closingId);
   }
 
   async listExpenseAmounts(closingId: number): Promise<string[]> {
@@ -67,19 +54,7 @@ export class PrismaReportSource implements ReportSource {
   }
 
   listPaymentMethods(): Promise<ReportPaymentMethodRow[]> {
-    return this.prisma.paymentMethod.findMany({
-      select: {
-        id: true,
-        name: true,
-        sortOrder: true,
-        isCardTerminal: true,
-        isCash: true,
-        isFiado: true,
-        isIfood: true,
-        active: true,
-      },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    });
+    return listPaymentMethodRows(this.prisma);
   }
 
   async listClosingCounts(closingId: number): Promise<ReportClosingCountRow[]> {
@@ -102,29 +77,8 @@ export class PrismaReportSource implements ReportSource {
     return row?.countedBy?.name ?? null;
   }
 
-  async listFiadoPayments(closingId: number): Promise<ReportFiadoReceiptRow[]> {
-    const rows = await this.prisma.fiadoPayment.findMany({
-      where: { closingId, canceledAt: null },
-      include: {
-        order: {
-          select: {
-            dayNumber: true,
-            customerName: true,
-            closing: { select: { businessDate: true } },
-          },
-        },
-      },
-      orderBy: { id: 'asc' },
-    });
-    return rows.map((row) => ({
-      amount: row.amount.toFixed(2),
-      extra: row.extra.toFixed(2),
-      paymentMethodId: row.paymentMethodId,
-      paymentMode: row.paymentMode,
-      orderDayNumber: row.order.dayNumber,
-      orderBusinessDate: fromDbDate(row.order.closing.businessDate),
-      customerName: row.order.customerName,
-    }));
+  listFiadoPayments(closingId: number): Promise<ReportFiadoReceiptRow[]> {
+    return listFiadoReceiptRows(this.prisma, closingId);
   }
 
   async listFiadoSold(closingId: number): Promise<ReportFiadoSoldRow[]> {
