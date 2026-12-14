@@ -5,13 +5,14 @@ import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type { OrderEventInput, OrderEventRecord } from './order-events.js';
 import type { FiadoLedgerRow } from './order-fiado.js';
 import { readFiadoLedger } from './prisma-fiado-ledger.js';
-import { toEntries, writeItems } from './prisma-order-items.js';
-import { listOrderEvents, writeOrderEvent } from './prisma-order-events.js';
+import { writeItems } from './prisma-order-items.js';
 import {
+  toEntries,
   PAYMENT_PARTS_IN_ORDER,
-  replacePaymentParts,
   toPaymentPart,
-} from './prisma-payment-parts.js';
+} from './order-rows.api.js';
+import { listOrderEvents, writeOrderEvent } from './prisma-order-events.js';
+import { replacePaymentParts } from './prisma-payment-parts.js';
 import type {
   OrderCancel,
   OrderData,

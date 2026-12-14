@@ -3,7 +3,7 @@ import { PrismaClient } from '../generated/prisma/client.js';
 import {
   PAYMENT_PARTS_IN_ORDER,
   toPaymentPart,
-} from '../orders/prisma-payment-parts.js';
+} from '../orders/order-rows.api.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type {
   ClosingExpenseRow,

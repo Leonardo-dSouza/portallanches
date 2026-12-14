@@ -7,7 +7,7 @@ import {
   type OrderStockWriter,
   type SaleShortfall,
 } from '../orders/order-stock.js';
-import { nestedItemData, toEntries } from '../orders/prisma-order-items.js';
+import { nestedItemData, toEntries } from '../orders/order-rows.api.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import { uniqueRecentNames } from './consumer-names.js';
 import type {

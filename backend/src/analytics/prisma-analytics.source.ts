@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
-import { paidByOrder } from '../orders/prisma-fiado-ledger.js';
-import { toEntries } from '../orders/prisma-order-items.js';
+import {
+  paidByOrder,
+  toEntries,
+  PAYMENT_PARTS_IN_ORDER,
+  toPaymentPart,
+} from '../orders/order-rows.api.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type {
   AnalyticsFiadoBalanceRow,
@@ -10,10 +14,6 @@ import type {
   AnalyticsStaffConsumptionRow,
   CategoryOrderRow,
 } from './analytics-source.js';
-import {
-  PAYMENT_PARTS_IN_ORDER,
-  toPaymentPart,
-} from '../orders/prisma-payment-parts.js';
 
 const ORDER_SELECT = {
   closingId: true,

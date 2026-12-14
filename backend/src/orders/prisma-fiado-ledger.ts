@@ -1,6 +1,6 @@
-import { fromDbDate } from '../common/db-date.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import type { FiadoLedgerRow } from './order-fiado.js';
+import { paidByOrder } from './order-rows.api.js';
 
 /** Pedido cuja forma é fiado (2026-10-25). */
 const FIADO_ORDER = { paymentMethod: { isFiado: true } } as const;
@@ -18,47 +18,6 @@ type LedgerOrder = {
   amount: { toFixed(digits: number): string };
   canceledAt: Date | null;
 };
-
-/**
- * Soma dos recebimentos não estornados de cada pedido, numa consulta agrupada (também nas
- * listas do fiado).
- *
- * @example (await paidByOrder(prisma, [12])).get(12) // '20.00'
- */
-export async function paidByOrder(
-  prisma: PrismaClient,
-  orderIds: number[],
-): Promise<Map<number, string>> {
-  const sums = await prisma.fiadoPayment.groupBy({
-    by: ['orderId'],
-    where: { orderId: { in: orderIds }, canceledAt: null },
-    _sum: { amount: true },
-  });
-  return new Map(
-    sums.map((sum) => [sum.orderId, sum._sum.amount?.toFixed(2) ?? '0.00']),
-  );
-}
-
-/**
- * A última noite com recebimento não estornado de cada pedido (2026-11-01): pedido sem
- * recebimento não entra no mapa.
- *
- * @example (await lastPaidNights(prisma, [12])).get(12) // '2026-11-01'
- */
-export async function lastPaidNights(
-  prisma: PrismaClient,
-  orderIds: number[],
-): Promise<Map<number, string>> {
-  const rows = await prisma.fiadoPayment.findMany({
-    where: { orderId: { in: orderIds }, canceledAt: null },
-    select: { orderId: true, closing: { select: { businessDate: true } } },
-    orderBy: { closing: { businessDate: 'asc' } },
-  });
-  // Em ordem de data: a noite mais nova de cada pedido fica por último no mapa.
-  return new Map(
-    rows.map((row) => [row.orderId, fromDbDate(row.closing.businessDate)]),
-  );
-}
 
 /** Os outros fiados em aberto dos mesmos clientes: o "deve no total". */
 async function otherOpenOrders(

@@ -3,7 +3,7 @@ import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { fromDbDate, toDbDate } from '../common/db-date.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type { OrderEventInput } from '../orders/order-events.js';
-import { lastPaidNights, paidByOrder } from '../orders/prisma-fiado-ledger.js';
+import { lastPaidNights, paidByOrder } from '../orders/order-rows.api.js';
 import { writeOrderEvent } from '../orders/prisma-order-events.js';
 import { paymentSnapshot } from './fiado-events.js';
 import type {
