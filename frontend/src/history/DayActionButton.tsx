@@ -15,6 +15,12 @@ interface DayActionButtonProps {
   onError(message: string): void;
 }
 
+/** Discreto até o 1º clique; a confirmação de fechar sai vermelha (o caixa não desfaz). */
+function buttonClassOf(confirming: boolean, isClosed: boolean): string {
+  if (!confirming) return 'button-ghost button-sm';
+  return isClosed ? 'button button-sm' : 'button button-sm button-danger';
+}
+
 /**
  * Reabrir e fechar pedem confirmação (um 2º clique), que some ao sair do botão: o caixa não
  * desfaz o fechamento, e reabrir sem querer deixa o dia editável (pedido do usuário, 2026-10-08).
@@ -53,13 +59,7 @@ export function DayActionButton({
   return (
     <button
       type="button"
-      className={
-        !confirming
-          ? 'button-ghost button-sm'
-          : isClosed
-            ? 'button button-sm'
-            : 'button button-sm button-danger'
-      }
+      className={buttonClassOf(confirming, isClosed)}
       aria-label={`${label} ${day.businessDate}`}
       disabled={busy}
       aria-busy={busy}

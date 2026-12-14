@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useApi } from '../api/api-context';
-import { createCashApi } from '../api/cash-api';
-import { createCatalogAdminApi } from '../api/catalog-admin-api';
-import { createProductApi } from '../api/product-api';
-import { createSettingsApi } from '../api/settings-api';
-import { createSupplyApi } from '../api/supply-api';
+import { createCashApi, type CashApi } from '../api/cash-api';
+import {
+  createCatalogAdminApi,
+  type CatalogAdminApi,
+} from '../api/catalog-admin-api';
+import { createProductApi, type ProductApi } from '../api/product-api';
+import { createSettingsApi, type SettingsApi } from '../api/settings-api';
+import { createSupplyApi, type SupplyApi } from '../api/supply-api';
 import { CategoriesTab } from '../catalog/CategoriesTab';
 import { DrawerSettingsTab } from '../catalog/DrawerSettingsTab';
 import { ExpenseTypesTab } from '../catalog/ExpenseTypesTab';
@@ -15,7 +18,7 @@ import { ProductsTab } from '../catalog/ProductsTab';
 import { StockWarningSetting } from '../catalog/StockWarningSetting';
 import { CashierSettingsTab } from '../catalog/CashierSettingsTab';
 import { PasswordsTab } from '../catalog/PasswordsTab';
-import { createPasswordApi } from '../api/password-api';
+import { createPasswordApi, type PasswordApi } from '../api/password-api';
 import { SubSections } from '../components/SubSections';
 import { SuppliesTab } from '../catalog/SuppliesTab';
 import { TicketTab } from '../catalog/TicketTab';
@@ -44,7 +47,16 @@ interface CatalogPageProps {
   today?: string;
 }
 
-function useCatalogApis() {
+interface CatalogApis {
+  cash: CashApi;
+  admin: CatalogAdminApi;
+  supplies: SupplyApi;
+  products: ProductApi;
+  settings: SettingsApi;
+  passwords: PasswordApi;
+}
+
+function useCatalogApis(): CatalogApis {
   const api = useApi();
   return useMemo(
     () => ({
@@ -59,11 +71,129 @@ function useCatalogApis() {
   );
 }
 
-/** Cadastros do admin: cada aba nova entra em `TABS` e no bloco abaixo. */
+function ProductsSections({ products, supplies, settings }: CatalogApis) {
+  return (
+    <SubSections
+      sections={[
+        {
+          id: 'items',
+          label: 'Itens',
+          render: () => <ProductsTab products={products} supplies={supplies} />,
+        },
+        {
+          id: 'categories',
+          label: 'Categorias',
+          render: () => <CategoriesTab products={products} />,
+        },
+        {
+          id: 'ifood',
+          label: 'iFood',
+          render: () => <IfoodSettingsTab settings={settings} />,
+        },
+      ]}
+    />
+  );
+}
+
+function DeliveriesSections({
+  apis,
+  today,
+}: {
+  apis: CatalogApis;
+  today: string;
+}) {
+  const { cash, admin, settings } = apis;
+  return (
+    <SubSections
+      sections={[
+        {
+          id: 'zones',
+          label: 'Bairros',
+          render: () => (
+            <ZonesTab cash={cash} admin={admin} settings={settings} />
+          ),
+        },
+        {
+          id: 'rates',
+          label: 'Diária do motoboy',
+          render: () => <MotoboyRatesTab admin={admin} today={today} />,
+        },
+      ]}
+    />
+  );
+}
+
+function PaymentsSections({ cash, admin, settings }: CatalogApis) {
+  return (
+    <SubSections
+      sections={[
+        {
+          id: 'methods',
+          label: 'Pagamentos',
+          render: () => (
+            <PaymentMethodsTab cash={cash} admin={admin} settings={settings} />
+          ),
+        },
+        {
+          id: 'drawer',
+          label: 'Gaveta',
+          render: () => <DrawerSettingsTab settings={settings} />,
+        },
+        {
+          id: 'expense-types',
+          label: 'Tipos de gasto',
+          render: () => <ExpenseTypesTab cash={cash} admin={admin} />,
+        },
+      ]}
+    />
+  );
+}
+
+function TicketSections({ settings, products, passwords }: CatalogApis) {
+  return (
+    <SubSections
+      sections={[
+        {
+          id: 'ticket',
+          label: 'Comanda',
+          render: () => (
+            <>
+              <TicketTab settings={settings} products={products} />
+              <StockWarningSetting settings={settings} />
+            </>
+          ),
+        },
+        {
+          id: 'cashier',
+          label: 'Caixa',
+          render: () => <CashierSettingsTab settings={settings} />,
+        },
+        {
+          id: 'passwords',
+          label: 'Senhas',
+          render: () => <PasswordsTab passwords={passwords} />,
+        },
+      ]}
+    />
+  );
+}
+
+/** O conteúdo de cada aba de `TABS`. */
+const TAB_PANELS: Record<
+  CatalogTabId,
+  (apis: CatalogApis, today: string) => ReactNode
+> = {
+  products: (apis) => <ProductsSections {...apis} />,
+  supplies: (apis) => <SuppliesTab supplies={apis.supplies} />,
+  deliveries: (apis, today) => <DeliveriesSections apis={apis} today={today} />,
+  payments: (apis) => <PaymentsSections {...apis} />,
+  ticket: (apis) => <TicketSections {...apis} />,
+};
+
+/** Cadastros do admin: cada aba nova entra em `TABS` e em `TAB_PANELS`. */
 export function CatalogPage({ today }: CatalogPageProps) {
   const [todayKey] = useState(() => today ?? toDateKey(new Date()));
-  const { cash, admin, supplies, products, settings, passwords } =
-    useCatalogApis();
+  const apis = useCatalogApis();
   const [tab, setTab] = useState<CatalogTabId>('products');
   return (
     <section className="catalog-page">
@@ -75,103 +205,7 @@ export function CatalogPage({ today }: CatalogPageProps) {
       </header>
       <TabBar<CatalogTabId> tabs={TABS} active={tab} onSelect={setTab} />
       <div key={tab} className="tab-panel">
-        {tab === 'products' && (
-          <SubSections
-            sections={[
-              {
-                id: 'items',
-                label: 'Itens',
-                render: () => (
-                  <ProductsTab products={products} supplies={supplies} />
-                ),
-              },
-              {
-                id: 'categories',
-                label: 'Categorias',
-                render: () => <CategoriesTab products={products} />,
-              },
-              {
-                id: 'ifood',
-                label: 'iFood',
-                render: () => <IfoodSettingsTab settings={settings} />,
-              },
-            ]}
-          />
-        )}
-        {tab === 'supplies' && <SuppliesTab supplies={supplies} />}
-        {tab === 'deliveries' && (
-          <SubSections
-            sections={[
-              {
-                id: 'zones',
-                label: 'Bairros',
-                render: () => (
-                  <ZonesTab cash={cash} admin={admin} settings={settings} />
-                ),
-              },
-              {
-                id: 'rates',
-                label: 'Diária do motoboy',
-                render: () => (
-                  <MotoboyRatesTab admin={admin} today={todayKey} />
-                ),
-              },
-            ]}
-          />
-        )}
-        {tab === 'payments' && (
-          <SubSections
-            sections={[
-              {
-                id: 'methods',
-                label: 'Pagamentos',
-                render: () => (
-                  <PaymentMethodsTab
-                    cash={cash}
-                    admin={admin}
-                    settings={settings}
-                  />
-                ),
-              },
-              {
-                id: 'drawer',
-                label: 'Gaveta',
-                render: () => <DrawerSettingsTab settings={settings} />,
-              },
-              {
-                id: 'expense-types',
-                label: 'Tipos de gasto',
-                render: () => <ExpenseTypesTab cash={cash} admin={admin} />,
-              },
-            ]}
-          />
-        )}
-        {tab === 'ticket' && (
-          <SubSections
-            sections={[
-              {
-                id: 'ticket',
-                label: 'Comanda',
-                render: () => (
-                  <>
-                    <TicketTab settings={settings} products={products} />
-                    <StockWarningSetting settings={settings} />
-                  </>
-                ),
-              },
-              {
-                id: 'cashier',
-                label: 'Caixa',
-                render: () => <CashierSettingsTab settings={settings} />,
-              },
-              {
-                id: 'passwords',
-                label: 'Senhas',
-                render: () => <PasswordsTab passwords={passwords} />,
-              },
-            ]}
-          />
-        )}
+        {TAB_PANELS[tab](apis, todayKey)}
       </div>
     </section>
   );

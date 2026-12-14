@@ -18,6 +18,38 @@ import { AppSettingsProvider } from '../settings/AppSettingsProvider';
 
 const ROLE_LABEL = { ADMIN: 'Administrador', CAIXA: 'Caixa' } as const;
 
+/** As telas só do admin, depois de Caixa e Estoque. */
+function AdminLinks() {
+  return (
+    <>
+      <NavLink to="/analise">
+        <ChartColumn aria-hidden />
+        Análise
+      </NavLink>
+      {/* No celular (2026-11-05): Compras e Cadastros ficam escondidos na barra inferior
+          para o admin acessar apenas Caixa, Estoque e Análise sem superlotar o rodapé. */}
+      <NavLink to="/compras" className="shell-nav-wide">
+        <ShoppingBasket aria-hidden />
+        Compras
+      </NavLink>
+      <NavLink to="/custos" className="shell-nav-wide">
+        <Calculator aria-hidden />
+        Custos
+      </NavLink>
+      <NavLink to="/cadastros" className="shell-nav-wide">
+        <SlidersHorizontal aria-hidden />
+        Cadastros
+      </NavLink>
+      {/* Assistente do dono (2026-12-12): fica também na barra do celular, para perguntar
+          de qualquer lugar. */}
+      <NavLink to="/assistente">
+        <MessagesSquare aria-hidden />
+        Assistente
+      </NavLink>
+    </>
+  );
+}
+
 /**
  * Moldura das telas logadas: cabeçalho com usuário e botão de sair. Lê as configurações da
  * comanda (marca do artesanal e abreviações) para todas as telas.
@@ -44,34 +76,7 @@ export function AppShell() {
             <Package aria-hidden />
             Estoque
           </NavLink>
-          {user?.role === 'ADMIN' && (
-            <>
-              <NavLink to="/analise">
-                <ChartColumn aria-hidden />
-                Análise
-              </NavLink>
-              {/* No celular (2026-11-05): Compras e Cadastros ficam escondidos na barra inferior
-                  para o admin acessar apenas Caixa, Estoque e Análise sem superlotar o rodapé. */}
-              <NavLink to="/compras" className="shell-nav-wide">
-                <ShoppingBasket aria-hidden />
-                Compras
-              </NavLink>
-              <NavLink to="/custos" className="shell-nav-wide">
-                <Calculator aria-hidden />
-                Custos
-              </NavLink>
-              <NavLink to="/cadastros" className="shell-nav-wide">
-                <SlidersHorizontal aria-hidden />
-                Cadastros
-              </NavLink>
-              {/* Assistente do dono (2026-12-12): fica também na barra do celular, para perguntar
-                  de qualquer lugar. */}
-              <NavLink to="/assistente">
-                <MessagesSquare aria-hidden />
-                Assistente
-              </NavLink>
-            </>
-          )}
+          {user?.role === 'ADMIN' && <AdminLinks />}
         </nav>
         <span className="shell-user">
           {user?.name} · {user ? ROLE_LABEL[user.role] : ''}

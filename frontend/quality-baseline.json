@@ -1,17 +1,5 @@
 {
   "lint": {
-    "src/components/AppShell.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/history/DayActionButton.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/pages/CatalogPage.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/pages/CostsPage.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/test-support/fake-api-client.ts": {
       "eslint(complexity)": 1
     },
