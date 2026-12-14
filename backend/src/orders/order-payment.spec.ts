@@ -3,7 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { assertFiado, assertPrepaid } from './order-payment.js';
-import type { PaymentMethodEntry } from './order-repository.js';
+import type { PaymentMethodEntry } from './orders.api.js';
 
 const PLAIN: PaymentMethodEntry = {
   id: 1,

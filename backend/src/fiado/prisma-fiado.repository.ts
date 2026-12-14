@@ -4,7 +4,10 @@ import { fromDbDate, toDbDate } from '../common/db-date.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type { OrderEventInput } from '../orders/order-events.js';
 import { lastPaidNights, paidByOrder } from '../orders/order-rows.api.js';
-import { writeOrderEvent } from '../orders/prisma-order-events.js';
+import {
+  ORDER_EVENT_WRITER,
+  type OrderEventWriter,
+} from '../orders/orders.api.js';
 import { paymentSnapshot } from './fiado-events.js';
 import type {
   FiadoCustomerRecord,
@@ -100,7 +103,10 @@ function whereOf(filter: FiadoOrderFilter): Prisma.OrderWhereInput {
 
 @Injectable()
 export class PrismaFiadoRepository implements FiadoRepository {
-  constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(ORDER_EVENT_WRITER) private readonly events: OrderEventWriter,
+  ) {}
 
   async listOrders(filter: FiadoOrderFilter): Promise<FiadoOrderRecord[]> {
     const rows = await this.prisma.order.findMany({
@@ -157,7 +163,7 @@ export class PrismaFiadoRepository implements FiadoRepository {
         include: PAYMENT_INCLUDE,
       });
       const payment = toPayment(row);
-      await writeOrderEvent(tx, data.orderId, {
+      await this.events.write(tx, data.orderId, {
         userId: data.createdById,
         managerAuthorized: false,
         details: { kind: 'FIADO_PAYMENT', payment: paymentSnapshot(payment) },
@@ -182,7 +188,7 @@ export class PrismaFiadoRepository implements FiadoRepository {
         where: { id },
         include: PAYMENT_INCLUDE,
       });
-      await writeOrderEvent(tx, row.orderId, event);
+      await this.events.write(tx, row.orderId, event);
       return toPayment(row);
     });
   }
@@ -197,7 +203,7 @@ export class PrismaFiadoRepository implements FiadoRepository {
         where: { id: orderId },
         data: { fiadoDueDate: dueDate && toDbDate(dueDate) },
       });
-      await writeOrderEvent(tx, orderId, event);
+      await this.events.write(tx, orderId, event);
     });
   }
 

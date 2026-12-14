@@ -1,9 +1,11 @@
+import { Injectable } from '@nestjs/common';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type {
   OrderEventDetails,
   OrderEventInput,
   OrderEventRecord,
 } from './order-events.js';
+import type { OrderEventWriter } from './orders.api.js';
 
 /**
  * Grava um passo do histórico na transação da própria mudança: o pedido nunca muda sem deixar
@@ -27,6 +29,23 @@ export async function writeOrderEvent(
       details: details as Prisma.InputJsonObject,
     },
   });
+}
+
+/**
+ * A porta `ORDER_EVENT_WRITER` (Bloco 6, 2026-12-14): o fiado grava o passo do histórico na
+ * transação dele sem importar este adaptador.
+ *
+ * @example await writer.write(tx, 7, { userId: 2, managerAuthorized: false, details })
+ */
+@Injectable()
+export class PrismaOrderEventWriter implements OrderEventWriter {
+  write(
+    tx: Prisma.TransactionClient,
+    orderId: number,
+    event: OrderEventInput,
+  ): Promise<void> {
+    return writeOrderEvent(tx, orderId, event);
+  }
 }
 
 /**

@@ -1,6 +1,5 @@
 import type { OrderEntry } from '../orders/order-pricing.js';
-import type { StockChange } from '../orders/order-repository.js';
-import type { SaleShortfall } from '../orders/order-stock.js';
+import type { StockChange, SaleShortfall } from '../orders/orders.api.js';
 
 export const STAFF_CONSUMPTION_REPOSITORY = Symbol(
   'STAFF_CONSUMPTION_REPOSITORY',

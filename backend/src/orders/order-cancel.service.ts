@@ -15,12 +15,11 @@ import { managerFieldsOf, type OrderEventRecord } from './order-events.js';
 import { assertNoFiadoPayment } from './order-fiado.js';
 import { flattenEntries } from './order-item-tree.js';
 import {
-  ORDER_CATALOG,
   ORDER_REPOSITORY,
-  type OrderCatalog,
   type OrderRecord,
   type OrderRepository,
 } from './order-repository.js';
+import { ORDER_CATALOG, type OrderCatalog } from './orders.api.js';
 import { saleNeeds, stockChangeFor, type SaleNeed } from './stock-needs.js';
 import { describeReceived } from '../common/received-value.js';
 

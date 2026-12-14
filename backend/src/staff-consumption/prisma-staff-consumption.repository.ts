@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type { OrderEntry } from '../orders/order-pricing.js';
-import type { StockChange } from '../orders/order-repository.js';
 import {
+  type StockChange,
   ORDER_STOCK,
   type OrderStockWriter,
   type SaleShortfall,
-} from '../orders/order-stock.js';
+} from '../orders/orders.api.js';
 import { nestedItemData, toEntries } from '../orders/order-rows.api.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import { uniqueRecentNames } from './consumer-names.js';

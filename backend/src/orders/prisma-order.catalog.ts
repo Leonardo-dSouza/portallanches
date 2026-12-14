@@ -18,7 +18,7 @@ import type {
   DeliveryZoneEntry,
   OrderCatalog,
   PaymentMethodEntry,
-} from './order-repository.js';
+} from './orders.api.js';
 
 const COSTED_COMPONENTS = {
   select: {

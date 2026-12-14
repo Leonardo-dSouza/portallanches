@@ -3,7 +3,7 @@ import { assertRequiredChoices } from './order-choices.js';
 import { productIdsOf, type OrderItemInput } from './order-item-input.js';
 import { flattenEntries } from './order-item-tree.js';
 import { priceOrderEntries, type OrderEntry } from './order-pricing.js';
-import type { OrderCatalog } from './order-repository.js';
+import type { OrderCatalog } from './orders.api.js';
 import { sortItemsByCategory } from './item-order.js';
 import { assertRemovalsAllowed } from './order-removals.js';
 import { saleNeeds, type SaleNeed } from './stock-needs.js';

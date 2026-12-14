@@ -3,12 +3,8 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { OrderInput } from './order-input.js';
 import type { OrderEntry } from './order-pricing.js';
-import type {
-  CustomerEntry,
-  OrderData,
-  OrderRecord,
-  PaymentMethodEntry,
-} from './order-repository.js';
+import type { OrderData, OrderRecord } from './order-repository.js';
+import type { CustomerEntry, PaymentMethodEntry } from './orders.api.js';
 import { statusForType, type OrderStatus } from './order-status.js';
 import { priceListOf } from './price-list.js';
 

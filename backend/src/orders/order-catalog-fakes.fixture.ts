@@ -3,7 +3,7 @@ import type {
   DeliveryZoneEntry,
   OrderCatalog,
   PaymentMethodEntry,
-} from './order-repository.js';
+} from './orders.api.js';
 import type { SaleProduct } from './order-pricing.js';
 
 export class FakeOrderCatalog implements OrderCatalog {

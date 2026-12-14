@@ -6,7 +6,7 @@ import type {
   SaleOwner,
   SalePolicy,
   SaleShortfall,
-} from '../orders/order-stock.js';
+} from '../orders/orders.api.js';
 import type { SaleNeed } from '../orders/stock-needs.js';
 import { planSale, type LotTake, type SalePlan } from './fefo.js';
 import { toBalance } from './prisma-lot-balance.js';

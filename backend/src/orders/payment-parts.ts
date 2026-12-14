@@ -6,7 +6,7 @@ import { parseChoice, parseId, parseObject } from '../common/input-parsers.js';
 import { formatCents, parseMoney, toCents } from '../common/money.js';
 import type { PaymentMode } from './order-input.js';
 import { assertChangeFor, resolvePaymentMethod } from './order-payment.js';
-import type { OrderCatalog, PaymentMethodEntry } from './order-repository.js';
+import type { OrderCatalog, PaymentMethodEntry } from './orders.api.js';
 import { describeReceived } from '../common/received-value.js';
 
 const PAYMENT_MODES: readonly PaymentMode[] = ['CREDIT', 'DEBIT', 'PIX'];

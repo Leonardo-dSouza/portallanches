@@ -8,9 +8,8 @@ import type {
   OrderRepository,
   SavedOrder,
   StatusChange,
-  StockChange,
 } from './order-repository.js';
-import type { SaleShortfall } from './order-stock.js';
+import type { StockChange, SaleShortfall } from './orders.api.js';
 import { FakeManagerAuthorizer } from '../auth/auth-fakes.fixture.js';
 import { FixedSettings } from '../settings/settings-fakes.fixture.js';
 import { CashierLockGuard } from './cashier-lock.guard.js';

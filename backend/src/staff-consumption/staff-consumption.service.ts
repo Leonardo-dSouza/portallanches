@@ -12,8 +12,8 @@ import type { OrderEntry } from '../orders/order-pricing.js';
 import {
   ORDER_CATALOG,
   type OrderCatalog,
-} from '../orders/order-repository.js';
-import type { SaleShortfall } from '../orders/order-stock.js';
+  type SaleShortfall,
+} from '../orders/orders.api.js';
 import { priceItemsForDay } from '../orders/priced-items.js';
 import { stockChangeFor, type SaleNeed } from '../orders/stock-needs.js';
 import { consumptionCost, type ConsumptionCost } from './consumption-cost.js';

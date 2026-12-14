@@ -1,4 +1,4 @@
-import type { SaleOwner } from '../orders/order-stock.js';
+import type { SaleOwner } from '../orders/orders.api.js';
 
 /**
  * As colunas do dono no movimento e na venda além do saldo: uma preenchida, a outra nula (o

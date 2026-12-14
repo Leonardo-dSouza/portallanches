@@ -1,14 +1,12 @@
 import type { OrderEventInput, OrderEventRecord } from './order-events.js';
 import type { FiadoLedgerReader } from './order-fiado.js';
 import type { DiningOption, OrderType, PaymentMode } from './order-input.js';
-import type { OrderEntry, SaleProduct } from './order-pricing.js';
+import type { OrderEntry } from './order-pricing.js';
 import type { OrderStatus } from './order-status.js';
-import type { SaleShortfall } from './order-stock.js';
+import type { SaleShortfall, StockChange } from './orders.api.js';
 import type { PaymentPart } from './payment-parts.js';
-import type { SaleNeed } from './stock-needs.js';
 
 export const ORDER_REPOSITORY = Symbol('ORDER_REPOSITORY');
-export const ORDER_CATALOG = Symbol('ORDER_CATALOG');
 
 /** Dados do cliente copiados no pedido; todos nulos no balcão. */
 export interface OrderCustomerSnapshot {
@@ -100,15 +98,6 @@ export interface OrderCancel {
 }
 
 /**
- * Baixa do pedido no estoque, gravada junto com ele: quem lançou e o que sai (vazio = só
- * devolve o que ele tinha baixado). Null = o pedido não mexe no estoque (caixa atrasado).
- */
-export interface StockChange {
-  userId: number;
-  needs: SaleNeed[];
-}
-
-/**
  * Pedido recém-gravado: com o que o saldo do sistema não cobriu (o caixa avisa, mas a venda
  * sai; decisão do usuário, 2026-10-09). Vazio = cobriu tudo ou o pedido não mexe no estoque.
  */
@@ -178,55 +167,4 @@ export interface OrderRepository extends FiadoLedgerReader {
     >,
     event: OrderEventInput,
   ): Promise<OrderRecord | null>;
-}
-
-export interface CatalogEntry {
-  id: number;
-  active: boolean;
-}
-
-export interface PaymentMethodEntry extends CatalogEntry {
-  isCardTerminal: boolean;
-  /** Dinheiro: só ela aceita o "Troco para". */
-  isCash: boolean;
-  /** Fiado (2026-10-25): exige o cliente e aceita a previsão de pagamento. */
-  isFiado: boolean;
-  /** iFood (2026-11-23): só o pedido IFOOD usa, gravada pela API; nenhuma tela a escolhe. */
-  isIfood: boolean;
-}
-
-export interface DeliveryZoneEntry extends CatalogEntry {
-  fee: string;
-  /** O pedido para este bairro ganha o código de entrega (2026-11-21). */
-  requiresDeliveryCode: boolean;
-}
-
-/** Cliente do cadastro; rua e bairro nulos no cliente do balcão (fiado, 2026-10-25). */
-export interface CustomerEntry {
-  id: number;
-  name: string;
-  phone: string | null;
-  street: string | null;
-  number: string | null;
-  reference: string | null;
-  deliveryZoneId: number | null;
-}
-
-/** Cadastros que um pedido referencia (formas de pagamento, bairros, clientes e cardápio). */
-export interface OrderCatalog {
-  findPaymentMethod(id: number): Promise<PaymentMethodEntry | null>;
-  /** A forma do iFood (`is_ifood`, criada pela migração de 2026-11-23); null se sumiu. */
-  findIfoodPaymentMethod(): Promise<PaymentMethodEntry | null>;
-  /** Comissão do iFood das configurações ('28' sem valor gravado), copiada no pedido IFOOD. */
-  findIfoodCommissionPercent(): Promise<string>;
-  findDeliveryZone(id: number): Promise<DeliveryZoneEntry | null>;
-  findCustomer(id: number): Promise<CustomerEntry | null>;
-  /**
-   * Itens do cardápio com composição, com o preço e a situação do dia de negócio do pedido
-   * (caixa atrasado usa o preço da época); ids inexistentes simplesmente não voltam.
-   */
-  findProductsForSale(
-    ids: number[],
-    businessDate: string,
-  ): Promise<SaleProduct[]>;
 }

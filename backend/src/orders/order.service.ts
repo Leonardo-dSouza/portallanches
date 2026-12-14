@@ -45,16 +45,18 @@ import { flattenEntries } from './order-item-tree.js';
 import { orderAmount } from './order-pricing.js';
 import { priceItemsForDay } from './priced-items.js';
 import {
-  ORDER_CATALOG,
   ORDER_REPOSITORY,
-  type CustomerEntry,
-  type DeliveryZoneEntry,
-  type OrderCatalog,
   type OrderData,
   type OrderRecord,
   type OrderRepository,
   type OrderSaveResponse,
 } from './order-repository.js';
+import {
+  ORDER_CATALOG,
+  type CustomerEntry,
+  type DeliveryZoneEntry,
+  type OrderCatalog,
+} from './orders.api.js';
 import { isLiveNight } from '../closing/live-night.js';
 import { hasAddedEntries } from './added-entries.js';
 import { initialStatus } from './order-status.js';

@@ -16,12 +16,11 @@ import {
 import { resolvePaymentMethod } from './order-payment.js';
 import { assertPaymentCovers } from './payment-parts.js';
 import {
-  ORDER_CATALOG,
   ORDER_REPOSITORY,
-  type OrderCatalog,
   type OrderRecord,
   type OrderRepository,
 } from './order-repository.js';
+import { ORDER_CATALOG, type OrderCatalog } from './orders.api.js';
 
 /** A pagar = conta aberta do balcão: tem tipo COUNTER e ainda não tem forma. */
 function assertOpenAccount(order: OrderRecord): void {

@@ -25,7 +25,7 @@ import {
   ORDER_CATALOG,
   type OrderCatalog,
   type PaymentMethodEntry,
-} from '../orders/order-repository.js';
+} from '../orders/orders.api.js';
 import { paymentSnapshot } from './fiado-events.js';
 import {
   parseFiadoDueDateInput,

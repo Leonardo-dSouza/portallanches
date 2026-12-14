@@ -1,6 +1,6 @@
 import { toMilli } from '../common/quantity.js';
 import type { OrderLine, SaleProduct } from './order-pricing.js';
-import type { StockChange } from './order-repository.js';
+import type { StockChange } from './orders.api.js';
 
 /** Quanto de um insumo o pedido tira do estoque, em milésimos da unidade de contagem. */
 export interface SaleNeed {

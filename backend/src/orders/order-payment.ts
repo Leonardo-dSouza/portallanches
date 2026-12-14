@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 import { toCents } from '../common/money.js';
 import type { OrderInput } from './order-input.js';
-import type { OrderCatalog, PaymentMethodEntry } from './order-repository.js';
+import type { OrderCatalog, PaymentMethodEntry } from './orders.api.js';
 import type { PaymentPart } from './payment-parts.js';
 import { describeReceived } from '../common/received-value.js';
 

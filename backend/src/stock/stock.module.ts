@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BUSINESS_CLOCK_PROVIDERS } from '../common/clock-providers.js';
-import { ORDER_STOCK } from '../orders/order-stock.js';
+import { ORDER_STOCK } from '../orders/orders.api.js';
 import { PrismaSaleStock } from './prisma-sale-stock.js';
 import { PrismaStockRepository } from './prisma-stock.repository.js';
 import { StockController } from './stock.controller.js';

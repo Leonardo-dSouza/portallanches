@@ -20,13 +20,13 @@ import type {
   OrderRepository,
   SavedOrder,
   StatusChange,
-  StockChange,
 } from './order-repository.js';
 import {
+  type StockChange,
   ORDER_STOCK,
   type OrderStockWriter,
   type SaleShortfall,
-} from './order-stock.js';
+} from './orders.api.js';
 
 const WITH_ITEMS = {
   include: {

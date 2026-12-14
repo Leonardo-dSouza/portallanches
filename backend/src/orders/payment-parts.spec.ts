@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 import { assertFiado } from './order-payment.js';
 import { FakeOrderCatalog } from './order-fakes.fixture.js';
-import type { PaymentMethodEntry } from './order-repository.js';
+import type { PaymentMethodEntry } from './orders.api.js';
 import {
   assertPartsSum,
   assertPaymentCovers,

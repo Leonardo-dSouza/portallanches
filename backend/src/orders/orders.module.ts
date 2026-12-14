@@ -11,11 +11,13 @@ import {
 } from './delivery-code.js';
 import { OrderCancelService } from './order-cancel.service.js';
 import { OrderPaymentService } from './order-payment.service.js';
-import { ORDER_CATALOG, ORDER_REPOSITORY } from './order-repository.js';
+import { ORDER_REPOSITORY } from './order-repository.js';
+import { ORDER_CATALOG, ORDER_EVENT_WRITER } from './orders.api.js';
 import { OrderStatusService } from './order-status.service.js';
 import { OrderService } from './order.service.js';
 import { OrdersController } from './orders.controller.js';
 import { PrismaOrderCatalog } from './prisma-order.catalog.js';
+import { PrismaOrderEventWriter } from './prisma-order-events.js';
 import { PrismaOrderRepository } from './prisma-order.repository.js';
 
 @Module({
@@ -30,10 +32,11 @@ import { PrismaOrderRepository } from './prisma-order.repository.js';
     CashierLockGuard,
     { provide: ORDER_REPOSITORY, useClass: PrismaOrderRepository },
     { provide: ORDER_CATALOG, useClass: PrismaOrderCatalog },
+    { provide: ORDER_EVENT_WRITER, useClass: PrismaOrderEventWriter },
     { provide: DELIVERY_CODE_SOURCE, useValue: CRYPTO_DELIVERY_CODES },
   ],
   // O consumo interno usa o mesmo cardápio do dia (preço, CMV e composição); o fiado
   // (2026-10-25) confere a forma do recebimento e usa a mesma trava do caixa no estorno.
-  exports: [ORDER_CATALOG, CashierLockGuard],
+  exports: [ORDER_CATALOG, ORDER_EVENT_WRITER, CashierLockGuard],
 })
 export class OrdersModule {}

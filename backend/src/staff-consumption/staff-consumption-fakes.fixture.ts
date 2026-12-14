@@ -1,5 +1,4 @@
-import type { StockChange } from '../orders/order-repository.js';
-import type { SaleShortfall } from '../orders/order-stock.js';
+import type { StockChange, SaleShortfall } from '../orders/orders.api.js';
 import {
   FakeClosingLookup,
   FakeOrderCatalog,
