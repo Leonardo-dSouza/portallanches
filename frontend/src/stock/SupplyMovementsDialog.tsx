@@ -22,7 +22,10 @@ import {
   formatMovementCellQuantity,
   formatMovementDateTime,
 } from './movement-format';
-import { useSupplyMovements } from './use-supply-movements';
+import {
+  useSupplyMovements,
+  type SupplyMovementsState,
+} from './use-supply-movements';
 
 const KIND_OPTIONS: { value: SupplyMovementKind; label: string }[] = [
   { value: 'ENTRY', label: 'Entrada' },
@@ -32,6 +35,9 @@ const KIND_OPTIONS: { value: SupplyMovementKind; label: string }[] = [
   { value: 'SALE', label: 'Venda' },
   { value: 'SALE_RETURN', label: 'Devolução' },
 ];
+
+/** Venda com link: abre o pedido por cima das movimentações. */
+type OrderLink = Extract<MovementLink, { kind: 'order' }>;
 
 interface FiltersProps {
   range: DateRange;
@@ -122,7 +128,7 @@ function MovementOriginCell({
 }: {
   item: SupplyMovementItem;
   isAdmin: boolean;
-  onOpenOrder(link: Extract<MovementLink, { kind: 'order' }>): void;
+  onOpenOrder(link: OrderLink): void;
 }) {
   const link = isAdmin ? item.link : null;
   if (!link) return <>{item.origin ?? '—'}</>;
@@ -157,7 +163,7 @@ function MovementRow({
   item: SupplyMovementItem;
   unit: string;
   isAdmin: boolean;
-  onOpenOrder(link: Extract<MovementLink, { kind: 'order' }>): void;
+  onOpenOrder(link: OrderLink): void;
 }) {
   return (
     <tr>
@@ -196,7 +202,7 @@ function MovementsTable({
   movements: SupplyMovementItem[];
   unit: string;
   isAdmin: boolean;
-  onOpenOrder(link: Extract<MovementLink, { kind: 'order' }>): void;
+  onOpenOrder(link: OrderLink): void;
 }) {
   if (movements.length === 0) {
     return <p className="hint">Nenhuma movimentação no período selecionado.</p>;
@@ -232,6 +238,54 @@ function MovementsTable({
   );
 }
 
+interface MovementsBodyProps {
+  state: SupplyMovementsState;
+  today: string;
+  unit: string;
+  isAdmin: boolean;
+  onOpenOrder(link: OrderLink): void;
+}
+
+/** Filtros, aviso de erro, totais e a tabela; o esqueleto só antes da 1ª resposta. */
+function MovementsBody({
+  state,
+  today,
+  unit,
+  isAdmin,
+  onOpenOrder,
+}: MovementsBodyProps) {
+  return (
+    <>
+      <MovementsFiltersBar
+        range={state.range}
+        today={today}
+        kind={state.kind}
+        onRangeChange={state.setRange}
+        onKindChange={state.setKind}
+      />
+      {state.error && (
+        <p className="form-error" role="alert">
+          {state.error}
+        </p>
+      )}
+      {state.report && (
+        <MovementsSummaryBar totals={state.report.totals} unit={unit} />
+      )}
+      {state.loading && !state.report && (
+        <Skeleton label="Carregando movimentações…" rows={4} />
+      )}
+      {state.report && (
+        <MovementsTable
+          movements={state.report.movements}
+          unit={unit}
+          isAdmin={isAdmin}
+          onOpenOrder={onOpenOrder}
+        />
+      )}
+    </>
+  );
+}
+
 interface SupplyMovementsDialogProps {
   supply: StockItem;
   stock: StockApi;
@@ -254,10 +308,7 @@ export function SupplyMovementsDialog({
   const state = useSupplyMovements(stock, supply.supplyId, today);
   const auth = useContext(AuthContext);
   const isAdmin = auth?.user?.role === 'ADMIN';
-  const [openOrder, setOpenOrder] = useState<Extract<
-    MovementLink,
-    { kind: 'order' }
-  > | null>(null);
+  const [openOrder, setOpenOrder] = useState<OrderLink | null>(null);
   const unit = state.report?.supply.countUnit ?? supply.countUnit;
 
   return (
@@ -268,32 +319,13 @@ export function SupplyMovementsDialog({
         wide
         className="movements-dialog"
       >
-        <MovementsFiltersBar
-          range={state.range}
+        <MovementsBody
+          state={state}
           today={today}
-          kind={state.kind}
-          onRangeChange={state.setRange}
-          onKindChange={state.setKind}
+          unit={unit}
+          isAdmin={isAdmin}
+          onOpenOrder={setOpenOrder}
         />
-        {state.error && (
-          <p className="form-error" role="alert">
-            {state.error}
-          </p>
-        )}
-        {state.report && (
-          <MovementsSummaryBar totals={state.report.totals} unit={unit} />
-        )}
-        {state.loading && !state.report && (
-          <Skeleton label="Carregando movimentações…" rows={4} />
-        )}
-        {state.report && (
-          <MovementsTable
-            movements={state.report.movements}
-            unit={unit}
-            isAdmin={isAdmin}
-            onOpenOrder={setOpenOrder}
-          />
-        )}
       </Dialog>
       {openOrder && (
         <MovementOrderDialog

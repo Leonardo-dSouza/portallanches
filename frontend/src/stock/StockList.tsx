@@ -8,6 +8,7 @@ import { SwitchField } from '../components/SwitchField';
 import { AdjustStockDialog } from './AdjustStockDialog';
 import { SectionedRows } from './SectionedRows';
 import { SectionFilterBar } from './SectionFilterBar';
+import type { SectionGroup } from './supply-sections';
 import { alertsOf, formatNextExpiry, isCritical } from './stock-view';
 import { SupplyMovementsDialog } from './SupplyMovementsDialog';
 import { useSectionFilter } from './use-section-filter';
@@ -106,6 +107,92 @@ function OnlyAlertToggle(props: {
   );
 }
 
+function StockSummary({ items }: { items: StockItem[] }) {
+  const alertCount = items.filter(isCritical).length;
+  return (
+    <p className="hint stock-summary">
+      {alertCount === 0
+        ? 'Nenhum insumo com alerta agora.'
+        : `${alertCount} de ${items.length} insumos com alerta.`}
+    </p>
+  );
+}
+
+interface StockTableProps {
+  groups: SectionGroup<StockItem>[];
+  today: string;
+  onSelect(item: StockItem): void;
+  onAdjust(item: StockItem): void;
+}
+
+function StockTable({ groups, today, onSelect, onAdjust }: StockTableProps) {
+  return (
+    <div className="card card-flush">
+      <div className="table-scroll">
+        <table className="table table-stack">
+          <thead>
+            <tr>
+              <th>Insumo</th>
+              <th className="num">Saldo</th>
+              <th>Vence</th>
+              <th>Alerta</th>
+              <th />
+            </tr>
+          </thead>
+          <SectionedRows
+            groups={groups}
+            columnCount={5}
+            renderRow={(item) => (
+              <StockRow
+                key={item.supplyId}
+                item={item}
+                today={today}
+                onSelect={onSelect}
+                onAdjust={onAdjust}
+              />
+            )}
+          />
+        </table>
+      </div>
+    </div>
+  );
+}
+
+interface StockDialogsProps {
+  stock: StockApi;
+  today: string;
+  selected: StockItem | null;
+  adjusting: StockItem | null;
+  onAdjusted(): void;
+  onCloseMovements(): void;
+  onCloseAdjust(): void;
+}
+
+/** As janelas da lista: as movimentações do insumo clicado e o Ajustar. */
+function StockDialogs(props: StockDialogsProps) {
+  const { stock, today, selected, adjusting } = props;
+  return (
+    <>
+      {selected && (
+        <SupplyMovementsDialog
+          supply={selected}
+          stock={stock}
+          today={today}
+          onClose={props.onCloseMovements}
+        />
+      )}
+      {adjusting && (
+        <AdjustStockDialog
+          item={adjusting}
+          stock={stock}
+          onSaved={props.onAdjusted}
+          onClose={props.onCloseAdjust}
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * Lista única dos insumos que controlam estoque, com saldo, próxima validade,
  * alertas, diálogo de movimentações ao clicar no nome e botão Ajustar.
@@ -125,7 +212,6 @@ export function StockList({
 
   const shown = onlyAlert ? items.filter(isCritical) : items;
   const view = useSectionFilter(shown, sections);
-  const alertCount = items.filter(isCritical).length;
 
   if (items.length === 0)
     return (
@@ -137,11 +223,7 @@ export function StockList({
 
   return (
     <div>
-      <p className="hint stock-summary">
-        {alertCount === 0
-          ? 'Nenhum insumo com alerta agora.'
-          : `${alertCount} de ${items.length} insumos com alerta.`}
-      </p>
+      <StockSummary items={items} />
       <SectionFilterBar
         sections={sections}
         filter={view.filter}
@@ -149,50 +231,21 @@ export function StockList({
         onChange={view.setFilter}
       />
       <OnlyAlertToggle checked={onlyAlert} onChange={setOnlyAlert} />
-      <div className="card card-flush">
-        <div className="table-scroll">
-          <table className="table table-stack">
-            <thead>
-              <tr>
-                <th>Insumo</th>
-                <th className="num">Saldo</th>
-                <th>Vence</th>
-                <th>Alerta</th>
-                <th />
-              </tr>
-            </thead>
-            <SectionedRows
-              groups={view.groups}
-              columnCount={5}
-              renderRow={(item) => (
-                <StockRow
-                  key={item.supplyId}
-                  item={item}
-                  today={today}
-                  onSelect={setSelectedSupply}
-                  onAdjust={setAdjusting}
-                />
-              )}
-            />
-          </table>
-        </div>
-      </div>
-      {selectedSupply && (
-        <SupplyMovementsDialog
-          supply={selectedSupply}
-          stock={stock}
-          today={today}
-          onClose={() => setSelectedSupply(null)}
-        />
-      )}
-      {adjusting && (
-        <AdjustStockDialog
-          item={adjusting}
-          stock={stock}
-          onSaved={onAdjusted}
-          onClose={() => setAdjusting(null)}
-        />
-      )}
+      <StockTable
+        groups={view.groups}
+        today={today}
+        onSelect={setSelectedSupply}
+        onAdjust={setAdjusting}
+      />
+      <StockDialogs
+        stock={stock}
+        today={today}
+        selected={selectedSupply}
+        adjusting={adjusting}
+        onAdjusted={onAdjusted}
+        onCloseMovements={() => setSelectedSupply(null)}
+        onCloseAdjust={() => setAdjusting(null)}
+      />
     </div>
   );
 }

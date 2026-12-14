@@ -30,16 +30,6 @@
     "src/staff-consumption/StaffConsumptionList.tsx": {
       "eslint(max-lines-per-function)": 1
     },
-    "src/stock/AdjustStockDialog.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/stock/StockList.tsx": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/stock/SupplyMovementsDialog.tsx": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/test-support/fake-api-client.ts": {
       "eslint(complexity)": 1
     },
