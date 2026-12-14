@@ -1,3 +1,5 @@
+// Linhas públicas dos produtos (Bloco 6 da refatoração, 2026-12-14): o select e o mapeador do preço do dia
+// que o catálogo do pedido usa ao ler a tabela de produtos. Só leitura.
 import { fromDbDate, toDbDate } from '../common/db-date.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { DatedProduct } from './dated-price.js';

@@ -4,7 +4,7 @@ import { PrismaClient } from '../generated/prisma/client.js';
 import { toDbDate } from '../common/db-date.js';
 import { normalizeDecimal, toMilli } from '../common/quantity.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
-import { datedPriceSelect, toDatedProduct } from './prisma-dated-price.js';
+import { datedPriceSelect, toDatedProduct } from './product-rows.api.js';
 import {
   recordProductChange,
   TRACKED_SELECT,

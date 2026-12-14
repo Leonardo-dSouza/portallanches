@@ -7,7 +7,7 @@ import { removablesOf } from '../products/removable-supplies.js';
 import {
   datedPriceSelect,
   toDatedProduct,
-} from '../products/prisma-dated-price.js';
+} from '../products/product-rows.api.js';
 import type { SaleComponent, SaleProduct } from './order-pricing.js';
 import {
   IFOOD_COMMISSION_PERCENT_KEY,

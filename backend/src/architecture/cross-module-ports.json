@@ -1,8 +1,5 @@
 [
-  "src/costs/prisma-cost-writes.ts -> src/products/prisma-product-change.ts",
   "src/expenses/prisma-expense-helpers.ts -> src/stock/prisma-stock.repository.ts",
-  "src/orders/prisma-order.catalog.ts -> src/products/prisma-dated-price.ts",
   "src/purchases/prisma-purchase.repository.ts -> src/expenses/prisma-outside-marks.ts",
-  "src/supplies/prisma-supply.repository.ts -> src/products/prisma-product-change.ts",
   "src/users/manager-pin.service.ts -> src/auth/user-repository.ts"
 ]

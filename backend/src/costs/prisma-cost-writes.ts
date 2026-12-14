@@ -2,7 +2,7 @@
 // transação protegida por pg_advisory_xact_lock para evitar conflitos concorrentes.
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
-import { changeProduct } from '../products/prisma-product-change.js';
+import type { ProductChangeWriter } from '../products/products.api.js';
 import type { CostApplyInput } from './cost-repository.js';
 import type { CostSupply } from './cost-types.js';
 import { findLastChangeSetId } from './prisma-cost-queries.js';
@@ -118,11 +118,12 @@ async function updateComponents(
 async function updateSalePrices(
   tx: Prisma.TransactionClient,
   input: CostApplyInput,
+  products: ProductChangeWriter,
 ): Promise<void> {
   for (const change of input.changes.salePrices) {
-    await changeProduct(
+    await products.change(
       tx,
-      { id: change.productId },
+      change.productId,
       { salePrice: change.salePrice },
       input.today,
     );
@@ -203,11 +204,12 @@ async function findOldBasePrices(
  * Grava o lote de Custos numa transação já aberta: trava, confere o último salvamento, grava
  * insumos, fichas, componentes e preços de venda e registra o histórico. Devolve o id do lote.
  *
- * @example await prisma.$transaction((tx) => applyCostChanges(tx, input))
+ * @example await prisma.$transaction((tx) => applyCostChanges(tx, input, products))
  */
 export async function applyCostChanges(
   tx: Prisma.TransactionClient,
   input: CostApplyInput,
+  products: ProductChangeWriter,
 ): Promise<number> {
   await assertLockAndLatest(tx, input.basedOnChangeSetId);
   const afterSuppliesById = new Map(input.after.supplies.map((s) => [s.id, s]));
@@ -215,6 +217,6 @@ export async function applyCostChanges(
   await updateSupplies(tx, touchedSupplyIds(input), afterSuppliesById);
   await updateRecipes(tx, input);
   await updateComponents(tx, input);
-  await updateSalePrices(tx, input);
+  await updateSalePrices(tx, input, products);
   return recordChangeSetAndHistory(tx, input, existingById, afterSuppliesById);
 }

@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
 import type { CostApplyInput } from './cost-repository.js';
 import { costSnapshotFixture } from './cost-fakes.fixture.js';
+import { PrismaProductChangeWriter } from '../products/prisma-product-change.js';
 import { applyCostChanges } from './prisma-cost-writes.js';
+
+// O gravador real: a transação fake já guarda o que ele escreve no produto e no histórico.
+const PRODUCTS = new PrismaProductChangeWriter();
 
 interface RecordedCall {
   model: string;
@@ -115,7 +119,7 @@ function applyInput(overrides: Partial<CostApplyInput> = {}): CostApplyInput {
 describe('applyCostChanges', () => {
   it('trava, confere o último lote e grava o cabeçalho mesmo sem mudanças de insumo', async () => {
     const tx = new FakeCostTx();
-    const id = await applyCostChanges(tx.asTx(), applyInput());
+    const id = await applyCostChanges(tx.asTx(), applyInput(), PRODUCTS);
     expect(id).toBe(8);
     expect(tx.writes()).toEqual(['$.lock', 'costChangeSet.create']);
     expect(tx.argsOf('costChangeSet', 'create')).toEqual([
@@ -127,7 +131,11 @@ describe('applyCostChanges', () => {
     const tx = new FakeCostTx();
     tx.lastChangeSetId = 9;
     await expect(
-      applyCostChanges(tx.asTx(), applyInput({ basedOnChangeSetId: 7 })),
+      applyCostChanges(
+        tx.asTx(),
+        applyInput({ basedOnChangeSetId: 7 }),
+        PRODUCTS,
+      ),
     ).rejects.toThrow(ConflictException);
     expect(tx.writes()).toEqual(['$.lock']);
   });
@@ -136,7 +144,11 @@ describe('applyCostChanges', () => {
     const tx = new FakeCostTx();
     tx.lastChangeSetId = null;
     await expect(
-      applyCostChanges(tx.asTx(), applyInput({ basedOnChangeSetId: null })),
+      applyCostChanges(
+        tx.asTx(),
+        applyInput({ basedOnChangeSetId: null }),
+        PRODUCTS,
+      ),
     ).resolves.toBe(8);
   });
 
@@ -149,7 +161,7 @@ describe('applyCostChanges', () => {
         { supplyId: 99, name: 'Sumiu', before: null, after: '1.00' },
       ],
     });
-    await applyCostChanges(tx.asTx(), input);
+    await applyCostChanges(tx.asTx(), input, PRODUCTS);
     expect(tx.argsOf('supply', 'update')).toEqual([
       {
         where: { id: 1 },
@@ -203,7 +215,7 @@ describe('applyCostChanges', () => {
         removedRecipeSupplyIds: [12],
       },
     });
-    await applyCostChanges(tx.asTx(), input);
+    await applyCostChanges(tx.asTx(), input, PRODUCTS);
     expect(tx.argsOf('supplyRecipe', 'deleteMany')).toEqual([
       { where: { supplyId: { in: [12] } } },
     ]);
@@ -239,7 +251,7 @@ describe('applyCostChanges', () => {
     const input = applyInput({
       changes: { ...applyInput().changes, components },
     });
-    await applyCostChanges(tx.asTx(), input);
+    await applyCostChanges(tx.asTx(), input, PRODUCTS);
     expect(tx.argsOf('productComponent', 'deleteMany')).toEqual([
       { where: { productId: 3 } },
       { where: { productId: 4 } },

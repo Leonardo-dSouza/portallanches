@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import { fromDbDate, toDbDate } from '../common/db-date.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import {
@@ -5,6 +6,7 @@ import {
   type ProductChange,
   type TrackedProduct,
 } from './product-change.js';
+import type { ProductChangeWriter } from './products.api.js';
 
 /** Campos que a gravação precisa ler antes de mudar preço ou ativo. */
 export const TRACKED_SELECT = {
@@ -76,4 +78,22 @@ export async function changeProduct(
     today,
   );
   await tx.product.update({ where, data: { ...change, deactivatedOn } });
+}
+
+/**
+ * A porta `PRODUCT_CHANGE_WRITER` (Bloco 6, 2026-12-14): Custos e Insumos mudam o preço pelo
+ * histórico sem importar este adaptador.
+ *
+ * @example await writer.change(tx, 9, { salePrice: '19.90' }, '2026-10-10');
+ */
+@Injectable()
+export class PrismaProductChangeWriter implements ProductChangeWriter {
+  change(
+    tx: Prisma.TransactionClient,
+    productId: number,
+    change: ProductChange,
+    today: string,
+  ): Promise<void> {
+    return changeProduct(tx, { id: productId }, change, today);
+  }
 }

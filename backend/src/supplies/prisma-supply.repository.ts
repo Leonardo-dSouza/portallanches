@@ -2,7 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
-import { changeProduct } from '../products/prisma-product-change.js';
+import {
+  PRODUCT_CHANGE_WRITER,
+  type ProductChangeWriter,
+} from '../products/products.api.js';
 import { pickSaleProduct, type SaleProductRecord } from './sale-product.js';
 import type {
   SupplyData,
@@ -81,7 +84,11 @@ function scalarFields(data: SupplyData) {
 
 @Injectable()
 export class PrismaSupplyRepository implements SupplyRepository {
-  constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(PRODUCT_CHANGE_WRITER)
+    private readonly products: ProductChangeWriter,
+  ) {}
 
   listSections(): Promise<SupplySectionRecord[]> {
     return this.prisma.supplySection.findMany({
@@ -136,7 +143,7 @@ export class PrismaSupplyRepository implements SupplyRepository {
   update(id: number, data: SupplyData, today: string): Promise<SupplyRecord> {
     return this.prisma.$transaction(async (tx) => {
       if (data.salePrice !== undefined)
-        await saveSalePrice(tx, id, data.salePrice, today);
+        await saveSalePrice(tx, this.products, id, data.salePrice, today);
       const row = await tx.supply.update({
         where: { id },
         data: {
@@ -153,6 +160,7 @@ export class PrismaSupplyRepository implements SupplyRepository {
 /** Grava o preço no produto 1:1 (com histórico); o service já garantiu que ele existe. */
 async function saveSalePrice(
   tx: Prisma.TransactionClient,
+  products: ProductChangeWriter,
   supplyId: number,
   salePrice: string | null,
   today: string,
@@ -163,5 +171,5 @@ async function saveSalePrice(
   });
   const product = saleProductOf(rows);
   if (!product) return;
-  await changeProduct(tx, { id: product.id }, { salePrice }, today);
+  await products.change(tx, product.id, { salePrice }, today);
 }

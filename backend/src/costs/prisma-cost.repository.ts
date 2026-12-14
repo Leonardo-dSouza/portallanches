@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
+import {
+  PRODUCT_CHANGE_WRITER,
+  type ProductChangeWriter,
+} from '../products/products.api.js';
 import type {
   CostApplyInput,
   CostHistoryRow,
@@ -30,7 +34,11 @@ import { applyCostChanges } from './prisma-cost-writes.js';
  */
 @Injectable()
 export class PrismaCostRepository implements CostRepository {
-  constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(PRODUCT_CHANGE_WRITER)
+    private readonly products: ProductChangeWriter,
+  ) {}
 
   async loadSnapshot(): Promise<CostSnapshot> {
     const db = this.prisma;
@@ -54,7 +62,9 @@ export class PrismaCostRepository implements CostRepository {
   }
 
   async apply(input: CostApplyInput): Promise<number> {
-    return this.prisma.$transaction((tx) => applyCostChanges(tx, input));
+    return this.prisma.$transaction((tx) =>
+      applyCostChanges(tx, input, this.products),
+    );
   }
 
   async history(supplyId: number): Promise<CostHistoryRow[]> {
