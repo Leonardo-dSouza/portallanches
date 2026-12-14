@@ -1,0 +1,16 @@
+# Reaplica o firewall do note (/usr/local/sbin/portallanches-firewall) no boot e quando o Docker reinicia.
+# Instalado por deploy/harden-note.sh; desligar: sudo deploy/harden-note.sh firewall-desligar.
+[Unit]
+Description=Firewall do note da lanchonete (só a rede da loja)
+After=docker.service
+Wants=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/portallanches-firewall aplicar
+ExecStop=/usr/local/sbin/portallanches-firewall remover
+
+[Install]
+WantedBy=multi-user.target docker.service

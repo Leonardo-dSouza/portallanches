@@ -80,10 +80,11 @@ jobs:
           node-version: 24
       # Testes da catraca de qualidade (TypeScript rodado direto pelo Node 24, sem build).
       - run: node --test scripts/quality/*.test.ts
-      - run: shellcheck -x deploy/*.sh deploy/lib/*.sh deploy/tests/*.sh
+      - run: shellcheck -x deploy/*.sh deploy/lib/*.sh deploy/tests/*.sh deploy/host/*.sh
       - run: deploy/tests/prod-common.test.sh
       - run: deploy/tests/backup-common.test.sh
       - run: deploy/tests/tls-common.test.sh
+      - run: deploy/tests/host-common.test.sh
       # Sobe o nginx da imagem web com a config do repositório e confere cabeçalhos e limites.
       - run: deploy/tests/web-headers.test.sh
 
