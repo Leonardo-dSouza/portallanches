@@ -6,6 +6,7 @@ import { FAKE_MANAGER_PIN } from '../test-support/fake-manager';
 import {
   addOrderByKeyboard,
   click,
+  filterOrdersByStatus,
   renderCashier,
 } from '../test-support/render-cashier';
 
@@ -66,7 +67,7 @@ describe('CashierPage: cancelar no lugar de apagar (2026-10-15)', () => {
     expect(
       await screen.findByText('Nenhum pedido neste filtro.'),
     ).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: /Cancelados/ }));
+    await filterOrdersByStatus('canceled');
     expect(screen.getByText('Motivo: Cliente foi embora')).toBeVisible();
     expect(screen.getByText('Cancelado')).toBeVisible();
     // O caixa não desfaz: só o admin.
@@ -111,9 +112,7 @@ describe('CashierPage: cancelar no lugar de apagar (2026-10-15)', () => {
     const dialog = await openCancel();
     await click('Cliente desistiu');
     await confirmCancel(dialog);
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Cancelados/ }),
-    );
+    await filterOrdersByStatus('canceled');
     await click('Desfazer cancelamento do #1');
     await waitFor(() =>
       expect(api.lines).toContain('POST /orders/100/restore'),

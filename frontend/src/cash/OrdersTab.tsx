@@ -3,7 +3,7 @@ import type { CashApi } from '../api/cash-api';
 import { ClosedNotice } from './ClosedNotice';
 import { cashGridClassName } from './cash-grid';
 import { OrderForm } from './OrderForm';
-import type { OrderFilter } from './order-filters';
+import type { OrderCriteria } from './order-filters';
 import { OrderList } from './OrderList';
 import type { CashDay } from './use-cash-day';
 import { useOrdersTabForm } from './use-orders-tab-form';
@@ -13,8 +13,8 @@ interface TabProps {
   day: CashDay;
   onChanged(): void;
   onReloadDay?: () => Promise<CashDay | null>;
-  filter: OrderFilter;
-  onFilterChange(filter: OrderFilter): void;
+  filter: OrderCriteria;
+  onFilterChange(filter: OrderCriteria): void;
 }
 
 /** A comanda acha o item novo no cardápio recarregado junto com o dia. */

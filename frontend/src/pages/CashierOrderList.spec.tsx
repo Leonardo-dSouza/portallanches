@@ -5,6 +5,7 @@ import { FakeApiClient } from '../test-support/fake-api-client';
 import { orderFixture } from '../test-support/order-fixture';
 import {
   addOrderByKeyboard,
+  filterOrdersByStatus,
   renderCashier,
 } from '../test-support/render-cashier';
 
@@ -189,10 +190,52 @@ describe('CashierPage: lista com número, hora e status (2026-10-10)', () => {
     expect(orderRows()).toHaveLength(1);
     expect(orderRows()[0]).toHaveTextContent('Maria');
     expect(within(orderRows()[0]).getByText('A pagar')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /^Em preparo/ }));
+    await filterOrdersByStatus('preparing');
     expect(orderRows()).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: /^Todos/ }));
     expect(orderRows()).toHaveLength(2);
+  });
+
+  it('o pagamento acha o dividido e desliga o A pagar; Todos limpa (2026-12-17)', async () => {
+    const api = new FakeApiClient();
+    api.orders = [
+      orderFixture({ id: 1, dayNumber: 1, paymentMethodId: null }),
+      orderFixture({ id: 2, dayNumber: 2, paymentMethodId: 2 }),
+      // Dividido Dinheiro + PIX: a API grava a forma da 1ª parte (Dinheiro, id 2 no fake).
+      orderFixture({
+        id: 3,
+        dayNumber: 3,
+        paymentMethodId: 2,
+        paymentParts: [
+          { paymentMethodId: 2, paymentMode: null, amount: '15.00' },
+          { paymentMethodId: 1, paymentMode: null, amount: '5.00' },
+        ],
+      }),
+    ];
+    await renderCashier(api);
+    const filters = await screen.findByRole('group', {
+      name: 'Filtrar pedidos',
+    });
+    const payment = within(filters).getByRole('combobox', {
+      name: 'Filtrar por pagamento',
+    });
+    await userEvent.click(
+      within(filters).getByRole('button', { name: /^A pagar/ }),
+    );
+    expect(orderRows()).toHaveLength(1);
+    // PIX (id 1 no fake): só o dividido tem PIX, e só na 2ª parte.
+    await userEvent.selectOptions(payment, 'PIX (1)');
+    expect(
+      within(filters).getByRole('button', { name: /^A pagar/ }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(orderRows().map((row) => row.firstChild?.textContent)).toEqual([
+      expect.stringContaining('#3'),
+    ]);
+    await userEvent.click(
+      within(filters).getByRole('button', { name: /^Todos/ }),
+    );
+    expect(payment).toHaveValue('');
+    expect(orderRows()).toHaveLength(3);
   });
 
   it('o último pedido lançado fica em cima, sem rolar a tela (2026-10-25)', async () => {

@@ -128,3 +128,17 @@ export function pressNumpad(key: '+' | '-') {
   const code = key === '+' ? 'NumpadAdd' : 'NumpadSubtract';
   fireEvent.keyDown(screen.getByLabelText('Item'), { key, code });
 }
+
+/**
+ * Escolhe o Status da lista de pedidos (2026-12-17: o cancelado só aparece em Status Cancelado).
+ *
+ * @example await filterOrdersByStatus('canceled')
+ */
+export async function filterOrdersByStatus(
+  status: 'preparing' | 'done' | 'canceled',
+) {
+  await userEvent.selectOptions(
+    await screen.findByRole('combobox', { name: 'Filtrar por status' }),
+    status,
+  );
+}

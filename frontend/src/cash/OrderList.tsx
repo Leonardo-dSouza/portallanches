@@ -10,10 +10,10 @@ import { FiadoDueRows } from './FiadoDueRows';
 import { fiadoTargetOfOrder } from './fiado-labels';
 import {
   isOpenAccount,
-  matchesFilter,
+  matchesCriteria,
   newestFirst,
   showsFiadoDue,
-  type OrderFilter,
+  type OrderCriteria,
 } from './order-filters';
 import { useFiadoDialogs, type FiadoDialogsState } from './use-fiado-dialogs';
 import { OrderDetails } from './OrderDetails';
@@ -41,8 +41,8 @@ interface OrderListProps {
   /** No celular (2026-11-05): o `scrollIntoView` após salvar rola até aqui. */
   sectionRef?: RefObject<HTMLElement | null>;
   /** O filtro mora na tela do caixa (card 8): o "A pagar" do topo leva direto a ele. */
-  filter: OrderFilter;
-  onFilterChange(filter: OrderFilter): void;
+  filter: OrderCriteria;
+  onFilterChange(filter: OrderCriteria): void;
 }
 
 interface OrderTableProps {
@@ -195,7 +195,7 @@ function OrderListWindows(props: OrderListDialogsProps) {
 }
 
 /**
- * Pedidos do dia com filtros (Todos, A pagar, Em preparo, Entregas, Balcão), o status na
+ * Pedidos do dia com filtros (Todos, A pagar, pagamento, tipo e status), o status na
  * linha e o pop-up com os preços. Sem paginação: tudo cabe numa tela.
  */
 export function OrderList(props: OrderListProps) {
@@ -223,6 +223,7 @@ export function OrderList(props: OrderListProps) {
     >
       <OrderFilters
         orders={day.orders}
+        methods={day.paymentMethods}
         dueCount={day.fiadoDue.length}
         active={filter}
         onChange={onFilterChange}
@@ -236,9 +237,9 @@ export function OrderList(props: OrderListProps) {
       <OrderTable
         {...shared}
         orders={newestFirst(day.orders).filter((order) =>
-          matchesFilter(order, filter),
+          matchesCriteria(order, filter),
         )}
-        due={showsFiadoDue({ id: filter }) ? day.fiadoDue : []}
+        due={showsFiadoDue(filter) ? day.fiadoDue : []}
         editingId={props.editingId}
         onAdd={onAdd}
         onEdit={onEdit}

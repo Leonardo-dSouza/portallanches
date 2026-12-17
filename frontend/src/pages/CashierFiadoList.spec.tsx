@@ -81,7 +81,11 @@ describe('CashierPage: fiados do dia na lista (2026-10-25)', () => {
     expect(filterKey('A pagar')).toHaveTextContent('1');
     await userEvent.click(filterKey('A pagar'));
     expect(dueRow()).toBeVisible();
-    await userEvent.click(filterKey('Balcão'));
+    // Com um seletor escolhido (2026-12-17: Tipo Balcão), o fiado de outra noite sai.
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Filtrar por tipo' }),
+      'COUNTER',
+    );
     expect(
       screen.queryByRole('row', { name: /Fiado de dom 20\/09/ }),
     ).toBeNull();

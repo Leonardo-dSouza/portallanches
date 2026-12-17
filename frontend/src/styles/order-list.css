@@ -134,6 +134,34 @@
 .order-filters {
   @apply flex flex-wrap gap-1.5 border-b border-line px-4 py-3;
 }
+/* Seletores de pagamento, tipo e status (2026-12-17) com a cara da `toggle-key-sm`: borda de tecla,
+   seta desenhada com a cor do texto e, com uma escolha, o carvão da tecla apertada. */
+.order-filter-select {
+  @apply h-8 cursor-pointer appearance-none rounded-control border border-line-strong bg-surface pr-7 pl-2.5 text-[0.8125rem] font-medium text-muted;
+  box-shadow: inset 0 -2px 0 var(--border-strong);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 0.95rem) 55%,
+    calc(100% - 0.65rem) 55%;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+}
+.order-filter-select:hover:not([data-active]) {
+  @apply border-muted text-ink;
+}
+.order-filter-select:focus-visible {
+  @apply outline-2 outline-offset-2 outline-focus;
+}
+.order-filter-select[data-active] {
+  @apply translate-y-px border-ink bg-ink text-surface;
+  box-shadow: inset 0 2px 3px oklch(0 0 0 / 0.35);
+}
+/* A lista que abre fica clara mesmo com o seletor escuro (o Chrome copia as cores do seletor). */
+.order-filter-select option {
+  @apply bg-surface text-ink;
+}
 .order-number-cell {
   @apply font-display text-base font-extrabold whitespace-nowrap tabular-nums;
 }

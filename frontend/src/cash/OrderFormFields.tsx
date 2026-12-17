@@ -5,6 +5,7 @@ import { TextField } from '../components/TextField';
 import type { DeliveryZone, OrderType } from '../api/types';
 import { normalizeHouseNumber } from './address';
 import { CustomerNameFields } from './CustomerNameFields';
+import { ORDER_TYPE_LABEL } from './order-type-label';
 import type { OrderFormState } from './use-order-form';
 import { useCashShortcuts } from '../settings/app-settings-context';
 
@@ -49,12 +50,6 @@ function CounterNameField({
   );
 }
 
-const TYPE_LABELS: Record<OrderType, string> = {
-  COUNTER: 'Balcão',
-  DELIVERY: 'Entrega',
-  IFOOD: 'iFood',
-};
-
 /** Uma tecla do tipo; `quiet` é a do iFood, pequena e apagada (raro: 1 pedido a cada 4 noites). */
 function TypeKey({
   form,
@@ -73,7 +68,7 @@ function TypeKey({
         checked={form.values.type === type}
         onChange={() => form.setField('type', type)}
       />
-      {TYPE_LABELS[type]}
+      {ORDER_TYPE_LABEL[type]}
     </label>
   );
 }

@@ -4,7 +4,10 @@ import type { Order } from '../api/types';
 import { FakeApiClient } from '../test-support/fake-api-client';
 import { FakeTextExport } from '../test-support/fake-stock-export';
 import { orderFixture } from '../test-support/order-fixture';
-import { renderCashier } from '../test-support/render-cashier';
+import {
+  filterOrdersByStatus,
+  renderCashier,
+} from '../test-support/render-cashier';
 
 /** Entrega #3 para o Colinas 1, bairro com o código ligado (pedido do usuário, 2026-11-21). */
 function apiWithDelivery(fields: Partial<Order> = {}): FakeApiClient {
@@ -32,11 +35,8 @@ async function openOrder(
   textExport = new FakeTextExport(),
 ) {
   await renderCashier(api, undefined, textExport);
-  // O cancelado só aparece no filtro Cancelados.
-  if (api.orders[0].canceledAt !== null)
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Cancelados/ }),
-    );
+  // O cancelado só aparece no Status Cancelado.
+  if (api.orders[0].canceledAt !== null) await filterOrdersByStatus('canceled');
   await userEvent.click(
     await screen.findByRole('button', { name: 'Ver pedido #3' }),
   );

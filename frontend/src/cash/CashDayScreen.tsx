@@ -16,7 +16,12 @@ import { useCashDay, type CashDay } from './use-cash-day';
 import { useDrawerOpening } from './use-drawer-opening';
 import { useAutoRefresh } from './use-auto-refresh';
 import { useLiveChanges } from './use-live-changes';
-import { isCanceled, type OrderFilter } from './order-filters';
+import {
+  ALL_ORDERS,
+  isCanceled,
+  OPEN_ACCOUNTS,
+  type OrderCriteria,
+} from './order-filters';
 import { FormError } from '../components/FormError';
 
 interface CashDayScreenProps {
@@ -56,9 +61,9 @@ function useCashTabs(editExpenseId: number | null) {
     editExpenseId === null ? 'orders' : 'expenses',
   );
   // O filtro da lista mora aqui (card 8): o "A pagar" do topo troca a aba e o filtro juntos.
-  const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
+  const [orderFilter, setOrderFilter] = useState<OrderCriteria>(ALL_ORDERS);
   const showOpenAccounts = () => {
-    setOrderFilter('open');
+    setOrderFilter(OPEN_ACCOUNTS);
     setTab('orders');
   };
   return { tab, setTab, orderFilter, setOrderFilter, showOpenAccounts };

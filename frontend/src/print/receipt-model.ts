@@ -12,6 +12,7 @@ import { treeOfOrderItems } from '../cash/item-tree';
 import { carryOf, describeOrder } from '../cash/order-description';
 import { isOpenAccount } from '../cash/order-filters';
 import { formatOrderTime } from '../cash/order-time';
+import { ORDER_TYPE_LABEL } from '../cash/order-type-label';
 import { describePaymentPart, isSplitOrder } from '../cash/split-payment';
 import { addedItems, addedQuantities } from './added-items';
 import { ticketItemsOf, type TicketItem } from './ticket-items';
@@ -59,16 +60,10 @@ export interface ReceiptModel {
   showPrices: boolean;
 }
 
-const KIND_LABEL = {
-  COUNTER: 'Balcão',
-  DELIVERY: 'Entrega',
-  IFOOD: 'iFood',
-} as const;
-
 /** O tipo no topo da comanda; no iFood (2026-11-23), com o nº do app quando digitado. */
 function kindLabelOf(order: Order): string {
   if (!order.type) return 'Pedido';
-  const label = KIND_LABEL[order.type];
+  const label = ORDER_TYPE_LABEL[order.type];
   return order.type === 'IFOOD' && order.ifoodCode
     ? `${label} nº ${order.ifoodCode}`
     : label;

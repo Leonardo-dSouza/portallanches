@@ -18,15 +18,10 @@ import { breakOnlyAtDots, canReceive, paymentTagOf } from './payment-tag';
 import { SplitPartLines } from './SplitPartsView';
 import { DiningTag } from './DiningTag';
 import { formatOrderTime } from './order-time';
+import { ORDER_TYPE_LABEL } from './order-type-label';
 import { OrderStatusCell } from './OrderStatusCell';
 import { openUnlessButton } from './row-click';
 import type { CashDay } from './use-cash-day';
-
-const TYPE_LABEL = {
-  COUNTER: 'Balcão',
-  DELIVERY: 'Entrega',
-  IFOOD: 'iFood',
-} as const;
 
 interface OrderRowProps {
   order: Order;
@@ -64,7 +59,7 @@ function CustomerCell({ order, day }: { order: Order; day: CashDay }) {
       {order.type ? (
         <>
           <span className="tag" data-kind={order.type}>
-            {TYPE_LABEL[order.type]}
+            {ORDER_TYPE_LABEL[order.type]}
           </span>
           {order.type === 'COUNTER' && (
             <>

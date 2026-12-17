@@ -19,7 +19,8 @@
     display: none;
   }
 
-  .order-filters .toggle-key {
+  .order-filters .toggle-key,
+  .order-filters .order-filter-select {
     flex-shrink: 0;
     white-space: nowrap;
     min-height: 2.75rem;
