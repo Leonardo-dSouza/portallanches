@@ -55,6 +55,34 @@
 .shell-user strong {
   @apply font-semibold text-ink;
 }
+/* PC do caixa em 1024×768 com zoom de 90% (2026-12-17): abaixo de 1280 px o cabeçalho passava
+   da tela, o Sair sumia e a página rolava de lado. Fica só o ícone da marca, o Sair vira tecla de
+   ícone (o nome do usuário vai no `title` dele) e os links ficam mais justos. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .shell-header {
+    @apply gap-4;
+  }
+  .brand-name,
+  .shell-logout-text {
+    @apply sr-only;
+  }
+  .shell-nav {
+    @apply gap-0.5;
+  }
+  .shell-nav a {
+    @apply px-2.5;
+  }
+  .shell-header .button {
+    @apply px-2.5;
+  }
+}
+/* Entre 768 e 1023 px nem os 7 links com ícone cabem: só o texto, e o usuário só no `title`. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .shell-nav svg,
+  .shell-user {
+    @apply hidden;
+  }
+}
 
 /* ---- Títulos e rótulos: sem caixa alta ---- */
 .eyebrow,

@@ -344,6 +344,26 @@
 }
 
 /* Celular (abaixo de 48 rem): a linha vira cartão de três faixas e a barra ganha a largura toda. */
+/* PC do caixa em 1024 px (2026-12-17): as 8 colunas pediam 1020 px num painel de 746 e a lista
+   rolava de lado. Abaixo de 1280 px sai a barra "Para onde vai o preço" (a régua da categoria,
+   acima, já mostra a divisão) e as colunas de lucro e sugerido ficam mais justas. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .cost-list {
+    --cost-columns: 2.5rem minmax(8rem, 1fr) 6rem 6.5rem 8.5rem 7rem 1.25rem;
+  }
+  .cost-list.is-plain {
+    --cost-columns: 2.5rem minmax(8rem, 1fr) 6rem 6.5rem 8.5rem 0 1.25rem;
+  }
+  .cost-list-head,
+  .cost-row {
+    @apply gap-x-2;
+  }
+  .cost-list-head > :nth-child(5),
+  .cost-row-bar {
+    @apply hidden;
+  }
+}
+
 @media (max-width: 47.99rem) {
   .ruler {
     @apply p-4;

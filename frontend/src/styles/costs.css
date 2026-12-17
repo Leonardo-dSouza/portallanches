@@ -175,6 +175,18 @@
   @apply cursor-pointer rounded-full border border-line px-2.5 py-0.5 text-sm font-medium text-ink hover:bg-sunken;
 }
 
+/* PC do caixa em 1024 px (2026-12-17): a tabela passava 86 px e rolava de lado. Abaixo de
+   1280 px "como compra" e "última compra" quebram linha em vez de esticar a coluna. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .supplies-cost-table td.supply-purchase,
+  .supplies-cost-table td.supply-last-price {
+    @apply whitespace-normal;
+  }
+  .supplies-cost-table td.supply-name-cell {
+    @apply min-w-36 whitespace-normal;
+  }
+}
+
 /* Celular (2026-12-02): o insumo vira cartão; nome e custo de 1 unidade em cima, depois como
    compra e a última compra. A seção fica numa faixa só. */
 @media (max-width: 47.99rem) {

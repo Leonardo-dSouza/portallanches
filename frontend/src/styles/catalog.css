@@ -81,6 +81,17 @@
   @apply min-w-6 text-xs text-ink;
 }
 
+/* PC do caixa em 1024 px (2026-12-17): nome longo de insumo esticava a coluna e a tabela passava
+   155 px (a tecla Desativar sumia). Abaixo de 1280 px o nome quebra linha. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .supply-table td:first-child {
+    @apply min-w-36 whitespace-normal;
+  }
+  .supply-table :is(th, td) {
+    @apply px-3;
+  }
+}
+
 /* Insumos com o painel aberto: a tabela fica com o essencial (nome, custo com a unidade e
    ações), como a ficha do Cardápio esconde as colunas de custo. Contagem, Embalagens, Mínimo,
    Venda e Baixa voltam ao fechar o painel. */

@@ -65,7 +65,8 @@ export function AppShell() {
           <span className="brand-mark">
             <Utensils aria-hidden />
           </span>
-          PortalLanches
+          {/* Abaixo de 1280 px só o ícone fica à vista (2026-12-17): o PC do caixa usa 1024×768. */}
+          <span className="brand-name">PortalLanches</span>
         </strong>
         <nav className="shell-nav" aria-label="Principal">
           <NavLink to="/caixa">
@@ -84,6 +85,7 @@ export function AppShell() {
         <button
           type="button"
           className="button button-secondary"
+          title={user ? `Sair (${user.name})` : 'Sair'}
           onClick={() => void logout()}
         >
           <LogOut aria-hidden />
