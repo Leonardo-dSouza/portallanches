@@ -7,6 +7,7 @@ import type { PaymentMethodTotal } from '../report/report-builder.js';
 import { withoutPaymentMethodSummary } from '../report/report-builder.js';
 import { cashByPaymentMethod, countSplitOrders } from '../report/revenue.js';
 import type {
+  AnalyticsExpenseRow,
   AnalyticsFiadoBalanceRow,
   AnalyticsOrderRow,
   AnalyticsStaffConsumptionRow,
@@ -24,6 +25,7 @@ import {
   type CustomerSales,
   type NeighborhoodSales,
 } from './delivery-ranking.js';
+import { expenseSummary, type ExpenseSummary } from './expense-summary.js';
 import {
   itemsSummary,
   salesByCategory,
@@ -64,6 +66,8 @@ export interface AnalyticsInput {
   fiadoPayments: ClosingFiadoPaymentRow[];
   previousFiadoPayments: ClosingFiadoPaymentRow[];
   fiadoBalances: AnalyticsFiadoBalanceRow[];
+  /** Gastos das noites do período (2026-12-17). */
+  expenses: AnalyticsExpenseRow[];
 }
 
 export interface AnalyticsReport {
@@ -88,6 +92,8 @@ export interface AnalyticsReport {
   staffConsumption: StaffConsumptionSummary;
   /** Pedidos divididos pagos na hora e não cancelados no recorte (card 2, 2026-11-08). */
   splitOrdersCount: number;
+  /** Gastos por tipo (2026-12-17), à parte das vendas. */
+  expenses: ExpenseSummary;
 }
 
 type Rankings = Pick<
@@ -129,7 +135,7 @@ function comparedTotals(
  * comparados com o período anterior, rankings, dias e pagamentos. O dinheiro segue o
  * recebimento; pedidos, rankings e entregas ficam na noite da venda (2026-11-01).
  *
- * @example buildAnalyticsReport({ from, to, elapsedTo, previous, closings, orders, previousOrders, categoryOrder, paymentMethods, fiadoPayments, previousFiadoPayments, fiadoBalances })
+ * @example buildAnalyticsReport({ from, to, elapsedTo, previous, closings, orders, previousOrders, categoryOrder, paymentMethods, fiadoPayments, previousFiadoPayments, fiadoBalances, expenses })
  */
 export function buildAnalyticsReport(input: AnalyticsInput): AnalyticsReport {
   const methods = input.paymentMethods;
@@ -152,5 +158,6 @@ export function buildAnalyticsReport(input: AnalyticsInput): AnalyticsReport {
       RANKING_LIMIT,
     ),
     splitOrdersCount: countSplitOrders(input.orders, methods),
+    expenses: expenseSummary(input.expenses, RANKING_LIMIT),
   };
 }

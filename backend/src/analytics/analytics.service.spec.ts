@@ -17,6 +17,7 @@ import {
   soldItem,
 } from './analytics.fixture.js';
 import type {
+  AnalyticsExpenseRow,
   AnalyticsFiadoBalanceRow,
   AnalyticsOrderRow,
   AnalyticsSource,
@@ -115,6 +116,17 @@ class FakeAnalyticsSource implements AnalyticsSource {
           { ...entry, removals: [], note: null, choice: null, addons: [] },
         ],
       },
+    ];
+  }
+
+  readonly expenseClosingIds: number[][] = [];
+
+  /** Dois gastos: o gás de R$ 120 e uma compra de R$ 300,10 no Assaí. */
+  async listExpenses(closingIds: number[]): Promise<AnalyticsExpenseRow[]> {
+    this.expenseClosingIds.push(closingIds);
+    return [
+      { typeId: 1, typeName: 'Gás', amount: '120.00' },
+      { typeId: 2, typeName: 'Assaí', amount: '300.10' },
     ];
   }
 }
@@ -309,6 +321,20 @@ describe('AnalyticsService', () => {
     it('o período anterior compara com a mesma regra', async () => {
       const { previous } = await period();
       expect(previous.totals.revenue).toBe('78.25');
+    });
+  });
+
+  it('os gastos das noites do período vão por tipo, sem os do período anterior (2026-12-17)', async () => {
+    const { service, source } = build();
+    const { expenses } = await service.forRange('2026-09-21', '2026-09-27');
+    expect(source.expenseClosingIds).toEqual([[1, 2]]);
+    expect(expenses).toEqual({
+      total: '420.10',
+      count: 2,
+      byType: [
+        { name: 'Assaí', count: 1, total: '300.10' },
+        { name: 'Gás', count: 1, total: '120.00' },
+      ],
     });
   });
 

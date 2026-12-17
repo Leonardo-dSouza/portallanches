@@ -8,6 +8,7 @@ import {
   Trophy,
   Users,
   UtensilsCrossed,
+  Wallet,
 } from 'lucide-react';
 import type { SwitchOption } from '../components/SwitchRow';
 
@@ -20,7 +21,8 @@ export type AnalyticsBlockId =
   | 'clientes'
   | 'semana'
   | 'pagamentos'
-  | 'consumo';
+  | 'consumo'
+  | 'gastos';
 
 /** `day` = só na análise de um dia; `period` = só com várias noites; `any` = sempre. */
 type BlockScope = 'day' | 'period' | 'any';
@@ -49,6 +51,8 @@ export const ANALYTICS_BLOCKS: readonly AnalyticsBlock[] = [
   block('pagamentos', 'Pagamentos', CreditCard),
   // Num dia só, o consumo de cada um já está no fechamento (2026-10-23).
   block('consumo', 'Consumo interno', UtensilsCrossed, 'period'),
+  // Pedido do usuário (2026-12-17). Num dia só, os gastos da noite já estão no fechamento.
+  block('gastos', 'Gastos por tipo', Wallet, 'period'),
 ];
 
 // Até 2026-10-23 a escolha guardava os blocos ligados, e um bloco novo nascia desligado para
@@ -56,7 +60,7 @@ export const ANALYTICS_BLOCKS: readonly AnalyticsBlock[] = [
 const SHOWN_KEY = 'portallanches.analise.blocos';
 const HIDDEN_KEY = 'portallanches.analise.blocos-escondidos';
 /** Blocos que nasceram depois da escolha antiga: nela, aparecem ligados. */
-const ADDED_AFTER_SHOWN_LIST = new Set<string>(['consumo']);
+const ADDED_AFTER_SHOWN_LIST = new Set<string>(['consumo', 'gastos']);
 const KNOWN = new Set<string>(ANALYTICS_BLOCKS.map((b) => b.id));
 const allBlocks = () => new Set(ANALYTICS_BLOCKS.map((b) => b.id));
 

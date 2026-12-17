@@ -44,6 +44,13 @@ export interface AnalyticsFiadoBalanceRow {
   paid: string;
 }
 
+/** Um gasto da aba Gastos (2026-12-17), com o tipo do cadastro; os cancelados não vêm. */
+export interface AnalyticsExpenseRow {
+  typeId: number;
+  typeName: string;
+  amount: string;
+}
+
 /** Leituras da análise; implementado sobre o Prisma. */
 export interface AnalyticsSource {
   listOrders(closingIds: number[]): Promise<AnalyticsOrderRow[]>;
@@ -54,4 +61,6 @@ export interface AnalyticsSource {
   listStaffConsumptions(
     closingIds: number[],
   ): Promise<AnalyticsStaffConsumptionRow[]>;
+  /** Os gastos não cancelados das noites. */
+  listExpenses(closingIds: number[]): Promise<AnalyticsExpenseRow[]>;
 }

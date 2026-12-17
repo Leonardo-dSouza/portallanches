@@ -8,6 +8,7 @@ import {
 } from '../orders/order-rows.api.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type {
+  AnalyticsExpenseRow,
   AnalyticsFiadoBalanceRow,
   AnalyticsOrderRow,
   AnalyticsSource,
@@ -106,6 +107,22 @@ export class PrismaAnalyticsSource implements AnalyticsSource {
       consumerName: row.consumerName,
       consumerKey: row.consumerKey,
       items: toEntries(row.items),
+    }));
+  }
+
+  async listExpenses(closingIds: number[]): Promise<AnalyticsExpenseRow[]> {
+    // Cancelados (2026-11-08) saem dos totais, como no relatório do período.
+    const rows = await this.prisma.expense.findMany({
+      where: { closingId: { in: closingIds }, canceledAt: null },
+      select: {
+        amount: true,
+        expenseType: { select: { id: true, name: true } },
+      },
+    });
+    return rows.map((row) => ({
+      typeId: row.expenseType.id,
+      typeName: row.expenseType.name,
+      amount: row.amount.toFixed(2),
     }));
   }
 

@@ -5,6 +5,7 @@ import { BlockPicker } from './BlockPicker';
 import { countLabel, describeComparison } from './analytics-format';
 import { DailySection, WeekdaySection } from './CalendarSections';
 import { DayClosingSections } from './DayClosingSections';
+import { ExpenseSection } from './ExpenseSection';
 import { CustomerSection, NeighborhoodSection } from './DeliverySections';
 import { PaymentSection } from './PaymentSection';
 import { CategorySection, TopProductsSection } from './ProductSections';
@@ -37,6 +38,7 @@ const SECTIONS: Record<
   semana: (report) => <WeekdaySection report={report} />,
   pagamentos: (report) => <PaymentSection report={report} />,
   consumo: (report) => <StaffConsumptionSection report={report} />,
+  gastos: (report) => <ExpenseSection report={report} />,
 };
 
 /**

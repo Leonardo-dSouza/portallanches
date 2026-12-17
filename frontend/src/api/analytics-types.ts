@@ -69,6 +69,21 @@ export interface WeekdaySales {
   averageRevenue: Money;
 }
 
+/** Um tipo de gasto (fornecedor, gás, freelancer…) no período. */
+export interface ExpenseTypeTotal {
+  name: string;
+  count: number;
+  total: Money;
+}
+
+/** Bloco "Gastos por tipo" (2026-12-17): o lançado na aba Gastos das noites do período. */
+export interface ExpenseSummary {
+  total: Money;
+  count: number;
+  /** Do maior valor ao menor, até 10 (o total conta todos). */
+  byType: ExpenseTypeTotal[];
+}
+
 /** `GET /analytics?from&to`: tudo calculado na API (o cliente só formata). */
 export interface AnalyticsReport {
   from: string;
@@ -93,4 +108,6 @@ export interface AnalyticsReport {
   fiadoToReceive: { count: number; total: Money };
   /** Consumo interno do período (2026-10-23), à parte das vendas. */
   staffConsumption: StaffConsumptionSummary;
+  /** Gastos por tipo (2026-12-17), à parte das vendas. */
+  expenses: ExpenseSummary;
 }

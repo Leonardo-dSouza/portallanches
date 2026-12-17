@@ -73,6 +73,7 @@ export class AnalyticsService {
     const before = await this.closings.listBetween(previous.from, previous.to);
     const reads = await this.readPeriod(idsOf(closings), idsOf(before));
     const fiado = await this.readFiado(idsOf(closings), idsOf(before));
+    const expenses = await this.source.listExpenses(idsOf(closings));
     return buildAnalyticsReport({
       from,
       to,
@@ -81,6 +82,7 @@ export class AnalyticsService {
       closings,
       ...reads,
       ...fiado,
+      expenses,
     });
   }
 

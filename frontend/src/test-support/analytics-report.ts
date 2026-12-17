@@ -120,6 +120,7 @@ export function fridayAnalytics(): AnalyticsReport {
       byPerson: [],
       topItems: [],
     },
+    expenses: { total: '0.00', count: 0, byType: [] },
   };
 }
 

@@ -27,7 +27,7 @@ const itemRows = (summary: StaffConsumptionSummary): BarRow[] =>
 function StaffTotal({ summary }: { summary: StaffConsumptionSummary }) {
   const missing = summary.missingCostCount;
   return (
-    <p className="staff-total">
+    <p className="analytics-total">
       <strong>{formatMoney(summary.cmvTotal)}</strong>
       <span>
         em {countLabel(summary.count, 'lançamento', 'lançamentos')}

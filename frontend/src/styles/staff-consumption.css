@@ -4,11 +4,12 @@
   @apply block text-xs font-normal text-muted;
 }
 
-/* Análise do período: o custo em destaque, na fonte dos números do visor, e a frase ao lado. */
-.staff-total {
+/* Análise do período: o total do bloco (custo do consumo, gastos por tipo) em destaque, na fonte
+   dos números do visor, e a frase ao lado. */
+.analytics-total {
   @apply mt-4 mb-0 flex flex-wrap items-baseline gap-x-2 text-sm text-muted;
 }
-.staff-total strong {
+.analytics-total strong {
   @apply font-display text-2xl font-extrabold text-ink tabular-nums;
 }
 /* As duas listas do bloco (por pessoa, itens) com um título pequeno cada. */
