@@ -57,8 +57,9 @@
 }
 /* PC do caixa em 1024×768 com zoom de 90% (2026-12-17): abaixo de 1280 px o cabeçalho passava
    da tela, o Sair sumia e a página rolava de lado. Fica só o ícone da marca, o Sair vira tecla de
-   ícone (o nome do usuário vai no `title` dele) e os links ficam mais justos. */
-@media (min-width: 48rem) and (max-width: 79.99rem) {
+   ícone (o nome do usuário vai no `title` dele) e os links ficam mais justos. Vai até 1365 px: em
+   1280 px o cabeçalho cheio também passava 11 px. */
+@media (min-width: 48rem) and (max-width: 85.3rem) {
   .shell-header {
     @apply gap-4;
   }

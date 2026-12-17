@@ -221,13 +221,29 @@
 .cash-grid {
   @apply grid-cols-1 xl:grid-cols-[32rem_minmax(0,1fr)];
 }
+/* PC do caixa em 1024×768 com zoom de 90% (2026-12-17): abaixo de 1280 px a lista ia para baixo
+   da comanda e era preciso rolar para ver os pedidos ("vai para celular"). Desde 1024 px fica lado
+   a lado, com a comanda em 28rem; a lista estreita se ajusta pelos degraus de `order-list.css`. */
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .cash-grid {
+    @apply grid-cols-[28rem_minmax(0,1fr)] gap-4;
+  }
+  .shell-main:has(.cash-screen) {
+    @apply px-4;
+  }
+  /* Título de 24 px nessa faixa: com o "A pagar" no topo, em 1024 px ele quebra em duas linhas
+     (60 px de altura em vez de 70 com 28 px). */
+  .cash-header > h1 {
+    @apply text-2xl;
+  }
+}
 /* Dia fechado (2026-11-10): sem comanda, o aviso vira faixa e a lista ocupa a largura toda. A
    coluna de 32rem só com o aviso espremia a lista do PC do caixa depois de fechar a noite. */
 .cash-grid.cash-grid-closed {
-  @apply gap-4 xl:grid-cols-1;
+  @apply gap-4 lg:grid-cols-1;
 }
 .order-form {
-  @apply xl:sticky xl:top-6;
+  @apply lg:sticky lg:top-6;
 }
 .order-form h2 {
   @apply mb-5 border-b border-line pb-4;

@@ -115,7 +115,9 @@ function ChangeOrderKeys({ order, onAdd, onEdit }: OrderRowProps) {
         onClick={() => onAdd(order)}
       >
         <ListPlus aria-hidden />
-        Adicionar item
+        {/* Na lista estreita (PC do caixa em 1024 px) só "Adicionar" fica à vista; o leitor de
+            tela continua lendo "Adicionar item". */}
+        Adicionar <span className="key-word-extra">item</span>
       </button>
       <button
         type="button"

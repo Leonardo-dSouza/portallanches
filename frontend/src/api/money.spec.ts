@@ -2,6 +2,7 @@ import {
   centsToMoney,
   formatAmount,
   formatMoney,
+  formatMoneyNoBreak,
   moneyToCents,
   multiplyMoney,
   toApiMoney,
@@ -32,6 +33,13 @@ describe('formatMoney', () => {
     expect(formatMoney('1250.50')).toBe('R$ 1.250,50');
     expect(formatMoney('8.00')).toBe('R$ 8,00');
     expect(formatMoney('1234567.10')).toBe('R$ 1.234.567,10');
+  });
+});
+
+describe('formatMoneyNoBreak', () => {
+  it('liga o "R$" ao número com espaço inquebrável (lista estreita do caixa, 2026-12-17)', () => {
+    expect(formatMoneyNoBreak('45.1')).toBe('R$\u00a045,10');
+    expect(formatMoneyNoBreak('1250.5')).toBe('R$\u00a01.250,50');
   });
 });
 

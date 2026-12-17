@@ -348,3 +348,114 @@
 .row-action-keys > .row-edit {
   @apply justify-center;
 }
+
+/* Com o fiado de outra noite no topo a lista passava da largura até em 1280–1366 px (2026-12-17):
+   "sáb 12/12" alargava o # e "falta R$ 45,10" o Valor. Até 56 rem (de 1440 px em diante a lista
+   fica em 854 px e ainda passava 27) os dois quebram linha, como as formas do dividido
+   ("Dinheiro R$ 13,60"), e as células ficam com 8 px de cada lado. Vem antes dos degraus mais
+   estreitos, que apertam mais e precisam vencer. */
+@container (max-width: 56rem) {
+  .order-row td,
+  .table th {
+    @apply px-2;
+  }
+  .fiado-due-row .order-number-cell .cell-sub,
+  .table .fiado-due-row td.num {
+    @apply whitespace-normal;
+  }
+  .order-row .split-part-lines {
+    @apply whitespace-normal text-right;
+  }
+}
+
+/* Lista ao lado da comanda no PC do caixa (2026-12-17: 1024×768 com zoom de 90% dá 640 px; em
+   100%, 526 px; em 1280 px, 694 px). A tabela pedia 748 px e rolava de lado. Abaixo de 45 rem:
+   "Adicionar", "Receber" e "Reagendar" sem a 2ª palavra (o leitor de tela lê o nome inteiro), Adicionar e Editar uma
+   embaixo da outra com Reimprimir e Cancelar lado a lado, cliente e etiqueta do pagamento mais
+   estreitos. */
+@container (max-width: 45rem) {
+  .key-word-extra {
+    @apply sr-only;
+  }
+  .row-action-keys {
+    @apply grid-cols-[auto_auto];
+  }
+  .row-action-keys > .row-edit {
+    @apply col-span-full;
+  }
+  .table td.order-customer-cell {
+    @apply min-w-28;
+  }
+  .order-row .payment-tag {
+    @apply max-w-24;
+  }
+  .table td.order-items-cell {
+    @apply min-w-28;
+  }
+}
+/* Em 100% de zoom (1024 a 1100 px, a lista com 526 a 602 px): células com 4 px de cada lado,
+   itens e cliente em 6 rem e a trilha do status só com a etapa atual (as próximas seguem no
+   `title`). */
+@container (max-width: 38rem) {
+  .order-row td,
+  .fiado-due-row td,
+  .table th {
+    @apply px-1;
+  }
+  .table td.order-items-cell,
+  .table td.order-customer-cell {
+    @apply min-w-24;
+  }
+  .order-status-cell .status-track li:not([data-state='current']) {
+    @apply hidden;
+  }
+  .row-action-keys > .button.button-sm {
+    @apply gap-1 px-1.5 text-xs;
+  }
+  .order-row .payment-tag {
+    @apply max-w-20;
+  }
+  /* O Receber da conta aberta, sob o valor, alargava a coluna Valor. */
+  .order-amount-cell .row-receive {
+    @apply gap-1 px-1.5 text-xs;
+  }
+}
+
+/* Tela baixa no PC (2026-12-17: 1024×768 com zoom de 90% deixa 714 px de altura). A comanda de
+   balcão era fixa no topo ao rolar a lista; com 647 px ela passava do fim da tela e o Salvar ficava
+   cortado sem jeito de alcançar. Menos espaço no cabeçalho, no título do caixa, nas abas e entre os
+   campos da comanda. No fim do arquivo para vencer `polish.css` e as regras acima. */
+@media (min-width: 64rem) and (max-height: 50rem) {
+  .shell-header {
+    @apply py-2;
+  }
+  .shell-main:has(.cash-screen) {
+    @apply pt-3;
+  }
+  .cash-header {
+    @apply mb-3;
+  }
+  .cash-screen .tabs {
+    @apply mb-2;
+  }
+  .order-form .field,
+  .order-form .choice,
+  .order-form .payment-keys,
+  .order-form .order-lines-empty {
+    @apply mb-2.5;
+  }
+  .order-form .field input {
+    @apply py-2;
+  }
+  .order-form-head {
+    @apply mb-3 py-2;
+  }
+  .order-form .button {
+    @apply py-2.5;
+  }
+  /* Solta, como a de entrega: fixa, a comanda cresce a cada item e o Salvar fica fora da tela até
+     o fim da lista. Rolando junto com a página, ele sempre se alcança. */
+  .order-form {
+    @apply pb-6 lg:relative lg:top-auto;
+  }
+}

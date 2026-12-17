@@ -1,12 +1,8 @@
-import { formatMoney } from '../api/money';
+import { formatMoney, formatMoneyNoBreak } from '../api/money';
 import type { Order, PaymentMethod } from '../api/types';
 import { describePayment } from './payment-choice';
 import { Figure } from './PaymentFigures';
-import {
-  describePaymentPart,
-  isSplitOrder,
-  splitPartMethod,
-} from './split-payment';
+import { isSplitOrder, splitPartMethod } from './split-payment';
 
 // Quanto foi em cada forma no pedido dividido (2026-11-10, pedido do dono: a lista só dizia
 // "Pago · dividido" e o pop-up juntava tudo numa linha com "+").
@@ -27,7 +23,9 @@ export function SplitPartLines({ order, methods }: SplitPartsViewProps) {
     <span className="split-part-lines">
       {order.paymentParts.map((part, index) => (
         <span key={index} className="cell-sub">
-          {describePaymentPart(part, methods)}
+          {/* Na lista estreita a linha quebra antes do valor, nunca entre "R$" e o número. */}
+          {describePayment(splitPartMethod(part, methods), part.paymentMode)}{' '}
+          {formatMoneyNoBreak(part.amount)}
         </span>
       ))}
     </span>

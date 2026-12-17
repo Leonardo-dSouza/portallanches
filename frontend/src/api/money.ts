@@ -35,6 +35,16 @@ export function formatMoney(apiValue: string): string {
 }
 
 /**
+ * Como `formatMoney`, com espaço inquebrável depois do "R$": na lista estreita do caixa
+ * (2026-12-17) a linha quebra antes do valor, nunca entre o "R$" e o número.
+ *
+ * @example formatMoneyNoBreak('45.1') // 'R$\u00a045,10'
+ */
+export function formatMoneyNoBreak(apiValue: string): string {
+  return `R$\u00a0${formatAmount(apiValue)}`;
+}
+
+/**
  * Valor da API (`'17.80'`) em centavos inteiros, sem float. Suporta valores negativos (diferenças).
  *
  * @example moneyToCents('17.8') // 1780

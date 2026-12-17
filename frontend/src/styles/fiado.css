@@ -1,7 +1,7 @@
 /* Aba Fiado do caixa (2026-10-25): quem deve à esquerda, como as linhas de uma caderneta, e o
    extrato do escolhido à direita. O que chama a atenção é o "Deve R$ …" do extrato. */
 .cash-grid.fiado-grid {
-  @apply xl:grid-cols-[24rem_minmax(0,1fr)];
+  @apply lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)];
 }
 
 .fiado-debtors h2,
