@@ -11,8 +11,9 @@
 }
 
 /* Pop-up (<dialog> nativo): o cartão de sempre sobre o balcão escurecido. */
+/* Até 1 rem da borda da tela (2026-12-17, era 2 rem): em 1024×768 com zoom de 90% sobram 714 px. */
 .dialog {
-  @apply m-auto max-h-[calc(100vh-4rem)] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-panel border border-line bg-surface p-0 text-ink shadow-panel;
+  @apply m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-panel border border-line bg-surface p-0 text-ink shadow-panel;
 }
 .dialog::backdrop {
   background: oklch(0.2 0.012 250 / 0.5);
@@ -28,6 +29,19 @@
 }
 .dialog-actions {
   @apply mt-5 flex flex-wrap justify-end gap-2;
+}
+/* Janela mais alta que a tela (2026-12-17: adicionais do X Salada e nota de Compras no PC do
+   caixa): só o meio rola. O título fica preso em cima e as teclas (Pronto, Salvar, Fechar) embaixo,
+   com o fundo da janela, sempre à vista. As margens negativas levam o fundo até as bordas. Só no
+   computador: no celular o corpo da janela tem 1 rem de margem, não 1,5. O título tem só 4 px de
+   fundo embaixo: as linhas que sobem com -mt-3 (a hora no pop-up do pedido) não ficam por baixo. */
+@media (min-width: 48rem) {
+  .dialog .dialog-head {
+    @apply sticky top-0 z-10 -mx-6 -mt-6 mb-3 bg-surface px-6 pt-6 pb-1;
+  }
+  .dialog .dialog-actions {
+    @apply sticky bottom-0 z-10 -mx-6 -mb-6 mt-4 border-t border-line bg-surface px-6 pt-3 pb-6;
+  }
 }
 /* Janela da senha do admin (2026-10-15): o que ela libera, o campo e o aviso de erro. */
 .manager-auth > p:first-child {

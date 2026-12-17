@@ -75,3 +75,14 @@
 .addon-key-minus {
   @apply w-11 shrink-0 self-stretch px-0 justify-center;
 }
+
+/* Tela baixa no PC (2026-12-17: 1024×768 com zoom de 90% deixa 714 px): o X Salada, com 9
+   retiradas e 17 adicionais, passava 53 px e a janela rolava. Teclas mais baixas, mesmo texto. */
+@media (min-width: 48rem) and (max-height: 50rem) {
+  .addon-key {
+    @apply min-h-14 gap-0.5 py-1;
+  }
+  .removal-keys .toggle-key-sm {
+    @apply h-10;
+  }
+}
