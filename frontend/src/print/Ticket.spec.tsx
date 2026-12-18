@@ -155,7 +155,7 @@ describe('Ticket', () => {
     expect(lines[removal + 1]).toBe('sem tomate');
   });
 
-  it('lanche de 2 ou mais com os valores embaixo; com 1, só o total; sem cabeçalho das colunas (80 mm, 2026-12-17)', () => {
+  it('com 2 ou mais, o unitário e o total ao lado do nome; com 1, só o total; sem cabeçalho das colunas (80 mm, 2026-12-17)', () => {
     const coca = {
       ...storedItem(storedLine('Coca Cola 600ml', 'Refrigerantes', 1, '7.00')),
       productId: 60,
@@ -171,16 +171,59 @@ describe('Ticket', () => {
         .map((cell) => cell.textContent),
     );
     // Como no pop-up do pedido: 2 × 17,80 = 35,60 e 2 bacons a 6,00 = 12,00 (47,60 no item).
-    // Lanche com 2 ou mais: o nome na largura toda e os valores embaixo, senão o nome comprido
-    // quebrava; com 1, só o total (o unitário é igual) (2026-12-17).
+    // Com 1, só o total (o unitário é igual) (2026-12-17).
     expect(rowTexts).toEqual([
-      ['2 X Salada'],
-      ['17,80', '', '35,60'],
+      ['2 X Salada', '17,80', '35,60'],
       ['+1 bacon', '6,00', '12,00'],
       ['sem tomate'],
       ['1 Coca Cola 600ml', '7,00'],
     ]);
     expect(screen.queryAllByRole('columnheader')).toEqual([]);
+  });
+
+  it('com 2 ou mais, o título de mais de 21 caracteres leva os valores para baixo (2026-12-17)', () => {
+    const lanche = (name: string, price: string) =>
+      storedItem(storedLine(name, 'Tradicional', 2, price, 9));
+    const combo = storedItem(
+      storedLine('Combo 03 X Salada + It Laranja', 'Combos', 2, '39.90'),
+    );
+    const items = [
+      lanche('X Calafrango Salada', '26.00'),
+      lanche('X Calafrango Bacon Salada', '29.30'),
+      combo,
+    ];
+    render(<Ticket receipt={fullReceipt(orderFixture({ items }), DAY)} />);
+    const rowTexts = screen.getAllByRole('row').map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    );
+    // Medido no cardápio da produção na POS-80: até 21 cabe ao lado; de 23 para cima quebrava.
+    expect(rowTexts).toEqual([
+      ['2 X Calafrango Salada', '26,00', '52,00'],
+      ['2 X Calafrango Bacon Salada'],
+      ['29,30', '', '58,60'],
+      ['2 Combo 03 X Salada + It Laranja'],
+      ['39,90', '', '79,80'],
+    ]);
+  });
+
+  it('o NOVO do ALTERADO conta no limite do título, porque vai na mesma linha (2026-12-17)', () => {
+    const calafrango = storedItem(
+      storedLine('X Calafrango Salada', 'Tradicional', 2, '26.00', 9),
+    );
+    render(
+      <Ticket
+        receipt={changedReceipt(orderFixture({ items: [calafrango] }), [], DAY)}
+      />,
+    );
+    const [title, values] = screen.getAllByRole('row').map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    );
+    expect(title).toEqual(['2 X Calafrango Salada NOVO']);
+    expect(values).toEqual(['26,00', '', '52,00']);
   });
 
   it('bebida com 2 ou mais segue numa linha, com o unitário e o total (2026-12-17)', () => {

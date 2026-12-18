@@ -87,18 +87,30 @@ function ItemDetails({ item, prices }: ItemRowsProps) {
 }
 
 /**
- * Lanche com 2 ou mais (2026-12-17): o nome na largura toda e o unitário e o total na linha de
- * baixo. Com as duas colunas de valor ao lado, nomes como "X Calafrango Bacon Salada" quebravam.
+ * O título mais longo que cabe ao lado do unitário e do total, medido em 2026-12-17 no cardápio
+ * da produção na POS-80 (Arial 13px em negrito, 62 mm de texto): até 21 caracteres numa linha
+ * ("2 X Calafrango Salada"); de 23 para cima o nome quebrava ("2 X Frango Bacon Salada").
+ */
+const TITLE_CHARS_BESIDE_PRICES = 21;
+
+/**
+ * Com 2 ou mais e o título comprido (2026-12-17): o nome na largura toda e o unitário e o total
+ * na linha de baixo. Sempre embaixo deixava um vão feio no nome curto ("2 X Salada"), e sempre
+ * ao lado quebrava o nome comprido ("X Calafrango Bacon Salada"). Com 1 só o total vai ao lado,
+ * e o nome que ainda quebra se resolve com abreviação em Cadastros > Comanda.
  */
 function pricesBelowName(item: TicketItem, prices: boolean): boolean {
-  return prices && item.layout === 'lanche' && item.quantity > 1;
+  const title = item.newMark ? `${item.title} ${item.newMark}` : item.title;
+  return (
+    prices && item.quantity > 1 && title.length > TITLE_CHARS_BESIDE_PRICES
+  );
 }
 
 /**
  * Uma linha por item, com os valores à direita, e os detalhes embaixo. O lanche saía em duas
  * linhas (2026-10-11, 58 mm); em 2026-12-17 (72 mm) passou a sair como no pop-up do pedido, e o
- * de 2 ou mais voltou a levar os valores para baixo do nome. `ticket-lanche`: o nome em negrito
- * (2026-11-10, a térmica às vezes falhava nessa linha).
+ * título comprido de 2 ou mais leva os valores para baixo do nome (`pricesBelowName`).
+ * `ticket-lanche`: o nome em negrito (2026-11-10, a térmica às vezes falhava nessa linha).
  */
 function ItemRows({ item, prices }: ItemRowsProps) {
   const below = pricesBelowName(item, prices);
