@@ -1,4 +1,9 @@
-import { centsToMoney, formatMoney, moneyToCents } from '../api/money';
+import {
+  centsToMoney,
+  formatMoney,
+  formatMoneyNoBreak,
+  moneyToCents,
+} from '../api/money';
 import type {
   DeliveryZone,
   Order,
@@ -81,19 +86,27 @@ function header(order: Order) {
   };
 }
 
-/** Endereço da entrega; sem o telefone desde 2026-11-21 (quase não era usado, pedido do usuário). */
+function filledLines(lines: (string | null | undefined)[]): string[] {
+  return lines.filter((line): line is string => Boolean(line));
+}
+
+/**
+ * Endereço da entrega; sem o telefone desde 2026-11-21 (quase não era usado, pedido do usuário).
+ * Desde 2026-12-17 (80 mm) rua, número e bairro saem numa linha só e a referência embaixo.
+ */
 function addressLines(order: Order, day: ReceiptContext): string[] {
   if (order.type !== 'DELIVERY') return [];
   const street = formatAddress(
     order.customerStreet ?? '',
     order.customerNumber,
   );
+  const place = filledLines([
+    street,
+    describeOrder(order, day).neighborhood,
+  ]).join(' - ');
   const reference =
     order.customerReference && `Ref.: ${order.customerReference}`;
-  const lines = [street, reference];
-  return [...lines, describeOrder(order, day).neighborhood].filter(
-    (line): line is string => Boolean(line),
-  );
+  return filledLines([place, reference]);
 }
 
 function totals(order: Order): ReceiptTotal[] {
@@ -126,18 +139,40 @@ function withPaidMark(order: Order, lines: string[]): string[] {
   return [`${method} · Pago`, ...rest];
 }
 
-function payment(order: Order, day: ReceiptContext): string[] {
-  if (isOpenAccount(order)) return ['A PAGAR: paga no fim'];
-  const lines = withPaidMark(order, paymentLines(order, day));
+/** A linha do dinheiro: no dividido, a da parte em dinheiro; senão, a única forma. */
+function cashLineIndex(order: Order, day: ReceiptContext): number {
+  if (!isSplitOrder(order)) return 0;
+  const cashIds = new Set(
+    day.paymentMethods.filter((method) => method.isCash).map(({ id }) => id),
+  );
+  const index = order.paymentParts.findIndex((part) =>
+    cashIds.has(part.paymentMethodId),
+  );
+  return Math.max(index, 0);
+}
+
+/** O troco na mesma linha do dinheiro (2026-12-17; antes, numa linha própria embaixo). */
+function withChange(
+  order: Order,
+  day: ReceiptContext,
+  lines: string[],
+): string[] {
   if (!order.changeFor) return lines;
   const { changeFor } = order;
-  const carry = formatMoney(
+  const carry = formatMoneyNoBreak(
     carryOf({ ...order, changeFor }, day.paymentMethods),
   );
-  return [
-    ...lines,
-    `Troco para ${formatMoney(order.changeFor)} (levar ${carry})`,
-  ];
+  // Inquebráveis no valor e no "levar": a linha quebra antes do "(levar", nunca no meio dele.
+  const change = `Troco p/ ${formatMoneyNoBreak(changeFor)} (levar\u00a0${carry})`;
+  const cashLine = cashLineIndex(order, day);
+  return lines.map((line, index) =>
+    index === cashLine ? `${line} · ${change}` : line,
+  );
+}
+
+function payment(order: Order, day: ReceiptContext): string[] {
+  if (isOpenAccount(order)) return ['A PAGAR: paga no fim'];
+  return withChange(order, day, withPaidMark(order, paymentLines(order, day)));
 }
 
 /**

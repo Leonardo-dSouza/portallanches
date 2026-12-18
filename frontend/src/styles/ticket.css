@@ -50,23 +50,26 @@
 .ticket p {
   margin: 0;
 }
+/* Desde 2026-12-17 (desenho do usuário, 72 mm): o tipo à esquerda, o número no meio e a hora
+   à direita, numa linha só. Número, tipo e nome sem negrito, e o número menor: o topo gastava
+   papel. Antes: número 2.2em em negrito à esquerda e o tipo na linha de baixo. */
 .ticket-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: baseline;
-  justify-content: space-between;
 }
 .ticket-number {
-  font-size: 2.2em;
-  font-weight: 800;
+  font-size: 1.9em;
+  font-weight: 400;
   line-height: 1;
 }
 .ticket-kind {
-  margin-top: 1mm;
+  justify-self: start;
   font-size: 1.15em;
+  font-weight: 400;
 }
-/* Na linha do número desde 2026-12-17 (72 mm): a linha tinha só o número e a hora. */
-.ticket-head .ticket-kind {
-  margin: 0 auto 0 3mm;
+.ticket-time {
+  justify-self: end;
 }
 /* Entre os itens e o total, centralizado (2026-11-10): a cozinha lê junto com o que embala.
    Bem menor no mesmo dia (pedido do dono: 1,6em gastava papel e chamava mais que o lanche). */
@@ -78,8 +81,12 @@
   letter-spacing: 0.06em;
   text-align: center;
 }
+/* Centralizado e sem negrito (2026-12-17); o endereço segue encostado na margem. */
 .ticket-name {
   font-size: 1.3em;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
 }
 /* Código de entrega (2026-11-21): abaixo do endereço e centralizado, para o motoboy achar de
    relance antes de entregar. Começou do tamanho do número do pedido (2.2em); o usuário pediu

@@ -14,11 +14,12 @@ function TicketHead({ receipt }: { receipt: ReceiptModel }) {
   return (
     <>
       {alert && <p className="ticket-alert">{alert}</p>}
-      {/* O tipo na linha do número desde 2026-12-17 (72 mm): ela só tinha o número e a hora. */}
+      {/* O tipo na linha do número desde 2026-12-17 (72 mm): ela só tinha o número e a hora.
+          O tipo à esquerda, o número no meio e a hora à direita (desenho do usuário). */}
       <header className="ticket-head">
-        <span className="ticket-number">{receipt.number}</span>
         <span className="ticket-kind">{receipt.kindLabel}</span>
-        <span>{receipt.time}</span>
+        <span className="ticket-number">{receipt.number}</span>
+        <span className="ticket-time">{receipt.time}</span>
       </header>
       {receipt.name && <p className="ticket-name">{receipt.name}</p>}
       {receipt.address.map((line) => (

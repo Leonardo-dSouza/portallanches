@@ -120,7 +120,7 @@ describe('Ticket', () => {
     expect(screen.getByText('A PAGAR: paga no fim')).toBeInTheDocument();
   });
 
-  it('o tipo sai na linha do número e da hora (80 mm, 2026-12-17)', () => {
+  it('o tipo à esquerda, o número no meio e a hora à direita, numa linha só (80 mm, 2026-12-17)', () => {
     render(
       <Ticket
         receipt={fullReceipt(
@@ -131,7 +131,7 @@ describe('Ticket', () => {
     );
     const head = screen.getByText('#14').parentElement;
     expect(head?.tagName).toBe('HEADER');
-    expect(head).toHaveTextContent(/^#14Balcão20:41$/);
+    expect(head).toHaveTextContent(/^Balcão#1420:41$/);
   });
 
   it('a retirada sai embaixo do lanche, depois do adicional e antes da observação', () => {

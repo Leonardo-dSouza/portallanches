@@ -61,13 +61,14 @@ describe('fullReceipt', () => {
       time: '20:41',
       kindLabel: 'Entrega',
       name: 'Ana',
-      address: ['Rua A, 123', 'Ref.: casa azul', 'Centro'],
+      address: ['Rua A, 123 - Centro', 'Ref.: casa azul'],
       totals: [
         { label: 'Itens', value: 'R$ 35,60' },
         { label: 'Taxa', value: 'R$ 5,00' },
         { label: 'Total', value: 'R$ 40,60' },
       ],
-      payment: ['Dinheiro', 'Troco para R$ 50,00 (levar R$ 9,40)'],
+      // Espaços inquebráveis no valor e no "levar": a quebra de linha não parte o troco.
+      payment: ['Dinheiro · Troco p/ R$\u00a050,00 (levar\u00a0R$\u00a09,40)'],
     });
     expect(receipt.items[0]).toMatchObject({
       title: '2 X Salada',
@@ -102,8 +103,7 @@ describe('fullReceipt', () => {
     );
     expect(receipt.payment).toEqual([
       'PIX R$ 20,00',
-      'Dinheiro R$ 30,00',
-      'Troco para R$ 50,00 (levar R$ 20,00)',
+      'Dinheiro R$ 30,00 · Troco p/ R$\u00a050,00 (levar\u00a0R$\u00a020,00)',
     ]);
   });
 
@@ -288,7 +288,7 @@ describe('addedReceipt (card 8, 2026-11-08)', () => {
       time: '20:41',
       kindLabel: 'Entrega',
       name: 'Lucas',
-      address: ['Rua B, 456', 'Centro'],
+      address: ['Rua B, 456 - Centro'],
       totals: [
         { label: 'Itens', value: 'R$ 60,40' },
         { label: 'Taxa', value: 'R$ 5,00' },
