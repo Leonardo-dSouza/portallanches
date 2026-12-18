@@ -59,7 +59,7 @@ function ItemDetails({ item, prices }: ItemRowsProps) {
         </tr>
       )}
       {item.addons.map((addon) => (
-        <tr key={addon.key} className="ticket-item-detail">
+        <tr key={addon.key} className="ticket-item-detail ticket-item-addon">
           <td colSpan={prices ? 1 : 3}>{addon.label}</td>
           <PriceCells
             unit={addon.unitPrice}

@@ -38,8 +38,8 @@ export interface ReceiptTotal {
 }
 
 /**
- * Cupom da térmica (58 mm nas decisões de 2026-10-10; 80 mm desde 2026-12-17): a comanda inteira; na edição que mexe nos
- * itens, a comanda inteira de novo com "ALTERADO" (2026-10-15, no lugar da ADIÇÃO); a comanda
+ * Cupom da térmica (58 mm nas decisões de 2026-10-10; 80 mm desde 2026-12-17): a comanda
+ * inteira; na edição que mexe nos itens, a comanda inteira de novo com "ALTERADO" (2026-10-15, no lugar da ADIÇÃO); a comanda
  * de acréscimo só com os novos e "ADIÇÃO" (2026-11-08); o consumo interno marcado e sem preços
  * (2026-10-23).
  */

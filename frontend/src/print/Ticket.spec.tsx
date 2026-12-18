@@ -264,6 +264,18 @@ describe('Ticket', () => {
     expect(bebida).not.toHaveClass('ticket-lanche');
   });
 
+  it('a linha do adicional é marcada, para o CSS tirar o negrito no açaí (2026-12-17)', () => {
+    const acai = storedItem(storedLine('Açaí 500ml', 'Açaí', 1, '12.50'), [
+      storedLine('Mousse de Maracujá', 'Adicionais do açaí', 1, '5.00'),
+    ]);
+    render(
+      <Ticket receipt={fullReceipt(orderFixture({ items: [acai] }), DAY)} />,
+    );
+    const addon = screen.getByText(/Mousse de Maracujá/).closest('tr');
+    expect(addon).toHaveClass('ticket-item-addon');
+    expect(addon?.closest('tbody')).not.toHaveClass('ticket-lanche');
+  });
+
   it('o ALTERADO avisa no topo, marca o novo e lista o que saiu (2026-10-15)', () => {
     const coca = storedItem(
       storedLine('Coca Cola 600ml', 'Refrigerantes', 1, '7.00'),

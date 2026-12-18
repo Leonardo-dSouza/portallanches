@@ -74,13 +74,16 @@
 }
 .ticket-time {
   justify-self: end;
+  /* Sem negrito (pedido do usuário, 2026-12-17), como o número e o tipo. */
+  font-weight: 400;
 }
 /* Entre os itens e o total, centralizado (2026-11-10): a cozinha lê junto com o que embala.
-   Bem menor no mesmo dia (pedido do dono: 1,6em gastava papel e chamava mais que o lanche). */
+   Bem menor no mesmo dia (pedido do dono: 1,6em gastava papel e chamava mais que o lanche).
+   Sem negrito desde 2026-12-17 (pedido do usuário). */
 .ticket p.ticket-dining {
   margin-top: 2mm;
   font-size: 1.05em;
-  font-weight: 800;
+  font-weight: 400;
   line-height: 1.1;
   letter-spacing: 0.06em;
   text-align: center;
@@ -157,6 +160,11 @@
 .ticket-item-detail td {
   font-weight: 700;
 }
+/* Os adicionais do açaí (e do que não é lanche) sem negrito (pedido do usuário, 2026-12-17):
+   o negrito é para a chapa não deixar passar, e o açaí não vai para a chapa. */
+.ticket-items tbody:not(.ticket-lanche) .ticket-item-addon td {
+  font-weight: 400;
+}
 /* O nome do lanche também em negrito (2026-11-10, em teste): a térmica às vezes falhava nessa
    linha. Só o lanche; açaí, bebida e combo seguem normais. */
 .ticket-lanche .ticket-item-title td {
@@ -171,6 +179,11 @@
 .ticket-item-detail.ticket-item-note td {
   padding-left: 3mm;
 }
+/* Totais e forma de pagamento sem negrito (pedido do usuário, 2026-12-17); o Total segue maior. */
+.ticket-totals,
+.ticket-totals ~ p {
+  font-weight: 400;
+}
 .ticket-totals {
   margin: 0;
 }
@@ -184,7 +197,6 @@
 }
 .ticket-totals div:last-child {
   font-size: 1.3em;
-  font-weight: 800;
 }
 
 /* Comanda ALTERADO (2026-10-15): faixa no topo, "NOVO" forte e o que saiu riscado. */
