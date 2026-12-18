@@ -13,6 +13,8 @@ import type { TicketSettings } from './ticket-settings';
 export interface TicketAddonLine {
   key: string;
   label: string;
+  /** Quantos no item todo (por lanche × lanches): com 1, o papel mostra só o total. */
+  quantity: number;
   unitPrice: string;
   total: string;
 }
@@ -35,6 +37,8 @@ export interface TicketBundle {
 export interface TicketItem {
   key: string;
   layout: 'lanche' | 'inline';
+  /** Com 1, o papel mostra só o total; lanche com 2 ou mais leva os valores para baixo do nome. */
+  quantity: number;
   /** "3 X Bacon Salada Art": quantidade sem "×", nome abreviado e a marca do artesanal. */
   title: string;
   /** O pão do lanche, abreviado e sem preço (2026-11-08); null = sem escolha. */
@@ -67,6 +71,7 @@ function addonLines(
   return row.addons.map((addon) => ({
     key: addon.key,
     label: `+${addon.perUnit} ${abbreviate(addon.name, ticket.ticketAbbreviations)}`,
+    quantity: addon.perUnit * row.quantity,
     unitPrice: addon.unitPrice,
     total: addon.total,
   }));
@@ -110,6 +115,7 @@ function ticketItemText(
 ): Omit<TicketItem, keyof TicketItemPrice> {
   return {
     key: row.key,
+    quantity: row.quantity,
     title: titleOf(row, ticket),
     choice: row.choice
       ? abbreviate(row.choice.name, ticket.ticketAbbreviations)

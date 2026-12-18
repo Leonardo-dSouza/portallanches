@@ -17,21 +17,27 @@ function ItemTitle({ item }: { item: TicketItem }) {
   );
 }
 
-/** Unitário e total nas duas colunas da direita; sem preços, nada (o texto ocupa as três). */
-function PriceCells({
-  unit,
-  total,
-  prices,
-}: {
-  unit: string;
-  total: string;
-  prices: boolean;
-}) {
+/** O que uma linha com valor precisa: a quantidade decide se o unitário aparece. */
+type PricedLine = Pick<TicketItem, 'quantity' | 'unitPrice' | 'total'>;
+
+/**
+ * Quantas colunas o texto ocupa: as três sem preços; duas com quantidade 1, que mostra só o total
+ * (o unitário é igual, 2026-12-17: o nome do lanche ganha largura e não quebra).
+ */
+function labelSpan(line: PricedLine, prices: boolean): number {
+  if (!prices) return 3;
+  return line.quantity === 1 ? 2 : 1;
+}
+
+/** O total na coluna da direita e, com 2 ou mais, o unitário antes dele; sem preços, nada. */
+function PriceCells({ line, prices }: { line: PricedLine; prices: boolean }) {
   if (!prices) return null;
   return (
     <>
-      <td className="num">{formatAmount(unit)}</td>
-      <td className="num">{formatAmount(total)}</td>
+      {line.quantity !== 1 && (
+        <td className="num">{formatAmount(line.unitPrice)}</td>
+      )}
+      <td className="num">{formatAmount(line.total)}</td>
     </>
   );
 }
@@ -60,12 +66,8 @@ function ItemDetails({ item, prices }: ItemRowsProps) {
       )}
       {item.addons.map((addon) => (
         <tr key={addon.key} className="ticket-item-detail ticket-item-addon">
-          <td colSpan={prices ? 1 : 3}>{addon.label}</td>
-          <PriceCells
-            unit={addon.unitPrice}
-            total={addon.total}
-            prices={prices}
-          />
+          <td colSpan={labelSpan(addon, prices)}>{addon.label}</td>
+          <PriceCells line={addon} prices={prices} />
         </tr>
       ))}
       {/* Numa linha só, separadas por vírgula (80 mm, 2026-12-17): uma por linha gastava bobina. */}
@@ -85,20 +87,36 @@ function ItemDetails({ item, prices }: ItemRowsProps) {
 }
 
 /**
- * Uma linha por item, com o unitário e o total à direita, e os detalhes embaixo. O lanche saía
- * em duas linhas (2026-10-11, 58 mm); desde 2026-12-17 (72 mm) sai como o resto, como no
- * pop-up do pedido. `ticket-lanche`: o nome em negrito (2026-11-10, a térmica às vezes falhava
- * nessa linha).
+ * Lanche com 2 ou mais (2026-12-17): o nome na largura toda e o unitário e o total na linha de
+ * baixo. Com as duas colunas de valor ao lado, nomes como "X Calafrango Bacon Salada" quebravam.
+ */
+function pricesBelowName(item: TicketItem, prices: boolean): boolean {
+  return prices && item.layout === 'lanche' && item.quantity > 1;
+}
+
+/**
+ * Uma linha por item, com os valores à direita, e os detalhes embaixo. O lanche saía em duas
+ * linhas (2026-10-11, 58 mm); em 2026-12-17 (72 mm) passou a sair como no pop-up do pedido, e o
+ * de 2 ou mais voltou a levar os valores para baixo do nome. `ticket-lanche`: o nome em negrito
+ * (2026-11-10, a térmica às vezes falhava nessa linha).
  */
 function ItemRows({ item, prices }: ItemRowsProps) {
+  const below = pricesBelowName(item, prices);
   return (
     <tbody className={item.layout === 'lanche' ? 'ticket-lanche' : undefined}>
       <tr className="ticket-item-title">
-        <td colSpan={prices ? 1 : 3}>
+        <td colSpan={below ? 3 : labelSpan(item, prices)}>
           <ItemTitle item={item} />
         </td>
-        <PriceCells unit={item.unitPrice} total={item.total} prices={prices} />
+        {!below && <PriceCells line={item} prices={prices} />}
       </tr>
+      {below && (
+        <tr className="ticket-item-price">
+          <td>{formatAmount(item.unitPrice)}</td>
+          <td />
+          <td className="num">{formatAmount(item.total)}</td>
+        </tr>
+      )}
       <ItemDetails item={item} prices={prices} />
     </tbody>
   );

@@ -172,8 +172,9 @@
 }
 /* Adicionais recuados sob o nome; a observação um pouco mais (o desenho do usuário,
    2026-10-11). O preço do lanche completo também saía recuado, numa linha própria, até
-   2026-12-17. */
-.ticket-item-detail td:first-child {
+   2026-12-17; desde então, a linha de valores do lanche de 2 ou mais. */
+.ticket-item-detail td:first-child,
+.ticket-item-price td:first-child {
   padding-left: 2mm;
 }
 .ticket-item-detail.ticket-item-note td {

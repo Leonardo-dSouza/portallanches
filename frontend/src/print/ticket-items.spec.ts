@@ -33,18 +33,21 @@ describe('ticketItemsOf', () => {
     expect(item).toEqual({
       key: expect.any(String),
       layout: 'lanche',
+      quantity: 3,
       title: '3 X Bacon Salada',
       choice: null,
       addons: [
         {
           key: expect.any(String),
           label: '+1 cheddar',
+          quantity: 3,
           unitPrice: '3.00',
           total: '9.00',
         },
         {
           key: expect.any(String),
           label: '+2 ovo',
+          quantity: 6,
           unitPrice: '2.50',
           total: '15.00',
         },
