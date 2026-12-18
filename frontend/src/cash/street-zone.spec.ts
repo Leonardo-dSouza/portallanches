@@ -37,6 +37,12 @@ describe('inferZone', () => {
     );
   });
 
+  it('acha a rua cadastrada com "Rua" quando o caixa digita sem', () => {
+    expect(inferZone('camomila', COUNTS, ZONES)?.neighborhood).toBe(
+      'Pousada do Vale',
+    );
+  });
+
   it('acha a rua escrita de outro jeito (abreviação, caixa, acento)', () => {
     expect(inferZone(' r. CAMOMILA ', COUNTS, ZONES)?.id).toBe(2);
   });
