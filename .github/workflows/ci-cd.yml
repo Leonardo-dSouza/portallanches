@@ -84,6 +84,7 @@ jobs:
       - run: deploy/tests/prod-common.test.sh
       - run: deploy/tests/backup-common.test.sh
       - run: deploy/tests/tls-common.test.sh
+      - run: python3 -I deploy/tests/lego_cloudflare_hook_test.py
       - run: deploy/tests/host-common.test.sh
       # Sobe o nginx da imagem web com a config do repositório e confere cabeçalhos e limites.
       - run: deploy/tests/web-headers.test.sh
