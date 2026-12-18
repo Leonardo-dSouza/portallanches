@@ -184,11 +184,9 @@
 .ticket-item-detail.ticket-item-note td {
   padding-left: 3mm;
 }
-/* Totais e forma de pagamento sem negrito (pedido do usuário, 2026-12-17); o Total segue maior. */
-.ticket-totals,
-.ticket-totals ~ p {
-  font-weight: 400;
-}
+/* Totais e forma de pagamento sem negrito (pedido do usuário, 2026-12-17); o Total segue maior.
+   O negrito voltou em 2026-12-18 (o usuário achou que ficou ruim no papel): os totais e a forma
+   de pagamento herdam o 700 da `.ticket`, e o Total é 800. */
 .ticket-totals {
   margin: 0;
 }
@@ -202,6 +200,7 @@
 }
 .ticket-totals div:last-child {
   font-size: 1.3em;
+  font-weight: 800;
 }
 
 /* Comanda ALTERADO (2026-10-15): faixa no topo, "NOVO" forte e o que saiu riscado. */
