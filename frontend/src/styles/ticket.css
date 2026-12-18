@@ -35,6 +35,10 @@
    de ~1 a ~69 mm da página de 72 mm. Com o texto de 2 a 70 mm, o último algarismo saía cortado
    ao meio ("8,C", "R$ 135,0") e a comanda ficava torta no papel; 4 mm de cada lado centralizam
    o texto no trecho que sai. */
+/* Texto de 2,5 a 64,5 mm (2026-12-18, foto da #12 com régua): com 4 mm de cada lado, sobravam
+   ~8 mm de branco à esquerda no papel e ~5 mm à direita; a faixa que a POS-80 imprime fica
+   ~1,5 mm à direita do meio do papel. A largura do texto segue 62 mm, porque o limite de 21
+   caracteres do título ao lado dos valores (`TITLE_CHARS_BESIDE_PRICES`) foi medido nela. */
 .ticket {
   box-sizing: border-box;
   width: 70mm;
@@ -43,7 +47,7 @@
      papel sobra na largura, e a bobina é contada. */
   /* Sem guilhotina: sobra papel no fim para rasgar à mão (MPT-II, 2026-10-10). A POS-80
      (2026-12-17) corta sozinha no fim do trabalho e a bobina é contada: sem sobra no fim. */
-  padding: 0 4mm;
+  padding: 0 5.5mm 0 2.5mm;
   color: #000;
   background: #fff;
   font:
