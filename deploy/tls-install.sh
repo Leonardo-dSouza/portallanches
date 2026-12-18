@@ -2,7 +2,7 @@
 # Copia o certificado do lego para o volume web_tls da produção, com dono root, e faz o nginx usar o novo:
 # reload se o HTTPS já está ligado; restart do `web` se é a primeira vez (o 40-tls.sh só liga a 443 na subida).
 # Roda no note: à mão depois do 1º certificado e pelo lego a cada renovação (deploy/tls-renew.sh).
-# Variáveis: TLS_DOMAIN (ex.: loja.duckdns.org); LEGO_PATH (padrão ~/.local/share/lego).
+# Variáveis: TLS_DOMAIN (ex.: caixa.exemplo.com.br); LEGO_PATH (padrão ~/.local/share/lego).
 # Uso à mão: set -a; . ~/.config/portallanches-https/env; set +a; deploy/tls-install.sh
 set -euo pipefail
 

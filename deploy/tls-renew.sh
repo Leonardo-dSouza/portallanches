@@ -2,10 +2,10 @@
 # Renova o certificado do HTTPS da loja quando faltam 30 dias ou menos (antes disso o lego não faz nada) e, se
 # renovou, chama deploy/tls-install.sh. Roda no note pelo timer de usuário deploy/systemd/portallanches-tls-renew.timer.
 # Variáveis (~/.config/portallanches-https/env, fora do git, modo 600):
-#   TLS_DOMAIN=loja.duckdns.org   (caixa.exemplo.com.br quando o domínio vier)
+#   TLS_DOMAIN=caixa.exemplo.com.br
 #   ACME_EMAIL=...                         contato da conta no Let's Encrypt
-#   LEGO_DNS_PROVIDER=duckdns              (cloudflare quando o domínio vier)
-#   DUCKDNS_TOKEN_FILE=...                 ou CLOUDFLARE_DNS_API_TOKEN_FILE, o token do provedor
+#   LEGO_DNS_PROVIDER=cloudflare
+#   CLOUDFLARE_DNS_API_TOKEN_FILE=...      token só da zona, com DNS:Edit e Zone:Read (o lego acha a zona pelo nome)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

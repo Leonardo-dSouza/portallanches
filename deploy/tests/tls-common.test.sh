@@ -12,14 +12,14 @@ source "$REPO_DIR/deploy/lib/tls-common.sh"
 source "$REPO_DIR/deploy/tests/test-helpers.sh"
 
 test_require_tls_domain() {
-  expect pass "nome do DuckDNS" require_tls_domain loja.duckdns.org
+  expect pass "nome com hífen" require_tls_domain loja-1.exemplo.com.br
   expect pass "nome de um domínio próprio" require_tls_domain caixa.exemplo.com.br
   expect fail "vazio" require_tls_domain ""
   expect fail "sem ponto" require_tls_domain localhost
   expect fail "IP" require_tls_domain 10.0.0.5
-  expect fail "com barra" require_tls_domain "loja.duckdns.org/x"
-  expect fail "com aspas" require_tls_domain "a'b.duckdns.org"
-  expect fail "com maiúscula" require_tls_domain Loja.duckdns.org
+  expect fail "com barra" require_tls_domain "caixa.exemplo.com.br/x"
+  expect fail "com aspas" require_tls_domain "a'b.exemplo.com.br"
+  expect fail "com maiúscula" require_tls_domain Caixa.exemplo.com.br
 }
 
 test_require_env_vars() {
