@@ -31,18 +31,19 @@
 /* 72 mm desde 2026-12-17 (POS-80): com 48 mm, a comanda saía no meio do papel com as laterais
    vazias. A folga passou a ser 2 mm de cada lado, por segurança, até o papel mostrar se a
    cabeça corta alguma borda. */
-/* 68 mm e encostada à esquerda (2026-12-17, foto da 1ª comanda impressa): a POS-80 só imprime
-   até uns 69 mm da página de 72 mm, e o último algarismo saía cortado ao meio ("8,C",
-   "R$ 135,0"). Assim o texto acaba em 66 mm. */
+/* Texto de 4 a 66 mm da página (2026-12-17, foto da 1ª comanda impressa): a POS-80 só imprime
+   de ~1 a ~69 mm da página de 72 mm. Com o texto de 2 a 70 mm, o último algarismo saía cortado
+   ao meio ("8,C", "R$ 135,0") e a comanda ficava torta no papel; 4 mm de cada lado centralizam
+   o texto no trecho que sai. */
 .ticket {
   box-sizing: border-box;
-  width: 68mm;
+  width: 70mm;
   margin: 0;
   /* Entrelinha 1,6 em 2026-10-10 (a comanda saía grudada); 1,35 em 2026-12-17: com 72 mm o
      papel sobra na largura, e a bobina é contada. */
   /* Sem guilhotina: sobra papel no fim para rasgar à mão (MPT-II, 2026-10-10). A POS-80
      (2026-12-17) corta sozinha no fim do trabalho e a bobina é contada: sem sobra no fim. */
-  padding: 0 2mm;
+  padding: 0 4mm;
   color: #000;
   background: #fff;
   font:
