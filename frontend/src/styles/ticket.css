@@ -1,6 +1,8 @@
 /* Comanda impressa (2026-10-10): só aparece na impressão, preto no branco, 48 mm de largura
    útil no rolo de 58 mm. O resto da página some no papel. Linhas e blocos mais espaçados a
-   pedido do usuário no mesmo dia: no papel do caixa, a comanda saía grudada. */
+   pedido do usuário no mesmo dia: no papel do caixa, a comanda saía grudada.
+   2026-12-17: a MPT-II de 58 mm quebrou; o caixa usa uma POS-80 genérica (driver "POS80
+   Printer", papel "72mm*210mm"), e a comanda passou a ocupar os 72 mm. */
 
 #print-root {
   display: none;
@@ -26,13 +28,16 @@
    ("lcão", "tal"). Numa folha que já vem com 48 mm, centralizar não muda nada. */
 /* Folga de 3 mm na direita: no papel do caixa, o último algarismo dos valores sumia
    (2026-10-10), então a área útil acaba antes dos 48 mm. */
+/* 72 mm desde 2026-12-17 (POS-80): com 48 mm, a comanda saía no meio do papel com as laterais
+   vazias. A folga passou a ser 2 mm de cada lado, por segurança, até o papel mostrar se a
+   cabeça corta alguma borda. */
 .ticket {
   box-sizing: border-box;
-  width: 48mm;
+  width: 72mm;
   margin: 0 auto;
-  padding-right: 3mm;
-  /* Sem guilhotina: sobra papel no fim para rasgar à mão. */
-  padding-bottom: 15mm;
+  /* Sem guilhotina: sobra papel no fim para rasgar à mão (MPT-II, 2026-10-10). A POS-80
+     (2026-12-17) corta sozinha no fim do trabalho e a bobina é contada: sem sobra no fim. */
+  padding: 0 2mm;
   color: #000;
   background: #fff;
   font:

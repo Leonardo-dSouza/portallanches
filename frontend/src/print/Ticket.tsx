@@ -77,7 +77,7 @@ function TicketFoot({ receipt }: { receipt: ReceiptModel }) {
 }
 
 /**
- * A comanda da térmica de 58 mm (2026-10-10): número e hora, tipo e nome, endereço da
+ * A comanda da térmica (58 mm em 2026-10-10; 80 mm desde 2026-12-17): número e hora, tipo e nome, endereço da
  * entrega, itens (o lanche em duas linhas desde 2026-10-11, ver `TicketItems`), totais e
  * pagamento. Preto no branco; o driver do Windows desenha como imagem, então os acentos saem.
  */
