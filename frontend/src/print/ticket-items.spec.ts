@@ -12,8 +12,10 @@ const ACAI_RULES = {
 };
 
 describe('ticketItemsOf', () => {
-  it('lanche em duas linhas: adicional pelo preço de 1 lanche e, embaixo, o lanche completo', () => {
-    // O exemplo do usuário (2026-10-11): 3 lanches, +1 cheddar e +2 ovo em cada um.
+  it('lanche com o valor dele na linha do nome e o adicional com o total de todos (80 mm, 2026-12-17)', () => {
+    // O exemplo do usuário (2026-10-11): 3 lanches, +1 cheddar e +2 ovo em cada um. Até
+    // 2026-12-17 o adicional saía pelo preço de 1 lanche e o lanche completo numa linha embaixo;
+    // agora as linhas somam o item, como no pop-up do pedido: 41,70 + 9,00 + 15,00 = 65,70.
     const [item] = ticketItemsOf(
       treeOfOrderItems([
         storedItem(
@@ -38,24 +40,24 @@ describe('ticketItemsOf', () => {
           key: expect.any(String),
           label: '+1 cheddar',
           unitPrice: '3.00',
-          total: '3.00',
+          total: '9.00',
         },
         {
           key: expect.any(String),
           label: '+2 ovo',
           unitPrice: '2.50',
-          total: '5.00',
+          total: '15.00',
         },
       ],
       removals: [],
       note: 'sem salada',
       bundle: { main: [], rest: [] },
-      unitPrice: '21.90',
-      total: '65.70',
+      unitPrice: '13.90',
+      total: '41.70',
     });
   });
 
-  it('lanche sem adicional também em duas linhas, com a marca e as abreviações', () => {
+  it('lanche sem adicional: com a marca e as abreviações', () => {
     const [item] = ticketItemsOf(
       treeOfOrderItems([
         storedItem(storedLine('X Salada', 'Artesanal', 2, '25.90', 9)),

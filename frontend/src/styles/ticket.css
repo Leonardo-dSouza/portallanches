@@ -35,13 +35,15 @@
   box-sizing: border-box;
   width: 72mm;
   margin: 0 auto;
+  /* Entrelinha 1,6 em 2026-10-10 (a comanda saía grudada); 1,35 em 2026-12-17: com 72 mm o
+     papel sobra na largura, e a bobina é contada. */
   /* Sem guilhotina: sobra papel no fim para rasgar à mão (MPT-II, 2026-10-10). A POS-80
      (2026-12-17) corta sozinha no fim do trabalho e a bobina é contada: sem sobra no fim. */
   padding: 0 2mm;
   color: #000;
   background: #fff;
   font:
-    700 13px/1.6 Arial,
+    700 13px/1.35 Arial,
     Helvetica,
     sans-serif;
 }
@@ -59,13 +61,17 @@
   line-height: 1;
 }
 .ticket-kind {
-  margin-top: 2mm;
+  margin-top: 1mm;
   font-size: 1.15em;
+}
+/* Na linha do número desde 2026-12-17 (72 mm): a linha tinha só o número e a hora. */
+.ticket-head .ticket-kind {
+  margin: 0 auto 0 3mm;
 }
 /* Entre os itens e o total, centralizado (2026-11-10): a cozinha lê junto com o que embala.
    Bem menor no mesmo dia (pedido do dono: 1,6em gastava papel e chamava mais que o lanche). */
 .ticket p.ticket-dining {
-  margin-top: 3mm;
+  margin-top: 2mm;
   font-size: 1.05em;
   font-weight: 800;
   line-height: 1.1;
@@ -79,16 +85,18 @@
    relance antes de entregar. Começou do tamanho do número do pedido (2.2em); o usuário pediu
    um pouco menor no mesmo dia. */
 .ticket p.ticket-code {
-  margin-top: 2mm;
+  margin-top: 1mm;
   font-size: 1.7em;
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.12em;
   text-align: center;
 }
+/* Espaços verticais mais curtos desde 2026-12-17 (bobina contada); antes 3 mm, 1,5 mm entre
+   linhas e 3 mm entre itens. */
 .ticket-block {
-  margin-top: 3mm;
-  padding-top: 3mm;
+  margin-top: 2mm;
+  padding-top: 2mm;
   border-top: 1px dashed #000;
 }
 .ticket-items {
@@ -99,7 +107,7 @@
   font: inherit;
 }
 .ticket-items td {
-  padding: 1.5mm 0 0;
+  padding: 0.5mm 0 0;
   border: 0;
   color: #000;
   vertical-align: top;
@@ -119,9 +127,18 @@
   overflow-wrap: anywhere;
 }
 /* Cada item é um tbody (2026-10-11): o lanche em duas linhas pede um respiro entre um item e
-   o próximo, senão o preço de um parece o começo do outro. */
+   o próximo, senão o preço de um parece o começo do outro. Desde 2026-12-17, uma linha
+   tracejada fina entre um item e o próximo, como no pop-up do pedido (pedido do usuário). */
+/* A borda no tbody (a tabela colapsa as bordas): na célula, o tracejado recomeçava em cada
+   coluna e saía quebrado. */
+.ticket-items tbody + tbody {
+  border-top: 1px dashed #000;
+}
 .ticket-items tbody + tbody tr:first-child td {
-  padding-top: 3mm;
+  padding-top: 1mm;
+}
+.ticket-items tbody tr:last-child td {
+  padding-bottom: 1mm;
 }
 /* Nos itens, só o adicional e a observação em negrito, para a chapa não deixar passar
    (pedido do usuário, 2026-10-10: com tudo em negrito, a 2ª linha de um nome quebrado,
@@ -134,10 +151,10 @@
 .ticket-lanche .ticket-item-title td {
   font-weight: 700;
 }
-/* Adicionais e o preço do lanche completo recuados sob o nome; a observação um pouco mais
-   (o desenho do usuário, 2026-10-11). */
-.ticket-item-detail td:first-child,
-.ticket-item-price td:first-child {
+/* Adicionais recuados sob o nome; a observação um pouco mais (o desenho do usuário,
+   2026-10-11). O preço do lanche completo também saía recuado, numa linha própria, até
+   2026-12-17. */
+.ticket-item-detail td:first-child {
   padding-left: 2mm;
 }
 .ticket-item-detail.ticket-item-note td {
@@ -149,7 +166,7 @@
 .ticket-totals div {
   display: flex;
   justify-content: space-between;
-  margin-top: 1mm;
+  margin-top: 0.5mm;
 }
 .ticket-totals dd {
   margin: 0;

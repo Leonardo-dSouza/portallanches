@@ -68,11 +68,12 @@ function ItemDetails({ item, prices }: ItemRowsProps) {
           />
         </tr>
       ))}
-      {item.removals.map((removal) => (
-        <tr key={removal} className="ticket-item-detail">
-          <td colSpan={3}>{removal}</td>
+      {/* Numa linha só, separadas por vírgula (80 mm, 2026-12-17): uma por linha gastava bobina. */}
+      {item.removals.length > 0 && (
+        <tr className="ticket-item-detail">
+          <td colSpan={3}>{item.removals.join(', ')}</td>
         </tr>
-      ))}
+      )}
       <BundleRows lines={item.bundle.rest} />
       {item.note && (
         <tr className="ticket-item-detail ticket-item-note">
@@ -83,32 +84,15 @@ function ItemDetails({ item, prices }: ItemRowsProps) {
   );
 }
 
-/** Lanche: o nome com a largura toda e, por último, o lanche completo (unitário e total). */
-function LancheRows({ item, prices }: ItemRowsProps) {
-  // `ticket-lanche`: o nome em negrito (2026-11-10, a térmica às vezes falhava nessa linha).
+/**
+ * Uma linha por item, com o unitário e o total à direita, e os detalhes embaixo. O lanche saía
+ * em duas linhas (2026-10-11, 58 mm); desde 2026-12-17 (72 mm) sai como o resto, como no
+ * pop-up do pedido. `ticket-lanche`: o nome em negrito (2026-11-10, a térmica às vezes falhava
+ * nessa linha).
+ */
+function ItemRows({ item, prices }: ItemRowsProps) {
   return (
-    <tbody className="ticket-lanche">
-      <tr className="ticket-item-title">
-        <td colSpan={3}>
-          <ItemTitle item={item} />
-        </td>
-      </tr>
-      <ItemDetails item={item} prices={prices} />
-      {prices && (
-        <tr className="ticket-item-price">
-          <td>{formatAmount(item.unitPrice)}</td>
-          <td />
-          <td className="num">{formatAmount(item.total)}</td>
-        </tr>
-      )}
-    </tbody>
-  );
-}
-
-/** O resto (açaí, bebida): nome, unitário e total na mesma linha, como antes. */
-function InlineRows({ item, prices }: ItemRowsProps) {
-  return (
-    <tbody>
+    <tbody className={item.layout === 'lanche' ? 'ticket-lanche' : undefined}>
       <tr className="ticket-item-title">
         <td colSpan={prices ? 1 : 3}>
           <ItemTitle item={item} />
@@ -121,8 +105,8 @@ function InlineRows({ item, prices }: ItemRowsProps) {
 }
 
 /**
- * Itens da comanda impressa (pedido do usuário, 2026-10-11), sem o cabeçalho das colunas: o
- * lanche em duas linhas, o resto numa só. Um `tbody` por item, para o respiro entre eles.
+ * Itens da comanda impressa (pedido do usuário, 2026-10-11), sem o cabeçalho das colunas. Um
+ * `tbody` por item, para a linha tracejada entre eles (2026-12-17; antes, só um respiro).
  *
  * @example <TicketItems items={receipt.items} prices />
  */
@@ -135,13 +119,9 @@ export function TicketItems({
 }) {
   return (
     <table className="ticket-items">
-      {items.map((item) =>
-        item.layout === 'lanche' ? (
-          <LancheRows key={item.key} item={item} prices={prices} />
-        ) : (
-          <InlineRows key={item.key} item={item} prices={prices} />
-        ),
-      )}
+      {items.map((item) => (
+        <ItemRows key={item.key} item={item} prices={prices} />
+      ))}
     </table>
   );
 }

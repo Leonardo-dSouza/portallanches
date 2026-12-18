@@ -120,6 +120,20 @@ describe('Ticket', () => {
     expect(screen.getByText('A PAGAR: paga no fim')).toBeInTheDocument();
   });
 
+  it('o tipo sai na linha do número e da hora (80 mm, 2026-12-17)', () => {
+    render(
+      <Ticket
+        receipt={fullReceipt(
+          orderFixture({ dayNumber: 14, items: [SALADA] }),
+          DAY,
+        )}
+      />,
+    );
+    const head = screen.getByText('#14').parentElement;
+    expect(head?.tagName).toBe('HEADER');
+    expect(head).toHaveTextContent(/^#14Balcão20:41$/);
+  });
+
   it('a retirada sai embaixo do lanche, depois do adicional e antes da observação', () => {
     const noEgg = {
       ...SALADA,
@@ -141,7 +155,7 @@ describe('Ticket', () => {
     expect(lines[removal + 1]).toBe('sem tomate');
   });
 
-  it('lanche em duas linhas e o resto numa só, sem o cabeçalho das colunas', () => {
+  it('lanche e o resto numa linha só, com os valores à direita, sem o cabeçalho das colunas (80 mm, 2026-12-17)', () => {
     const coca = {
       ...storedItem(storedLine('Coca Cola 600ml', 'Refrigerantes', 1, '7.00')),
       productId: 60,
@@ -156,18 +170,44 @@ describe('Ticket', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     );
-    // X Salada 17,80 + bacon 6,00 = 23,80 por lanche; 2 lanches = 47,60.
+    // Como no pop-up do pedido: 2 × 17,80 = 35,60 e 2 bacons a 6,00 = 12,00 (47,60 no item).
     expect(rowTexts).toEqual([
-      ['2 X Salada'],
-      ['+1 bacon', '6,00', '6,00'],
+      ['2 X Salada', '17,80', '35,60'],
+      ['+1 bacon', '6,00', '12,00'],
       ['sem tomate'],
-      ['23,80', '', '47,60'],
       ['1 Coca Cola 600ml', '7,00', '7,00'],
     ]);
     expect(screen.queryAllByRole('columnheader')).toEqual([]);
   });
 
-  it('combo aberto no papel: o nome, os itens sem valor e o valor na última linha (2026-11-21)', () => {
+  it('lanche sem adicional: o valor na linha do nome e as retiradas numa linha só (80 mm, 2026-12-17)', () => {
+    const hotDog = {
+      ...storedItem(
+        storedLine('Hot Dog', 'Tradicional', 1, '17.90', 9),
+        [],
+        'bem quente',
+      ),
+      removals: [
+        { supplyId: 3, supplyName: 'Mostarda' },
+        { supplyId: 4, supplyName: 'Maionese' },
+      ],
+    };
+    render(
+      <Ticket receipt={fullReceipt(orderFixture({ items: [hotDog] }), DAY)} />,
+    );
+    const rowTexts = screen.getAllByRole('row').map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    );
+    expect(rowTexts).toEqual([
+      ['1 Hot Dog', '17,90', '17,90'],
+      ['s/ Mostarda, s/ Maionese'],
+      ['bem quente'],
+    ]);
+  });
+
+  it('combo aberto no papel: o nome com o valor, os itens sem valor embaixo (2026-11-21; valor no nome desde 2026-12-17)', () => {
     // O adicional pago é do lanche: sai antes da bebida, não embaixo dela (2026-12-10).
     const combo = {
       ...storedItem(storedLine('Combo X Salada', 'Combos', 1, '22.90'), [
@@ -202,12 +242,11 @@ describe('Ticket', () => {
         .map((cell) => cell.textContent),
     );
     expect(rowTexts).toEqual([
-      ['1 Combo X Salada'],
+      ['1 Combo X Salada', '22,90', '22,90'],
       ['1 X Salada'],
       ['+1 Cheddar Fatia'],
       ['+1 Hambúrguer 56g', '3,00', '3,00'],
       ['1 Guaraná Lata'],
-      ['25,90', '', '25,90'],
     ]);
   });
 

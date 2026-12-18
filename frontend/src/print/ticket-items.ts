@@ -27,9 +27,10 @@ export interface TicketBundle {
 }
 
 /**
- * Item como sai no papel (pedido do usuário, 2026-10-11). O lanche sai em duas linhas: o nome
- * com a largura toda e, por último, o unitário com os adicionais e o total. O resto sai numa
- * linha, com o unitário e o total do item sozinho.
+ * Item como sai no papel (pedido do usuário, 2026-10-11). O lanche saía em duas linhas: o nome
+ * com a largura toda e, por último, o unitário com os adicionais e o total. Desde 2026-12-17
+ * (POS-80, 72 mm) tudo sai numa linha, com o unitário e o total do item, como no pop-up do pedido;
+ * no lanche, o pão (sem linha de preço) soma no valor dele. O `layout` só marca o lanche em negrito.
  */
 export interface TicketItem {
   key: string;
@@ -55,7 +56,10 @@ function titleOf(row: ItemTreeRow, ticket: TicketSettings): string {
   return `${row.quantity} ${nameWithMark({ ...row, name }, ticket.artisanalMark)}`;
 }
 
-/** No lanche, o adicional vale por 1 lanche (unitário × por unidade); no resto, por todos. */
+/**
+ * O adicional com o total de todos os itens da linha (2026-12-17; antes, no lanche, valia por 1
+ * lanche). O rótulo segue com a quantidade por lanche: "+2 ovo" em cada um.
+ */
 function addonLines(
   row: ItemTreeRow,
   ticket: TicketSettings,
@@ -64,20 +68,14 @@ function addonLines(
     key: addon.key,
     label: `+${addon.perUnit} ${abbreviate(addon.name, ticket.ticketAbbreviations)}`,
     unitPrice: addon.unitPrice,
-    total: row.lanche
-      ? multiplyMoney(addon.unitPrice, addon.perUnit)
-      : addon.total,
+    total: addon.total,
   }));
 }
 
-/** O lanche completo: o unitário dele, o pão e os adicionais de 1 lanche, em centavos. */
-function lancheUnitPrice(row: ItemTreeRow, addons: TicketAddonLine[]): string {
-  const addonCents = addons.reduce(
-    (sum, addon) => sum + moneyToCents(addon.total),
-    0,
-  );
+/** O lanche com o pão: o pão não tem linha de preço no papel, então soma no unitário. */
+function lancheWithBreadPrice(row: ItemTreeRow): string {
   const choiceCents = row.choice ? moneyToCents(row.choice.unitPrice) : 0;
-  return centsToMoney(moneyToCents(row.unitPrice) + choiceCents + addonCents);
+  return centsToMoney(moneyToCents(row.unitPrice) + choiceCents);
 }
 
 /** Item do combo como sai embaixo do nome: quantidade por combo, abreviado. */
@@ -127,13 +125,13 @@ function ticketItemText(
 
 function ticketItemPrice(
   row: ItemTreeRow,
-  addons: TicketAddonLine[],
   bundle: TicketBundle,
 ): TicketItemPrice {
-  // O combo aberto sai como o lanche: os itens embaixo e o valor na última linha.
+  // O combo aberto sai como o lanche: em negrito, com os itens embaixo (o valor, desde
+  // 2026-12-17, na linha do nome).
   if (!row.lanche && bundle.main.length === 0)
     return { layout: 'inline', unitPrice: row.unitPrice, total: row.total };
-  const unitPrice = lancheUnitPrice(row, addons);
+  const unitPrice = lancheWithBreadPrice(row);
   return {
     layout: 'lanche',
     unitPrice,
@@ -150,7 +148,7 @@ function ticketItemOf(
   const bundle = bundleTextOf(row, ticket, menu);
   return {
     ...ticketItemText(row, ticket, addons, bundle),
-    ...ticketItemPrice(row, addons, bundle),
+    ...ticketItemPrice(row, bundle),
   };
 }
 
