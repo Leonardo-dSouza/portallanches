@@ -15,6 +15,8 @@ import {
   parseExpenseItemsInput,
   type ExpenseItemInput,
 } from './expense-items-input.js';
+import { parseItemDiscounts } from './item-discounts-input.js';
+import type { ItemDiscount } from './outside-items.js';
 
 const MAX_DESCRIPTION_LENGTH = 200;
 // O link do QR Code da NFC-e tem ~150 caracteres; a folga cobre o formato v2 com hash.
@@ -36,8 +38,11 @@ export interface ExpenseInput {
   invoicePage?: string;
   /** Itens da nota fora da lanchonete (2026-10-25): lista = trocar as marcas; ausente = manter. */
   outsidePositions?: number[];
-  /** Quanto do desconto da nota é da lanchonete (2026-11-08). */
-  businessDiscount?: string;
+  /**
+   * Descontos dos itens da nota, digitados do cupom (2026-12-19): lista = trocar todos; ausente =
+   * manter. O desconto da lanchonete sai deles (não vem mais no corpo).
+   */
+  itemDiscounts?: ItemDiscount[];
   /** Itens digitados num gasto sem nota (decisão de 2026-12-02). */
   items?: ExpenseItemInput[];
   /** Itens da nota que entram no estoque ao salvar (decisão de 2026-12-02). */
@@ -102,8 +107,8 @@ export function parseExpenseInput(body: unknown): ExpenseInput {
     outsidePositions: parseIfPresent(fields.outsidePositions, (raw) =>
       parsePositionList(raw, 'outsidePositions'),
     ),
-    businessDiscount: parseIfPresent(fields.businessDiscount, (raw) =>
-      parseMoney(raw, 'businessDiscount', true),
+    itemDiscounts: parseIfPresent(fields.itemDiscounts, (raw) =>
+      parseItemDiscounts(raw, 'itemDiscounts'),
     ),
     items,
     invoiceStock,
@@ -113,7 +118,7 @@ export function parseExpenseInput(body: unknown): ExpenseInput {
 /** Campos da nota no corpo do gasto (ver ExpenseInput). */
 export type ExpenseInvoiceFields = Pick<
   ExpenseInput,
-  'invoiceCode' | 'invoicePage' | 'outsidePositions' | 'businessDiscount'
+  'invoiceCode' | 'invoicePage' | 'outsidePositions' | 'itemDiscounts'
 >;
 
 /** O corpo do gasto separado no registro, na nota, nos itens digitados e no estoque da nota. */
@@ -137,7 +142,7 @@ export function splitExpenseInput(input: ExpenseInput): SplitExpenseInput {
       invoiceCode: input.invoiceCode,
       invoicePage: input.invoicePage,
       outsidePositions: input.outsidePositions,
-      businessDiscount: input.businessDiscount,
+      itemDiscounts: input.itemDiscounts,
     },
     items,
     invoiceStock: invoiceStock ?? [],

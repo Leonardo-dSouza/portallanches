@@ -1,4 +1,5 @@
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { ItemDiscount } from './outside-items.js';
 import type {
   InvoiceSupplyLink,
   PlannedInvoiceStockLot,
@@ -81,27 +82,38 @@ export interface ExpenseRecord extends ExpenseData {
   canceledById: number | null;
   /** Desconto da nota para validação interna ao manter a nota na edição. */
   invoiceDiscount?: string;
-  /** Linhas da nota para validação da faixa de desconto ao manter a nota na edição. */
+  /** Linhas da nota para recalcular o desconto da lanchonete ao manter a nota na edição. */
   invoiceItems?: {
     position: number;
     total: string;
+    discount: string;
     outsideBusiness: boolean;
   }[];
 }
 
-/** Nota lida para prender ao gasto, com as posições dos itens fora da lanchonete e o desconto da lanchonete. */
+/**
+ * Nota lida para prender ao gasto, com as posições dos itens fora da lanchonete, os descontos dos
+ * itens (2026-12-19) e o desconto da lanchonete calculado deles.
+ */
 export interface AttachedInvoice {
   invoice: NfceInvoice;
   outsidePositions: number[];
   businessDiscount: string;
+  itemDiscounts: ItemDiscount[];
 }
 
 /**
  * O que acontece com a nota do gasto ao salvar a edição. Na nota mantida, `outsidePositions`
- * troca as marcas e `businessDiscount` troca a divisão do desconto; ausente, ficam as de antes.
+ * troca as marcas, `itemDiscounts` troca os descontos dos itens e `businessDiscount` (recalculado
+ * quando um dos dois vem) troca a divisão do desconto; ausente, ficam os de antes.
  */
 export type ExpenseInvoiceChange =
-  | { kind: 'keep'; outsidePositions?: number[]; businessDiscount?: string }
+  | {
+      kind: 'keep';
+      outsidePositions?: number[];
+      itemDiscounts?: ItemDiscount[];
+      businessDiscount?: string;
+    }
   | { kind: 'remove' }
   | ({ kind: 'attach' } & AttachedInvoice);
 

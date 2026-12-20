@@ -53,11 +53,13 @@ import {
 } from './expense-service-helpers.js';
 import { ExpenseTypeService } from './expense-type.service.js';
 import { fillItemAmounts } from './item-prices.js';
+import { assertNoInvoiceDiscounts } from './item-discounts-input.js';
 import {
-  assertNoInvoiceDiscount,
   assertNoInvoiceMarks,
   checkedBusinessDiscount,
   outsidePositionsOf,
+  withItemDiscounts,
+  type ItemDiscount,
 } from './outside-items.js';
 
 @Injectable()
@@ -297,39 +299,37 @@ export class ExpenseService {
     input: ExpenseInvoiceFields,
     existing: ExpenseRecord,
   ): Promise<ExpenseInvoiceChange> {
-    const { invoiceCode, invoicePage, outsidePositions, businessDiscount } =
-      input;
+    const { invoiceCode, invoicePage, outsidePositions, itemDiscounts } = input;
     if (invoiceCode === undefined)
-      return keptInvoice(existing, outsidePositions, businessDiscount);
+      return keptInvoice(existing, outsidePositions, itemDiscounts);
     if (invoiceCode === null) {
       assertNoInvoiceMarks(outsidePositions);
-      assertNoInvoiceDiscount(businessDiscount);
+      assertNoInvoiceDiscounts(itemDiscounts);
       return { kind: 'remove' };
     }
     const attached = await this.attach(
       sourceOf(invoiceCode, invoicePage),
       existing.id,
       outsidePositions,
-      businessDiscount,
+      itemDiscounts,
     );
     return { kind: 'attach', ...attached };
   }
 
-  /** Lê a nota e confere as marcas contra os itens dela (sem lista = a nota inteira). */
+  /** Lê a nota e confere marcas e descontos contra os itens dela (sem lista = nenhum). */
   private async attach(
     source: InvoiceSource,
     ownExpenseId: number | null,
     outsidePositions: number[] = [],
-    businessDiscount?: string,
+    itemDiscounts: ItemDiscount[] = [],
   ): Promise<AttachedInvoice> {
     const invoice = await this.invoiceReader.readUnused(source, ownExpenseId);
-    const discount = checkedBusinessDiscount(
-      invoice.items,
+    const businessDiscount = checkedBusinessDiscount(
+      withItemDiscounts(invoice.items, itemDiscounts),
       outsidePositions,
-      businessDiscount,
       invoice.discount,
     );
-    return { invoice, outsidePositions, businessDiscount: discount };
+    return { invoice, outsidePositions, businessDiscount, itemDiscounts };
   }
 
   /** Nota, lotes da nota e itens de um gasto novo, conferidos nesta ordem. */
@@ -384,14 +384,14 @@ export class ExpenseService {
   ): Promise<AttachedInvoice | null> {
     if (!fields.invoiceCode) {
       assertNoInvoiceMarks(fields.outsidePositions);
-      assertNoInvoiceDiscount(fields.businessDiscount);
+      assertNoInvoiceDiscounts(fields.itemDiscounts);
       return null;
     }
     return this.attach(
       sourceOf(fields.invoiceCode, fields.invoicePage),
       null,
       fields.outsidePositions,
-      fields.businessDiscount,
+      fields.itemDiscounts,
     );
   }
 

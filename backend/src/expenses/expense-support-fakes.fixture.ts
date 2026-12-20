@@ -151,8 +151,17 @@ export interface StoredInvoice {
   /** Posições dos itens fora da lanchonete (2026-10-25). */
   outside: Set<number>;
   businessDiscount: string;
+  /** Desconto digitado de cada item (2026-12-19), por posição; ausente = 0,00. */
+  discounts: Map<number, string>;
   stockEnteredAt: Date | null;
   itemIds: Map<number, number>;
+}
+
+/** Descontos dos itens por posição, como o fake guarda. */
+export function discountMap(
+  discounts: readonly { position: number; discount: string }[],
+): Map<number, string> {
+  return new Map(discounts.map((d) => [d.position, d.discount]));
 }
 
 /** Soma das linhas de fora da nota guardada, como o Prisma (centavos, sem float). */

@@ -1,3 +1,5 @@
+import { SAMPLE_PAGE, type FixturePage } from '../nfce/nfce-page.fixture.js';
+
 /**
  * Cupom sintético com desconto em 4 de 8 itens, no formato do cupom real de 2026-12-19 que pediu o
  * desconto por item (sem CNPJ, chave ou código reais: o repositório é público). Itens somam 264,04;
@@ -111,3 +113,22 @@ export function couponWithDiscountsOn(
     discount: positions.includes(position) ? discount : '0.00',
   }));
 }
+
+const withComma = (value: string): string => value.replace('.', ',');
+
+/** A página da SEFAZ do cupom: só o desconto da nota, nada por item (a mesma chave da de exemplo). */
+export const COUPON_PAGE: FixturePage = {
+  ...SAMPLE_PAGE,
+  items: COUPON_ITEMS.map((item) => ({
+    description: item.description,
+    code: item.code,
+    quantity: withComma(item.quantity),
+    unit: item.unit,
+    unitPrice: withComma(item.unitPrice),
+    total: withComma(item.total),
+  })),
+  itemsTotal: withComma(COUPON_ITEMS_TOTAL),
+  discount: withComma(COUPON_NOTE_DISCOUNT),
+  amountDue: withComma(COUPON_AMOUNT_DUE),
+  payments: [{ label: 'Dinheiro', amount: withComma(COUPON_AMOUNT_DUE) }],
+};

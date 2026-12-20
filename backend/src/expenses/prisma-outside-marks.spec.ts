@@ -1,5 +1,8 @@
 import type { Prisma } from '../generated/prisma/client.js';
-import { PrismaOutsideMarksWriter } from './prisma-outside-marks.js';
+import {
+  PrismaOutsideMarksWriter,
+  replaceItemDiscounts,
+} from './prisma-outside-marks.js';
 
 /** Itens da nota na transação: guarda cada `updateMany` na ordem. */
 class FakeInvoiceItemsTx {
@@ -32,6 +35,37 @@ describe('PrismaOutsideMarksWriter', () => {
         where: { invoiceId: 12, position: { in: [9, 10] } },
         data: { outsideBusiness: true },
       },
+    ]);
+  });
+});
+
+describe('replaceItemDiscounts (2026-12-19)', () => {
+  it('zera os descontos da nota toda e grava só os da lista', async () => {
+    const tx = new FakeInvoiceItemsTx();
+
+    await replaceItemDiscounts(tx.asTx(), { invoice: { expenseId: 3 } }, [
+      { position: 2, discount: '2.16' },
+      { position: 5, discount: '2.40' },
+    ]);
+
+    expect(tx.updates).toEqual([
+      { where: { invoice: { expenseId: 3 } }, data: { discount: '0.00' } },
+      {
+        where: { invoice: { expenseId: 3 }, position: 2 },
+        data: { discount: '2.16' },
+      },
+      {
+        where: { invoice: { expenseId: 3 }, position: 5 },
+        data: { discount: '2.40' },
+      },
+    ]);
+  });
+
+  it('lista vazia só zera', async () => {
+    const tx = new FakeInvoiceItemsTx();
+    await replaceItemDiscounts(tx.asTx(), { invoiceId: 12 }, []);
+    expect(tx.updates).toEqual([
+      { where: { invoiceId: 12 }, data: { discount: '0.00' } },
     ]);
   });
 });

@@ -127,21 +127,28 @@ describe('parseExpenseInput', () => {
       ).toThrow('Campo "outsidePositions" com a posição 2 repetida');
     });
 
-    it('lê o desconto da lanchonete quando informado', () => {
-      expect(parseExpenseInput(base).businessDiscount).toBeUndefined();
+    it('lê os descontos dos itens quando informados (2026-12-19)', () => {
+      expect(parseExpenseInput(base).itemDiscounts).toBeUndefined();
       expect(
-        parseExpenseInput({ ...base, businessDiscount: '7.19' })
-          .businessDiscount,
-      ).toBe('7.19');
-      expect(
-        parseExpenseInput({ ...base, businessDiscount: 0 }).businessDiscount,
-      ).toBe('0.00');
+        parseExpenseInput({
+          ...base,
+          itemDiscounts: [{ position: 2, discount: '2.16' }],
+        }).itemDiscounts,
+      ).toEqual([{ position: 2, discount: '2.16' }]);
     });
 
-    it('rejeita formato inválido no desconto da lanchonete', () => {
+    it('rejeita formato inválido nos descontos dos itens', () => {
       expect(() =>
-        parseExpenseInput({ ...base, businessDiscount: 'abc' }),
-      ).toThrow(/businessDiscount/);
+        parseExpenseInput({
+          ...base,
+          itemDiscounts: [{ position: 2, discount: 'abc' }],
+        }),
+      ).toThrow(/itemDiscounts\[0\]\.discount/);
+    });
+
+    it('o desconto da lanchonete deixou de ser lido do corpo', () => {
+      const parsed = parseExpenseInput({ ...base, businessDiscount: '7.19' });
+      expect(parsed).not.toHaveProperty('businessDiscount');
     });
   });
 

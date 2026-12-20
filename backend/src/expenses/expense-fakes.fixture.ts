@@ -36,6 +36,7 @@ import {
 import {
   ADMIN,
   closingDate,
+  discountMap,
   FAKE_EXPENSE_SUPPLIES,
   outsideTotalOf,
   type StoredInvoice,
@@ -322,6 +323,8 @@ export class FakeExpenseRepository
         kept.outside = new Set(change.outsidePositions);
       if (change.businessDiscount !== undefined)
         kept.businessDiscount = change.businessDiscount;
+      if (change.itemDiscounts)
+        kept.discounts = discountMap(change.itemDiscounts);
     }
   }
 
@@ -424,7 +427,12 @@ export class FakeExpenseRepository
 
   private storeInvoice(
     expenseId: number,
-    { invoice, outsidePositions, businessDiscount }: AttachedInvoice,
+    {
+      invoice,
+      outsidePositions,
+      businessDiscount,
+      itemDiscounts,
+    }: AttachedInvoice,
   ): void {
     const itemIds = new Map<number, number>();
     for (const item of invoice.items) {
@@ -436,6 +444,7 @@ export class FakeExpenseRepository
       invoice,
       outside: new Set(outsidePositions),
       businessDiscount,
+      discounts: discountMap(itemDiscounts),
       stockEnteredAt: null,
       itemIds,
     });
@@ -484,6 +493,7 @@ export class FakeExpenseRepository
       invoiceItems: stored?.invoice.items.map((item) => ({
         position: item.position,
         total: item.total,
+        discount: stored.discounts.get(item.position) ?? '0.00',
         outsideBusiness: stored.outside.has(item.position),
       })),
     };

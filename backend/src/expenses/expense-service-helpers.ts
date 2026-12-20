@@ -20,13 +20,13 @@ import type {
   ExpenseSupply,
   ResolvedExpenseItem,
 } from './expense-repository.js';
+import { assertNoInvoiceDiscounts } from './item-discounts-input.js';
 import {
-  assertNoInvoiceDiscount,
   assertNoInvoiceMarks,
-  assertOutsidePositions,
-  outsideGrossCentsOf,
+  checkedBusinessDiscount,
   outsidePositionsOf,
-  resolveBusinessDiscount,
+  withItemDiscounts,
+  type ItemDiscount,
 } from './outside-items.js';
 
 function assertControlsStock(supply: ExpenseSupply): void {
@@ -219,56 +219,41 @@ export function sourceOf(
   return { kind: 'page', html: page, expectedCode: code };
 }
 
-function keptBusinessDiscount(
-  existing: ExpenseRecord,
-  effectivePositions: number[],
-  businessDiscount?: string,
-): string | undefined {
-  if (businessDiscount === undefined) return undefined;
-  const outsideGrossCents = existing.invoiceItems
-    ? outsideGrossCentsOf(existing.invoiceItems, effectivePositions)
-    : undefined;
-  return resolveBusinessDiscount(
-    effectivePositions,
-    businessDiscount,
-    existing.invoiceDiscount ?? '0.00',
-    outsideGrossCents,
-  );
-}
-
-/** Gasto sem nota mantido sem nota: marcas e desconto da lanchonete são erro do pedido. */
+/** Gasto sem nota mantido sem nota: marcas e descontos de item são erro do pedido. */
 function keepWithoutInvoice(
   outsidePositions: number[] | undefined,
-  businessDiscount: string | undefined,
+  itemDiscounts: ItemDiscount[] | undefined,
 ): ExpenseInvoiceChange {
   assertNoInvoiceMarks(outsidePositions);
-  assertNoInvoiceDiscount(businessDiscount);
+  assertNoInvoiceDiscounts(itemDiscounts);
   return { kind: 'keep' };
 }
 
-/** Nota mantida: a lista nova troca as marcas (conferida pelos itens da nota); sem lista, ficam. */
+/**
+ * Nota mantida: marcas ou descontos novos (o que não vier fica o gravado) recalculam o desconto da
+ * lanchonete. Sem nenhum dos dois, nada muda: nota antiga só aberta e salva fica com o valor gravado
+ * (2026-12-19).
+ */
 export function keptInvoice(
   existing: ExpenseRecord,
   outsidePositions: number[] | undefined,
-  businessDiscount?: string,
+  itemDiscounts: ItemDiscount[] | undefined,
 ): ExpenseInvoiceChange {
-  if (outsidePositions === undefined && businessDiscount === undefined)
+  if (outsidePositions === undefined && itemDiscounts === undefined)
     return { kind: 'keep' };
   if (!existing.invoice)
-    return keepWithoutInvoice(outsidePositions, businessDiscount);
-  if (outsidePositions !== undefined)
-    assertOutsidePositions(outsidePositions, existing.invoice.itemCount);
-  const effectivePositions =
-    outsidePositions ?? outsidePositionsOf(existing.invoiceItems ?? []);
-  const discount = keptBusinessDiscount(
-    existing,
-    effectivePositions,
-    businessDiscount,
+    return keepWithoutInvoice(outsidePositions, itemDiscounts);
+  const items = existing.invoiceItems ?? [];
+  const businessDiscount = checkedBusinessDiscount(
+    withItemDiscounts(items, itemDiscounts),
+    outsidePositions ?? outsidePositionsOf(items),
+    existing.invoiceDiscount ?? '0.00',
   );
   return {
     kind: 'keep',
     ...(outsidePositions !== undefined ? { outsidePositions } : {}),
-    ...(discount !== undefined ? { businessDiscount: discount } : {}),
+    ...(itemDiscounts !== undefined ? { itemDiscounts } : {}),
+    businessDiscount,
   };
 }
 

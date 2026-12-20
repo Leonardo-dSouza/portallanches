@@ -15,7 +15,10 @@ import type {
   ResolvedExpenseItem,
 } from './expense-repository.js';
 import { priceReviewOf } from './item-prices.js';
-import { replaceOutsideMarks } from './prisma-outside-marks.js';
+import {
+  replaceItemDiscounts,
+  replaceOutsideMarks,
+} from './prisma-outside-marks.js';
 import { cnpjRootOf, vendorDisplayName } from './vendor-display.js';
 
 export type Tx = Prisma.TransactionClient;
@@ -33,7 +36,12 @@ export const WITH_DETAILS = {
       vendor: { select: { legalName: true, nickname: true } },
       _count: { select: { items: true } },
       items: {
-        select: { position: true, total: true, outsideBusiness: true },
+        select: {
+          position: true,
+          total: true,
+          discount: true,
+          outsideBusiness: true,
+        },
       },
     },
   },
@@ -99,6 +107,7 @@ function invoiceItemsOf(
   return invoice.items.map((item) => ({
     position: item.position,
     total: item.total.toFixed(2),
+    discount: item.discount.toFixed(2),
     outsideBusiness: item.outsideBusiness,
   }));
 }
@@ -127,17 +136,19 @@ export function toExpenseRecord(row: ExpenseRow): ExpenseRecord {
 }
 
 /**
- * Nota com os itens (os de fora da lanchonete marcados) e o mercado (achado pela raiz do CNPJ
- * ou criado com a razão social).
+ * Nota com os itens (os de fora da lanchonete marcados, cada um com o desconto digitado) e o
+ * mercado (achado pela raiz do CNPJ ou criado com a razão social).
  */
 export function invoiceCreate({
   invoice,
   outsidePositions,
   businessDiscount,
+  itemDiscounts,
 }: AttachedInvoice): Prisma.PurchaseInvoiceCreateWithoutExpenseInput {
   const { issuerName, items, ...fields } = invoice;
   const cnpjRoot = cnpjRootOf(invoice.issuerCnpj);
   const outside = new Set(outsidePositions);
+  const discounts = new Map(itemDiscounts.map((d) => [d.position, d.discount]));
   return {
     ...fields,
     businessDiscount,
@@ -151,6 +162,7 @@ export function invoiceCreate({
       create: items.map((item) => ({
         ...item,
         outsideBusiness: outside.has(item.position),
+        discount: discounts.get(item.position) ?? '0.00',
       })),
     },
   };
@@ -304,6 +316,13 @@ async function applyKeptInvoice(
       tx,
       { invoice: { expenseId } },
       change.outsidePositions,
+    );
+  }
+  if (change.itemDiscounts) {
+    await replaceItemDiscounts(
+      tx,
+      { invoice: { expenseId } },
+      change.itemDiscounts,
     );
   }
 }

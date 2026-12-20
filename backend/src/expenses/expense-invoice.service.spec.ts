@@ -53,6 +53,7 @@ async function seedExpense(
     invoice,
     outsidePositions: [],
     businessDiscount: invoice.discount,
+    itemDiscounts: [],
   });
 }
 

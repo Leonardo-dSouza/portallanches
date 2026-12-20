@@ -11,6 +11,7 @@ import {
   FakeExpenseRepository,
   FakeExpenseTypeRepository,
 } from './expense-fakes.fixture.js';
+import { COUPON_PAGE } from './discounted-coupon.fixture.js';
 import { ExpenseInvoiceService } from './expense-invoice.service.js';
 import { ExpenseTypeService } from './expense-type.service.js';
 import { ExpenseService } from './expense.service.js';
@@ -63,7 +64,8 @@ describe('Gasto com itens fora da lanchonete (2026-10-25)', () => {
       outsidePositions: [2],
     });
     expect(expense.invoice?.outsideItemCount).toBe(1);
-    expect(expense.invoice?.outsideTotal).toBe('41.88');
+    // Sem desconto digitado nos itens, o desconto da nota (5,62) é do refri de fora (2026-12-19).
+    expect(expense.invoice?.outsideTotal).toBe('36.26');
     expect(await outsideOf(invoices, expense.invoice?.id ?? 0)).toEqual([2]);
   });
 
@@ -166,143 +168,154 @@ describe('Gasto com itens fora da lanchonete (2026-10-25)', () => {
       }),
     ).rejects.toThrow(BadRequestException);
   });
+});
 
-  it('grava quanto do desconto é da lanchonete e devolve no detalhe da nota', async () => {
-    const { expenses, invoices } = build();
+describe('Gasto com desconto por item da nota (2026-12-19)', () => {
+  const COUPON_DISCOUNTS = [
+    { position: 1, discount: '2.40' },
+    { position: 2, discount: '2.16' },
+    { position: 4, discount: '2.40' },
+    { position: 5, discount: '2.40' },
+  ];
+  const COUPON_EXPENSE = { expenseTypeId: 3, amount: 228.78 };
+
+  function buildCoupon() {
+    const repo = new FakeExpenseRepository();
+    const pages = new FakeNfcePageSource().serve(
+      KEY,
+      nfcePageHtml(COUPON_PAGE),
+    );
+    const reader = buildInvoiceReader(repo, pages);
+    const types = new ExpenseTypeService(new FakeExpenseTypeRepository());
+    const expenses = new ExpenseService(
+      repo,
+      new FakeClosingLookup(),
+      types,
+      reader,
+    );
+    const invoices = new ExpenseInvoiceService(
+      reader,
+      repo,
+      new FakeClosingLookup(),
+    );
+    return { expenses, invoices, repo };
+  }
+
+  async function storedDiscounts(repo: FakeExpenseRepository, id: number) {
+    const record = await repo.findById(id);
+    return record?.invoiceItems
+      ?.filter((item) => item.discount !== '0.00')
+      .map(({ position, discount }) => ({ position, discount }));
+  }
+
+  it('gasto novo grava o desconto de cada item e a lanchonete fica com os 9,36', async () => {
+    const { expenses, invoices, repo } = buildCoupon();
     const expense = await expenses.create(CAIXA, {
-      ...MARKET,
+      ...COUPON_EXPENSE,
       invoiceCode: KEY,
-      outsidePositions: [2],
-      businessDiscount: '0.00',
+      outsidePositions: [3],
+      itemDiscounts: COUPON_DISCOUNTS,
+    });
+    const detail = await invoices.detail(CAIXA, expense.invoice?.id ?? 0);
+    expect(detail.businessDiscount).toBe('9.36');
+    expect(await storedDiscounts(repo, expense.id)).toEqual(COUPON_DISCOUNTS);
+    expect(expense.invoice?.outsideTotal).toBe('25.90');
+  });
+
+  it('gasto novo sem descontos digitados dá o desconto da nota ao item de fora', async () => {
+    const { expenses, invoices } = buildCoupon();
+    const expense = await expenses.create(CAIXA, {
+      ...COUPON_EXPENSE,
+      invoiceCode: KEY,
+      outsidePositions: [3],
     });
     const detail = await invoices.detail(CAIXA, expense.invoice?.id ?? 0);
     expect(detail.businessDiscount).toBe('0.00');
-    expect(detail.discount).toBe('5.62');
   });
 
-  it('editar gasto atualiza o desconto da lanchonete', async () => {
-    const { expenses, invoices } = build();
+  it('edição só com os descontos grava e recalcula o desconto da lanchonete', async () => {
+    const { expenses, invoices, repo } = buildCoupon();
     const created = await expenses.create(CAIXA, {
-      ...MARKET,
+      ...COUPON_EXPENSE,
       invoiceCode: KEY,
-      outsidePositions: [2],
-      businessDiscount: '5.62',
+      outsidePositions: [3],
     });
     await expenses.replace(CAIXA, created.id, {
-      ...MARKET,
-      outsidePositions: [2],
-      businessDiscount: '1.50',
+      ...COUPON_EXPENSE,
+      itemDiscounts: COUPON_DISCOUNTS.slice(0, 2),
     });
     const detail = await invoices.detail(CAIXA, created.invoice?.id ?? 0);
-    expect(detail.businessDiscount).toBe('1.50');
-  });
-
-  // Regressão do card 3: só o desconto mudou na edição (sem outsidePositions no corpo).
-  it('editar gasto mudando só o desconto (sem outsidePositions) usa as marcas gravadas e não ignora o valor', async () => {
-    const { expenses, invoices } = build();
-    const created = await expenses.create(CAIXA, {
-      ...MARKET,
-      invoiceCode: KEY,
-      outsidePositions: [2],
-      businessDiscount: '5.62',
-    });
-    await expenses.replace(CAIXA, created.id, {
-      ...MARKET,
-      businessDiscount: '2.00',
-    });
-    const detail = await invoices.detail(CAIXA, created.invoice?.id ?? 0);
-    expect(detail.businessDiscount).toBe('2.00');
-    expect(detail.items.find((i) => i.position === 2)?.outsideBusiness).toBe(
-      true,
+    expect(detail.businessDiscount).toBe('4.56');
+    expect(await storedDiscounts(repo, created.id)).toEqual(
+      COUPON_DISCOUNTS.slice(0, 2),
     );
   });
 
-  it('rejeita desconto da lanchonete fora da faixa na criação e na edição', async () => {
-    const { expenses } = build();
+  it('edição só das marcas usa os descontos gravados', async () => {
+    const { expenses, invoices } = buildCoupon();
+    const created = await expenses.create(CAIXA, {
+      ...COUPON_EXPENSE,
+      invoiceCode: KEY,
+      itemDiscounts: COUPON_DISCOUNTS.slice(0, 2),
+    });
+    await expenses.replace(CAIXA, created.id, {
+      ...COUPON_EXPENSE,
+      outsidePositions: [3],
+    });
+    const detail = await invoices.detail(CAIXA, created.invoice?.id ?? 0);
+    expect(detail.businessDiscount).toBe('4.56');
+  });
+
+  it('nota antiga aberta e salva sem mexer na nota não muda o desconto gravado', async () => {
+    const { expenses, invoices, repo } = buildCoupon();
+    const created = await expenses.create(CAIXA, {
+      ...COUPON_EXPENSE,
+      invoiceCode: KEY,
+      outsidePositions: [3],
+    });
+    const stored = repo.invoices.find((s) => s.expenseId === created.id);
+    if (stored) stored.businessDiscount = '9.36'; // gravado pela regra antiga
+    await expenses.replace(CAIXA, created.id, COUPON_EXPENSE);
+    const detail = await invoices.detail(CAIXA, created.invoice?.id ?? 0);
+    expect(detail.businessDiscount).toBe('9.36');
+  });
+
+  it('soma dos descontos acima do desconto da nota é 400', async () => {
+    const { expenses } = buildCoupon();
     await expect(
       expenses.create(CAIXA, {
-        ...MARKET,
+        ...COUPON_EXPENSE,
         invoiceCode: KEY,
-        outsidePositions: [2],
-        businessDiscount: '10.00',
+        itemDiscounts: [...COUPON_DISCOUNTS, { position: 3, discount: '1.00' }],
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(
+      'Soma dos descontos dos itens maior que o desconto da nota: recebido 10.36, esperado até 9.36',
+    );
+  });
 
+  it('desconto de item num gasto sem nota é 400', async () => {
+    const { expenses } = buildCoupon();
+    await expect(
+      expenses.create(CAIXA, {
+        ...COUPON_EXPENSE,
+        itemDiscounts: [{ position: 1, discount: '1.00' }],
+      }),
+    ).rejects.toThrow('Campo "itemDiscounts" sem nota');
+  });
+
+  it('tirar a nota e mandar descontos ao mesmo tempo é 400', async () => {
+    const { expenses } = buildCoupon();
     const created = await expenses.create(CAIXA, {
-      ...MARKET,
+      ...COUPON_EXPENSE,
       invoiceCode: KEY,
-      outsidePositions: [2],
     });
     await expect(
       expenses.replace(CAIXA, created.id, {
-        ...MARKET,
-        outsidePositions: [2],
-        businessDiscount: '10.00',
+        ...COUPON_EXPENSE,
+        invoiceCode: null,
+        itemDiscounts: [{ position: 1, discount: '1.00' }],
       }),
-    ).rejects.toThrow(BadRequestException);
-  });
-
-  it('rejeita desconto da lanchonete menor que max(0, desconto - foraCheio)', async () => {
-    const repo = new FakeExpenseRepository();
-    const SMALL_OUTSIDE_PAGE = {
-      ...SAMPLE_PAGE,
-      itemsTotal: '100,00',
-      discount: '10,00',
-      amountDue: '90,00',
-      items: [
-        {
-          description: 'PAO',
-          code: '1',
-          quantity: '1',
-          unit: 'UN',
-          unitPrice: '5,0',
-          total: '5,00',
-        },
-        {
-          description: 'CARNE',
-          code: '2',
-          quantity: '1',
-          unit: 'UN',
-          unitPrice: '95,0',
-          total: '95,00',
-        },
-      ],
-    };
-    const pages = new FakeNfcePageSource().serve(
-      KEY,
-      nfcePageHtml(SMALL_OUTSIDE_PAGE),
-    );
-    const reader = buildInvoiceReader(repo, pages);
-    const closings = new FakeClosingLookup();
-    const types = new ExpenseTypeService(new FakeExpenseTypeRepository());
-    const service = new ExpenseService(repo, closings, types, reader);
-
-    await expect(
-      service.create(CAIXA, {
-        ...MARKET,
-        invoiceCode: KEY,
-        outsidePositions: [1],
-        businessDiscount: '4.00',
-      }),
-    ).rejects.toThrow(
-      'Campo "businessDiscount" fora da faixa: recebido "4.00", esperado entre 5.00 e 10.00',
-    );
-
-    const created = await service.create(CAIXA, {
-      ...MARKET,
-      invoiceCode: KEY,
-      outsidePositions: [1],
-      businessDiscount: '5.00',
-    });
-
-    await expect(
-      service.replace(CAIXA, created.id, {
-        ...MARKET,
-        businessDiscount: '3.00',
-      }),
-    ).rejects.toThrow(
-      'Campo "businessDiscount" fora da faixa: recebido "3.00", esperado entre 5.00 e 10.00',
-    );
+    ).rejects.toThrow('Campo "itemDiscounts" sem nota');
   });
 });
 
