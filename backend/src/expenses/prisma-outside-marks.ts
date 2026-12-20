@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
+import { paidLotUnitCost, paidUnitPriceOf } from '../purchases/paid-price.js';
 import type { OutsideMarksWriter } from './expenses.api.js';
 import type { ItemDiscount } from './outside-items.js';
 
@@ -45,6 +46,57 @@ export async function replaceItemDiscounts(
       data: { discount },
     });
   }
+}
+
+const LOTS_OF_ITEM_SELECT = {
+  unitPrice: true,
+  quantity: true,
+  discount: true,
+  stockLots: {
+    where: { reversedAt: null },
+    select: { id: true, quantity: true },
+  },
+} as const satisfies Prisma.PurchaseInvoiceItemSelect;
+
+type ItemWithLots = Prisma.PurchaseInvoiceItemGetPayload<{
+  select: typeof LOTS_OF_ITEM_SELECT;
+}>;
+
+async function refreshLotsOfItem(
+  tx: Prisma.TransactionClient,
+  item: ItemWithLots,
+): Promise<void> {
+  const quantity = item.quantity.toString();
+  const paid = paidUnitPriceOf(
+    item.unitPrice.toString(),
+    quantity,
+    item.discount.toFixed(2),
+  );
+  for (const lot of item.stockLots) {
+    await tx.stockLot.update({
+      where: { id: lot.id },
+      data: {
+        unitCost: paidLotUnitCost(paid, quantity, lot.quantity.toString()),
+      },
+    });
+  }
+}
+
+/**
+ * Custo dos lotes já lançados dos itens segue o desconto gravado (2026-12-19): total pago da linha
+ * ÷ quantidade do lote. Lote estornado fica como está. Chamar depois de `replaceItemDiscounts`.
+ *
+ * @example await refreshInvoiceLotCosts(tx, { invoice: { expenseId: 3 } })
+ */
+export async function refreshInvoiceLotCosts(
+  tx: Prisma.TransactionClient,
+  items: Prisma.PurchaseInvoiceItemWhereInput,
+): Promise<void> {
+  const rows = await tx.purchaseInvoiceItem.findMany({
+    where: items,
+    select: LOTS_OF_ITEM_SELECT,
+  });
+  for (const row of rows) await refreshLotsOfItem(tx, row);
 }
 
 /**

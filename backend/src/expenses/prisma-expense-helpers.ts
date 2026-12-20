@@ -16,6 +16,7 @@ import type {
 } from './expense-repository.js';
 import { priceReviewOf } from './item-prices.js';
 import {
+  refreshInvoiceLotCosts,
   replaceItemDiscounts,
   replaceOutsideMarks,
 } from './prisma-outside-marks.js';
@@ -324,6 +325,7 @@ async function applyKeptInvoice(
       { invoice: { expenseId } },
       change.itemDiscounts,
     );
+    await refreshInvoiceLotCosts(tx, { invoice: { expenseId } });
   }
 }
 

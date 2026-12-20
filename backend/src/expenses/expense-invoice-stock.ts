@@ -8,6 +8,7 @@ import {
   type PlannedInvoiceStockLot,
   type StockInvoiceItem,
 } from '../purchases/invoice-stock-entry.js';
+import { paidUnitPriceOf } from '../purchases/paid-price.js';
 import type {
   AttachedInvoice,
   ExpenseInvoiceChange,
@@ -15,7 +16,7 @@ import type {
   ExpenseRepository,
   InvoiceStockTargetData,
 } from './expense-repository.js';
-import { outsidePositionsOf } from './outside-items.js';
+import { outsidePositionsOf, type ItemDiscount } from './outside-items.js';
 import { cnpjRootOf } from './vendor-display.js';
 
 /** O que estas funções leem do repositório de gastos. */
@@ -51,6 +52,29 @@ export function findStockLinksOf(
 }
 
 /**
+ * Itens da nota com o unitário pago pelos descontos dados (posição fora da lista = sem desconto):
+ * o lote entra pelo preço pago (2026-12-19).
+ *
+ * @example withPaidUnitPrices(items, [{ position: 2, discount: '2.16' }])
+ */
+export function withPaidUnitPrices<
+  T extends Omit<StockInvoiceItem, 'paidUnitPrice'>,
+>(
+  items: readonly T[],
+  discounts: readonly ItemDiscount[],
+): (T & { paidUnitPrice: string })[] {
+  const byPosition = new Map(discounts.map((d) => [d.position, d.discount]));
+  return items.map((item) => ({
+    ...item,
+    paidUnitPrice: paidUnitPriceOf(
+      item.unitPrice,
+      item.quantity,
+      byPosition.get(item.position) ?? '0.00',
+    ),
+  }));
+}
+
+/**
  * Lotes da nota de um gasto novo; escolher itens sem nota é 400.
  *
  * @example await planNewInvoiceStock(repo, attached, [{ position: 2, expiresOn: null }])
@@ -65,7 +89,7 @@ export async function planNewInvoiceStock(
   return planInvoiceLots(
     expenses,
     cnpjRootOf(invoice.invoice.issuerCnpj),
-    invoice.invoice.items,
+    withPaidUnitPrices(invoice.invoice.items, invoice.itemDiscounts),
     invoice.outsidePositions,
     choices,
   );
@@ -87,10 +111,12 @@ export async function planUpdatedInvoiceStock(
   if (change.kind === 'attach')
     return planNewInvoiceStock(expenses, change, choices);
   const target = await keptInvoiceStockTarget(expenses, existing, change);
+  // Descontos digitados nesta mesma edição valem para o lote (ainda não estão gravados).
+  const discounts = change.kind === 'keep' ? change.itemDiscounts : undefined;
   return planInvoiceLots(
     expenses,
     target.cnpjRoot,
-    target.items,
+    discounts ? withPaidUnitPrices(target.items, discounts) : target.items,
     outsidePositions ?? outsidePositionsOf(target.items),
     choices,
   );

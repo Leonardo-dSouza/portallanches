@@ -11,6 +11,7 @@ import {
   FakeExpenseTypeRepository,
   buildInvoiceReader,
 } from './expense-fakes.fixture.js';
+import { COUPON_PAGE } from './discounted-coupon.fixture.js';
 import { ExpenseInvoiceService } from './expense-invoice.service.js';
 import { ExpenseTypeService } from './expense-type.service.js';
 import { ExpenseService } from './expense.service.js';
@@ -374,5 +375,78 @@ describe('Nota do gasto entra no estoque (Task 6)', () => {
       kind: 'REVERSAL',
       quantity: '-4',
     });
+  });
+});
+
+describe('Lote da nota com desconto por item (2026-12-19)', () => {
+  const COCA_DISCOUNT = [{ position: 2, discount: '2.16' }];
+  const COUPON_EXPENSE = {
+    expenseTypeId: 3,
+    amount: '254.68',
+    invoiceCode: KEY,
+  };
+
+  function buildCoupon() {
+    const repo = new FakeExpenseRepository();
+    const pages = new FakeNfcePageSource().serve(
+      KEY,
+      nfcePageHtml(COUPON_PAGE),
+    );
+    const reader = buildInvoiceReader(repo, pages);
+    const types = new ExpenseTypeService(new FakeExpenseTypeRepository());
+    const expenses = new ExpenseService(
+      repo,
+      new FakeClosingLookup(),
+      types,
+      reader,
+    );
+    repo.stockLinks.push({
+      cnpjRoot: CNPJ_ROOT,
+      code: '1000000000028',
+      supplyId: 30,
+      supplyName: 'Refri 1L',
+      countUnit: 'un',
+      baseQuantity: '1',
+      unit: null,
+      deductOnSale: true,
+    });
+    return { expenses, repo };
+  }
+
+  it('lançar no estoque item com desconto usa o unitário pago', async () => {
+    const { expenses, repo } = buildCoupon();
+    await expenses.create(CAIXA, {
+      ...COUPON_EXPENSE,
+      itemDiscounts: COCA_DISCOUNT,
+      invoiceStock: [{ position: 2, expiresOn: null }],
+    });
+    expect(repo.lots[0]).toMatchObject({ quantity: '6', unitCost: '6.79' });
+  });
+
+  it('desconto digitado na mesma edição que lança o estoque vale para o lote', async () => {
+    const { expenses, repo } = buildCoupon();
+    const created = await expenses.create(CAIXA, COUPON_EXPENSE);
+    await expenses.replace(CAIXA, created.id, {
+      expenseTypeId: 3,
+      amount: '254.68',
+      itemDiscounts: COCA_DISCOUNT,
+      invoiceStock: [{ position: 2, expiresOn: null }],
+    });
+    expect(repo.lots[0]).toMatchObject({ unitCost: '6.79' });
+  });
+
+  it('desconto mudado depois do estoque lançado recalcula o custo do lote', async () => {
+    const { expenses, repo } = buildCoupon();
+    const created = await expenses.create(CAIXA, {
+      ...COUPON_EXPENSE,
+      invoiceStock: [{ position: 2, expiresOn: null }],
+    });
+    expect(repo.lots[0].unitCost).toBe('7.15');
+    await expenses.replace(CAIXA, created.id, {
+      expenseTypeId: 3,
+      amount: '254.68',
+      itemDiscounts: COCA_DISCOUNT,
+    });
+    expect(repo.lots[0].unitCost).toBe('6.7900');
   });
 });

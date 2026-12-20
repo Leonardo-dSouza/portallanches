@@ -1,5 +1,7 @@
 import { fromMilli, toMilli } from '../common/quantity.js';
+import { paidLotUnitCost, paidUnitPriceOf } from '../purchases/paid-price.js';
 import { settleOversales } from '../stock/oversale.js';
+import type { StoredInvoice } from './expense-support-fakes.fixture.js';
 
 export interface FakeExpenseLot {
   id: number;
@@ -66,6 +68,22 @@ export class FakeExpenseStock {
       lot.remaining = '0';
       lot.reversedAt = at;
       this.move(lot, 'REVERSAL', `-${quantity}`, canceledById);
+    }
+  }
+
+  /** Como `refreshInvoiceLotCosts`: lote não estornado dos itens da nota segue o desconto gravado. */
+  refreshInvoiceLotCosts(stored: StoredInvoice): void {
+    for (const item of stored.invoice.items) {
+      const itemId = stored.itemIds.get(item.position);
+      const paid = paidUnitPriceOf(
+        item.unitPrice,
+        item.quantity,
+        stored.discounts.get(item.position) ?? '0.00',
+      );
+      for (const lot of this.lots) {
+        if (lot.invoiceItemId !== itemId || lot.reversedAt) continue;
+        lot.unitCost = paidLotUnitCost(paid, item.quantity, lot.quantity);
+      }
     }
   }
 

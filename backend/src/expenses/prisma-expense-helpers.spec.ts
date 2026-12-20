@@ -18,6 +18,8 @@ class FakeKeptInvoiceTx {
     updateMany: async (args: unknown) => {
       this.writes.push({ model: 'purchaseInvoiceItem', args });
     },
+    // Nenhum item com lote: o recálculo do custo só lê.
+    findMany: async () => [],
   };
 
   asTx(): Prisma.TransactionClient {

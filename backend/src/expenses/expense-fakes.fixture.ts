@@ -2,6 +2,7 @@ import { toCents } from '../common/money.js';
 import { FakeNfcePageSource } from '../nfce/nfce-fakes.fixture.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import { NfceReaderService } from '../nfce/nfce-reader.service.js';
+import { paidUnitPriceOf } from '../purchases/paid-price.js';
 import { unitCostFromPaid } from '../stock/entry-cost.js';
 import type {
   InvoiceSupplyLink,
@@ -112,6 +113,11 @@ export class FakeExpenseRepository
         quantity: i.quantity,
         unit: i.unit,
         unitPrice: i.unitPrice,
+        paidUnitPrice: paidUnitPriceOf(
+          i.unitPrice,
+          i.quantity,
+          stored.discounts.get(i.position) ?? '0.00',
+        ),
         outsideBusiness: stored.outside.has(i.position),
       })),
     };
@@ -323,8 +329,10 @@ export class FakeExpenseRepository
         kept.outside = new Set(change.outsidePositions);
       if (change.businessDiscount !== undefined)
         kept.businessDiscount = change.businessDiscount;
-      if (change.itemDiscounts)
+      if (change.itemDiscounts) {
         kept.discounts = discountMap(change.itemDiscounts);
+        this.stock.refreshInvoiceLotCosts(kept);
+      }
     }
   }
 

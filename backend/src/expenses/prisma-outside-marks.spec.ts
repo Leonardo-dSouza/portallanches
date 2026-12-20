@@ -1,6 +1,7 @@
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 import {
   PrismaOutsideMarksWriter,
+  refreshInvoiceLotCosts,
   replaceItemDiscounts,
 } from './prisma-outside-marks.js';
 
@@ -67,5 +68,75 @@ describe('replaceItemDiscounts (2026-12-19)', () => {
     expect(tx.updates).toEqual([
       { where: { invoiceId: 12 }, data: { discount: '0.00' } },
     ]);
+  });
+});
+
+/** Itens com lotes na transação: devolve as linhas dadas e guarda cada custo gravado. */
+class FakeLotCostsTx {
+  readonly lotUpdates: unknown[] = [];
+  lastItemsQuery: unknown;
+
+  constructor(private readonly rows: unknown[]) {}
+
+  readonly purchaseInvoiceItem = {
+    findMany: async (args: unknown) => {
+      this.lastItemsQuery = args;
+      return this.rows;
+    },
+  };
+
+  readonly stockLot = {
+    update: async (args: unknown) => {
+      this.lotUpdates.push(args);
+    },
+  };
+
+  asTx(): Prisma.TransactionClient {
+    return this as unknown as Prisma.TransactionClient;
+  }
+}
+
+describe('refreshInvoiceLotCosts (2026-12-19)', () => {
+  const dec = (value: string) => new Prisma.Decimal(value);
+
+  it('recalcula o custo de cada lote ativo pelo total pago da linha', async () => {
+    const tx = new FakeLotCostsTx([
+      {
+        unitPrice: dec('7.15'),
+        quantity: dec('6'),
+        discount: dec('2.16'),
+        stockLots: [{ id: 41, quantity: dec('6') }],
+      },
+      {
+        unitPrice: dec('45.49'),
+        quantity: dec('1'),
+        discount: dec('2.40'),
+        stockLots: [{ id: 42, quantity: dec('36') }],
+      },
+    ]);
+
+    await refreshInvoiceLotCosts(tx.asTx(), { invoice: { expenseId: 3 } });
+
+    expect(tx.lotUpdates).toEqual([
+      { where: { id: 41 }, data: { unitCost: '6.7900' } },
+      { where: { id: 42 }, data: { unitCost: '1.1969' } },
+    ]);
+    expect(tx.lastItemsQuery).toMatchObject({
+      where: { invoice: { expenseId: 3 } },
+      select: { stockLots: { where: { reversedAt: null } } },
+    });
+  });
+
+  it('item sem lote não grava nada', async () => {
+    const tx = new FakeLotCostsTx([
+      {
+        unitPrice: dec('7.15'),
+        quantity: dec('6'),
+        discount: dec('0'),
+        stockLots: [],
+      },
+    ]);
+    await refreshInvoiceLotCosts(tx.asTx(), { invoiceId: 12 });
+    expect(tx.lotUpdates).toEqual([]);
   });
 });

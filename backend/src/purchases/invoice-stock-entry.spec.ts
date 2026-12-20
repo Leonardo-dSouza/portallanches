@@ -14,6 +14,7 @@ const ITEMS: StockInvoiceItem[] = [
     quantity: '2',
     unit: 'CX',
     unitPrice: '44.89',
+    paidUnitPrice: '44.89',
   },
   {
     position: 2,
@@ -21,6 +22,7 @@ const ITEMS: StockInvoiceItem[] = [
     quantity: '1',
     unit: 'FD',
     unitPrice: '41.88',
+    paidUnitPrice: '41.88',
   },
   {
     position: 3,
@@ -28,6 +30,7 @@ const ITEMS: StockInvoiceItem[] = [
     quantity: '1',
     unit: 'UN',
     unitPrice: '5.98',
+    paidUnitPrice: '5.98',
   },
 ];
 
@@ -77,6 +80,7 @@ const AMSTEL_LOOSE: StockInvoiceItem = {
   quantity: '12',
   unit: 'UN',
   unitPrice: '3.09',
+  paidUnitPrice: '3.09',
 };
 
 describe('invoice-stock-entry', () => {
@@ -141,5 +145,30 @@ describe('invoice-stock-entry', () => {
         { position: 3, expiresOn: null },
       ]),
     ).toThrow(/3/);
+  });
+});
+
+describe('lote pelo unitário pago (desconto por item, 2026-12-19)', () => {
+  it('o custo do lote usa o unitário com o desconto do item', () => {
+    const coca: StockInvoiceItem = {
+      position: 2,
+      code: '7890001',
+      quantity: '6',
+      unit: 'UN',
+      unitPrice: '7.15',
+      paidUnitPrice: '6.7900',
+    };
+    const looseLink: InvoiceSupplyLink = {
+      ...LINKS[1],
+      baseQuantity: '1',
+      unit: null,
+    };
+    const [lot] = planExpenseInvoiceStock(
+      [coca],
+      [],
+      [looseLink],
+      [{ position: 2, expiresOn: null }],
+    );
+    expect(lot.unitCost).toBe('6.79');
   });
 });

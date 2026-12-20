@@ -6,6 +6,7 @@ import type {
   PlannedInvoiceStockLot,
 } from '../purchases/invoice-stock-entry.js';
 import { findInvoiceSupplyLinks } from '../purchases/invoice-supply-links.js';
+import { paidUnitPriceOf } from '../purchases/paid-price.js';
 import { unitCostFromPaid } from '../stock/entry-cost.js';
 import { ENTRY_LOT_WRITER, type EntryLotWriter } from '../stock/stock.api.js';
 import type {
@@ -53,6 +54,7 @@ const STOCK_TARGET_SELECT = {
       quantity: true,
       unit: true,
       unitPrice: true,
+      discount: true,
       outsideBusiness: true,
     },
   },
@@ -65,10 +67,15 @@ function toStockTarget(
     invoiceId: row.id,
     cnpjRoot: row.vendor.cnpjRoot,
     stockEnteredAt: row.stockEnteredAt,
-    items: row.items.map((i) => ({
+    items: row.items.map(({ discount, ...i }) => ({
       ...i,
       quantity: i.quantity.toString(),
       unitPrice: i.unitPrice.toString(),
+      paidUnitPrice: paidUnitPriceOf(
+        i.unitPrice.toString(),
+        i.quantity.toString(),
+        discount.toFixed(2),
+      ),
     })),
   };
 }

@@ -23,6 +23,8 @@ export interface StockInvoiceItem {
   /** Unidade da linha na nota ("UN", "FD", "Kg"). */
   unit: string;
   unitPrice: string;
+  /** Unitário pago, com o desconto do item (2026-12-19); igual ao `unitPrice` sem desconto. */
+  paidUnitPrice: string;
 }
 
 /** Item da nota elegível para entrar no estoque na confirmação do gasto (sem preço). */
@@ -64,19 +66,22 @@ export function calculateLotQuantity(
   return fromMilli(Number((product + 500n) / 1000n));
 }
 
+/** Linha da nota sem preço pago: a prévia escolhe candidatos antes de haver desconto digitado. */
+type UnpricedStockItem = Omit<StockInvoiceItem, 'paidUnitPrice'>;
+
 /** Item que pode entrar no estoque, com a ligação e a embalagem que valem para a linha. */
-interface CandidateEntry {
+interface CandidateEntry<T extends UnpricedStockItem> {
   candidate: InvoiceStockCandidate;
   link: InvoiceSupplyLink;
-  item: StockInvoiceItem;
+  item: T;
   baseQuantity: string;
 }
 
-function candidateEntry(
-  item: StockInvoiceItem,
+function candidateEntry<T extends UnpricedStockItem>(
+  item: T,
   outside: Set<number>,
   linksByCode: Map<string, InvoiceSupplyLink>,
-): CandidateEntry | null {
+): CandidateEntry<T> | null {
   if (outside.has(item.position)) return null;
   const link = linksByCode.get(item.code);
   if (!link || !link.deductOnSale) return null;
@@ -98,11 +103,11 @@ function candidateEntry(
   };
 }
 
-function candidateEntries(
-  items: readonly StockInvoiceItem[],
+function candidateEntries<T extends UnpricedStockItem>(
+  items: readonly T[],
   outsidePositions: readonly number[],
   links: readonly InvoiceSupplyLink[],
-): CandidateEntry[] {
+): CandidateEntry<T>[] {
   const outside = new Set(outsidePositions);
   const linksByCode = new Map(links.map((l) => [l.code, l]));
   return items.flatMap((item) => {
@@ -117,7 +122,7 @@ function candidateEntries(
  * @example buildStockCandidates(items, [3], links)
  */
 export function buildStockCandidates(
-  items: readonly StockInvoiceItem[],
+  items: readonly UnpricedStockItem[],
   outsidePositions: readonly number[],
   links: readonly InvoiceSupplyLink[],
 ): InvoiceStockCandidate[] {
@@ -128,7 +133,7 @@ export function buildStockCandidates(
 
 function plannedLot(
   choice: InvoiceStockChoice,
-  found: CandidateEntry | undefined,
+  found: CandidateEntry<StockInvoiceItem> | undefined,
 ): PlannedInvoiceStockLot {
   if (!found) {
     throw new BadRequestException(
@@ -140,7 +145,7 @@ function plannedLot(
     supplyId: found.link.supplyId,
     quantity: found.candidate.quantity,
     expiresOn: choice.expiresOn,
-    unitCost: paidUnitCost(found.item.unitPrice, found.baseQuantity),
+    unitCost: paidUnitCost(found.item.paidUnitPrice, found.baseQuantity),
   };
 }
 
