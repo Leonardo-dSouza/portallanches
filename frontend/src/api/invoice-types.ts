@@ -26,6 +26,10 @@ export interface InvoiceItem {
   unit: string;
   unitPrice: string;
   total: Money;
+  /** Desconto do item digitado do cupom (2026-12-19); a prévia da SEFAZ vem sem. */
+  discount?: Money;
+  /** Unitário pago com o desconto (4 casas quando teve desconto); a prévia vem sem. */
+  paidUnitPrice?: string;
   /** Fora da lanchonete (2026-10-25); só na nota já gravada (a da prévia vem sem). */
   outsideBusiness?: boolean;
   link?: ItemSupplyLink | null;

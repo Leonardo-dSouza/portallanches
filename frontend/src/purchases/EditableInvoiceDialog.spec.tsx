@@ -36,6 +36,8 @@ function invoiceRow(
         unit: 'Cx',
         unitPrice: '50.00',
         total: '100.00',
+        discount: '0.00',
+        paidUnitPrice: '50.00',
         outsideBusiness: false,
         link: {
           supplyId: 10,

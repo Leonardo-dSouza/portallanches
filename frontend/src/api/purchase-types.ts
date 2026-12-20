@@ -39,6 +39,10 @@ export interface PurchaseInvoiceItemRow {
   unit: string;
   unitPrice: string;
   total: Money;
+  /** Desconto do item digitado do cupom (2026-12-19); '0.00' sem desconto. */
+  discount: Money;
+  /** Unitário pago com o desconto; igual ao `unitPrice` sem desconto. */
+  paidUnitPrice: string;
   outsideBusiness: boolean;
   link: ItemSupplyLink | null;
   alert: PriceAlert | null;
@@ -97,7 +101,10 @@ export interface SupplyPriceRecord {
   unitPrice: string;
   label: string | null;
   baseQuantity: string;
+  /** Pago por unidade do insumo, já com o desconto do item (2026-12-19). */
   paidPerUnit: string;
+  /** Pago por unidade sem o desconto, para o riscado; null sem desconto. */
+  grossPerUnit: string | null;
   /** null = o insumo não tinha custo base na data (sem comparação). */
   basePerUnit: string | null;
   diffPercent: string | null;
@@ -111,6 +118,8 @@ export interface SupplyLastPrice {
   issuedAt: string;
   vendorName: string;
   paidPerUnit: string;
+  /** Pago por unidade sem o desconto do item; null sem desconto. */
+  grossPerUnit: string | null;
   /** null = o insumo não tinha custo base na data da nota. */
   diffPercent: string | null;
   above: boolean;
@@ -132,8 +141,10 @@ export interface ProductPriceSummary {
   code: string;
   description: string;
   unit: string;
-  /** Preços com até 4 casas, em texto da API ('19.9'). */
+  /** Preços pagos (com o desconto do item, 2026-12-19), até 4 casas, em texto da API ('19.9'). */
   lastPrice: string;
+  /** Unitário cheio da última compra quando ela teve desconto (o riscado); null sem desconto. */
+  lastGrossPrice: string | null;
   lastPurchasedAt: string;
   previousPrice: string | null;
   minPrice: string;
@@ -152,6 +163,8 @@ export interface ProductPurchase {
   quantity: string;
   unit: string;
   unitPrice: string;
+  /** Unitário pago com o desconto do item (2026-12-19); igual ao `unitPrice` sem desconto. */
+  paidUnitPrice: string;
   total: Money;
 }
 
@@ -184,6 +197,8 @@ export interface BoardPrice {
   productName: string;
   vendorName: string;
   paidPerUnit: string;
+  /** Pago por unidade sem o desconto do item (2026-12-19); null sem desconto. */
+  grossPerUnit: string | null;
   issuedAt: string;
 }
 
@@ -195,6 +210,7 @@ export interface BoardOffer {
   productName: string;
   vendorName: string;
   paidPerUnit: string;
+  grossPerUnit: string | null;
   issuedAt: string;
   purchaseCount: number;
   cheapest: boolean;

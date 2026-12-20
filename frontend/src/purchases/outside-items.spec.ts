@@ -1,7 +1,17 @@
 import type { InvoiceItem } from '../api/invoice-types';
 import {
+  COUPON_DISCOUNTS,
+  COUPON_ITEMS,
+  COUPON_NOTE_DISCOUNT,
+} from '../test-support/invoice-fixture';
+import {
   businessAmountOf,
   calculateInvoiceSplit,
+  derivedBusinessDiscount,
+  discountTagText,
+  type ItemDiscount,
+  missingDiscountCents,
+  spreadGroupDiscount,
   outsideDiscountToSend,
   outsideMarksOf,
   savedOutsidePositions,
@@ -136,5 +146,107 @@ describe('outsideDiscountToSend', () => {
     expect(outsideDiscountToSend([3], { invoice: '2.00', typed: null })).toBe(
       '2.00',
     );
+  });
+});
+
+// Espelho de `derivedBusinessDiscount` do backend (2026-12-19), com os mesmos casos do cupom.
+describe('desconto da lanchonete pelos descontos dos itens', () => {
+  const onlyAt = (positions: number[]): ItemDiscount[] =>
+    COUPON_DISCOUNTS.filter((d) => positions.includes(d.position));
+  const ONLY_FIRST_THREE = onlyAt([1, 2, 4]);
+  const derived = (discounts: ItemDiscount[], positions: number[]) =>
+    derivedBusinessDiscount(
+      COUPON_ITEMS,
+      positions,
+      discounts,
+      COUPON_NOTE_DISCOUNT,
+    );
+
+  it('sem item de fora, a lanchonete fica com o desconto inteiro', () => {
+    expect(derived(COUPON_DISCOUNTS, [])).toBe('9.36');
+  });
+
+  it('granola de fora sem desconto nela não muda nada', () => {
+    expect(derived(COUPON_DISCOUNTS, [3])).toBe('9.36');
+  });
+
+  it('o que ninguém digitou vai para os itens de fora', () => {
+    expect(derived(onlyAt([1, 2]), [3])).toBe('4.56');
+  });
+
+  it('sobra sem dono fica na lanchonete', () => {
+    expect(derived(ONLY_FIRST_THREE, [])).toBe('9.36');
+  });
+
+  it('sobra de 2,40 cabe nos 36,60 da cerveja de fora', () => {
+    expect(derived(ONLY_FIRST_THREE, [7])).toBe('6.96');
+  });
+
+  it('item de fora de 1,00: só 1,00 da sobra cabe nele', () => {
+    const items = [
+      ...COUPON_ITEMS,
+      { ...COUPON_ITEMS[2], position: 9, total: '1.00', unitPrice: '1.00' },
+    ];
+    expect(derivedBusinessDiscount(items, [9], ONLY_FIRST_THREE, '9.36')).toBe(
+      '8.36',
+    );
+  });
+
+  it('falta digitar: o derivado menos os descontos dos itens da lanchonete', () => {
+    const missing = (discounts: ItemDiscount[], positions: number[]) =>
+      missingDiscountCents(
+        COUPON_ITEMS,
+        positions,
+        discounts,
+        COUPON_NOTE_DISCOUNT,
+      );
+    expect(missing(ONLY_FIRST_THREE, [])).toBe(240);
+    expect(missing(ONLY_FIRST_THREE, [7])).toBe(0);
+    expect(missing(COUPON_DISCOUNTS, [])).toBe(0);
+  });
+});
+
+describe('spreadGroupDiscount', () => {
+  it('reparte pelo total de cada linha, em centavos, o resto na última', () => {
+    expect(
+      spreadGroupDiscount(
+        [
+          { position: 1, total: '10.00' },
+          { position: 2, total: '20.00' },
+        ],
+        '1.00',
+      ),
+    ).toEqual([
+      { position: 1, discount: '0.33' },
+      { position: 2, discount: '0.67' },
+    ]);
+  });
+
+  it('linha única leva o desconto inteiro', () => {
+    expect(
+      spreadGroupDiscount([{ position: 4, total: '23.88' }], '2.40'),
+    ).toEqual([{ position: 4, discount: '2.40' }]);
+  });
+
+  it('linhas de total zero: tudo na última, sem dividir por zero', () => {
+    expect(
+      spreadGroupDiscount(
+        [
+          { position: 1, total: '0.00' },
+          { position: 2, total: '0.00' },
+        ],
+        '0.50',
+      ),
+    ).toEqual([
+      { position: 1, discount: '0.00' },
+      { position: 2, discount: '0.50' },
+    ]);
+  });
+});
+
+describe('discountTagText', () => {
+  it('desconto do item e a fatia do total, com vírgula', () => {
+    expect(discountTagText('2.16', '42.90')).toBe('desconto − 2,16 (5,03%)');
+    expect(discountTagText('2.40', '13.74')).toBe('desconto − 2,40 (17,47%)');
   });
 });

@@ -146,6 +146,16 @@
 .invoice-item-meta {
   @apply mt-0.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs font-normal text-muted tabular-nums;
 }
+/* Desconto do item digitado do cupom (2026-12-19): etiqueta na linha do "cód." e o cheio riscado. */
+.invoice-discount-tag {
+  @apply font-medium text-ink;
+}
+.price-gross {
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: line-through;
+  margin-right: 0.25em;
+}
 .invoice-link-tag {
   @apply rounded-full bg-sunken px-2 py-px font-medium text-ink;
 }

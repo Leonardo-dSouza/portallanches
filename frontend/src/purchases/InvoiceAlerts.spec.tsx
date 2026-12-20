@@ -35,6 +35,8 @@ const INVOICE_WITH_ALERT: PurchaseInvoiceRow = {
       unit: 'Kg',
       unitPrice: '19.9',
       total: '24.83',
+      discount: '0.00',
+      paidUnitPrice: '19.9',
       outsideBusiness: false,
       link: {
         supplyId: 10,
@@ -60,6 +62,8 @@ const INVOICE_WITH_ALERT: PurchaseInvoiceRow = {
       unit: 'UN',
       unitPrice: '3.49',
       total: '41.88',
+      discount: '0.00',
+      paidUnitPrice: '3.49',
       outsideBusiness: true,
       link: null,
       alert: null,

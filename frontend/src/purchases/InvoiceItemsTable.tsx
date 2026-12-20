@@ -1,12 +1,15 @@
 import type { InvoiceItem } from '../api/invoice-types';
-import { formatAmount } from '../api/money';
+import { centsToMoney, formatAmount, moneyToCents } from '../api/money';
 import type { ItemSupplyLink, PriceAlert } from '../api/purchase-types';
 import { formatQuantity } from '../api/quantity';
 import {
   groupInvoiceItems,
   type InvoiceItemGroup,
 } from './invoice-item-groups';
+import { DiscountedPrice } from './DiscountedPrice';
 import { formatBaseDiffWords, itemCountLabel } from './invoice-format';
+import { discountTagText } from './outside-items';
+import { formatPaidAmount, paidUnitPriceOf } from './paid-price';
 
 interface InvoiceItemsTableProps {
   items: InvoiceItem[];
@@ -188,9 +191,50 @@ function ItemMeta({
   return (
     <span className="invoice-item-meta">
       <span>{`cód. ${group.code}`}</span>
+      {hasDiscount(group) && (
+        <span className="invoice-discount-tag">
+          {discountTagText(group.discount, group.total)}
+        </span>
+      )}
       {!isOutside && <LinkAction group={group} onLink={onLink} />}
       {!isOutside && group.alert && <PriceAlertNote alert={group.alert} />}
     </span>
+  );
+}
+
+const hasDiscount = (group: InvoiceItemGroup): boolean =>
+  moneyToCents(group.discount) > 0;
+
+/**
+ * Unit. e Total da linha (2026-12-19): com desconto do item, o cheio riscado e o pago ao lado
+ * (unitário pago do grupo = unitário − Σ descontos ÷ Σ quantidades); sem desconto, como antes.
+ */
+function PriceCells({ group }: { group: InvoiceItemGroup }) {
+  const discounted = hasDiscount(group);
+  const paidTotal = centsToMoney(
+    moneyToCents(group.total) - moneyToCents(group.discount),
+  );
+  return (
+    <>
+      <td className="num" data-label="Unit.">
+        <DiscountedPrice
+          paid={paidUnitPriceOf(
+            group.unitPrice,
+            group.quantity,
+            group.discount,
+          )}
+          gross={discounted ? group.unitPrice : null}
+          format={formatPaidAmount}
+        />
+      </td>
+      <td className="num" data-label="Total">
+        <DiscountedPrice
+          paid={paidTotal}
+          gross={discounted ? group.total : null}
+          format={formatAmount}
+        />
+      </td>
+    </>
   );
 }
 
@@ -235,12 +279,7 @@ function InvoiceItemRow({
         {isOutside && <span className="invoice-outside-tag">Fora</span>}
         <ItemMeta group={group} isOutside={isOutside} onLink={onLink} />
       </td>
-      <td className="num" data-label="Unit.">
-        {formatAmount(group.unitPrice)}
-      </td>
-      <td className="num" data-label="Total">
-        {formatAmount(group.total)}
-      </td>
+      <PriceCells group={group} />
     </tr>
   );
 }

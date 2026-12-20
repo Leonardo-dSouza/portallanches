@@ -47,6 +47,7 @@ const product = (
   vendorName: 'Exemplo',
   unit: 'UN',
   lastPrice: '4.49',
+  lastGrossPrice: null,
   lastPurchasedAt: '2026-09-22T20:14:11.000Z',
   previousPrice: null,
   minPrice: '4.49',
@@ -87,6 +88,7 @@ export const BACON_HISTORY: ProductPurchase[] = [
     quantity: '1.248',
     unit: 'Kg',
     unitPrice: '21.5',
+    paidUnitPrice: '21.5',
     total: '26.83',
   },
   {
@@ -97,6 +99,7 @@ export const BACON_HISTORY: ProductPurchase[] = [
     quantity: '1.1',
     unit: 'Kg',
     unitPrice: '20.4',
+    paidUnitPrice: '20.4',
     total: '22.44',
   },
 ];

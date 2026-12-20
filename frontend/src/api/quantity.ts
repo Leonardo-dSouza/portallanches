@@ -73,7 +73,12 @@ export function multiplyQuantities(a: string, b: string): string | null {
 // Quatro casas, como a coluna da nota (`purchase_invoice_items.quantity`).
 const SUM_SCALE = 10_000n;
 
-const toScaled = (quantity: string): bigint => {
+/**
+ * Decimal da API em décimos de milésimo inteiros (BigInt), até 4 casas, sem float.
+ *
+ * @example toTenThousandths('7.15') // 71500n
+ */
+export const toTenThousandths = (quantity: string): bigint => {
   const [integerPart, decimals = ''] = quantity.split('.');
   return (
     BigInt(integerPart) * SUM_SCALE +
@@ -87,7 +92,7 @@ const toScaled = (quantity: string): bigint => {
  * @example sumQuantities(['1.248', '1.128', '1.352']) // '3.728'
  */
 export function sumQuantities(quantities: string[]): string {
-  const total = quantities.reduce((sum, q) => sum + toScaled(q), 0n);
+  const total = quantities.reduce((sum, q) => sum + toTenThousandths(q), 0n);
   const decimals = String(total % SUM_SCALE)
     .padStart(4, '0')
     .replace(/0+$/, '');

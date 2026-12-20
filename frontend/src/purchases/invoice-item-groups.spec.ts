@@ -29,6 +29,7 @@ describe('groupInvoiceItems', () => {
         unit: 'Un',
         unitPrice: '5.99',
         total: '47.92',
+        discount: '0.00',
       },
     ]);
   });
@@ -67,6 +68,16 @@ describe('groupInvoiceItems', () => {
   });
 });
 
+describe('groupInvoiceItems com desconto por item (2026-12-19)', () => {
+  it('o grupo soma os descontos das linhas; linha sem desconto vale 0', () => {
+    const [group] = groupInvoiceItems(
+      [item(1, { discount: '0.30' }), item(2, { discount: '0.20' }), item(3)],
+      new Set(),
+    );
+    expect(group.discount).toBe('0.50');
+  });
+});
+
 describe('groupProductPurchases', () => {
   const purchase = (
     invoiceId: number,
@@ -79,6 +90,7 @@ describe('groupProductPurchases', () => {
     quantity: '1',
     unit: 'Un',
     unitPrice: '5.99',
+    paidUnitPrice: '5.99',
     total: '5.99',
     ...fields,
   });

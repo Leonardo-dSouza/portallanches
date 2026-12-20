@@ -1,5 +1,5 @@
 import type { InvoiceItem } from '../api/invoice-types';
-import { centsToMoney, moneyToCents } from '../api/money';
+import { centsToMoney, formatAmount, moneyToCents } from '../api/money';
 import type { Money } from '../api/types';
 
 /**
@@ -151,4 +151,141 @@ export function outsideDiscountToSend(
   const hasDiscount = moneyToCents(discounts.invoice ?? '0.00') > 0;
   if (!hasDiscount || positions.length === 0) return undefined;
   return discounts.typed ?? discounts.initial ?? discounts.invoice;
+}
+
+/** Desconto digitado de um item da nota (2026-12-19), como o corpo `itemDiscounts` leva. */
+export interface ItemDiscount {
+  position: number;
+  discount: Money;
+}
+
+/** Soma em centavos do campo `cents` das linhas escolhidas por `pick`. */
+function sumCentsWhere<T>(
+  lines: readonly T[],
+  pick: (line: T) => boolean,
+  cents: (line: T) => number,
+): number {
+  return lines.filter(pick).reduce((sum, line) => sum + cents(line), 0);
+}
+
+/** Desconto digitado de cada posição; quem não está na lista vale 0. */
+const discountCentsByPosition = (discounts: readonly ItemDiscount[]) => {
+  const byPosition = new Map(
+    discounts.map((d) => [d.position, moneyToCents(d.discount)]),
+  );
+  return (position: number): number => byPosition.get(position) ?? 0;
+};
+
+/** O desconto da lanchonete e quanto dele os itens da lanchonete já explicam, em centavos. */
+function businessDiscountParts(
+  items: readonly InvoiceItem[],
+  positions: readonly number[],
+  discounts: readonly ItemDiscount[],
+  noteDiscount: Money,
+): { derivedCents: number; typedCents: number } {
+  const outside = new Set(positions);
+  const discountOf = discountCentsByPosition(discounts);
+  const typedCents = sumCentsWhere(
+    items,
+    (item) => !outside.has(item.position),
+    (item) => discountOf(item.position),
+  );
+  const outsideGrossCents = sumCentsWhere(
+    items,
+    (item) => outside.has(item.position),
+    (item) => moneyToCents(item.total),
+  );
+  const noteCents = moneyToCents(noteDiscount);
+  const derivedCents = Math.min(
+    noteCents,
+    Math.max(typedCents, noteCents - outsideGrossCents),
+  );
+  return { derivedCents, typedCents };
+}
+
+/**
+ * Desconto da lanchonete pelos descontos dos itens (espelho do backend, 2026-12-19):
+ * `min(nota, max(Σ itens da lanchonete, nota − Σ cheio dos itens de fora))`. A sobra que ninguém
+ * digitou vai para os itens de fora até o valor cheio deles; o resto fica na lanchonete.
+ *
+ * @example derivedBusinessDiscount(cupom, [3], [{ position: 1, discount: '2.40' }], '9.36') // '9.36'
+ */
+export function derivedBusinessDiscount(
+  items: readonly InvoiceItem[],
+  positions: readonly number[],
+  discounts: readonly ItemDiscount[],
+  noteDiscount: Money,
+): Money {
+  const { derivedCents } = businessDiscountParts(
+    items,
+    positions,
+    discounts,
+    noteDiscount,
+  );
+  return centsToMoney(derivedCents);
+}
+
+/**
+ * Centavos do desconto da nota que ainda faltam digitar nos itens da lanchonete (o aviso "Faltam
+ * R$ X para fechar o desconto da nota"); nunca negativo.
+ *
+ * @example missingDiscountCents(cupom, [], soTresDescontos, '9.36') // 240
+ */
+export function missingDiscountCents(
+  items: readonly InvoiceItem[],
+  positions: readonly number[],
+  discounts: readonly ItemDiscount[],
+  noteDiscount: Money,
+): number {
+  const { derivedCents, typedCents } = businessDiscountParts(
+    items,
+    positions,
+    discounts,
+    noteDiscount,
+  );
+  return Math.max(0, derivedCents - typedCents);
+}
+
+/**
+ * Reparte o desconto digitado num grupo da tela entre as linhas da nota que ele junta: proporcional
+ * ao total de cada linha, em centavos, o resto na última (2026-12-19).
+ *
+ * @example spreadGroupDiscount([{ position: 1, total: '10.00' }, { position: 2, total: '20.00' }], '1.00')
+ * // [{ position: 1, discount: '0.33' }, { position: 2, discount: '0.67' }]
+ */
+export function spreadGroupDiscount(
+  lines: readonly { position: number; total: Money }[],
+  discount: Money,
+): ItemDiscount[] {
+  const discountCents = moneyToCents(discount);
+  const totalCents = lines.reduce((sum, l) => sum + moneyToCents(l.total), 0);
+  const shares = lines.map((line) =>
+    totalCents === 0
+      ? 0
+      : Math.floor((discountCents * moneyToCents(line.total)) / totalCents),
+  );
+  const spread = shares.slice(0, -1).reduce((sum, cents) => sum + cents, 0);
+  shares[shares.length - 1] = discountCents - spread;
+  return lines.map((line, i) => ({
+    position: line.position,
+    discount: centsToMoney(shares[i]),
+  }));
+}
+
+/**
+ * Etiqueta do item com desconto: o valor e a fatia do total do item, 2 casas, meio sobe.
+ *
+ * @example discountTagText('2.16', '42.90') // 'desconto − 2,16 (5,03%)'
+ */
+export function discountTagText(discount: Money, total: Money): string {
+  const discountCents = moneyToCents(discount);
+  const totalCents = moneyToCents(total);
+  const hundredths =
+    totalCents === 0
+      ? 0
+      : Math.floor(
+          (2 * discountCents * 10_000 + totalCents) / (2 * totalCents),
+        );
+  const percent = `${Math.floor(hundredths / 100)},${String(hundredths % 100).padStart(2, '0')}`;
+  return `desconto \u2212 ${formatAmount(discount)} (${percent}%)`;
 }

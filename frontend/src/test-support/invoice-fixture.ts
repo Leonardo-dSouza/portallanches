@@ -1,6 +1,7 @@
 import type {
   ExpenseInvoiceDetail,
   ExpenseInvoiceSummary,
+  InvoiceItem,
   InvoicePreview,
 } from '../api/invoice-types';
 
@@ -80,3 +81,84 @@ export function invoiceDetailOf(
     closingId: 10,
   };
 }
+
+/** Linha do cupom sintético com o desconto digitado do item (2026-12-19). */
+function couponItem(
+  position: number,
+  description: string,
+  sale: { quantity: string; unit: string; unitPrice: string; total: string },
+  discount: string,
+): InvoiceItem {
+  return {
+    position,
+    code: `10000000000${String(position).padStart(2, '0')}`,
+    description,
+    ...sale,
+    discount,
+  };
+}
+
+/**
+ * Cupom sintético com desconto em 4 de 8 itens (o mesmo do backend, `discounted-coupon.fixture.ts`):
+ * itens somam 264,04; desconto da nota 9,36 (2,40 + 2,16 + 2,40 + 2,40 nas posições 1, 2, 4 e 5).
+ */
+export const COUPON_NOTE_DISCOUNT = '9.36';
+
+export const COUPON_ITEMS: InvoiceItem[] = [
+  couponItem(
+    1,
+    'AGUA TONICA LATA 350ML',
+    { quantity: '6', unit: 'UN', unitPrice: '2.29', total: '13.74' },
+    '2.40',
+  ),
+  couponItem(
+    2,
+    'REF PET 1L COLA',
+    { quantity: '6', unit: 'UN', unitPrice: '7.15', total: '42.90' },
+    '2.16',
+  ),
+  couponItem(
+    3,
+    'GRANOLA TRADICIONAL 1KG',
+    { quantity: '1', unit: 'UN', unitPrice: '25.9', total: '25.90' },
+    '0.00',
+  ),
+  couponItem(
+    4,
+    'AGUA MINERAL 500ML',
+    { quantity: '12', unit: 'UN', unitPrice: '1.99', total: '23.88' },
+    '2.40',
+  ),
+  couponItem(
+    5,
+    'COPO DESCARTAVEL 200ML CX',
+    { quantity: '1', unit: 'UN', unitPrice: '45.49', total: '45.49' },
+    '2.40',
+  ),
+  couponItem(
+    6,
+    'QUEIJO MUSSARELA KG',
+    { quantity: '1.248', unit: 'KG', unitPrice: '19.9', total: '24.84' },
+    '0.00',
+  ),
+  couponItem(
+    7,
+    'CERVEJA LATA 350ML',
+    { quantity: '12', unit: 'UN', unitPrice: '3.05', total: '36.60' },
+    '0.00',
+  ),
+  couponItem(
+    8,
+    'BACON FATIADO KG',
+    { quantity: '1', unit: 'UN', unitPrice: '50.69', total: '50.69' },
+    '0.00',
+  ),
+];
+
+/** Os descontos do cupom digitados, como o front manda (`itemDiscounts`). */
+export const COUPON_DISCOUNTS = COUPON_ITEMS.filter(
+  (item) => item.discount !== '0.00',
+).map((item) => ({
+  position: item.position,
+  discount: item.discount ?? '0.00',
+}));

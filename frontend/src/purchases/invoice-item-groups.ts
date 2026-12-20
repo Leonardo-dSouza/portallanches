@@ -19,6 +19,8 @@ export interface InvoiceItemGroup {
   unit: string;
   unitPrice: string;
   total: Money;
+  /** Soma dos descontos digitados das linhas (2026-12-19); '0.00' sem desconto. */
+  discount: Money;
   link?: ItemSupplyLink | null;
   alert?: PriceAlert | null;
 }
@@ -57,6 +59,9 @@ function groupOf(items: InvoiceItem[]): InvoiceItemGroup {
     link: first.link,
     alert: first.alert,
     ...summedFields(items),
+    discount: centsToMoney(
+      items.reduce((sum, item) => sum + moneyToCents(item.discount ?? '0'), 0),
+    ),
   };
 }
 

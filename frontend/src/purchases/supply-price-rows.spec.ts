@@ -18,6 +18,7 @@ const egg = (
   label: 'bandeja de 20',
   baseQuantity: '20',
   paidPerUnit: '0.495',
+  grossPerUnit: null,
   basePerUnit: '0.7333',
   diffPercent: '-32.5',
   above: false,
