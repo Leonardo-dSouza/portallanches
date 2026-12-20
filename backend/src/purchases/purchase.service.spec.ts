@@ -21,9 +21,9 @@ function repoWithInvoice(
     discount,
     businessDiscount,
     items: [
-      { position: 1, total: '24.83', outsideBusiness: false },
-      { position: 2, total: '4.89', outsideBusiness: false },
-      { position: 3, total: '4.89', outsideBusiness: false },
+      { position: 1, total: '24.83', discount: '0.00', outsideBusiness: false },
+      { position: 2, total: '4.89', discount: '0.00', outsideBusiness: false },
+      { position: 3, total: '4.89', discount: '0.00', outsideBusiness: false },
     ],
   });
   return repo;
@@ -195,7 +195,7 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
     ).rejects.toThrow('Campo "positions" inválido');
   });
 
-  describe('com businessDiscount (2026-11-08)', () => {
+  describe('com descontos dos itens (2026-12-19)', () => {
     function repoRealInvoice(): FakePurchaseRepository {
       const repo = new FakePurchaseRepository();
       repo.snapshots.set(20, {
@@ -205,38 +205,51 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
         discount: '7.19',
         businessDiscount: '7.19',
         items: [
-          { position: 1, total: '28.56', outsideBusiness: false },
-          { position: 2, total: '21.77', outsideBusiness: false },
+          {
+            position: 1,
+            total: '28.56',
+            discount: '0.00',
+            outsideBusiness: false,
+          },
+          {
+            position: 2,
+            total: '21.77',
+            discount: '0.00',
+            outsideBusiness: false,
+          },
         ],
       });
       return repo;
     }
 
-    it('exemplo real: desconto da lanchonete 0 joga o desconto para o item de fora (gasto 21.77)', async () => {
+    it('exemplo real sem descontos digitados: o desconto vai para o item de fora (gasto 21.77)', async () => {
       const repo = repoRealInvoice();
       const result = await new PurchaseService(repo).markOutsideItems(20, {
         positions: [1],
-        businessDiscount: '0.00',
       });
       expect(result.expenseAmount).toBe('21.77');
       expect(repo.savedOutside[0].businessDiscount).toBe('0.00');
     });
 
-    it('exemplo real: desconto da lanchonete 7.19 mantém comportamento anterior (gasto 14.58)', async () => {
+    it('exemplo real com o desconto todo no item da lanchonete (gasto 14.58)', async () => {
       const repo = repoRealInvoice();
+      const itemDiscounts = [{ position: 2, discount: '7.19' }];
       const result = await new PurchaseService(repo).markOutsideItems(20, {
         positions: [1],
-        businessDiscount: '7.19',
+        itemDiscounts,
       });
       expect(result.expenseAmount).toBe('14.58');
-      expect(repo.savedOutside[0].businessDiscount).toBe('7.19');
+      expect(repo.savedOutside[0]).toMatchObject({
+        businessDiscount: '7.19',
+        itemDiscounts,
+      });
     });
 
-    it('exemplo real: valor no meio de R$ 3.00 divide o desconto (gasto 18.77)', async () => {
+    it('exemplo real com R$ 3.00 digitados no item da lanchonete (gasto 18.77)', async () => {
       const repo = repoRealInvoice();
       const result = await new PurchaseService(repo).markOutsideItems(20, {
         positions: [1],
-        businessDiscount: '3.00',
+        itemDiscounts: [{ position: 2, discount: '3.00' }],
       });
       expect(result.expenseAmount).toBe('18.77');
       expect(repo.savedOutside[0].businessDiscount).toBe('3.00');
@@ -245,54 +258,32 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
     it('desmarcar todos os itens grava o desconto inteiro na nota', async () => {
       const repo = repoRealInvoice();
       const service = new PurchaseService(repo);
-      await service.markOutsideItems(20, {
-        positions: [1],
-        businessDiscount: '0.00',
-      });
+      await service.markOutsideItems(20, { positions: [1] });
       const result = await service.markOutsideItems(20, { positions: [] });
       expect(result.expenseAmount).toBe('43.14');
       expect(repo.savedOutside[1].businessDiscount).toBe('7.19');
     });
 
-    it('rejeita businessDiscount fora da faixa de 0 a discount', async () => {
+    it('rejeita soma dos descontos acima do desconto da nota, sem gravar', async () => {
       const repo = repoRealInvoice();
       await expect(
         new PurchaseService(repo).markOutsideItems(20, {
           positions: [1],
-          businessDiscount: '10.00',
-        }),
-      ).rejects.toThrow(BadRequestException);
-      await expect(
-        new PurchaseService(repo).markOutsideItems(20, {
-          positions: [1],
-          businessDiscount: '10.00',
+          itemDiscounts: [{ position: 2, discount: '10.00' }],
         }),
       ).rejects.toThrow(
-        'Campo "businessDiscount" fora da faixa: recebido "10.00", esperado entre 0.00 e 7.19',
+        'Soma dos descontos dos itens maior que o desconto da nota: recebido 10.00, esperado até 7.19',
       );
+      expect(repo.savedOutside).toEqual([]);
     });
 
-    it('rejeita businessDiscount menor que max(0, desconto - foraCheio)', async () => {
-      const repo = new FakePurchaseRepository();
-      repo.snapshots.set(21, {
-        invoiceId: 21,
-        expenseId: 501,
-        expenseAmount: '90.00',
-        discount: '10.00',
-        businessDiscount: '10.00',
-        items: [
-          { position: 1, total: '5.00', outsideBusiness: false },
-          { position: 2, total: '95.00', outsideBusiness: false },
-        ],
-      });
+    it('rejeita desconto maior que o total do item', async () => {
       await expect(
-        new PurchaseService(repo).markOutsideItems(21, {
-          positions: [1],
-          businessDiscount: '4.00',
+        new PurchaseService(repoRealInvoice()).markOutsideItems(20, {
+          positions: [2],
+          itemDiscounts: [{ position: 1, discount: '30.00' }],
         }),
-      ).rejects.toThrow(
-        'Campo "businessDiscount" fora da faixa: recebido "4.00", esperado entre 5.00 e 10.00',
-      );
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

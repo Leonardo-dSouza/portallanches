@@ -114,4 +114,13 @@ export class PrismaOutsideMarksWriter implements OutsideMarksWriter {
   ): Promise<void> {
     return replaceOutsideMarks(tx, items, positions);
   }
+
+  async replaceDiscounts(
+    tx: Prisma.TransactionClient,
+    items: Prisma.PurchaseInvoiceItemWhereInput,
+    discounts: ItemDiscount[],
+  ): Promise<void> {
+    await replaceItemDiscounts(tx, items, discounts);
+    await refreshInvoiceLotCosts(tx, items);
+  }
 }

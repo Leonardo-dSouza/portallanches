@@ -126,12 +126,18 @@ export class FakePurchaseRepository implements PurchaseRepository {
     if (snapshot?.expenseAmount !== change.previousAmount) return false;
     this.savedOutside.push(change);
     const outside = new Set(change.positions);
+    const discounts = change.itemDiscounts;
+    const discountOf = (position: number, stored: string): string =>
+      discounts
+        ? (discounts.find((d) => d.position === position)?.discount ?? '0.00')
+        : stored;
     this.snapshots.set(change.invoiceId, {
       ...snapshot,
       expenseAmount: change.expenseAmount,
       businessDiscount: change.businessDiscount,
       items: snapshot.items.map((item) => ({
         ...item,
+        discount: discountOf(item.position, item.discount),
         outsideBusiness: outside.has(item.position),
       })),
     });

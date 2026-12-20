@@ -55,7 +55,12 @@ const OUTSIDE_SNAPSHOT_SELECT = {
   expense: { select: { amount: true } },
   items: {
     orderBy: { position: 'asc' },
-    select: { position: true, total: true, outsideBusiness: true },
+    select: {
+      position: true,
+      total: true,
+      discount: true,
+      outsideBusiness: true,
+    },
   },
 } as const satisfies Prisma.PurchaseInvoiceSelect;
 
@@ -71,7 +76,11 @@ function toOutsideSnapshot(
     expenseAmount: row.expense.amount.toFixed(2),
     discount: row.discount.toFixed(2),
     businessDiscount: row.businessDiscount.toFixed(2),
-    items: row.items.map((item) => ({ ...item, total: item.total.toFixed(2) })),
+    items: row.items.map((item) => ({
+      ...item,
+      total: item.total.toFixed(2),
+      discount: item.discount.toFixed(2),
+    })),
   };
 }
 
@@ -331,6 +340,13 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
         { invoiceId: change.invoiceId },
         change.positions,
       );
+      if (change.itemDiscounts) {
+        await this.marks.replaceDiscounts(
+          tx,
+          { invoiceId: change.invoiceId },
+          change.itemDiscounts,
+        );
+      }
       return true;
     });
   }

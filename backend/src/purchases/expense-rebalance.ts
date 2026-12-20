@@ -3,6 +3,7 @@ import { formatCents, toCents } from '../common/money.js';
 import {
   calculateInvoiceSplit,
   checkedBusinessDiscount,
+  withItemDiscounts,
 } from '../expenses/outside-items.js';
 import type { OutsideItemsInput } from './purchase-input.js';
 import type {
@@ -76,8 +77,9 @@ export function rebalancedExpenseAmount(
 }
 
 /**
- * Troca dos itens de fora pedida pelo admin, já com o desconto da lanchonete resolvido e o valor
- * novo do gasto (422 se as posições não existem ou se o gasto ficaria zerado).
+ * Troca dos itens de fora pedida pelo admin, com o desconto da lanchonete tirado dos descontos dos
+ * itens (os novos ou os gravados, 2026-12-19) e o valor novo do gasto (422 se as posições não
+ * existem ou se o gasto ficaria zerado).
  *
  * @example planOutsideItemsChange(12, snapshot, { positions: [9] }) // { expenseAmount: '442.37', … }
  */
@@ -86,17 +88,18 @@ export function planOutsideItemsChange(
   snapshot: OutsideSnapshot,
   input: OutsideItemsInput,
 ): OutsideItemsChange {
+  const { positions, itemDiscounts } = input;
   const businessDiscount = checkedBusinessDiscount(
-    snapshot.items,
-    input.positions,
-    input.businessDiscount,
+    withItemDiscounts(snapshot.items, itemDiscounts),
+    positions,
     snapshot.discount,
   );
   return {
     invoiceId,
     expenseId: snapshot.expenseId,
-    positions: input.positions,
+    positions,
     businessDiscount,
+    ...(itemDiscounts ? { itemDiscounts } : {}),
     previousAmount: snapshot.expenseAmount,
     expenseAmount: rebalancedExpenseAmount(
       snapshot,

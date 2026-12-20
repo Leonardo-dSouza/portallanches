@@ -61,23 +61,35 @@ describe('parseVendorNickname', () => {
   });
 });
 
-describe('parseOutsideItems (2026-11-08)', () => {
-  it('lê as posições e o desconto da lanchonete opcional', () => {
+describe('parseOutsideItems (2026-11-08; descontos dos itens 2026-12-19)', () => {
+  it('lê as posições e os descontos dos itens opcionais', () => {
     expect(parseOutsideItems({ positions: [2, 3] })).toEqual({
       positions: [2, 3],
-      businessDiscount: undefined,
+      itemDiscounts: undefined,
     });
     expect(
-      parseOutsideItems({ positions: [2], businessDiscount: '0.00' }),
+      parseOutsideItems({
+        positions: [3],
+        itemDiscounts: [{ position: 2, discount: '2.16' }],
+      }),
     ).toEqual({
-      positions: [2],
-      businessDiscount: '0.00',
+      positions: [3],
+      itemDiscounts: [{ position: 2, discount: '2.16' }],
     });
   });
 
-  it('rejeita formato inválido no desconto da lanchonete', () => {
+  it('rejeita formato inválido nos descontos dos itens', () => {
     expect(() =>
-      parseOutsideItems({ positions: [1], businessDiscount: 'abc' }),
-    ).toThrow(/businessDiscount/);
+      parseOutsideItems({
+        positions: [1],
+        itemDiscounts: [{ position: 2, discount: 'abc' }],
+      }),
+    ).toThrow(/itemDiscounts\[0\]\.discount/);
+  });
+
+  it('o desconto da lanchonete deixou de ser lido do corpo', () => {
+    expect(
+      parseOutsideItems({ positions: [2], businessDiscount: '0.00' }),
+    ).not.toHaveProperty('businessDiscount');
   });
 });

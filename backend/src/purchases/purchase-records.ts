@@ -1,3 +1,4 @@
+import type { ItemDiscount } from '../expenses/outside-items.js';
 import type { PriceAlert } from './price-alert.js';
 
 /** Período de Compras pela data de emissão da nota (dia de SP), já como instantes. */
@@ -163,7 +164,13 @@ export interface OutsideSnapshot {
   expenseAmount: string;
   discount: string;
   businessDiscount: string;
-  items: { position: number; total: string; outsideBusiness: boolean }[];
+  items: {
+    position: number;
+    total: string;
+    /** Desconto do item gravado (2026-12-19), para recalcular o da lanchonete. */
+    discount: string;
+    outsideBusiness: boolean;
+  }[];
 }
 
 /** O que gravar: as marcas novas, o desconto da lanchonete e o valor do gasto, se ele ainda for o lido antes. */
@@ -172,6 +179,8 @@ export interface OutsideItemsChange {
   expenseId: number;
   positions: number[];
   businessDiscount: string;
+  /** Descontos novos dos itens (2026-12-19); ausente = manter os gravados. */
+  itemDiscounts?: ItemDiscount[];
   previousAmount: string;
   expenseAmount: string;
 }

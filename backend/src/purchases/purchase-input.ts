@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { parseObject, parsePositionList } from '../common/input-parsers.js';
-import { parseMoney } from '../common/money.js';
 import { parseDateRange, shiftBusinessDate } from '../closing/business-date.js';
+import { parseItemDiscounts } from '../expenses/item-discounts-input.js';
+import type { ItemDiscount } from '../expenses/outside-items.js';
 import type { IssuedRange } from './purchase-records.js';
 import { describeReceived } from '../common/received-value.js';
 
@@ -69,12 +70,13 @@ export function parseVendorNickname(body: unknown): string | null {
 
 export interface OutsideItemsInput {
   positions: number[];
-  businessDiscount?: string;
+  /** Descontos dos itens (2026-12-19): lista = trocar todos; ausente = manter os gravados. */
+  itemDiscounts?: ItemDiscount[];
 }
 
 /**
  * Itens da nota fora da lanchonete, marcados em Compras (`{ positions: [9, 10] }`; vazio
- * desmarca todos; opcionalmente com `businessDiscount`).
+ * desmarca todos; opcionalmente com `itemDiscounts`, os descontos digitados do cupom).
  *
  * @example parseOutsideItems({ positions: [9, 10] }) // { positions: [9, 10] }
  */
@@ -82,9 +84,9 @@ export function parseOutsideItems(body: unknown): OutsideItemsInput {
   const fields = parseObject(body, 'itens fora da lanchonete');
   return {
     positions: parsePositionList(fields.positions, 'positions'),
-    businessDiscount:
-      fields.businessDiscount === undefined
+    itemDiscounts:
+      fields.itemDiscounts === undefined
         ? undefined
-        : parseMoney(fields.businessDiscount, 'businessDiscount', true),
+        : parseItemDiscounts(fields.itemDiscounts, 'itemDiscounts'),
   };
 }

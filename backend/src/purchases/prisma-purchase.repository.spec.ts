@@ -5,6 +5,7 @@ import type { PrismaClient } from '../generated/prisma/client.js';
 import { PrismaPurchaseRepository } from './prisma-purchase.repository.js';
 import { PrismaOutsideMarksWriter } from '../expenses/prisma-outside-marks.js';
 import type { OutsideMarksWriter } from '../expenses/expenses.api.js';
+import type { ItemDiscount } from '../expenses/outside-items.js';
 import type { OutsideItemsChange } from './purchase-records.js';
 
 class FakePrismaForPurchases {
@@ -214,6 +215,7 @@ describe('PrismaPurchaseRepository.saveItemLink e deleteItemLink', () => {
 /** A porta dos gastos (Bloco 6): guarda cada troca de marcas da nota. */
 class FakeOutsideMarksWriter implements OutsideMarksWriter {
   readonly replaced: { items: unknown; positions: number[] }[] = [];
+  readonly discounted: { items: unknown; discounts: ItemDiscount[] }[] = [];
 
   async replace(
     _tx: Prisma.TransactionClient,
@@ -221,6 +223,14 @@ class FakeOutsideMarksWriter implements OutsideMarksWriter {
     positions: number[],
   ): Promise<void> {
     this.replaced.push({ items, positions });
+  }
+
+  async replaceDiscounts(
+    _tx: Prisma.TransactionClient,
+    items: Prisma.PurchaseInvoiceItemWhereInput,
+    discounts: ItemDiscount[],
+  ): Promise<void> {
+    this.discounted.push({ items, discounts });
   }
 }
 
@@ -265,6 +275,23 @@ describe('PrismaPurchaseRepository.saveOutsideItems (marcas pela porta, Bloco 6)
     expect(db.invoiceUpdates).toHaveLength(1);
     expect(marks.replaced).toEqual([
       { items: { invoiceId: 12 }, positions: [9, 10] },
+    ]);
+    expect(marks.discounted).toEqual([]);
+  });
+
+  it('com descontos dos itens, troca os descontos pela porta (2026-12-19)', async () => {
+    const db = new FakeOutsideItemsDb(1);
+    const marks = new FakeOutsideMarksWriter();
+    const repo = new PrismaPurchaseRepository(
+      db as unknown as PrismaClient,
+      marks,
+    );
+    const itemDiscounts = [{ position: 2, discount: '2.16' }];
+
+    await repo.saveOutsideItems({ ...OUTSIDE_CHANGE, itemDiscounts });
+
+    expect(marks.discounted).toEqual([
+      { items: { invoiceId: 12 }, discounts: itemDiscounts },
     ]);
   });
 

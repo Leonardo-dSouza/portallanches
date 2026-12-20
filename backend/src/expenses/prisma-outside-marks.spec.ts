@@ -9,9 +9,15 @@ import {
 class FakeInvoiceItemsTx {
   readonly updates: unknown[] = [];
 
+  readonly reads: unknown[] = [];
+
   readonly purchaseInvoiceItem = {
     updateMany: async (args: unknown) => {
       this.updates.push(args);
+    },
+    findMany: async (args: unknown) => {
+      this.reads.push(args);
+      return [];
     },
   };
 
@@ -138,5 +144,23 @@ describe('refreshInvoiceLotCosts (2026-12-19)', () => {
     ]);
     await refreshInvoiceLotCosts(tx.asTx(), { invoiceId: 12 });
     expect(tx.lotUpdates).toEqual([]);
+  });
+});
+
+describe('PrismaOutsideMarksWriter.replaceDiscounts (porta de Compras, 2026-12-19)', () => {
+  it('troca os descontos e relê os itens para refazer o custo dos lotes', async () => {
+    const tx = new FakeInvoiceItemsTx();
+
+    await new PrismaOutsideMarksWriter().replaceDiscounts(
+      tx.asTx(),
+      { invoiceId: 12 },
+      [{ position: 2, discount: '2.16' }],
+    );
+
+    expect(tx.updates).toEqual([
+      { where: { invoiceId: 12 }, data: { discount: '0.00' } },
+      { where: { invoiceId: 12, position: 2 }, data: { discount: '2.16' } },
+    ]);
+    expect(tx.reads).toMatchObject([{ where: { invoiceId: 12 } }]);
   });
 });
