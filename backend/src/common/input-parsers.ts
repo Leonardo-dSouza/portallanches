@@ -123,7 +123,7 @@ export function parseBoundedList(
 }
 
 /** Itens de uma nota: a maior nota real tem dezenas; 500 sobra. */
-const MAX_POSITIONS = 500;
+export const MAX_POSITIONS = 500;
 /** Itens de uma lista reordenada (categorias, formas, produtos de uma categoria). */
 const MAX_ORDER_IDS = 500;
 
@@ -138,12 +138,24 @@ export function parsePositionList(raw: unknown, field: string): number[] {
   const parsed = list.map((value, index) =>
     parseId(value, `${field}[${index}]`),
   );
-  const repeated = firstRepeated(parsed);
-  if (repeated !== undefined)
-    throw new BadRequestException(
-      `Campo "${field}" com a posição ${repeated} repetida: esperado cada item uma vez`,
-    );
+  assertNoRepeatedPosition(parsed, field);
   return parsed;
+}
+
+/**
+ * Cada posição da nota uma vez só na lista (itens de fora, descontos dos itens).
+ *
+ * @example assertNoRepeatedPosition([2, 5], 'outsidePositions') // ok
+ */
+export function assertNoRepeatedPosition(
+  positions: number[],
+  field: string,
+): void {
+  const repeated = firstRepeated(positions);
+  if (repeated === undefined) return;
+  throw new BadRequestException(
+    `Campo "${field}" com a posição ${repeated} repetida: esperado cada item uma vez`,
+  );
 }
 
 /**

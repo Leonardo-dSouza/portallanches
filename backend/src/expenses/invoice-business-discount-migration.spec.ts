@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resolveBusinessDiscount } from './outside-items.js';
 
 describe('Migration invoice_business_discount (2026-11-08)', () => {
   it('o arquivo SQL da migration adiciona a coluna, preenche as notas existentes com o desconto e põe NOT NULL', () => {
@@ -20,11 +19,5 @@ describe('Migration invoice_business_discount (2026-11-08)', () => {
     expect(sql).toContain(
       'ALTER TABLE "purchase_invoices" ALTER COLUMN "business_discount" SET NOT NULL;',
     );
-  });
-
-  it('migration de dado: o padrão sem valor informado ou sem item de fora é o desconto inteiro', () => {
-    expect(resolveBusinessDiscount([], undefined, '7.19')).toBe('7.19');
-    expect(resolveBusinessDiscount([1], undefined, '7.19')).toBe('7.19');
-    expect(resolveBusinessDiscount([], '0.00', '7.19')).toBe('7.19');
   });
 });

@@ -74,33 +74,6 @@ export function assertOutsidePositions(
 }
 
 /**
- * Confere se o desconto da lanchonete está na faixa permitida (2026-11-08):
- * o desconto dos itens de fora não pode ser maior que o valor cheio deles,
- * então vai de max(0, desconto - foraCheio) até o desconto total da nota.
- *
- * @example assertBusinessDiscountRange('5.00', '10.00', 500) // ok
- */
-export function assertBusinessDiscountRange(
-  businessDiscount: string,
-  discount: string,
-  outsideGrossCents: number = toCents(discount),
-): void {
-  const discountCents = toCents(discount);
-  const businessDiscountCents = toCents(businessDiscount);
-  const minCents = Math.max(0, discountCents - outsideGrossCents);
-  if (
-    businessDiscountCents >= minCents &&
-    businessDiscountCents <= discountCents
-  ) {
-    return;
-  }
-  const minFormatted = formatCents(minCents);
-  throw new BadRequestException(
-    `Campo "businessDiscount" fora da faixa: recebido ${describeReceived(businessDiscount)}, esperado entre ${minFormatted} e ${discount}`,
-  );
-}
-
-/**
  * Soma o valor cheio dos itens de fora em centavos inteiros (2026-11-08).
  *
  * @example outsideGrossCentsOf([{ position: 1, total: '5.00' }], [1]) // 500
@@ -115,45 +88,122 @@ export function outsideGrossCentsOf(
     .reduce((sum, item) => sum + toCents(item.total), 0);
 }
 
-/**
- * Determina o desconto da lanchonete a gravar: sem itens de fora ou sem valor informado,
- * fica o desconto inteiro da nota (o comportamento padrão); caso contrário, valida a faixa.
- *
- * @example resolveBusinessDiscount([2], '0.00', '7.19', 1000) // '0.00'
- */
-export function resolveBusinessDiscount(
-  positions: number[],
-  businessDiscount: string | undefined,
-  discount: string,
-  outsideGrossCents?: number,
-): string {
-  if (positions.length === 0 || businessDiscount === undefined) {
-    return discount;
-  }
-  assertBusinessDiscountRange(businessDiscount, discount, outsideGrossCents);
-  return businessDiscount;
+/** Desconto de um item da nota, digitado olhando o cupom impresso (2026-12-19). */
+export interface ItemDiscount {
+  position: number;
+  discount: string;
+}
+
+export interface DiscountedInvoiceItem {
+  position: number;
+  total: string;
+  discount: string;
+}
+
+const NO_DISCOUNT = '0.00';
+
+function assertKnownDiscountPositions(
+  items: { position: number }[],
+  discounts: ItemDiscount[],
+): void {
+  const known = new Set(items.map((item) => item.position));
+  const unknown = discounts.find((d) => !known.has(d.position));
+  if (unknown === undefined) return;
+  throw new BadRequestException(
+    `Item ${unknown.position} não existe na nota (itens 1 a ${items.length})`,
+  );
 }
 
 /**
- * Confere as posições de fora contra os itens da nota e devolve o desconto da lanchonete a gravar:
- * o mesmo passo ao prender a nota no gasto e ao trocar os itens de fora em Compras.
+ * Junta os descontos pedidos aos itens: a lista troca todos (posição fora dela vale 0,00);
+ * sem lista, fica o desconto gravado de cada item.
  *
- * @example checkedBusinessDiscount([{ position: 1, total: '28.56' }, …], [1], '3.00', '7.19') // '3.00'
+ * @example withItemDiscounts([{ position: 1, total: '5.00' }], [{ position: 1, discount: '1.00' }])
+ * // [{ position: 1, total: '5.00', discount: '1.00' }]
+ */
+export function withItemDiscounts(
+  items: { position: number; total: string; discount?: string }[],
+  discounts: ItemDiscount[] | undefined,
+): DiscountedInvoiceItem[] {
+  if (discounts === undefined) {
+    return items.map(({ position, total, discount }) => ({
+      position,
+      total,
+      discount: discount ?? NO_DISCOUNT,
+    }));
+  }
+  assertKnownDiscountPositions(items, discounts);
+  const byPosition = new Map(discounts.map((d) => [d.position, d.discount]));
+  return items.map(({ position, total }) => ({
+    position,
+    total,
+    discount: byPosition.get(position) ?? NO_DISCOUNT,
+  }));
+}
+
+function discountCentsOf(items: DiscountedInvoiceItem[]): number {
+  return items.reduce((sum, item) => sum + toCents(item.discount), 0);
+}
+
+/**
+ * Desconto de item vai até o total do item, e a soma até o desconto da nota (400 com o recebido).
+ *
+ * @example assertItemDiscounts([{ position: 1, total: '5.00', discount: '1.00' }], '1.00') // ok
+ */
+export function assertItemDiscounts(
+  items: DiscountedInvoiceItem[],
+  noteDiscount: string,
+): void {
+  const tooBig = items.find((i) => toCents(i.discount) > toCents(i.total));
+  if (tooBig !== undefined)
+    throw new BadRequestException(
+      `Desconto do item ${tooBig.position} maior que o total: recebido ${tooBig.discount}, esperado até ${tooBig.total}`,
+    );
+  const sumCents = discountCentsOf(items);
+  if (sumCents <= toCents(noteDiscount)) return;
+  throw new BadRequestException(
+    `Soma dos descontos dos itens maior que o desconto da nota: recebido ${formatCents(sumCents)}, esperado até ${noteDiscount}`,
+  );
+}
+
+/**
+ * Desconto da lanchonete (decisão do dono, 2026-12-19): o desconto não digitado é de item de fora.
+ * É a soma dos descontos dos itens da lanchonete, ou o que os itens de fora não comportam (o valor
+ * cheio deles), o maior dos dois, limitado ao desconto da nota.
+ *
+ * @example derivedBusinessDiscount([{ position: 1, total: '5.00', discount: '1.00' }, { position: 2, total: '9.00', discount: '0.00' }], [2], '3.00') // '1.00'
+ */
+export function derivedBusinessDiscount(
+  items: DiscountedInvoiceItem[],
+  outsidePositions: number[],
+  noteDiscount: string,
+): string {
+  const outside = new Set(outsidePositions);
+  const businessItems = items.filter((item) => !outside.has(item.position));
+  const noteCents = toCents(noteDiscount);
+  const unabsorbedCents =
+    noteCents - outsideGrossCentsOf(items, outsidePositions);
+  const businessCents = Math.max(
+    discountCentsOf(businessItems),
+    unabsorbedCents,
+  );
+  return formatCents(Math.min(noteCents, businessCents));
+}
+
+/**
+ * Confere as posições de fora e os descontos dos itens contra a nota e devolve o desconto da
+ * lanchonete a gravar: o mesmo passo ao prender a nota no gasto e ao trocar marcas em Compras.
+ *
+ * @example checkedBusinessDiscount([{ position: 1, total: '5.00', discount: '1.00' }, { position: 2, total: '9.00', discount: '0.00' }], [2], '3.00') // '1.00'
  */
 export function checkedBusinessDiscount(
-  items: { position: number; total: string }[],
+  items: DiscountedInvoiceItem[],
   positions: number[],
-  businessDiscount: string | undefined,
-  discount: string,
+  noteDiscount: string,
 ): string {
   assertOutsidePositions(positions, items.length);
-  const outsideGrossCents = outsideGrossCentsOf(items, positions);
-  return resolveBusinessDiscount(
-    positions,
-    businessDiscount,
-    discount,
-    outsideGrossCents,
-  );
+  assertItemDiscounts(items, noteDiscount);
+  return derivedBusinessDiscount(items, positions, noteDiscount);
 }
 
 /**
@@ -176,18 +226,6 @@ export function assertNoInvoiceMarks(positions: number[] | undefined): void {
   if (!positions?.length) return;
   throw new BadRequestException(
     `Campo "outsidePositions" sem nota: recebido ${describeReceived(positions)}, esperado nenhum item marcado num gasto sem nota fiscal`,
-  );
-}
-
-/**
- * Desconto da lanchonete sem nota no gasto é erro do pedido.
- *
- * @example assertNoInvoiceDiscount(undefined) // ok
- */
-export function assertNoInvoiceDiscount(discount: string | undefined): void {
-  if (discount === undefined) return;
-  throw new BadRequestException(
-    `Campo "businessDiscount" sem nota: recebido ${describeReceived(discount)}, esperado apenas em gastos com nota fiscal`,
   );
 }
 

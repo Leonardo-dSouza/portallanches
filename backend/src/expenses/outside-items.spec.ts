@@ -3,16 +3,21 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
-  assertBusinessDiscountRange,
-  assertNoInvoiceDiscount,
+  COUPON_ITEMS,
+  COUPON_NOTE_DISCOUNT,
+  couponWithDiscountsOn,
+} from './discounted-coupon.fixture.js';
+import {
+  assertItemDiscounts,
   assertOutsidePositions,
   checkedBusinessDiscount,
   calculateInvoiceSplit,
+  derivedBusinessDiscount,
   latestOutsideCodes,
   outsideGrossCentsOf,
   outsidePositionsOf,
-  resolveBusinessDiscount,
   suggestedOutsidePositions,
+  withItemDiscounts,
 } from './outside-items.js';
 
 describe('calculateInvoiceSplit (exemplo real, 2026-11-08)', () => {
@@ -57,49 +62,6 @@ describe('calculateInvoiceSplit (exemplo real, 2026-11-08)', () => {
   });
 });
 
-describe('assertBusinessDiscountRange (validação da faixa)', () => {
-  it('aceita valores entre zero e o desconto total quando foraCheio >= desconto', () => {
-    expect(() => assertBusinessDiscountRange('0.00', '7.19')).not.toThrow();
-    expect(() => assertBusinessDiscountRange('3.50', '7.19')).not.toThrow();
-    expect(() => assertBusinessDiscountRange('7.19', '7.19')).not.toThrow();
-  });
-
-  it('exige mínimo de max(0, desconto - foraCheio) quando o item de fora é menor que o desconto', () => {
-    // Desconto 10.00 e item de fora 5.00 -> mínimo 5.00
-    expect(() =>
-      assertBusinessDiscountRange('5.00', '10.00', 500),
-    ).not.toThrow();
-    expect(() =>
-      assertBusinessDiscountRange('7.50', '10.00', 500),
-    ).not.toThrow();
-    expect(() =>
-      assertBusinessDiscountRange('10.00', '10.00', 500),
-    ).not.toThrow();
-
-    expect(() => assertBusinessDiscountRange('4.00', '10.00', 500)).toThrow(
-      'Campo "businessDiscount" fora da faixa: recebido "4.00", esperado entre 5.00 e 10.00',
-    );
-    expect(() => assertBusinessDiscountRange('11.00', '10.00', 500)).toThrow(
-      'Campo "businessDiscount" fora da faixa: recebido "11.00", esperado entre 5.00 e 10.00',
-    );
-  });
-
-  it('rejeita valor acima do desconto total com mensagem da faixa e valor recebido', () => {
-    expect(() => assertBusinessDiscountRange('8.00', '7.19')).toThrow(
-      BadRequestException,
-    );
-    expect(() => assertBusinessDiscountRange('8.00', '7.19')).toThrow(
-      'Campo "businessDiscount" fora da faixa: recebido "8.00", esperado entre 0.00 e 7.19',
-    );
-  });
-
-  it('rejeita valor negativo', () => {
-    expect(() => assertBusinessDiscountRange('-0.01', '7.19')).toThrow(
-      BadRequestException,
-    );
-  });
-});
-
 describe('outsideGrossCentsOf', () => {
   it('soma apenas as linhas marcadas como fora em centavos', () => {
     const items = [
@@ -109,41 +71,6 @@ describe('outsideGrossCentsOf', () => {
     ];
     expect(outsideGrossCentsOf(items, [2, 3])).toBe(1489);
     expect(outsideGrossCentsOf(items, [])).toBe(0);
-  });
-});
-
-describe('resolveBusinessDiscount', () => {
-  it('sem posições de fora grava o desconto inteiro', () => {
-    expect(resolveBusinessDiscount([], '0.00', '7.19')).toBe('7.19');
-    expect(resolveBusinessDiscount([], undefined, '7.19')).toBe('7.19');
-  });
-
-  it('com posições de fora mas ausente grava o desconto inteiro', () => {
-    expect(resolveBusinessDiscount([1], undefined, '7.19')).toBe('7.19');
-  });
-
-  it('com posições e valor na faixa grava o valor escolhido', () => {
-    expect(resolveBusinessDiscount([1], '2.50', '7.19')).toBe('2.50');
-    expect(resolveBusinessDiscount([1], '5.00', '10.00', 500)).toBe('5.00');
-  });
-
-  it('com posições e valor abaixo do mínimo lança erro com a faixa esperada', () => {
-    expect(() => resolveBusinessDiscount([1], '4.00', '10.00', 500)).toThrow(
-      'Campo "businessDiscount" fora da faixa: recebido "4.00", esperado entre 5.00 e 10.00',
-    );
-  });
-});
-
-describe('assertNoInvoiceDiscount', () => {
-  it('permite ausência de desconto', () => {
-    expect(() => assertNoInvoiceDiscount(undefined)).not.toThrow();
-  });
-
-  it('rejeita desconto da lanchonete sem nota', () => {
-    expect(() => assertNoInvoiceDiscount('5.00')).toThrow(BadRequestException);
-    expect(() => assertNoInvoiceDiscount('5.00')).toThrow(
-      'Campo "businessDiscount" sem nota: recebido "5.00", esperado apenas em gastos com nota fiscal',
-    );
   });
 });
 
@@ -194,27 +121,6 @@ describe('suggestedOutsidePositions', () => {
   });
 });
 
-describe('checkedBusinessDiscount', () => {
-  const items = [
-    { position: 1, total: '28.56' },
-    { position: 2, total: '21.77' },
-  ];
-
-  it('devolve o desconto pedido quando cabe na faixa', () => {
-    expect(checkedBusinessDiscount(items, [1], '3.00', '7.19')).toBe('3.00');
-  });
-
-  it('sem valor pedido fica o desconto inteiro da nota', () => {
-    expect(checkedBusinessDiscount(items, [1], undefined, '7.19')).toBe('7.19');
-  });
-
-  it('recusa posição fora da nota antes de olhar o desconto', () => {
-    expect(() => checkedBusinessDiscount(items, [3], '3.00', '7.19')).toThrow(
-      'Item 3 não existe na nota (itens 1 a 2)',
-    );
-  });
-});
-
 describe('outsidePositionsOf', () => {
   it('lista só as posições marcadas como fora', () => {
     expect(
@@ -224,5 +130,131 @@ describe('outsidePositionsOf', () => {
         { position: 3, outsideBusiness: true },
       ]),
     ).toEqual([2, 3]);
+  });
+});
+
+describe('derivedBusinessDiscount (cupom de 2026-12-19: desconto não digitado é de item de fora)', () => {
+  const cupom = couponWithDiscountsOn([1, 2, 4, 5]);
+  const onlyFirstTwo = couponWithDiscountsOn([1, 2]);
+  const onlyFirstThree = couponWithDiscountsOn([1, 2, 4]);
+
+  it('sem item de fora, a lanchonete fica com o desconto inteiro da nota', () => {
+    expect(derivedBusinessDiscount(cupom, [], '9.36')).toBe('9.36');
+  });
+
+  it('item de fora sem desconto digitado nele: os 4 descontos são da lanchonete', () => {
+    expect(derivedBusinessDiscount(cupom, [3], '9.36')).toBe('9.36');
+  });
+
+  it('o desconto não digitado vai para o item de fora', () => {
+    expect(derivedBusinessDiscount(onlyFirstTwo, [3], '9.36')).toBe('4.56');
+  });
+
+  it('sobra sem item de fora para absorver fica na lanchonete', () => {
+    expect(derivedBusinessDiscount(onlyFirstThree, [], '9.36')).toBe('9.36');
+  });
+
+  it('sobra de 2,40 cabe nos 36,60 da cerveja de fora', () => {
+    expect(derivedBusinessDiscount(onlyFirstThree, [7], '9.36')).toBe('6.96');
+  });
+
+  it('item de fora de 1,00 só absorve 1,00 da sobra', () => {
+    const withCheapOutside = [
+      ...onlyFirstThree,
+      { position: 9, total: '1.00', discount: '0.00' },
+    ];
+    expect(derivedBusinessDiscount(withCheapOutside, [9], '9.36')).toBe('8.36');
+  });
+
+  it('desconto digitado num item marcado de fora não conta para a lanchonete', () => {
+    expect(derivedBusinessDiscount(cupom, [2, 3], '9.36')).toBe('7.20');
+  });
+});
+
+describe('assertItemDiscounts', () => {
+  const cupom = couponWithDiscountsOn([1, 2, 4, 5]);
+
+  it('aceita os descontos do cupom', () => {
+    expect(() =>
+      assertItemDiscounts(cupom, COUPON_NOTE_DISCOUNT),
+    ).not.toThrow();
+  });
+
+  it('desconto maior que o total do item é 400 com o recebido e o teto', () => {
+    const tooBig = cupom.map((item) =>
+      item.position === 2 ? { ...item, discount: '50.00' } : item,
+    );
+    expect(() => assertItemDiscounts(tooBig, '60.00')).toThrow(
+      BadRequestException,
+    );
+    expect(() => assertItemDiscounts(tooBig, '60.00')).toThrow(
+      'Desconto do item 2 maior que o total: recebido 50.00, esperado até 42.90',
+    );
+  });
+
+  it('soma maior que o desconto da nota é 400 com a soma e o desconto da nota', () => {
+    const extra = cupom.map((item) =>
+      item.position === 3 ? { ...item, discount: '0.64' } : item,
+    );
+    expect(() => assertItemDiscounts(extra, '9.36')).toThrow(
+      'Soma dos descontos dos itens maior que o desconto da nota: recebido 10.00, esperado até 9.36',
+    );
+  });
+});
+
+describe('withItemDiscounts', () => {
+  const stored = COUPON_ITEMS.map(({ position, total, discount }) => ({
+    position,
+    total,
+    discount,
+  }));
+
+  it('sem lista, mantém o desconto gravado de cada item (ou 0,00)', () => {
+    expect(withItemDiscounts(stored, undefined)).toEqual(stored);
+    expect(
+      withItemDiscounts([{ position: 1, total: '5.00' }], undefined),
+    ).toEqual([{ position: 1, total: '5.00', discount: '0.00' }]);
+  });
+
+  it('lista vazia zera todos os descontos', () => {
+    const zeroed = withItemDiscounts(stored, []);
+    expect(zeroed.every((item) => item.discount === '0.00')).toBe(true);
+  });
+
+  it('lista troca todos: posição fora da lista vale 0,00', () => {
+    const result = withItemDiscounts(stored, [
+      { position: 3, discount: '1.00' },
+    ]);
+    expect(result.find((i) => i.position === 3)?.discount).toBe('1.00');
+    expect(result.find((i) => i.position === 2)?.discount).toBe('0.00');
+  });
+
+  it('posição que não existe na nota é 400 com a posição e o intervalo', () => {
+    expect(() =>
+      withItemDiscounts(stored, [{ position: 12, discount: '1.00' }]),
+    ).toThrow('Item 12 não existe na nota (itens 1 a 8)');
+  });
+});
+
+describe('checkedBusinessDiscount', () => {
+  const cupom = couponWithDiscountsOn([1, 2, 4, 5]);
+
+  it('confere posições e descontos e devolve o desconto da lanchonete', () => {
+    expect(checkedBusinessDiscount(cupom, [3], '9.36')).toBe('9.36');
+    expect(
+      checkedBusinessDiscount(couponWithDiscountsOn([1, 2]), [3], '9.36'),
+    ).toBe('4.56');
+  });
+
+  it('recusa posição fora da nota antes de olhar o desconto', () => {
+    expect(() => checkedBusinessDiscount(cupom, [9], '9.36')).toThrow(
+      'Item 9 não existe na nota (itens 1 a 8)',
+    );
+  });
+
+  it('recusa soma de descontos acima do desconto da nota', () => {
+    expect(() => checkedBusinessDiscount(cupom, [3], '5.00')).toThrow(
+      'Soma dos descontos dos itens maior que o desconto da nota: recebido 9.36, esperado até 5.00',
+    );
   });
 });
