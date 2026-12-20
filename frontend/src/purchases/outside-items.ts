@@ -1,4 +1,4 @@
-import type { InvoiceItem } from '../api/invoice-types';
+import type { InvoiceItem, ItemDiscount } from '../api/invoice-types';
 import { centsToMoney, formatAmount, moneyToCents } from '../api/money';
 import type { Money } from '../api/types';
 
@@ -144,33 +144,7 @@ export function outsideLabel(count: number): string {
   return `${count} fora`;
 }
 
-/** Os descontos de uma nota ao gravar as marcas: o da nota, o digitado e o já gravado. */
-export interface OutsideDiscounts {
-  invoice?: string;
-  typed: string | null;
-  initial?: string;
-}
-
-/**
- * O desconto da lanchonete só vai junto quando a nota tem desconto e há item de fora: vale o
- * digitado, senão o gravado, senão o da nota inteira.
- *
- * @example outsideDiscountToSend([3], { invoice: '2.00', typed: null }) // "2.00"
- */
-export function outsideDiscountToSend(
-  positions: number[],
-  discounts: OutsideDiscounts,
-): string | undefined {
-  const hasDiscount = moneyToCents(discounts.invoice ?? '0.00') > 0;
-  if (!hasDiscount || positions.length === 0) return undefined;
-  return discounts.typed ?? discounts.initial ?? discounts.invoice;
-}
-
-/** Desconto digitado de um item da nota (2026-12-19), como o corpo `itemDiscounts` leva. */
-export interface ItemDiscount {
-  position: number;
-  discount: Money;
-}
+export type { ItemDiscount };
 
 /** Soma em centavos do campo `cents` das linhas escolhidas por `pick`. */
 function sumCentsWhere<T>(
@@ -364,4 +338,19 @@ export function marksWithItemDiscounts(
       discount,
     ),
   });
+}
+
+/**
+ * Os descontos dos itens que vão ao gravar as marcas em Compras (2026-12-19): só com a nota com
+ * desconto e depois de mexer (null = os gravados, nada muda); a lista vazia zera os descontos.
+ *
+ * @example itemDiscountsToSend('9.36', [{ position: 2, discount: '2.16' }]) // a mesma lista
+ */
+export function itemDiscountsToSend(
+  invoiceDiscount: Money | undefined,
+  itemDiscounts: ItemDiscount[] | null,
+): ItemDiscount[] | undefined {
+  if (itemDiscounts === null) return undefined;
+  if (moneyToCents(invoiceDiscount ?? '0') === 0) return undefined;
+  return itemDiscounts;
 }

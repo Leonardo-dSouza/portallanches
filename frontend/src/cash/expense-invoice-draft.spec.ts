@@ -119,16 +119,33 @@ describe('invoiceFields', () => {
     ).toEqual({});
   });
 
-  it('nota lida vai como o código digitado, com as marcas e o desconto da lanchonete quando visível', () => {
+  // Desconto por item (2026-12-19): sai o desconto da lanchonete, vão os descontos digitados.
+  it('nota lida vai como o código digitado, com as marcas e os descontos dos itens quando a nota tem desconto', () => {
     const draft = readInvoiceDraft('https://x?p=1', PREVIEW_WITH_PAO);
-    expect(invoiceFields(draft)).toEqual({
+    const typed = [{ position: 9, discount: '0.50' }];
+    expect(
+      invoiceFields(
+        withOutsideMarks(draft, { ...MARKS, itemDiscounts: typed }),
+      ),
+    ).toEqual({
       invoiceCode: 'https://x?p=1',
       outsidePositions: [9, 10],
-      businessDiscount: '1.80',
+      itemDiscounts: typed,
     });
   });
 
-  it('na nota mantida, as marcas vão só depois que o caixa mexeu (com desconto se houver)', () => {
+  it('nota lida sem desconto não manda descontos de item', () => {
+    const preview = {
+      ...PREVIEW_WITH_PAO,
+      invoice: { ...PREVIEW_WITH_PAO.invoice, discount: '0.00' },
+    };
+    expect(invoiceFields(readInvoiceDraft('c', preview))).toEqual({
+      invoiceCode: 'c',
+      outsidePositions: [9, 10],
+    });
+  });
+
+  it('na nota mantida, as marcas vão só depois que o caixa mexeu (com os descontos se a nota tem desconto)', () => {
     const kept = initialInvoiceDraft(expenseWith(SUMMARY));
     expect(invoiceFields(withOutsideMarks(kept, MARKS))).toEqual({
       outsidePositions: [9, 10],
@@ -138,7 +155,7 @@ describe('invoiceFields', () => {
     );
     expect(invoiceFields(withOutsideMarks(keptWithDiscount, MARKS))).toEqual({
       outsidePositions: [9, 10],
-      businessDiscount: '1.80',
+      itemDiscounts: [],
     });
   });
 
@@ -150,10 +167,14 @@ describe('invoiceFields', () => {
 });
 
 describe('readInvoiceDraft e outsideCentsOf (2026-10-25)', () => {
+  // Sem desconto digitado, o desconto da nota fica com os itens de fora (2026-12-19): 9,78 − 1,80.
   it('a nota lida já vem com o que o mercado teve de fora', () => {
     const draft = readInvoiceDraft('x', PREVIEW_WITH_PAO);
-    expect(draft).toMatchObject({ kind: 'read', outside: MARKS });
-    expect(outsideCentsOf(draft)).toBe(978);
+    expect(draft).toMatchObject({
+      kind: 'read',
+      outside: { ...MARKS, cents: 798, businessDiscount: '0.00' },
+    });
+    expect(outsideCentsOf(draft)).toBe(798);
   });
 
   it('na nota mantida sem mexer, vale a soma gravada no resumo', () => {
@@ -209,13 +230,14 @@ describe('fillFromInvoice', () => {
     });
   });
 
+  // Sem desconto digitado, o desconto da nota (1,80) abate os pães de fora (2026-12-19): 30 − 7,98.
   it('o Valor já vem sem os itens que o mercado teve de fora', () => {
     const preview = {
       ...PREVIEW_WITH_PAO,
       invoice: { ...PREVIEW_WITH_PAO.invoice, amountDue: '30.00' },
     };
     expect(fillFromInvoice(EMPTY_EXPENSE_FORM, preview, TYPES).amount).toBe(
-      '20,22',
+      '22,02',
     );
   });
 
@@ -239,7 +261,8 @@ describe('invoiceCardOf', () => {
       itemCount: 2,
       amountDue: '447.26',
       outsideCount: 2,
-      outsideTotal: '9.78',
+      // Os pães de fora levam o desconto da nota (1,80): nada digitado (2026-12-19).
+      outsideTotal: '7.98',
     });
   });
 

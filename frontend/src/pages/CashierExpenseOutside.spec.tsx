@@ -15,6 +15,8 @@ import {
 } from '../test-support/render-cashier';
 
 // A nota de exemplo: 1 BACON EXEMPLO kg (24,83) e 2 REF COLA 350ML (41,88); a pagar 64,91.
+// Desconto por item (2026-12-19): sem desconto digitado, o desconto da nota (1,80) abate os itens
+// de fora; com a Cola de fora, saem 40,08 e a lanchonete fica com 24,83.
 const NOTE_FIELD = 'Colar link ou chave';
 const COLA = 'Fora da lanchonete: REF COLA 350ML';
 const BACON = 'Fora da lanchonete: BACON EXEMPLO kg';
@@ -51,11 +53,11 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     await openExpenses();
     const dialog = await readNoteAndOpenItems();
     await userEvent.click(within(dialog).getByRole('checkbox', { name: COLA }));
-    expect(amount()).toHaveValue('23,03');
+    expect(amount()).toHaveValue('24,83');
     expect(
       within(dialog).getByText('Fora da lanchonete (1)'),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText('R$ 23,03')).toBeInTheDocument();
+    expect(within(dialog).getByText('R$ 24,83')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('checkbox', { name: COLA }));
     expect(amount()).toHaveValue('64,91');
   });
@@ -67,18 +69,18 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     await closeDialog(dialog);
     expect(screen.getByText(/2 itens · 1 fora/)).toBeInTheDocument();
     expect(
-      screen.getByText('Nota: R$ 64,91 · fora da lanchonete: R$ 41,88'),
+      screen.getByText('Nota: R$ 64,91 · fora da lanchonete: R$ 40,08'),
     ).toBeInTheDocument();
     await type('Fornecedor ou conta', 'gás');
     await click('Adicionar gasto');
     expect(postedBodies(api, '/expenses')).toEqual([
       {
-        amount: '23.03',
-        businessDiscount: '1.80',
+        amount: '24.83',
         description: 'Exemplo',
         expenseTypeId: 1,
         invoiceCode: INVOICE_LINK,
         outsidePositions: [2],
+        itemDiscounts: [],
       },
     ]);
     expect(
@@ -97,7 +99,7 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ver itens' }));
     const dialog = await screen.findByRole('dialog', { name: 'Exemplo' });
     await userEvent.click(within(dialog).getByRole('checkbox', { name: COLA }));
-    expect(amount()).toHaveValue('18,12');
+    expect(amount()).toHaveValue('19,92');
   });
 
   // Pedido do usuário (2026-10-25): a caixinha é pequena; o clique vale na linha inteira.
@@ -106,7 +108,7 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     const dialog = await readNoteAndOpenItems();
     await userEvent.click(within(dialog).getByText('REF COLA 350ML'));
     expect(within(dialog).getByRole('checkbox', { name: COLA })).toBeChecked();
-    expect(amount()).toHaveValue('23,03');
+    expect(amount()).toHaveValue('24,83');
     await userEvent.click(within(dialog).getByText('41,88'));
     expect(
       within(dialog).getByRole('checkbox', { name: COLA }),
@@ -119,7 +121,7 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     const dialog = await readNoteAndOpenItems();
     await userEvent.click(within(dialog).getByRole('checkbox', { name: COLA }));
     expect(within(dialog).getByRole('checkbox', { name: COLA })).toBeChecked();
-    expect(amount()).toHaveValue('23,03');
+    expect(amount()).toHaveValue('24,83');
   });
 
   it('a nota inteira não pode ficar de fora', async () => {
@@ -135,7 +137,7 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     expect(
       within(dialog).getByRole('checkbox', { name: BACON }),
     ).not.toBeChecked();
-    expect(amount()).toHaveValue('23,03');
+    expect(amount()).toHaveValue('24,83');
   });
 
   it('a nota lida já vem com o que o mercado teve de fora da última vez', async () => {
@@ -147,7 +149,7 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     await openExpenses(api);
     const dialog = await readNoteAndOpenItems();
     expect(within(dialog).getByRole('checkbox', { name: COLA })).toBeChecked();
-    expect(amount()).toHaveValue('23,03');
+    expect(amount()).toHaveValue('24,83');
   });
 
   it('na edição, marca na nota salva e manda só as marcas', async () => {
@@ -169,16 +171,16 @@ describe('Caixa → Gastos: itens da nota fora da lanchonete', () => {
     await userEvent.click(
       await within(dialog).findByRole('checkbox', { name: COLA }),
     );
-    expect(amount()).toHaveValue('23,03');
+    expect(amount()).toHaveValue('24,83');
     await closeDialog(dialog);
     await click('Salvar alterações');
     const put = api.calls.find((c) => c.method === 'PUT');
     expect(put?.body).toEqual({
-      amount: '23.03',
-      businessDiscount: '1.80',
+      amount: '24.83',
       description: 'Exemplo',
       expenseTypeId: 1,
       outsidePositions: [2],
+      itemDiscounts: [],
     });
   });
 

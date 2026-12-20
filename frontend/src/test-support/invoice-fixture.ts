@@ -187,3 +187,23 @@ export function couponInvoiceView(saved = false): InvoiceView {
     expenseAmount: null,
   };
 }
+
+/** Link de exemplo do cupom com desconto por item. */
+export const COUPON_LINK = `https://www.nfce.fazenda.sp.gov.br/qrcode?p=${INVOICE_KEY.replace('1234', '0113')}|2|1|1|DEF456`;
+
+/** O cupom como a SEFAZ mostra na prévia: sem o desconto de cada item. */
+export const COUPON_PREVIEW: InvoicePreview = {
+  vendorName: 'Exemplo',
+  suggestion: null,
+  outsidePositions: [],
+  invoice: (({
+    vendorName: _v,
+    legalName,
+    expenseAmount: _e,
+    businessDiscount: _b,
+    ...view
+  }) => ({
+    ...view,
+    issuerName: legalName,
+  }))(couponInvoiceView()),
+};

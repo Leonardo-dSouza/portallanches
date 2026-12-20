@@ -92,6 +92,7 @@ describe('Caixa → Gastos: importar a nota', () => {
         invoiceCode: INVOICE_KEY,
         invoicePage: SAVED_HTML,
         outsidePositions: [],
+        itemDiscounts: [],
       },
     ]);
   });
@@ -171,6 +172,7 @@ describe('Caixa → Gastos com a nota fiscal', () => {
         expenseTypeId: 1,
         invoiceCode: INVOICE_LINK,
         outsidePositions: [],
+        itemDiscounts: [],
       },
     ]);
     expect(await screen.findByRole('button', { name: 'Ver 2 itens da nota' }));

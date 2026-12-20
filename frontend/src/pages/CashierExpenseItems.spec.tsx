@@ -281,6 +281,7 @@ describe('Caixa → Gastos: itens, estoque e confirmação', () => {
         description: 'Exemplo',
         invoiceCode: INVOICE_LINK,
         outsidePositions: [],
+        itemDiscounts: [],
         invoiceStock: [{ position: 2, expiresOn: null }],
       },
     ]);

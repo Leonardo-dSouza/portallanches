@@ -17,6 +17,12 @@ export interface ExpenseInvoiceSummary {
   stockEnteredAt?: string | null;
 }
 
+/** Desconto digitado de um item da nota (2026-12-19), como o corpo `itemDiscounts` leva. */
+export interface ItemDiscount {
+  position: number;
+  discount: Money;
+}
+
 /** Linha da nota como a SEFAZ mostra; quantidade e preço em texto da API ('1.248', '19.9'). */
 export interface InvoiceItem {
   position: number;

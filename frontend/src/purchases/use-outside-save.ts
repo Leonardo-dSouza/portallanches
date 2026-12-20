@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { errorMessage } from '../api/error-message';
 import type { OutsideItemsResult } from '../api/purchase-types';
-import {
-  outsideDiscountToSend,
-  type OutsideDiscounts,
-  type OutsideMarks,
-} from './outside-items';
+import type { ItemDiscount } from '../api/invoice-types';
+import { itemDiscountsToSend, type OutsideMarks } from './outside-items';
 import type { OutsideMarking } from './use-outside-toggle';
 import { usePurchaseApi } from './use-purchase-api';
 
@@ -21,7 +18,7 @@ export interface OutsideSaveState {
   save(): Promise<void>;
 }
 
-/** As marcas na tela: posições de fora, desconto da lanchonete e a resposta da última gravação. */
+/** As marcas na tela: posições de fora, descontos dos itens e a resposta da última gravação. */
 function useOutsideMarks() {
   // null = as marcas gravadas na nota (antes de mexer).
   const [current, setCurrent] = useState<OutsideMarks | null>(null);
@@ -34,7 +31,6 @@ function useOutsideMarks() {
   };
   return {
     positions: current?.positions ?? null,
-    businessDiscount: current?.businessDiscount ?? null,
     itemDiscounts: current?.itemDiscounts ?? null,
     dirty,
     setDirty,
@@ -47,8 +43,12 @@ function useOutsideMarks() {
 interface OutsideSaveInput {
   marks: ReturnType<typeof useOutsideMarks>;
   positions: number[];
-  send(positions: number[], discount?: string): Promise<OutsideItemsResult>;
-  discounts: Omit<OutsideDiscounts, 'typed'>;
+  send(
+    positions: number[],
+    itemDiscounts?: ItemDiscount[],
+  ): Promise<OutsideItemsResult>;
+  /** Desconto da nota: com ele, os descontos dos itens vão junto (2026-12-19). */
+  invoiceDiscount?: string;
   request: {
     setSaving(saving: boolean): void;
     setError(error: string | null): void;
@@ -61,12 +61,11 @@ async function saveOutsideMarks(input: OutsideSaveInput) {
   const { marks, positions, request } = input;
   request.setSaving(true);
   try {
-    const typed = marks.businessDiscount;
-    const discount = outsideDiscountToSend(positions, {
-      ...input.discounts,
-      typed,
-    });
-    marks.setSaved(await input.send(positions, discount));
+    const discounts = itemDiscountsToSend(
+      input.invoiceDiscount,
+      marks.itemDiscounts,
+    );
+    marks.setSaved(await input.send(positions, discounts));
     marks.setDirty(false);
     request.setError(null);
     input.onSaved();
@@ -82,8 +81,8 @@ function useOutsideRequest(invoiceId: number) {
   const purchases = usePurchaseApi();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const send = (positions: number[], discount?: string) =>
-    purchases.markOutsideItems(invoiceId, positions, discount);
+  const send = (positions: number[], itemDiscounts?: ItemDiscount[]) =>
+    purchases.markOutsideItems(invoiceId, positions, itemDiscounts);
   return { saving, error, request: { setSaving, setError }, send };
 }
 
@@ -108,14 +107,12 @@ function markingOf(
 export function useOutsideSave(
   invoiceId: number,
   onSaved: () => void,
-  invoice?: string,
-  initial?: string,
+  invoiceDiscount?: string,
 ): OutsideSaveState {
   const marks = useOutsideMarks();
   const [problem, setProblem] = useState<string | null>(null);
   const { saving, error, request, send } = useOutsideRequest(invoiceId);
-  const discounts = { invoice, initial };
-  const ctx = { marks, send, discounts, request, onSaved };
+  const ctx = { marks, send, invoiceDiscount, request, onSaved };
   const save = async () => {
     const { positions } = marks;
     if (!marks.dirty || positions === null || problem !== null) return;

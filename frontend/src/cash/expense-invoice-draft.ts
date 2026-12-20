@@ -11,7 +11,7 @@ import {
 import type { Expense, ExpenseInput, ExpenseType } from '../api/types';
 import {
   businessAmountOf,
-  outsideMarksOf,
+  marksWithItemDiscounts,
   type OutsideMarks,
 } from '../purchases/outside-items';
 import type { ExpenseFormValues } from './expense-form-values';
@@ -64,13 +64,12 @@ export function readInvoiceDraft(
   preview: InvoicePreview,
   savedPage: string | null = null,
 ): InvoiceDraft {
-  const outside = outsideMarksOf({
-    items: preview.invoice.items,
-    positions: preview.outsidePositions,
-    discount: preview.invoice.discount,
-    businessDiscount: preview.invoice.discount,
-    amountDue: preview.invoice.amountDue,
-  });
+  // Sem desconto digitado ainda: o da nota fica com os itens de fora "lembrados" (2026-12-19).
+  const outside = marksWithItemDiscounts(
+    preview.invoice,
+    preview.outsidePositions,
+    [],
+  );
   return { kind: 'read', code, preview, outside, savedPage };
 }
 
@@ -103,19 +102,21 @@ export function withOutsideMarks(
 
 type InvoiceRequestFields = Pick<
   ExpenseInput,
-  'invoiceCode' | 'invoicePage' | 'outsidePositions' | 'businessDiscount'
+  'invoiceCode' | 'invoicePage' | 'outsidePositions' | 'itemDiscounts'
 >;
 
-/** As marcas de fora; o desconto da lanchonete só vai com item marcado e nota com desconto. */
+/**
+ * As marcas de fora e, com a nota com desconto, os descontos digitados dos itens (2026-12-19):
+ * o servidor calcula deles o desconto da lanchonete.
+ */
 function outsideFields(
   outside: OutsideMarks,
   invoiceDiscount: string,
 ): InvoiceRequestFields {
-  const showDiscount =
-    outside.positions.length > 0 && moneyToCents(invoiceDiscount) > 0;
+  const hasDiscount = moneyToCents(invoiceDiscount) > 0;
   return {
     outsidePositions: outside.positions,
-    ...(showDiscount ? { businessDiscount: outside.businessDiscount } : {}),
+    ...(hasDiscount ? { itemDiscounts: outside.itemDiscounts } : {}),
   };
 }
 
@@ -161,13 +162,7 @@ export function fillFromInvoice(
     (type) => type.active && type.id === suggestion?.expenseTypeId,
   );
   const description = suggestion?.description ?? vendorName;
-  const outside = outsideMarksOf({
-    items: invoice.items,
-    positions: preview.outsidePositions,
-    discount: invoice.discount,
-    businessDiscount: invoice.discount,
-    amountDue: invoice.amountDue,
-  });
+  const outside = marksWithItemDiscounts(invoice, preview.outsidePositions, []);
   return {
     typeName: values.typeName.trim()
       ? values.typeName

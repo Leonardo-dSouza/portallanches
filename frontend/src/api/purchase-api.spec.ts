@@ -37,6 +37,17 @@ describe('createPurchaseApi', () => {
     );
   });
 
+  it('marcar itens de fora manda as posições e os descontos dos itens (2026-12-19)', async () => {
+    const api = new RecordingApiClient();
+    const discounts = [{ position: 2, discount: '2.16' }];
+    await createPurchaseApi(api).markOutsideItems(10, [3], discounts);
+    await createPurchaseApi(api).markOutsideItems(10, [3]);
+    expect(api.calls.map((c) => c.body)).toEqual([
+      { positions: [3], itemDiscounts: discounts },
+      { positions: [3] },
+    ]);
+  });
+
   it('o apelido vai no corpo do PUT do mercado', async () => {
     const api = new RecordingApiClient();
     await createPurchaseApi(api).renameVendor(5, 'Assaí');

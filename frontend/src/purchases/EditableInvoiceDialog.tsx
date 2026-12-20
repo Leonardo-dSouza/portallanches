@@ -62,13 +62,7 @@ function useEditableInvoice(
     saved.reload();
     onSaved();
   };
-  const { discount, businessDiscount } = saved.invoice ?? {};
-  const outside = useOutsideSave(
-    invoiceId,
-    refresh,
-    discount,
-    businessDiscount,
-  );
+  const outside = useOutsideSave(invoiceId, refresh, saved.invoice?.discount);
   const invoice = useMemo(
     () => mergeInvoiceAlerts(saved.invoice, purchaseInvoice),
     [saved.invoice, purchaseInvoice],

@@ -13,6 +13,7 @@ import type {
   SupplyPriceRecord,
   VendorSummary,
 } from './purchase-types';
+import type { ItemDiscount } from './invoice-types';
 import type { DateRange } from './types';
 
 /** Aba Compras (só admin): tudo pelo período da emissão da nota e ligações a insumos. */
@@ -28,11 +29,11 @@ export interface PurchaseApi {
   vendors(range: DateRange): Promise<VendorSummary[]>;
   /** null tira o apelido. */
   renameVendor(id: number, nickname: string | null): Promise<unknown>;
-  /** Itens da nota fora da lanchonete (2026-10-25) e desconto (2026-11-08); o gasto da noite é recalculado. */
+  /** Itens da nota fora da lanchonete (2026-10-25) e descontos dos itens (2026-12-19); o gasto da noite é recalculado. */
   markOutsideItems(
     invoiceId: number,
     positions: number[],
-    businessDiscount?: string,
+    itemDiscounts?: ItemDiscount[],
   ): Promise<OutsideItemsResult>;
   /** Liga ou substitui a ligação de item da nota fiscal a um insumo do estoque. */
   saveItemLink(link: ItemLinkInput): Promise<unknown>;
@@ -92,10 +93,10 @@ export function createPurchaseApi(api: ApiClient): PurchaseApi {
     ...periodCalls(api),
     renameVendor: (id, nickname) =>
       api.request('PUT', `/purchases/vendors/${id}`, { nickname }),
-    markOutsideItems: (invoiceId, positions, businessDiscount) =>
+    markOutsideItems: (invoiceId, positions, itemDiscounts) =>
       api.request('PUT', `/purchases/invoices/${invoiceId}/outside-items`, {
         positions,
-        ...(businessDiscount !== undefined ? { businessDiscount } : {}),
+        ...(itemDiscounts !== undefined ? { itemDiscounts } : {}),
       }),
     saveItemLink: (link) => api.request('PUT', '/purchases/item-links', link),
     linkProducts: () => api.request('GET', '/purchases/item-links/products'),

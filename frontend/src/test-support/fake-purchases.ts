@@ -1,7 +1,13 @@
 import { ApiError, type HttpMethod } from '../api/api-client';
 import type { ExpenseInvoiceDetail } from '../api/invoice-types';
 import { centsToMoney, moneyToCents } from '../api/money';
-import { calculateInvoiceSplit } from '../purchases/outside-items';
+import {
+  calculateInvoiceSplit,
+  derivedBusinessDiscount,
+  itemsWithDiscounts,
+  savedItemDiscounts,
+  type ItemDiscount,
+} from '../purchases/outside-items';
 import type {
   ExpensePurchaseRow,
   ItemSupplyLink,
@@ -93,10 +99,16 @@ function markedOutside(
   const before = new Set(
     detail.items.filter((i) => i.outsideBusiness).map((i) => i.position),
   );
-  const businessDiscount =
-    next.size === 0
-      ? detail.discount
-      : ((body.businessDiscount as string | undefined) ?? detail.discount);
+  // Como o backend (2026-12-19): lista troca os descontos dos itens; ausente mantém os gravados.
+  const discounts =
+    (body.itemDiscounts as ItemDiscount[] | undefined) ??
+    savedItemDiscounts(detail.items);
+  const businessDiscount = derivedBusinessDiscount(
+    detail.items,
+    [...next],
+    discounts,
+    detail.discount,
+  );
   const beforeNet = netCentsOf(detail, before, detail.businessDiscount);
   const afterNet = netCentsOf(detail, next, businessDiscount);
   const cents = moneyToCents(detail.expenseAmount) + beforeNet - afterNet;
@@ -110,7 +122,7 @@ function markedOutside(
     ...detail,
     expenseAmount,
     businessDiscount,
-    items: detail.items.map((i) => ({
+    items: itemsWithDiscounts(detail.items, discounts).map((i) => ({
       ...i,
       outsideBusiness: next.has(i.position),
     })),

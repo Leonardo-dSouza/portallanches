@@ -13,7 +13,7 @@ export type ExpenseInvoiceFields = Pick<
   | 'invoiceCode'
   | 'invoicePage'
   | 'outsidePositions'
-  | 'businessDiscount'
+  | 'itemDiscounts'
   | 'invoiceStock'
 >;
 

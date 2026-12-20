@@ -4,7 +4,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { ApiContext } from '../api/api-context';
 import type { ExpenseInvoiceDetail } from '../api/invoice-types';
 import { FakeApiClient } from '../test-support/fake-api-client';
-import { invoiceDetailOf } from '../test-support/invoice-fixture';
+import {
+  COUPON_DISCOUNTS,
+  couponInvoiceView,
+  invoiceDetailOf,
+} from '../test-support/invoice-fixture';
 import {
   BACON_HISTORY,
   PURCHASE_INVOICES,
@@ -13,6 +17,8 @@ import {
 import { PurchasesPage } from './PurchasesPage';
 
 // A nota 101 (gasto #7 lançado com 60,00): BACON EXEMPLO kg 24,83 e REF COLA 350ML 41,88.
+// Desconto por item (2026-12-19): sem desconto digitado, o desconto da nota (1,80) abate os itens
+// de fora; a Cola de fora tira 40,08 do gasto.
 const COLA = 'Fora da lanchonete: REF COLA 350ML';
 
 function renderPurchases(
@@ -66,11 +72,9 @@ describe('Compras: itens da nota fora da lanchonete', () => {
       await within(dialog).findByRole('checkbox', { name: COLA }),
     );
     await userEvent.click(save);
-    expect(putBodies(api)).toEqual([
-      { positions: [2], businessDiscount: '1.80' },
-    ]);
+    expect(putBodies(api)).toEqual([{ positions: [2], itemDiscounts: [] }]);
     expect(await within(dialog).findByRole('status')).toHaveTextContent(
-      'Salvo: gasto da noite R$ 18,12',
+      'Salvo: gasto da noite R$ 19,92',
     );
     expect(save).toBeDisabled();
     expect(timesAsked(api, '/purchases/invoices')).toBe(2);
@@ -101,12 +105,12 @@ describe('Compras: itens da nota fora da lanchonete', () => {
       within(dialog).getByRole('button', { name: 'Salvar marcação' }),
     );
     expect(putBodies(api)).toEqual([
-      { positions: [2, 3, 4], businessDiscount: '1.80' },
+      { positions: [2, 3, 4], itemDiscounts: [] },
     ]);
   });
 
   it('a recusa do servidor aparece na nota', async () => {
-    // Lançado com 30,00: tirar o refri (41,88) deixaria o gasto negativo.
+    // Lançado com 30,00: tirar o refri (40,08 com o desconto) deixaria o gasto negativo.
     const api = renderPurchases('30.00');
     const dialog = await openInvoice();
     await userEvent.click(
@@ -116,7 +120,7 @@ describe('Compras: itens da nota fora da lanchonete', () => {
       within(dialog).getByRole('button', { name: 'Salvar marcação' }),
     );
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'O gasto #7 ficaria com R$ -11.88',
+      'O gasto #7 ficaria com R$ -10.08',
     );
     expect(putBodies(api)).toHaveLength(1);
   });
@@ -159,5 +163,38 @@ describe('Compras: itens da nota fora da lanchonete', () => {
     await within(invoice).findByRole('status');
     expect(timesAsked(api, '/purchases/products?')).toBe(2);
     expect(timesAsked(api, '/purchases/products/history')).toBe(2);
+  });
+
+  it('digita os descontos dos itens, marca a granola de fora e salva com os descontos', async () => {
+    // Nota antiga do cupom (sem desconto por item), lançada com o "a pagar" inteiro.
+    const { expenseAmount: _launched, ...coupon } = couponInvoiceView();
+    const api = renderPurchases('254.68', {
+      ...coupon,
+      businessDiscount: '9.36',
+    });
+    const dialog = await openInvoice();
+    for (const { position, discount } of COUPON_DISCOUNTS) {
+      const item = coupon.items.find((i) => i.position === position);
+      await userEvent.type(
+        await within(dialog).findByLabelText(
+          `Desconto de ${item?.description}`,
+        ),
+        discount.replace('.', ','),
+      );
+    }
+    await userEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: 'Fora da lanchonete: GRANOLA TRADICIONAL 1KG',
+      }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Salvar marcação' }),
+    );
+    expect(putBodies(api)).toEqual([
+      { positions: [3], itemDiscounts: COUPON_DISCOUNTS },
+    ]);
+    expect(await within(dialog).findByRole('status')).toHaveTextContent(
+      'Salvo: gasto da noite R$ 228,78',
+    );
   });
 });

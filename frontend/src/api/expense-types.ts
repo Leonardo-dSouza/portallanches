@@ -1,6 +1,7 @@
 import type {
   ExpenseInvoiceSummary,
   InvoiceStockChoice,
+  ItemDiscount,
 } from './invoice-types';
 import type { Money } from './types';
 
@@ -63,8 +64,8 @@ export interface ExpenseInput {
   invoicePage?: string;
   /** Itens da nota fora da lanchonete (2026-10-25): lista = trocar; ausente = manter. */
   outsidePositions?: number[];
-  /** Quanto do desconto da nota é da lanchonete (2026-11-08). */
-  businessDiscount?: Money;
+  /** Descontos digitados dos itens da nota (2026-12-19): lista = trocar todos; ausente = manter. */
+  itemDiscounts?: ItemDiscount[];
   /** Itens digitados num gasto sem nota. */
   items?: ExpenseItemInput[];
   /** Itens da nota marcados para entrar no estoque ao salvar. */

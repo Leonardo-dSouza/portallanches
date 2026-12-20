@@ -9,13 +9,13 @@ import {
   calculateInvoiceSplit,
   derivedBusinessDiscount,
   discountTagText,
+  itemDiscountsToSend,
   itemsWithDiscounts,
   marksWithItemDiscounts,
   savedItemDiscounts,
   type ItemDiscount,
   missingDiscountCents,
   spreadGroupDiscount,
-  outsideDiscountToSend,
   outsideMarksOf,
   savedOutsidePositions,
   toggledPositions,
@@ -119,38 +119,6 @@ describe('itens fora da lanchonete', () => {
   it('a parte da lanchonete é o "a pagar" menos os itens de fora', () => {
     expect(businessAmountOf('447.26', 1467)).toBe('432.59');
     expect(businessAmountOf('5.00', 900)).toBe('0.00');
-  });
-});
-
-describe('outsideDiscountToSend', () => {
-  it('sem desconto na nota ou sem item de fora, não manda desconto', () => {
-    expect(
-      outsideDiscountToSend([3], { invoice: '0.00', typed: '1.00' }),
-    ).toBeUndefined();
-    expect(outsideDiscountToSend([3], { typed: null })).toBeUndefined();
-    expect(
-      outsideDiscountToSend([], { invoice: '2.00', typed: '1.00' }),
-    ).toBeUndefined();
-  });
-
-  it('vale o digitado, senão o gravado, senão o da nota inteira', () => {
-    expect(
-      outsideDiscountToSend([3], {
-        invoice: '2.00',
-        typed: '0.50',
-        initial: '1.00',
-      }),
-    ).toBe('0.50');
-    expect(
-      outsideDiscountToSend([3], {
-        invoice: '2.00',
-        typed: null,
-        initial: '1.00',
-      }),
-    ).toBe('1.00');
-    expect(outsideDiscountToSend([3], { invoice: '2.00', typed: null })).toBe(
-      '2.00',
-    );
   });
 });
 
@@ -309,5 +277,20 @@ describe('marksWithItemDiscounts', () => {
       businessDiscount: '9.36',
       itemDiscounts: COUPON_DISCOUNTS,
     });
+  });
+});
+
+describe('itemDiscountsToSend (Compras, 2026-12-19)', () => {
+  const typed = [{ position: 2, discount: '2.16' }];
+
+  it('nota com desconto manda os descontos dos itens, mesmo a lista vazia', () => {
+    expect(itemDiscountsToSend('9.36', typed)).toEqual(typed);
+    expect(itemDiscountsToSend('9.36', [])).toEqual([]);
+  });
+
+  it('nota sem desconto, ou descontos ainda não mexidos, não manda', () => {
+    expect(itemDiscountsToSend('0.00', typed)).toBeUndefined();
+    expect(itemDiscountsToSend(undefined, typed)).toBeUndefined();
+    expect(itemDiscountsToSend('9.36', null)).toBeUndefined();
   });
 });

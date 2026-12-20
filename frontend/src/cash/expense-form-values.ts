@@ -1,3 +1,4 @@
+import type { ItemDiscount } from '../api/invoice-types';
 import { centsToMoney, moneyToCents, toApiMoney } from '../api/money';
 import {
   formatQuantity,
@@ -47,8 +48,8 @@ export interface ExpenseRequest {
   invoicePage?: string;
   /** Itens da nota fora da lanchonete: lista = trocar; ausente = manter. */
   outsidePositions?: number[];
-  /** Quanto do desconto da nota é da lanchonete (2026-11-08). */
-  businessDiscount?: string;
+  /** Descontos digitados dos itens da nota (2026-12-19): lista = trocar todos; ausente = manter. */
+  itemDiscounts?: ItemDiscount[];
   /** Itens digitados num gasto sem nota. */
   items?: ExpenseItemInput[];
   /** Itens da nota marcados para entrar no estoque ao salvar. */
