@@ -7,6 +7,7 @@ import { vendorDisplayName } from '../expenses/vendor-display.js';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import { listExpensePurchases } from './expense-purchases.js';
+import { paidPricesOfLine } from './paid-price.js';
 import type { ItemLinkInput } from './item-link-input.js';
 import {
   buildLinksMap,
@@ -93,6 +94,7 @@ const INVOICE_ITEM_SELECT = {
   quantity: true,
   unit: true,
   unitPrice: true,
+  discount: true,
   total: true,
   outsideBusiness: true,
 } satisfies Prisma.PurchaseInvoiceItemSelect;
@@ -125,7 +127,9 @@ const PRICE_ROW_SELECT = {
   code: true,
   description: true,
   unit: true,
+  quantity: true,
   unitPrice: true,
+  discount: true,
   position: true,
   invoiceId: true,
   invoice: { select: { issuedAt: true, vendorId: true, vendor: VENDOR_NAMES } },
@@ -143,6 +147,7 @@ function toPriceRow(row: PriceRow): ItemPriceRow {
     description: row.description,
     unit: row.unit,
     unitPrice: row.unitPrice.toString(),
+    paidUnitPrice: paidPricesOfLine(row).paidUnitPrice,
     invoiceId: row.invoiceId,
     position: row.position,
     issuedAt: row.invoice.issuedAt,
@@ -155,6 +160,7 @@ const HISTORY_SELECT = {
   quantity: true,
   unit: true,
   unitPrice: true,
+  discount: true,
   total: true,
   invoice: { select: { number: true, issuedAt: true } },
 } satisfies Prisma.PurchaseInvoiceItemSelect;
@@ -172,6 +178,7 @@ function toPurchase(row: HistoryRow): ProductPurchase {
     quantity: row.quantity.toString(),
     unit: row.unit,
     unitPrice: row.unitPrice.toString(),
+    paidUnitPrice: paidPricesOfLine(row).paidUnitPrice,
     total: row.total.toFixed(2),
   };
 }
@@ -331,24 +338,24 @@ export class PrismaPurchaseRepository implements PurchaseRepository {
         data: { amount: change.expenseAmount },
       });
       if (count === 0) return false;
-      await tx.purchaseInvoice.update({
-        where: { id: change.invoiceId },
-        data: { businessDiscount: change.businessDiscount },
-      });
-      await this.marks.replace(
-        tx,
-        { invoiceId: change.invoiceId },
-        change.positions,
-      );
-      if (change.itemDiscounts) {
-        await this.marks.replaceDiscounts(
-          tx,
-          { invoiceId: change.invoiceId },
-          change.itemDiscounts,
-        );
-      }
+      await this.saveInvoiceMarks(tx, change);
       return true;
     });
+  }
+
+  /** Desconto da lanchonete, marcas de fora e, se vieram, os descontos dos itens (2026-12-19). */
+  private async saveInvoiceMarks(
+    tx: Prisma.TransactionClient,
+    change: OutsideItemsChange,
+  ): Promise<void> {
+    const items = { invoiceId: change.invoiceId };
+    await tx.purchaseInvoice.update({
+      where: { id: change.invoiceId },
+      data: { businessDiscount: change.businessDiscount },
+    });
+    await this.marks.replace(tx, items, change.positions);
+    if (change.itemDiscounts)
+      await this.marks.replaceDiscounts(tx, items, change.itemDiscounts);
   }
 
   async saveItemLink(

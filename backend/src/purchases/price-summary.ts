@@ -41,8 +41,10 @@ function extremePrice(
 ): string {
   return rows.reduce(
     (best, row) =>
-      beats(priceUnits(row.unitPrice), priceUnits(best)) ? row.unitPrice : best,
-    rows[0].unitPrice,
+      beats(priceUnits(row.paidUnitPrice), priceUnits(best))
+        ? row.paidUnitPrice
+        : best,
+    rows[0].paidUnitPrice,
   );
 }
 
@@ -55,9 +57,12 @@ function summarizeProduct(purchases: ItemPriceRow[]): ProductPriceStats {
     code: last.code,
     description: last.description,
     unit: last.unit,
-    lastPrice: last.unitPrice,
+    // Preço pago (2026-12-19): com desconto do item, o cheio vai junto para o riscado.
+    lastPrice: last.paidUnitPrice,
+    lastGrossPrice:
+      last.paidUnitPrice === last.unitPrice ? null : last.unitPrice,
     lastPurchasedAt: last.issuedAt.toISOString(),
-    previousPrice: earlier.at(-1)?.unitPrice ?? null,
+    previousPrice: earlier.at(-1)?.paidUnitPrice ?? null,
     minPrice: extremePrice(
       purchases,
       (candidate, current) => candidate < current,

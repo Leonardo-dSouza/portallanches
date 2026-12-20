@@ -97,6 +97,7 @@ describe('prisma-invoice-rows', () => {
           quantity: new Prisma.Decimal('2'),
           unit: 'Cx',
           unitPrice: new Prisma.Decimal('44.89'),
+          discount: new Prisma.Decimal('0'),
           total: new Prisma.Decimal('89.78'),
           outsideBusiness: false,
         },
@@ -147,6 +148,7 @@ describe('prisma-invoice-rows', () => {
           quantity: new Prisma.Decimal('12'),
           unit: 'UN',
           unitPrice: new Prisma.Decimal('3.09'),
+          discount: new Prisma.Decimal('0'),
           total: new Prisma.Decimal('37.08'),
           outsideBusiness: false,
         },
@@ -160,5 +162,63 @@ describe('prisma-invoice-rows', () => {
       unit: 'FD',
     });
     expect(item.alert?.paidPerUnit).toBe('3.09');
+  });
+});
+
+describe('toInvoiceRowWithAlerts com desconto por item (2026-12-19)', () => {
+  it('a linha leva o desconto, o unitário pago e o alerta pelo preço pago', () => {
+    const links = buildLinksMap([
+      {
+        vendorId: 1,
+        code: '2',
+        baseQuantity: new Prisma.Decimal('1'),
+        label: null,
+        productName: 'Refri 1L',
+        unit: null,
+        supply: {
+          id: 30,
+          name: 'Refri 1L',
+          unitCost: new Prisma.Decimal('7.00'),
+          deductOnSale: true,
+        },
+      },
+    ]);
+    const row: RawInvoiceRow = {
+      id: 1,
+      expenseId: 10,
+      vendorId: 1,
+      number: 100,
+      series: 1,
+      issuedAt: new Date('2026-12-19T12:00:00Z'),
+      amountDue: new Prisma.Decimal('40.74'),
+      stockEnteredAt: null,
+      stockEnteredBy: null,
+      vendor: { legalName: 'Mercado S/A', nickname: 'Mercado' },
+      expense: {
+        amount: new Prisma.Decimal('40.74'),
+        closing: { businessDate: new Date('2026-12-19T00:00:00Z') },
+      },
+      items: [
+        {
+          id: 5,
+          position: 2,
+          code: '2',
+          description: 'REF PET 1L COLA',
+          quantity: new Prisma.Decimal('6'),
+          unit: 'UN',
+          unitPrice: new Prisma.Decimal('7.15'),
+          discount: new Prisma.Decimal('2.16'),
+          total: new Prisma.Decimal('42.90'),
+          outsideBusiness: false,
+        },
+      ],
+    };
+    const [coca] = toInvoiceRowWithAlerts(row, links, new Map()).items;
+    expect(coca).toMatchObject({
+      unitPrice: '7.15',
+      discount: '2.16',
+      paidUnitPrice: '6.7900',
+      alert: { paidPerUnit: '6.79', diffPercent: '-3.0', above: false },
+    });
   });
 });

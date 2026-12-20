@@ -44,6 +44,7 @@ function boardItem(vendorId: number, code: string, invoiceId: number) {
     position: 1,
     quantity: decimal('1'),
     unitPrice: decimal('10'),
+    discount: decimal('0'),
     total: decimal('10'),
     invoice: {
       id: invoiceId,
@@ -131,6 +132,7 @@ describe('listLinkedPurchases', () => {
           position: 3,
           quantity: decimal('2'),
           unitPrice: decimal('36.90'),
+          discount: decimal('0'),
           total: decimal('73.80'),
           invoice: {
             id: 11,
@@ -145,6 +147,7 @@ describe('listLinkedPurchases', () => {
           position: 1,
           quantity: decimal('1'),
           unitPrice: decimal('38.50'),
+          discount: decimal('0'),
           total: decimal('38.50'),
           invoice: {
             id: 3,
@@ -169,9 +172,11 @@ describe('listLinkedPurchases', () => {
       issuedAt: new Date('2026-11-11T12:00:00Z'),
       position: 3,
       unitPrice: '36.90',
+      paidUnitPrice: '36.90',
       quantity: '2',
       baseQuantity: '1',
       total: '73.80',
+      discount: '0',
     });
     // Ligação antiga sem produto: a descrição da nota.
     expect(purchases[1].productName).toBe('BACON SEARA PEDACO DEF ATC kg');
@@ -214,9 +219,11 @@ describe('listLinkedPurchases', () => {
         issuedAt: new Date('2026-11-15T20:00:00Z'),
         position: 1,
         unitPrice: '69.60',
+        paidUnitPrice: '69.60',
         quantity: '1',
         baseQuantity: '48',
         total: '69.60',
+        discount: '0.00',
       },
     ]);
     const [row] = buildPriceBoard(purchases);
@@ -240,6 +247,7 @@ describe('listLinkedPurchases', () => {
           ...boardItem(3, '16809', 86),
           unit: 'UN',
           unitPrice: decimal('3.09'),
+          discount: decimal('0'),
         },
       ],
     );

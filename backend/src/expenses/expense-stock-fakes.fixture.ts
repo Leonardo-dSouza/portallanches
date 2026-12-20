@@ -73,17 +73,16 @@ export class FakeExpenseStock {
 
   /** Como `refreshInvoiceLotCosts`: lote não estornado dos itens da nota segue o desconto gravado. */
   refreshInvoiceLotCosts(stored: StoredInvoice): void {
-    for (const item of stored.invoice.items) {
-      const itemId = stored.itemIds.get(item.position);
-      const paid = paidUnitPriceOf(
-        item.unitPrice,
-        item.quantity,
-        stored.discounts.get(item.position) ?? '0.00',
-      );
-      for (const lot of this.lots) {
-        if (lot.invoiceItemId !== itemId || lot.reversedAt) continue;
-        lot.unitCost = paidLotUnitCost(paid, item.quantity, lot.quantity);
-      }
+    const positionOf = new Map(
+      [...stored.itemIds].map(([position, id]) => [id, position]),
+    );
+    for (const lot of this.lots) {
+      const position = positionOf.get(lot.invoiceItemId ?? 0);
+      const item = stored.invoice.items.find((i) => i.position === position);
+      if (!item || lot.reversedAt) continue;
+      const discount = stored.discounts.get(item.position) ?? '0.00';
+      const paid = paidUnitPriceOf(item.unitPrice, item.quantity, discount);
+      lot.unitCost = paidLotUnitCost(paid, item.quantity, lot.quantity);
     }
   }
 

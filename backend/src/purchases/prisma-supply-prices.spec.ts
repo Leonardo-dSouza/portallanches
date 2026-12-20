@@ -28,6 +28,7 @@ function lastPriceItem(vendorId: number, code: string, issuedAt: string) {
     quantity: decimal('1'),
     unit: 'un',
     unitPrice: decimal('10'),
+    discount: decimal('0'),
     invoice: {
       id: vendorId * 1000 + Number(code),
       issuedAt: new Date(issuedAt),
@@ -158,6 +159,7 @@ describe('listLastPrices sem OR por ligação', () => {
           ...lastPriceItem(3, '16809', '2026-12-05T21:55:00Z'),
           unit: 'UN',
           unitPrice: decimal('3.09'),
+          discount: decimal('0'),
         },
       ],
     });
@@ -209,6 +211,7 @@ describe('prisma-supply-prices', () => {
             quantity: decimal('2'),
             unit: 'cx',
             unitPrice: decimal('44.89'),
+            discount: decimal('0'),
             code: '100',
             invoice: {
               id: 1,
@@ -250,6 +253,7 @@ describe('prisma-supply-prices', () => {
       label: null,
       baseQuantity: '48',
       paidPerUnit: '1.45',
+      grossPerUnit: null,
       basePerUnit: '1.2444',
       diffPercent: '16.5',
       above: true,
@@ -268,6 +272,7 @@ describe('prisma-supply-prices', () => {
       label: 'cx 36',
       baseQuantity: '36',
       paidPerUnit: '1.2469',
+      grossPerUnit: null,
       basePerUnit: '1.2444',
       diffPercent: '0.2',
       above: true,
@@ -295,6 +300,7 @@ describe('prisma-supply-prices', () => {
             quantity: decimal('2'),
             unit: 'cx',
             unitPrice: decimal('44.89'),
+            discount: decimal('0'),
             code: '100',
             invoice: {
               id: 1,
@@ -320,6 +326,7 @@ describe('prisma-supply-prices', () => {
         issuedAt: '2026-11-14T10:00:00.000Z',
         vendorName: 'SENDAS DISTRIBUIDORA',
         paidPerUnit: '1.2469',
+        grossPerUnit: null,
         diffPercent: '0.2',
         above: true,
       },
@@ -356,6 +363,7 @@ describe('prisma-supply-prices', () => {
             quantity: decimal('2'),
             unit: 'cx',
             unitPrice: decimal('44.89'),
+            discount: decimal('0'),
             code: '100',
             invoice: {
               id: 1,
@@ -413,6 +421,7 @@ describe('prisma-supply-prices', () => {
             quantity: decimal('12'),
             unit: 'UN',
             unitPrice: decimal('3.09'),
+            discount: decimal('0'),
             code: '16809',
             invoice: {
               id: 86,
@@ -432,6 +441,67 @@ describe('prisma-supply-prices', () => {
       baseQuantity: '1',
       label: null,
       paidPerUnit: '3.09',
+    });
+  });
+});
+
+describe('preço por insumo pelo valor pago (desconto por item, 2026-12-19)', () => {
+  const discountedItem = {
+    ...lastPriceItem(1, '100', '2026-12-19T10:00:00Z'),
+    quantity: decimal('6'),
+    unitPrice: decimal('7.15'),
+    discount: decimal('2.16'),
+  };
+
+  it('listLastPrices compara o pago e manda o cheio por unidade', async () => {
+    const fake = new RecordingPurchasePrisma({
+      links: [lastPriceLink(1, '100', 10)],
+      items: [discountedItem],
+    });
+
+    const lastPrices = await listLastPrices(fake.asPrisma());
+
+    expect(lastPrices[10]).toMatchObject({
+      paidPerUnit: '6.79',
+      grossPerUnit: '7.15',
+      diffPercent: '-32.1',
+    });
+  });
+
+  it('listLastPrices sem desconto não manda o cheio', async () => {
+    const fake = new RecordingPurchasePrisma({
+      links: [lastPriceLink(1, '100', 10)],
+      items: [lastPriceItem(1, '100', '2026-12-19T10:00:00Z')],
+    });
+    const lastPrices = await listLastPrices(fake.asPrisma());
+    expect(lastPrices[10].grossPerUnit).toBeNull();
+  });
+
+  it('listSupplyPrices: a compra com desconto vale o pago, com o cheio ao lado', async () => {
+    const prisma = {
+      supply: {
+        findUnique: vi.fn().mockResolvedValue({
+          name: 'Refri 1L',
+          countUnit: 'un',
+          unitCost: decimal('10'),
+        }),
+      },
+      vendorItemLink: {
+        findMany: vi.fn().mockResolvedValue([lastPriceLink(1, '100', 10)]),
+      },
+      supplyCostHistory: { findMany: vi.fn().mockResolvedValue([]) },
+      purchaseInvoiceItem: {
+        findMany: vi.fn().mockResolvedValue([discountedItem]),
+      },
+      expenseItem: { findMany: vi.fn().mockResolvedValue([]) },
+    } as unknown as PrismaClient;
+
+    const [row] = await listSupplyPrices(prisma, 10);
+
+    expect(row).toMatchObject({
+      unitPrice: '7.15',
+      paidPerUnit: '6.79',
+      grossPerUnit: '7.15',
     });
   });
 });

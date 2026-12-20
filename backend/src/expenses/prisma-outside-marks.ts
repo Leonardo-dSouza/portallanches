@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
-import { paidLotUnitCost, paidUnitPriceOf } from '../purchases/paid-price.js';
+import { paidLotUnitCost, paidPricesOfLine } from '../purchases/paid-price.js';
 import type { OutsideMarksWriter } from './expenses.api.js';
 import type { ItemDiscount } from './outside-items.js';
 
@@ -66,12 +66,7 @@ async function refreshLotsOfItem(
   tx: Prisma.TransactionClient,
   item: ItemWithLots,
 ): Promise<void> {
-  const quantity = item.quantity.toString();
-  const paid = paidUnitPriceOf(
-    item.unitPrice.toString(),
-    quantity,
-    item.discount.toFixed(2),
-  );
+  const { quantity, paidUnitPrice: paid } = paidPricesOfLine(item);
   for (const lot of item.stockLots) {
     await tx.stockLot.update({
       where: { id: lot.id },

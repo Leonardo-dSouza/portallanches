@@ -2,6 +2,7 @@ import { vendorDisplayName } from '../expenses/vendor-display.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { linkPackageForLine } from './link-unit.js';
 import { linkedItemKeys } from './linked-item-keys.js';
+import { paidPricesOfLine } from './paid-price.js';
 import type { IssuedRange, LinkedPurchase } from './purchase-records.js';
 
 const LINK_SELECT = {
@@ -21,6 +22,7 @@ const ITEM_SELECT = {
   quantity: true,
   unitPrice: true,
   total: true,
+  discount: true,
   invoice: {
     select: {
       id: true,
@@ -64,6 +66,7 @@ type ItemRow = {
   quantity: { toString(): string };
   unitPrice: { toString(): string };
   total: { toString(): string };
+  discount: { toString(): string };
   invoice: {
     id: number;
     issuedAt: Date;
@@ -85,6 +88,17 @@ type ExpenseItemRow = {
   };
 };
 
+// Fardo × lata avulsa do mesmo código (2026-12-05): a embalagem vale só na unidade da ligação.
+const lineBaseQuantity = (link: LinkRow, lineUnit: string): string =>
+  linkPackageForLine(
+    {
+      baseQuantity: link.baseQuantity.toString(),
+      label: null,
+      unit: link.unit,
+    },
+    lineUnit,
+  ).baseQuantity;
+
 function toLinkedPurchase(item: ItemRow, link: LinkRow): LinkedPurchase {
   return {
     supplyId: link.supply.id,
@@ -96,18 +110,10 @@ function toLinkedPurchase(item: ItemRow, link: LinkRow): LinkedPurchase {
     purchaseKey: `n${item.invoice.id}`,
     issuedAt: item.invoice.issuedAt,
     position: item.position,
-    unitPrice: item.unitPrice.toString(),
-    quantity: item.quantity.toString(),
-    // Fardo × lata avulsa do mesmo código (2026-12-05): a embalagem vale só na unidade da ligação.
-    baseQuantity: linkPackageForLine(
-      {
-        baseQuantity: link.baseQuantity.toString(),
-        label: null,
-        unit: link.unit,
-      },
-      item.unit,
-    ).baseQuantity,
+    ...paidPricesOfLine(item),
+    baseQuantity: lineBaseQuantity(link, item.unit),
     total: item.total.toString(),
+    discount: item.discount.toString(),
   };
 }
 
@@ -124,10 +130,12 @@ function expenseItemToLinkedPurchase(row: ExpenseItemRow): LinkedPurchase {
     issuedAt: row.expense.createdAt,
     position: row.position,
     unitPrice: amount,
+    paidUnitPrice: amount,
     // No gasto o valor já é da linha inteira: uma "embalagem" com a quantidade do item.
     quantity: '1',
     baseQuantity: row.quantity.toString(),
     total: amount,
+    discount: '0.00',
   };
 }
 

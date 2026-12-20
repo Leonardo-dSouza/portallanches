@@ -21,6 +21,10 @@ export interface InvoiceSuggestion {
 /** Linha da nota gravada: como a SEFAZ mostra e se ficou fora da lanchonete (2026-10-25). */
 export interface InvoiceItemRecord extends NfceItem {
   outsideBusiness: boolean;
+  /** Desconto do item digitado do cupom (2026-12-19), 2 casas. */
+  discount: string;
+  /** Unitário pago (com o desconto); igual ao `unitPrice` sem desconto. */
+  paidUnitPrice: string;
 }
 
 /** Nota presa a um gasto, com os itens, para a janela "Ver itens". */

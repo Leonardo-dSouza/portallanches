@@ -307,3 +307,49 @@ describe('PrismaPurchaseRepository.saveOutsideItems (marcas pela porta, Bloco 6)
     expect(marks.replaced).toEqual([]);
   });
 });
+
+/** Itens de nota já com as colunas de preço, devolvidos a qualquer consulta. */
+class FakePricedItemsDb {
+  constructor(private readonly rows: unknown[]) {}
+
+  readonly purchaseInvoiceItem = { findMany: async () => this.rows };
+}
+
+describe('PrismaPurchaseRepository pelo preço pago (desconto por item, 2026-12-19)', () => {
+  const RANGE = {
+    from: new Date('2026-12-01T03:00:00Z'),
+    until: new Date('2026-12-20T03:00:00Z'),
+  };
+  const cocaRow = {
+    invoiceId: 9,
+    position: 2,
+    code: '2',
+    description: 'REF PET 1L COLA',
+    quantity: new Prisma.Decimal('6'),
+    unit: 'UN',
+    unitPrice: new Prisma.Decimal('7.15'),
+    discount: new Prisma.Decimal('2.16'),
+    total: new Prisma.Decimal('42.90'),
+    invoice: {
+      number: 113,
+      issuedAt: new Date('2026-12-19T12:00:00Z'),
+      vendorId: 1,
+      vendor: { nickname: 'Mercado', legalName: 'MERCADO S/A' },
+    },
+  };
+  const repoOf = (rows: unknown[]) =>
+    new PrismaPurchaseRepository(
+      new FakePricedItemsDb(rows) as unknown as PrismaClient,
+      new FakeOutsideMarksWriter(),
+    );
+
+  it('linha de Preços leva o unitário pago', async () => {
+    const [row] = await repoOf([cocaRow]).listItemPrices(RANGE);
+    expect(row).toMatchObject({ unitPrice: '7.15', paidUnitPrice: '6.7900' });
+  });
+
+  it('histórico do produto leva o unitário pago', async () => {
+    const [row] = await repoOf([cocaRow]).listProductHistory(1, '2', RANGE);
+    expect(row).toMatchObject({ unitPrice: '7.15', paidUnitPrice: '6.7900' });
+  });
+});

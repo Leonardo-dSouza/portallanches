@@ -2,13 +2,15 @@ import type { ItemPriceRow } from './purchase-records.js';
 import { summarizePrices } from './price-summary.js';
 
 function row(fields: Partial<ItemPriceRow>): ItemPriceRow {
+  const unitPrice = fields.unitPrice ?? '19.9';
   return {
     vendorId: 1,
     vendorName: 'Assaí',
     code: '1128810',
     description: 'BACON SEARA PD kg',
     unit: 'Kg',
-    unitPrice: '19.9',
+    unitPrice,
+    paidUnitPrice: unitPrice,
     invoiceId: 1,
     position: 1,
     issuedAt: new Date('2026-10-01T20:00:00Z'),
@@ -120,5 +122,36 @@ describe('summarizePrices', () => {
       ['BACON SEARA PD kg', 'Kg'],
       ['REF COLA 350ML', 'UN'],
     ]);
+  });
+});
+
+describe('summarizePrices pelo preço pago (desconto por item, 2026-12-19)', () => {
+  it('o último com desconto vale o pago, com o cheio ao lado', () => {
+    const [coca] = summarizePrices([
+      row({
+        invoiceId: 1,
+        unitPrice: '7.15',
+        paidUnitPrice: '7.15',
+        issuedAt: new Date('2026-12-01T20:00:00Z'),
+      }),
+      row({
+        invoiceId: 2,
+        unitPrice: '7.15',
+        paidUnitPrice: '6.7900',
+        issuedAt: new Date('2026-12-19T20:00:00Z'),
+      }),
+    ]);
+    expect(coca).toMatchObject({
+      lastPrice: '6.7900',
+      lastGrossPrice: '7.15',
+      previousPrice: '7.15',
+      minPrice: '6.7900',
+      maxPrice: '7.15',
+    });
+  });
+
+  it('último sem desconto não tem preço cheio', () => {
+    const [bacon] = summarizePrices([row({ invoiceId: 1 })]);
+    expect(bacon.lastGrossPrice).toBeNull();
   });
 });

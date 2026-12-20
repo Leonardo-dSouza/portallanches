@@ -18,7 +18,22 @@ import type {
 
 interface PricedPurchase extends LinkedPurchase {
   paidPerUnit: string;
+  grossPerUnit: string | null;
 }
+
+/** Pago por unidade do insumo pelo preço com desconto; o cheio só quando teve desconto (2026-12-19). */
+const pricedOf = (p: LinkedPurchase): PricedPurchase => ({
+  ...p,
+  paidPerUnit: paidUnitCost(p.paidUnitPrice, p.baseQuantity),
+  grossPerUnit:
+    p.paidUnitPrice === p.unitPrice
+      ? null
+      : paidUnitCost(p.unitPrice, p.baseQuantity),
+});
+
+/** Quanto saiu do caixa na linha: o total da nota menos o desconto do item. */
+const paidCentsOf = (p: LinkedPurchase): number =>
+  toCents(p.total) - toCents(p.discount);
 
 /**
  * Mais recente primeiro: data da compra, chave da compra e, na mesma compra, a última linha.
@@ -50,6 +65,7 @@ const toBoardPrice = (p: PricedPurchase): BoardPrice => ({
   productName: p.productName,
   vendorName: p.vendorName,
   paidPerUnit: p.paidPerUnit,
+  grossPerUnit: p.grossPerUnit,
   issuedAt: p.issuedAt.toISOString(),
 });
 
@@ -99,7 +115,7 @@ function averageOf(
 
 function boardRowOf(purchases: PricedPurchase[]): SupplyPriceBoardRow {
   const [last] = purchases;
-  const spentCents = purchases.reduce((sum, p) => sum + toCents(p.total), 0);
+  const spentCents = purchases.reduce((sum, p) => sum + paidCentsOf(p), 0);
   const groups = offerGroupsOf(purchases);
   const cheapest = cheapestOf(groups);
   return {
@@ -123,10 +139,7 @@ function boardRowOf(purchases: PricedPurchase[]): SupplyPriceBoardRow {
 export function buildPriceBoard(
   purchases: LinkedPurchase[],
 ): SupplyPriceBoardRow[] {
-  const priced = [...purchases].sort(newestFirst).map((p) => ({
-    ...p,
-    paidPerUnit: paidUnitCost(p.unitPrice, p.baseQuantity),
-  }));
+  const priced = [...purchases].sort(newestFirst).map(pricedOf);
   return groupBy(priced, (p) => String(p.supplyId))
     .map(boardRowOf)
     .sort((a, b) => a.supplyName.localeCompare(b.supplyName, 'pt-BR'));

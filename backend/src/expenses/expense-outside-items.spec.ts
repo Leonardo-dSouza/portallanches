@@ -219,6 +219,15 @@ describe('Gasto com desconto por item da nota (2026-12-19)', () => {
     const detail = await invoices.detail(CAIXA, expense.invoice?.id ?? 0);
     expect(detail.businessDiscount).toBe('9.36');
     expect(await storedDiscounts(repo, expense.id)).toEqual(COUPON_DISCOUNTS);
+    expect(detail.items.find((i) => i.position === 2)).toMatchObject({
+      unitPrice: '7.15',
+      discount: '2.16',
+      paidUnitPrice: '6.7900',
+    });
+    expect(detail.items.find((i) => i.position === 3)).toMatchObject({
+      discount: '0.00',
+      paidUnitPrice: '25.9',
+    });
     expect(expense.invoice?.outsideTotal).toBe('25.90');
   });
 

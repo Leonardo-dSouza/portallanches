@@ -6,6 +6,7 @@ import { fromDbDate } from '../common/db-date.js';
 import { vendorDisplayName } from '../expenses/vendor-display.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { linkPackageForLine } from './link-unit.js';
+import { paidPricesOfLine } from './paid-price.js';
 import { priceAlert, type PriceAlert } from './price-alert.js';
 import type {
   ItemSupplyLink,
@@ -51,6 +52,7 @@ export interface RawInvoiceRow {
     quantity: Prisma.Decimal;
     unit: string;
     unitPrice: Prisma.Decimal;
+    discount: Prisma.Decimal;
     total: Prisma.Decimal;
     outsideBusiness: boolean;
   }[];
@@ -117,7 +119,7 @@ export function buildHistoryMap(
 }
 
 function buildItemAlert(
-  item: { unitPrice: Prisma.Decimal; outsideBusiness: boolean },
+  item: { paidUnitPrice: string; outsideBusiness: boolean },
   issuedAt: Date,
   link: EnrichedLink | null,
   histories: SupplyHistories,
@@ -125,7 +127,7 @@ function buildItemAlert(
   if (item.outsideBusiness || !link) return null;
   const history = histories.get(link.supplyId) ?? [];
   const baseCost = baseUnitCostOn(history, link.unitCost, issuedAt);
-  return priceAlert(item.unitPrice.toString(), link.baseQuantity, baseCost);
+  return priceAlert(item.paidUnitPrice, link.baseQuantity, baseCost);
 }
 
 /** A ligação com a embalagem que vale para a unidade desta linha (fardo × avulso). */
@@ -157,24 +159,37 @@ function toItemSupplyLink(link: EnrichedLink | null): ItemSupplyLink | null {
   };
 }
 
+/** Preços da linha em texto (unitário pago com o desconto, 2026-12-19) e se é de fora. */
+function pricedLineOf(item: RawInvoiceRow['items'][number]) {
+  return {
+    ...paidPricesOfLine(item),
+    total: item.total.toFixed(2),
+    discount: item.discount.toFixed(2),
+    outsideBusiness: item.outsideBusiness,
+  };
+}
+
 function buildInvoiceItemRow(
   item: RawInvoiceRow['items'][number],
   context: InvoiceLineContext,
 ): PurchaseInvoiceItemRow {
   const saved = context.links.get(`${context.vendorId}|${item.code}`) ?? null;
   const linkData = linkForLine(saved, item.unit);
+  const priced = pricedLineOf(item);
   return {
     id: item.id,
     position: item.position,
     code: item.code,
     description: item.description,
-    quantity: item.quantity.toString(),
     unit: item.unit,
-    unitPrice: item.unitPrice.toString(),
-    total: item.total.toFixed(2),
-    outsideBusiness: item.outsideBusiness,
+    ...priced,
     link: toItemSupplyLink(linkData),
-    alert: buildItemAlert(item, context.issuedAt, linkData, context.histories),
+    alert: buildItemAlert(
+      priced,
+      context.issuedAt,
+      linkData,
+      context.histories,
+    ),
   };
 }
 

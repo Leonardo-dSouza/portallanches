@@ -67,3 +67,34 @@ export function paidLotUnitCost(
     parseToScale(itemQuantity, PRICE_SCALE);
   return formatFixedScale4(divideHalfUp(linePaid, lotScaled));
 }
+
+/** Linha de nota como vem do banco (Decimal) ou de um teste: só precisa virar texto. */
+interface DecimalInvoiceLine {
+  quantity: { toString(): string };
+  unitPrice: { toString(): string };
+  discount: { toString(): string };
+}
+
+/** Quantidade, unitário e unitário pago de uma linha, em texto. */
+export interface PaidLinePrices {
+  quantity: string;
+  unitPrice: string;
+  paidUnitPrice: string;
+}
+
+/**
+ * Quantidade, unitário e unitário pago de uma linha do banco, em texto: a conta que todo leitor de
+ * preço de item de nota faz (2026-12-19).
+ *
+ * @example paidPricesOfLine(row) // { quantity: '6', unitPrice: '7.15', paidUnitPrice: '6.7900' }
+ */
+export function paidPricesOfLine(line: DecimalInvoiceLine): PaidLinePrices {
+  const quantity = line.quantity.toString();
+  const unitPrice = line.unitPrice.toString();
+  const discount = line.discount.toString();
+  return {
+    quantity,
+    unitPrice,
+    paidUnitPrice: paidUnitPriceOf(unitPrice, quantity, discount),
+  };
+}

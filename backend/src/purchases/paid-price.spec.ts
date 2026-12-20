@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { paidLotUnitCost, paidUnitPriceOf } from './paid-price.js';
+import {
+  paidLotUnitCost,
+  paidPricesOfLine,
+  paidUnitPriceOf,
+} from './paid-price.js';
 
 describe('paidUnitPriceOf', () => {
   it('abate o desconto do item dividido pela quantidade, com 4 casas', () => {
@@ -38,5 +42,29 @@ describe('paidLotUnitCost', () => {
     expect(() => paidLotUnitCost('6.79', '6', '0')).toThrow(
       'Quantidade do lote 0 inválida: esperado maior que zero',
     );
+  });
+});
+
+describe('paidPricesOfLine', () => {
+  const dec = (value: string) => ({ toString: () => value });
+
+  it('passa a linha do banco para texto com o unitário pago', () => {
+    expect(
+      paidPricesOfLine({
+        quantity: dec('6'),
+        unitPrice: dec('7.15'),
+        discount: dec('2.16'),
+      }),
+    ).toEqual({ quantity: '6', unitPrice: '7.15', paidUnitPrice: '6.7900' });
+  });
+
+  it('sem desconto o pago é o próprio unitário', () => {
+    expect(
+      paidPricesOfLine({
+        quantity: dec('1'),
+        unitPrice: dec('25.9'),
+        discount: dec('0'),
+      }).paidUnitPrice,
+    ).toBe('25.9');
   });
 });

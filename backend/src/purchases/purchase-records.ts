@@ -56,6 +56,10 @@ export interface PurchaseInvoiceItemRow {
   unit: string;
   unitPrice: string;
   total: string;
+  /** Desconto do item digitado do cupom (2026-12-19), 2 casas. */
+  discount: string;
+  /** Unitário pago (com o desconto); igual ao `unitPrice` quando não teve desconto. */
+  paidUnitPrice: string;
   outsideBusiness: boolean;
   link: ItemSupplyLink | null;
   alert: PriceAlert | null;
@@ -95,6 +99,8 @@ export interface ItemPriceRow {
   description: string;
   unit: string;
   unitPrice: string;
+  /** Unitário pago com o desconto do item (2026-12-19): é o que Preços compara. */
+  paidUnitPrice: string;
   invoiceId: number;
   position: number;
   issuedAt: Date;
@@ -109,6 +115,8 @@ export interface ProductPriceSummary {
   description: string;
   unit: string;
   lastPrice: string;
+  /** Unitário cheio da última compra quando ela teve desconto (para o riscado); null sem desconto. */
+  lastGrossPrice: string | null;
   lastPurchasedAt: string;
   /** Preço na nota anterior à última; null com uma compra só. */
   previousPrice: string | null;
@@ -142,6 +150,8 @@ export interface ProductPurchase {
   quantity: string;
   unit: string;
   unitPrice: string;
+  /** Unitário pago com o desconto do item (2026-12-19). */
+  paidUnitPrice: string;
   total: string;
 }
 
@@ -208,6 +218,8 @@ export interface SupplyPriceRow {
   label: string | null;
   baseQuantity: string;
   paidPerUnit: string;
+  /** Pago por unidade sem o desconto do item (para o riscado); null quando não teve desconto. */
+  grossPerUnit: string | null;
   /** Base do insumo na data da nota; null = o insumo não tinha custo base (sem comparação). */
   basePerUnit: string | null;
   diffPercent: string | null;
@@ -220,6 +232,8 @@ export interface SupplyLastPrice {
   issuedAt: string;
   vendorName: string;
   paidPerUnit: string;
+  /** Pago por unidade sem o desconto do item; null quando não teve desconto. */
+  grossPerUnit: string | null;
   /** null = o insumo não tinha custo base na data da nota. */
   diffPercent: string | null;
   above: boolean;
@@ -241,11 +255,15 @@ export interface LinkedPurchase {
   /** Linha na nota ou no gasto: desempate fixo entre linhas da mesma compra. */
   position: number;
   unitPrice: string;
+  /** Unitário pago com o desconto do item (2026-12-19); no gasto, o próprio valor. */
+  paidUnitPrice: string;
   /** Embalagens na linha (quantidade da nota, até 4 casas); 1 no gasto, onde `baseQuantity` já é a quantidade. */
   quantity: string;
   baseQuantity: string;
   /** Total da linha, 2 casas. */
   total: string;
+  /** Desconto do item; '0.00' no gasto. O gasto do período abate. */
+  discount: string;
 }
 
 /** Um preço no quadro: produto, mercado, pago por unidade do insumo e a data. */
@@ -253,6 +271,8 @@ export interface BoardPrice {
   productName: string;
   vendorName: string;
   paidPerUnit: string;
+  /** Pago por unidade sem o desconto do item; null sem desconto (e em gasto sem nota). */
+  grossPerUnit: string | null;
   issuedAt: string;
 }
 
@@ -265,6 +285,7 @@ export interface BoardOffer {
   productName: string;
   vendorName: string;
   paidPerUnit: string;
+  grossPerUnit: string | null;
   issuedAt: string;
   purchaseCount: number;
   /** O mais barato do insumo: o mesmo do `cheapest` da linha. */

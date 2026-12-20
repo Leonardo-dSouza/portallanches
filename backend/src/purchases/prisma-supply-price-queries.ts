@@ -23,6 +23,7 @@ export type RawInvoiceItem = {
   quantity: { toString(): string };
   unit: string;
   unitPrice: { toString(): string };
+  discount: { toString(): string };
   code: string;
   invoice: {
     id: number;
@@ -144,6 +145,7 @@ const SUPPLY_INVOICE_ITEM_SELECT = {
   quantity: true,
   unit: true,
   unitPrice: true,
+  discount: true,
   code: true,
   invoice: {
     select: {
@@ -218,10 +220,13 @@ export function findLinkedInvoiceItems(
       invoice: { vendorId: { in: vendorIds }, expense: { canceledAt: null } },
     },
     orderBy: [{ invoice: { issuedAt: 'desc' } }, { invoiceId: 'desc' }],
+    // Desconto por item (2026-12-19): só duas colunas a mais, nada de join (a rota já estourou a memória).
     select: {
       code: true,
       unit: true,
+      quantity: true,
       unitPrice: true,
+      discount: true,
       invoice: {
         select: { issuedAt: true, vendorId: true, vendor: VENDOR_NAME_SELECT },
       },

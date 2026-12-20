@@ -5,6 +5,8 @@ import type { LinkedPurchase } from './purchase-records.js';
 const bacon = (
   overrides: Partial<LinkedPurchase> & { purchaseKey: string },
 ): LinkedPurchase => ({
+  paidUnitPrice: overrides.unitPrice ?? '36.90',
+  discount: '0.00',
   supplyId: 10,
   supplyName: 'Bacon',
   countUnit: 'kg',
@@ -59,9 +61,11 @@ const PURCHASES: LinkedPurchase[] = [
     issuedAt: new Date('2026-11-10T12:00:00Z'),
     position: 4,
     unitPrice: '38.90',
+    paidUnitPrice: '38.90',
     quantity: '2',
     baseQuantity: '36',
     total: '77.80',
+    discount: '0.00',
   },
 ];
 
@@ -143,6 +147,7 @@ describe('buildPriceBoard', () => {
         productName: 'Bacon Seara kg',
         vendorName: 'Assaí',
         paidPerUnit: '36.9',
+        grossPerUnit: null,
         issuedAt: '2026-11-11T12:00:00.000Z',
         purchaseCount: 2,
         cheapest: true,
@@ -151,6 +156,7 @@ describe('buildPriceBoard', () => {
         productName: 'Bacon Aurora manta kg',
         vendorName: 'Frios & Cia',
         paidPerUnit: '41.9',
+        grossPerUnit: null,
         issuedAt: '2026-11-05T12:00:00.000Z',
         purchaseCount: 1,
         cheapest: false,
@@ -159,6 +165,7 @@ describe('buildPriceBoard', () => {
         productName: 'bacon seara KG',
         vendorName: 'Spani',
         paidPerUnit: '38.5',
+        grossPerUnit: null,
         issuedAt: '2026-10-28T12:00:00.000Z',
         purchaseCount: 1,
         cheapest: false,
@@ -243,5 +250,40 @@ describe('buildPriceBoard', () => {
 
   it('sem compras ligadas, quadro vazio', () => {
     expect(buildPriceBoard([])).toEqual([]);
+  });
+});
+
+describe('buildPriceBoard pelo preço pago (desconto por item, 2026-12-19)', () => {
+  it('pago por unidade pelo preço com desconto, o cheio só na compra com desconto e o gasto abatido', () => {
+    const [row] = buildPriceBoard([
+      bacon({
+        purchaseKey: 'n20',
+        issuedAt: new Date('2026-12-19T12:00:00Z'),
+        unitPrice: '7.15',
+        paidUnitPrice: '6.7900',
+        quantity: '6',
+        total: '42.90',
+        discount: '2.16',
+      }),
+      bacon({
+        purchaseKey: 'n19',
+        marketKey: 'v3',
+        vendorName: 'Spani',
+        issuedAt: new Date('2026-12-18T12:00:00Z'),
+        unitPrice: '7.00',
+        quantity: '1',
+        total: '7.00',
+      }),
+    ]);
+    expect(row.last).toMatchObject({
+      paidPerUnit: '6.79',
+      grossPerUnit: '7.15',
+    });
+    expect(row.offers[1]).toMatchObject({
+      paidPerUnit: '7',
+      grossPerUnit: null,
+    });
+    expect(row.cheapest.paidPerUnit).toBe('6.79');
+    expect(row.spent).toBe('47.74');
   });
 });

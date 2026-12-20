@@ -64,18 +64,19 @@ export interface StockReader {
   list(): Promise<StockRow[]>;
 }
 
+/** Preço do quadro sem o cheio riscado (2026-12-19): o assistente lê só o preço pago. */
+type PaidBoardPrice = Omit<SupplyPriceBoardRow['last'], 'grossPerUnit'>;
+
 export type PriceBoardRow = Pick<
   SupplyPriceBoardRow,
   | 'supplyId'
   | 'supplyName'
   | 'countUnit'
-  | 'last'
-  | 'cheapest'
   | 'spent'
   | 'boughtQuantity'
   | 'averagePerUnit'
   | 'purchaseCount'
->;
+> & { last: PaidBoardPrice; cheapest: PaidBoardPrice };
 
 /** `PurchaseService.priceBoard`: preço pago por insumo nas notas do período. */
 export interface PriceBoardReader {

@@ -4,6 +4,7 @@ import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type { InvoiceSupplyLink } from '../purchases/invoice-stock-entry.js';
 import { findInvoiceSupplyLinks } from '../purchases/invoice-supply-links.js';
+import { paidPricesOfLine } from '../purchases/paid-price.js';
 import type {
   ExpenseInvoiceDetail,
   ExpenseInvoiceRepository,
@@ -30,11 +31,11 @@ function toDetailItem(
     position: item.position,
     code: item.code,
     description: item.description,
-    quantity: item.quantity.toString(),
     unit: item.unit,
-    unitPrice: item.unitPrice.toString(),
+    ...paidPricesOfLine(item),
     total: item.total.toFixed(2),
     outsideBusiness: item.outsideBusiness,
+    discount: item.discount.toFixed(2),
   };
 }
 

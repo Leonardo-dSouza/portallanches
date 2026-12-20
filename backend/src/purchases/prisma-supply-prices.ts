@@ -6,6 +6,7 @@ import { vendorDisplayName } from '../expenses/vendor-display.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { linkPackageForLine } from './link-unit.js';
 import { linkedItemKeys } from './linked-item-keys.js';
+import { paidPricesOfLine } from './paid-price.js';
 import { paidUnitCost, priceAlert } from './price-alert.js';
 import {
   findAllItemLinks,
@@ -26,11 +27,26 @@ import type {
   SupplyPriceRow,
 } from './purchase-records.js';
 
-/** Linha de compra antes da comparação com a base: a data ainda é `Date`. */
+/** Linha de compra antes da comparação com a base: a data ainda é `Date`; `paidUnitPrice` com desconto. */
 type PriceRowMeta = Omit<
   SupplyPriceRow,
-  'issuedAt' | 'paidPerUnit' | 'basePerUnit' | 'diffPercent' | 'above'
-> & { issuedAt: Date };
+  | 'issuedAt'
+  | 'paidPerUnit'
+  | 'grossPerUnit'
+  | 'basePerUnit'
+  | 'diffPercent'
+  | 'above'
+> & { issuedAt: Date; paidUnitPrice: string };
+
+/** Pago por unidade sem o desconto do item, só quando teve desconto (2026-12-19). */
+function grossPerUnitOf(
+  unitPrice: string,
+  paidUnitPrice: string,
+  baseQuantity: string,
+): string | null {
+  if (paidUnitPrice === unitPrice) return null;
+  return paidUnitCost(unitPrice, baseQuantity);
+}
 
 /** Custo base do insumo numa data (histórico + custo atual). */
 type BaseCostOn = (date: Date) => string | null;
@@ -39,12 +55,18 @@ function buildPriceRow(
   meta: PriceRowMeta,
   baseCost: string | null,
 ): SupplyPriceRow {
-  const alert = priceAlert(meta.unitPrice, meta.baseQuantity, baseCost);
+  const { paidUnitPrice, ...fields } = meta;
+  const alert = priceAlert(paidUnitPrice, meta.baseQuantity, baseCost);
   return {
-    ...meta,
+    ...fields,
     issuedAt: meta.issuedAt.toISOString(),
     paidPerUnit:
-      alert?.paidPerUnit ?? paidUnitCost(meta.unitPrice, meta.baseQuantity),
+      alert?.paidPerUnit ?? paidUnitCost(paidUnitPrice, meta.baseQuantity),
+    grossPerUnit: grossPerUnitOf(
+      meta.unitPrice,
+      paidUnitPrice,
+      meta.baseQuantity,
+    ),
     // Sem base na data não há comparação: base e diferença nulas, nunca um zero que parece preço.
     basePerUnit: alert?.basePerUnit ?? null,
     diffPercent: alert?.diffPercent ?? null,
@@ -84,9 +106,8 @@ function invoiceRowToSupplyPrice(
       vendorName: vendorDisplayName(item.invoice.vendor),
       productName: link.productName ?? item.description,
       description: item.description,
-      quantity: item.quantity.toString(),
       unit: item.unit,
-      unitPrice: item.unitPrice.toString(),
+      ...paidPricesOfLine(item),
       label: pkg.label,
       baseQuantity: pkg.baseQuantity,
     },
@@ -110,6 +131,7 @@ function expenseRowToSupplyPrice(
       quantity: row.typedAmount.toString(),
       unit: row.packageName ?? supply.countUnit,
       unitPrice: row.amount.toFixed(2),
+      paidUnitPrice: row.amount.toFixed(2),
       label: row.packageName,
       baseQuantity: row.quantity.toString(),
     },
@@ -178,6 +200,7 @@ interface LastPriceCandidate {
   issuedAt: Date;
   vendorName: string;
   unitPrice: string;
+  paidUnitPrice: string;
   baseQuantity: string;
   currentCost: string | null;
 }
@@ -191,6 +214,7 @@ function invoiceCandidate(
     issuedAt: item.invoice.issuedAt,
     vendorName: vendorDisplayName(item.invoice.vendor),
     unitPrice: item.unitPrice.toString(),
+    paidUnitPrice: paidPricesOfLine(item).paidUnitPrice,
     baseQuantity: packageOfLine(link, item.unit).baseQuantity,
     currentCost: link.supply.unitCost?.toString() ?? null,
   };
@@ -232,6 +256,7 @@ function expenseCandidate(
     issuedAt: row.expense.createdAt,
     vendorName: row.expense.expenseType.name,
     unitPrice: amount.toFixed(2),
+    paidUnitPrice: amount.toFixed(2),
     baseQuantity: row.quantity.toString(),
     currentCost: row.supply.unitCost?.toString() ?? null,
   };
@@ -272,18 +297,15 @@ function formatLastPrice(
     candidate.currentCost,
     candidate.issuedAt,
   );
-  const alert = priceAlert(
-    candidate.unitPrice,
-    candidate.baseQuantity,
-    baseCost,
-  );
+  const { unitPrice, paidUnitPrice, baseQuantity } = candidate;
+  const alert = priceAlert(paidUnitPrice, baseQuantity, baseCost);
   return {
     source: candidate.source,
     issuedAt: candidate.issuedAt.toISOString(),
     vendorName: candidate.vendorName,
     paidPerUnit:
-      alert?.paidPerUnit ??
-      paidUnitCost(candidate.unitPrice, candidate.baseQuantity),
+      alert?.paidPerUnit ?? paidUnitCost(paidUnitPrice, baseQuantity),
+    grossPerUnit: grossPerUnitOf(unitPrice, paidUnitPrice, baseQuantity),
     diffPercent: alert?.diffPercent ?? null,
     above: alert?.above ?? false,
   };

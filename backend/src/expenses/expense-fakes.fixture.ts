@@ -385,10 +385,19 @@ export class FakeExpenseRepository
       legalName: issuerName,
       issuedAt: issuedAt.toISOString(),
       businessDiscount: stored.businessDiscount,
-      items: items.map((item) => ({
-        ...item,
-        outsideBusiness: stored.outside.has(item.position),
-      })),
+      items: items.map((item) => {
+        const discount = stored.discounts.get(item.position) ?? '0.00';
+        return {
+          ...item,
+          outsideBusiness: stored.outside.has(item.position),
+          discount,
+          paidUnitPrice: paidUnitPriceOf(
+            item.unitPrice,
+            item.quantity,
+            discount,
+          ),
+        };
+      }),
       expenseId: expense.id,
       expenseAmount: expense.amount,
       closingId: expense.closingId,

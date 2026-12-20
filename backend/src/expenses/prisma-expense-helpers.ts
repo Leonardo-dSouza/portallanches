@@ -148,8 +148,6 @@ export function invoiceCreate({
 }: AttachedInvoice): Prisma.PurchaseInvoiceCreateWithoutExpenseInput {
   const { issuerName, items, ...fields } = invoice;
   const cnpjRoot = cnpjRootOf(invoice.issuerCnpj);
-  const outside = new Set(outsidePositions);
-  const discounts = new Map(itemDiscounts.map((d) => [d.position, d.discount]));
   return {
     ...fields,
     businessDiscount,
@@ -159,14 +157,23 @@ export function invoiceCreate({
         create: { cnpjRoot, legalName: issuerName },
       },
     },
-    items: {
-      create: items.map((item) => ({
-        ...item,
-        outsideBusiness: outside.has(item.position),
-        discount: discounts.get(item.position) ?? '0.00',
-      })),
-    },
+    items: { create: itemsCreate(items, outsidePositions, itemDiscounts) },
   };
+}
+
+/** Linhas da nota como vieram, com a marca de fora e o desconto digitado (0,00 sem desconto). */
+function itemsCreate(
+  items: AttachedInvoice['invoice']['items'],
+  outsidePositions: number[],
+  itemDiscounts: AttachedInvoice['itemDiscounts'],
+): Prisma.PurchaseInvoiceItemCreateWithoutInvoiceInput[] {
+  const outside = new Set(outsidePositions);
+  const discounts = new Map(itemDiscounts.map((d) => [d.position, d.discount]));
+  return items.map((item) => ({
+    ...item,
+    outsideBusiness: outside.has(item.position),
+    discount: discounts.get(item.position) ?? '0.00',
+  }));
 }
 
 function lotUnitCostOf(item: ResolvedExpenseItem): string | null {
@@ -319,14 +326,19 @@ async function applyKeptInvoice(
       change.outsidePositions,
     );
   }
-  if (change.itemDiscounts) {
-    await replaceItemDiscounts(
-      tx,
-      { invoice: { expenseId } },
-      change.itemDiscounts,
-    );
-    await refreshInvoiceLotCosts(tx, { invoice: { expenseId } });
-  }
+  if (change.itemDiscounts)
+    await applyKeptDiscounts(tx, expenseId, change.itemDiscounts);
+}
+
+/** Descontos novos dos itens e o custo dos lotes já lançados deles (2026-12-19). */
+async function applyKeptDiscounts(
+  tx: Tx,
+  expenseId: number,
+  discounts: NonNullable<AttachedInvoice['itemDiscounts']>,
+): Promise<void> {
+  const items = { invoice: { expenseId } };
+  await replaceItemDiscounts(tx, items, discounts);
+  await refreshInvoiceLotCosts(tx, items);
 }
 
 export async function applyInvoiceChange(
