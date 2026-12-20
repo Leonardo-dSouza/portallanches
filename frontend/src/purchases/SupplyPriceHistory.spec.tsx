@@ -123,4 +123,30 @@ describe('SupplyPriceHistory', () => {
     });
     expect(within(dialog).getByText('Faroeste')).toBeInTheDocument();
   });
+
+  it('compra com desconto do item: o pago por unidade com o cheio riscado (2026-12-19)', async () => {
+    const api = new FakeApiClient();
+    api.purchases.supplyPrices[10] = [
+      { ...SAMPLE_PRICES[0], paidPerUnit: '1.2', grossPerUnit: '1.2719' },
+      {
+        ...SAMPLE_PRICES[0],
+        invoiceId: 102,
+        issuedAt: '2026-10-01T14:20:00.000Z',
+      },
+    ];
+    render(
+      <ApiContext.Provider value={api}>
+        <SupplyPriceHistory supplyId={10} />
+      </ApiContext.Provider>,
+    );
+
+    const rows = (await screen.findAllByText('Faroeste')).map((cell) =>
+      cell.closest('tr')!,
+    );
+    expect(rows[0].querySelector('s')?.textContent).toBe('1,2719');
+    expect(
+      within(rows[0]).getByLabelText('R$ 1,20, sem desconto R$ 1,2719'),
+    ).toBeInTheDocument();
+    expect(rows[1].querySelector('s')).toBeNull();
+  });
 });

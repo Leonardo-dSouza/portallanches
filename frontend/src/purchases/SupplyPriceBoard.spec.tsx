@@ -237,4 +237,26 @@ describe('SupplyPriceBoard', () => {
       await screen.findByText('Nenhum insumo com compra ligada'),
     ).toBeVisible();
   });
+
+  it('último preço com desconto do item: o cheio riscado e o pago ao lado (2026-12-19)', async () => {
+    const api = apiWithBacon();
+    api.purchases.priceBoard = [
+      {
+        ...BACON_BOARD,
+        last: {
+          ...BACON_BOARD.last,
+          paidPerUnit: '35.5',
+          grossPerUnit: '36.9',
+        },
+      },
+    ];
+    renderBoard(api);
+
+    const row = await baconRow();
+    expect(row.querySelectorAll('s')).toHaveLength(1);
+    expect(row.querySelector('s')?.textContent).toBe('R$ 36,90');
+    expect(
+      within(row).getByLabelText('R$ 35,50, sem desconto R$ 36,90'),
+    ).toBeInTheDocument();
+  });
 });

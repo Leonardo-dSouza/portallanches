@@ -1,4 +1,3 @@
-import { formatAmount } from '../api/money';
 import { formatQuantity } from '../api/quantity';
 import type { Supply } from '../api/types';
 import {
@@ -11,6 +10,7 @@ import {
   formatBaseDiff,
 } from './invoice-format';
 import { farFromBase, linkPreview } from './item-link-values';
+import { formatPaidAmount } from './paid-price';
 
 interface LinkPreviewBoxProps {
   unitPrice: string;
@@ -37,7 +37,7 @@ export function LinkPreviewBox({
   return (
     <section className="link-preview" aria-label="Conta">
       <p>
-        {`${formatAmount(unitPrice)} por ${unit} ÷ ${formatQuantity(choice.quantity)} ${count} = `}
+        {`${formatPaidAmount(unitPrice)} por ${unit} ÷ ${formatQuantity(choice.quantity)} ${count} = `}
         <strong>{formatUnitCost(preview.paidPerUnit, count)}</strong>
       </p>
       {preview.basePerUnit ? (

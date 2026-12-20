@@ -1,11 +1,12 @@
 import { ChevronDown, ChevronRight, History } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { formatMoney } from '../api/money';
 import type { BoardOffer, SupplyPriceBoardRow } from '../api/purchase-types';
 import type { DateRange } from '../api/types';
 import { EmptyState } from '../components/EmptyState';
 import { SearchField } from '../components/SearchField';
 import { formatUnitPrice } from '../costs/base-price-values';
+import { DiscountedPrice } from './DiscountedPrice';
 import { useRangeData } from '../history/use-range-data';
 import { formatIssuedAt } from './invoice-format';
 import { matchesSearch } from './price-change';
@@ -14,15 +15,33 @@ import { SupplyPriceHistoryDialog } from './SupplyPriceHistory';
 import { usePurchaseApi } from './use-purchase-api';
 
 /** "R$ 36,90/kg": pago por unidade do insumo (2 casas a partir de R$ 0,10, 4 abaixo). */
-const perUnit = (paidPerUnit: string, countUnit: string) =>
-  `${formatUnitPrice(paidPerUnit)}/${countUnit}`;
+/** Pago por unidade do insumo; com desconto do item, o cheio riscado antes (2026-12-19). */
+function PerUnit(props: {
+  price: { paidPerUnit: string; grossPerUnit: string | null };
+  countUnit: string;
+}) {
+  return (
+    <>
+      <DiscountedPrice
+        paid={props.price.paidPerUnit}
+        gross={props.price.grossPerUnit}
+        format={formatUnitPrice}
+      />
+      {`/${props.countUnit}`}
+    </>
+  );
+}
 
 const dayOf = (iso: string) => formatIssuedAt(iso).slice(0, 10);
 
 const purchasesText = (count: number) =>
   count === 1 ? '1 compra' : `${count} compras`;
 
-function BoardFigure(props: { label: string; value: string; detail: string }) {
+function BoardFigure(props: {
+  label: string;
+  value: ReactNode;
+  detail: string;
+}) {
   return (
     <span className="board-figure">
       <span className="board-label">{props.label}</span>
@@ -50,12 +69,12 @@ function BoardRowButton(props: {
       <span className="board-name">{row.supplyName}</span>
       <BoardFigure
         label="pagou por último"
-        value={perUnit(row.last.paidPerUnit, row.countUnit)}
+        value={<PerUnit price={row.last} countUnit={row.countUnit} />}
         detail={`${row.last.vendorName}, ${dayOf(row.last.issuedAt)}`}
       />
       <BoardFigure
         label="mais barato"
-        value={perUnit(row.cheapest.paidPerUnit, row.countUnit)}
+        value={<PerUnit price={row.cheapest} countUnit={row.countUnit} />}
         // Com a data: o mais barato pode ser de meses atrás (Bacon Rezende de agosto, 2026-12-02).
         detail={`${row.cheapest.productName} no ${row.cheapest.vendorName}, ${dayOf(row.cheapest.issuedAt)}`}
       />
@@ -92,7 +111,9 @@ function OfferRow(props: {
       <td>{offer.productName}</td>
       <td>{offer.vendorName}</td>
       <td className="num">
-        <strong>{perUnit(offer.paidPerUnit, props.countUnit)}</strong>
+        <strong>
+          <PerUnit price={offer} countUnit={props.countUnit} />
+        </strong>
       </td>
       <td className="num">{purchasesText(offer.purchaseCount)}</td>
       <td>

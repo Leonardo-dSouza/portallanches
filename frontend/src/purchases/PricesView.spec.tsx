@@ -107,4 +107,34 @@ describe('PricesView', () => {
       await screen.findByRole('button', { name: /^Bacon/ }),
     ).toHaveTextContent('Bacon Seara kg no Assaí');
   });
+
+  it('último preço com desconto do item: o cheio riscado e o pago ao lado (2026-12-19)', async () => {
+    const api = setupApi();
+    api.purchases.products = PURCHASE_PRODUCTS.map((p) =>
+      p.code === '6806'
+        ? {
+            ...p,
+            lastPrice: '6.7900',
+            lastGrossPrice: '7.15',
+            minPrice: '6.7900',
+          }
+        : p,
+    );
+    render(
+      <ApiContext.Provider value={api}>
+        <PricesView range={RANGE} />
+      </ApiContext.Provider>,
+    );
+
+    const coca = (await screen.findByText('REF COCA COLA 350ML')).closest(
+      'tr',
+    )!;
+    expect(coca.querySelector('s')?.textContent).toBe('7,15');
+    expect(
+      within(coca).getByLabelText('R$ 6,79, sem desconto R$ 7,15'),
+    ).toBeInTheDocument();
+    expect(within(coca).getAllByText('6,79').length).toBeGreaterThan(0);
+    const bacon = screen.getByText('BACON EXEMPLO kg').closest('tr')!;
+    expect(bacon.querySelector('s')).toBeNull();
+  });
 });

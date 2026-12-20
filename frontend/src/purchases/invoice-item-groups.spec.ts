@@ -106,4 +106,12 @@ describe('groupProductPurchases', () => {
       [4, '1', '5.99'],
     ]);
   });
+
+  it('linhas da mesma nota com preço pago diferente (desconto do item) ficam separadas', () => {
+    const groups = groupProductPurchases([
+      purchase(9, { paidUnitPrice: '5.5000' }),
+      purchase(9),
+    ]);
+    expect(groups.map((g) => g.paidUnitPrice)).toEqual(['5.5000', '5.99']);
+  });
 });

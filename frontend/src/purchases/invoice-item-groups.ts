@@ -93,6 +93,8 @@ export function groupProductPurchases(
 ): ProductPurchase[] {
   return linesByKey(
     rows,
-    (row) => `${row.invoiceId}|${row.unit}|${row.unitPrice}`,
+    // Com o preço pago (2026-12-19): o desconto de uma linha não se espalha para a outra.
+    (row) =>
+      `${row.invoiceId}|${row.unit}|${row.unitPrice}|${row.paidUnitPrice}`,
   ).map((lines) => ({ ...lines[0], ...summedFields(lines) }));
 }

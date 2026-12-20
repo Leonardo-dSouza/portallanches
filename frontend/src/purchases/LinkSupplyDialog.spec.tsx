@@ -417,4 +417,19 @@ describe('LinkSupplyDialog', () => {
     );
     expect(api.calls.some((c) => c.method === 'PUT')).toBe(false);
   });
+
+  it('item com desconto: a conta usa o unitário pago e o "na nota" mostra o cheio riscado (2026-12-19)', async () => {
+    const user = userEvent.setup();
+    renderDialog({ ...BURGER_ITEM, discount: '1.58' });
+    const summary = (await screen.findByText(/cód\. HB-01 · na nota/)).closest(
+      'p',
+    )!;
+    expect(summary.querySelector('s')?.textContent).toBe('45,79');
+    expect(summary).toHaveTextContent('2 CX × R$ 45,79 45,00');
+
+    await user.click(screen.getByRole('radio', { name: /Hambúrguer 56g/ }));
+    expect(screen.getByRole('region', { name: 'Conta' })).toHaveTextContent(
+      '45,00 por CX ÷ 36 un = 1,2500 /un',
+    );
+  });
 });

@@ -151,6 +151,34 @@ describe('PurchasesPage → Preços', () => {
     );
   });
 
+  it('compra do histórico com desconto do item: o unitário cheio riscado e o pago (2026-12-19)', async () => {
+    const api = apiWithPurchases();
+    api.purchases.history['1|1128810'] = [
+      { ...BACON_HISTORY[0], paidUnitPrice: '21.1000' },
+      BACON_HISTORY[1],
+    ];
+    renderPurchases(api);
+    await openTab('Preços');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Histórico de BACON EXEMPLO kg no Exemplo',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'BACON EXEMPLO kg',
+    });
+
+    const [withDiscount, without] = [
+      within(dialog).getByText('1,248 Kg').closest('tr')!,
+      within(dialog).getByText('1,1 Kg').closest('tr')!,
+    ];
+    expect(withDiscount.querySelector('s')?.textContent).toBe('21,50');
+    expect(
+      within(withDiscount).getByLabelText('R$ 21,10, sem desconto R$ 21,50'),
+    ).toBeInTheDocument();
+    expect(without.querySelector('s')).toBeNull();
+  });
+
   // Pedido do usuário (2026-10-25): do histórico, ir para a nota daquela compra.
   it('a compra do histórico abre a nota com o produto destacado', async () => {
     const api = renderPurchases();

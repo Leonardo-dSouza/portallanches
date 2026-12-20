@@ -13,6 +13,7 @@ import {
   baseDiffTone,
   BASE_DIFF_TEXT_CLASS,
 } from './invoice-format';
+import { DiscountedPrice } from './DiscountedPrice';
 
 interface SupplyPriceHistoryProps {
   supplyId: number;
@@ -71,7 +72,11 @@ function HistoryRowItem({ row }: { row: SupplyPriceRecord }) {
         {formatAmount(row.unitPrice)}
       </td>
       <td className="num" data-label="Pago/un">
-        {formatAmount(row.paidPerUnit)}
+        <DiscountedPrice
+          paid={row.paidPerUnit}
+          gross={row.grossPerUnit}
+          format={formatAmount}
+        />
       </td>
       <td className="num" data-label="Base/un">
         {row.basePerUnit === null ? '—' : formatAmount(row.basePerUnit)}

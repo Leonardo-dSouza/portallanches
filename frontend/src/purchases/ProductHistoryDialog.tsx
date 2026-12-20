@@ -9,7 +9,9 @@ import { formatQuantity } from '../api/quantity';
 import type { DateRange } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { useRangeData } from '../history/use-range-data';
+import { DiscountedPrice } from './DiscountedPrice';
 import { formatIssuedAt } from './invoice-format';
+import { formatPaidAmount } from './paid-price';
 import { groupProductPurchases } from './invoice-item-groups';
 import { PeriodContent } from './PeriodContent';
 import { EditableInvoiceDialog } from './EditableInvoiceDialog';
@@ -97,7 +99,15 @@ function HistoryTable({ rows, onOpen }: HistoryTableProps) {
                 onOpen={() => onOpen(row.invoiceId)}
               />
             </td>
-            <td className="num">{formatAmount(row.unitPrice)}</td>
+            <td className="num">
+              <DiscountedPrice
+                paid={row.paidUnitPrice}
+                gross={
+                  row.paidUnitPrice === row.unitPrice ? null : row.unitPrice
+                }
+                format={formatPaidAmount}
+              />
+            </td>
             <td className="num">{formatAmount(row.total)}</td>
           </tr>
         ))}

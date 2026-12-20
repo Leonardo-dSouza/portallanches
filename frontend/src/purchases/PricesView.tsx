@@ -1,13 +1,14 @@
 import { History } from 'lucide-react';
 import { useState } from 'react';
-import { formatAmount } from '../api/money';
 import type { ProductPriceSummary } from '../api/purchase-types';
 import type { DateRange } from '../api/types';
 import { EmptyState } from '../components/EmptyState';
 import { SearchField } from '../components/SearchField';
 import { SubSections } from '../components/SubSections';
 import { useRangeData } from '../history/use-range-data';
+import { DiscountedPrice } from './DiscountedPrice';
 import { formatIssuedAt } from './invoice-format';
+import { formatPaidAmount } from './paid-price';
 import { PeriodContent } from './PeriodContent';
 import { matchesSearch, priceChange } from './price-change';
 import { PriceChangeTag } from './PriceChangeTag';
@@ -22,6 +23,35 @@ function LinkTag({ link }: { link: ProductPriceSummary['link'] }) {
     <small className="purchases-linked" title={`Insumo: ${link.supplyName}`}>
       {`→ ${link.productName ?? link.supplyName}`}
     </small>
+  );
+}
+
+/** Último (cheio riscado se teve desconto), anterior, variação, mínimo e máximo: todos pagos. */
+function PriceCells({ row }: { row: ProductPriceSummary }) {
+  return (
+    <>
+      <td className="num strong">
+        <DiscountedPrice
+          paid={row.lastPrice}
+          gross={row.lastGrossPrice}
+          format={formatPaidAmount}
+        />
+      </td>
+      <td className="num purchases-secondary">
+        {row.previousPrice === null ? '—' : formatPaidAmount(row.previousPrice)}
+      </td>
+      <td>
+        <PriceChangeTag
+          change={priceChange(row.lastPrice, row.previousPrice)}
+        />
+      </td>
+      <td className="num purchases-secondary">
+        {formatPaidAmount(row.minPrice)}
+      </td>
+      <td className="num purchases-secondary">
+        {formatPaidAmount(row.maxPrice)}
+      </td>
+    </>
   );
 }
 
@@ -41,17 +71,7 @@ function PriceRow({
       </td>
       <td className="purchases-vendor">{row.vendorName}</td>
       <td>{row.unit}</td>
-      <td className="num strong">{formatAmount(row.lastPrice)}</td>
-      <td className="num purchases-secondary">
-        {row.previousPrice === null ? '—' : formatAmount(row.previousPrice)}
-      </td>
-      <td>
-        <PriceChangeTag
-          change={priceChange(row.lastPrice, row.previousPrice)}
-        />
-      </td>
-      <td className="num purchases-secondary">{formatAmount(row.minPrice)}</td>
-      <td className="num purchases-secondary">{formatAmount(row.maxPrice)}</td>
+      <PriceCells row={row} />
       <td className="num">{row.purchaseCount}</td>
       <td className="purchases-date">
         {formatIssuedAt(row.lastPurchasedAt).slice(0, 10)}

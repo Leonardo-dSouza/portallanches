@@ -2,7 +2,6 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useApi } from '../api/api-context';
 import { errorMessage } from '../api/error-message';
-import { formatAmount, formatMoney } from '../api/money';
 import type { ItemSupplyLink, LinkProduct } from '../api/purchase-types';
 import { formatQuantity } from '../api/quantity';
 import { createSupplyApi } from '../api/supply-api';
@@ -17,7 +16,9 @@ import {
   linkedByOtherUnit,
   MAX_PRODUCT_NAME,
 } from './item-link-values';
+import { DiscountedPrice } from './DiscountedPrice';
 import { LinkPreviewBox } from './LinkPreviewBox';
+import { formatPaidAmount, paidUnitPriceOf } from './paid-price';
 import { supplyCandidates } from './supply-suggestion';
 import { SupplyPickList } from './SupplyPickList';
 import { useItemLinkForm } from './use-item-link-form';
@@ -29,8 +30,25 @@ export interface LinkableItem {
   quantity: string;
   unit: string;
   unitPrice: string;
+  /** Desconto do item na nota (2026-12-19); a conta usa o unitário pago. */
+  discount?: string;
   link?: ItemSupplyLink | null;
 }
+
+/** Unitário pago do item e o cheio para o riscado (null sem desconto). */
+function itemPrices(item: LinkableItem): {
+  paid: string;
+  gross: string | null;
+} {
+  const paid = paidUnitPriceOf(
+    item.unitPrice,
+    item.quantity,
+    item.discount ?? '0',
+  );
+  return { paid, gross: paid === item.unitPrice ? null : item.unitPrice };
+}
+
+const paidMoney = (value: string) => `R$ ${formatPaidAmount(value)}`;
 
 /** Propriedades do diálogo de vinculação de item da nota ao insumo. */
 export interface LinkSupplyDialogProps {
@@ -95,11 +113,14 @@ export function LinkSupplyDialog(props: LinkSupplyDialogProps) {
 }
 
 function ItemSummary({ item }: { item: LinkableItem }) {
-  const bought = `${formatQuantity(item.quantity)} ${item.unit} × R$ ${formatAmount(item.unitPrice)}`;
+  const bought = `${formatQuantity(item.quantity)} ${item.unit} × R$ `;
   return (
     <div className="link-item">
       <p className="link-item-name">{item.description}</p>
-      <p className="hint">{`cód. ${item.code} · na nota: ${bought}`}</p>
+      <p className="hint">
+        {`cód. ${item.code} · na nota: ${bought}`}
+        <DiscountedPrice {...itemPrices(item)} format={formatPaidAmount} />
+      </p>
     </div>
   );
 }
@@ -272,12 +293,14 @@ function PackageAndPreview({
         onChoice={onChoice}
       >
         <MeasureValue label="Valor na nota">
-          <span className="measure-fixed">{formatMoney(item.unitPrice)}</span>
+          <span className="measure-fixed">
+            <DiscountedPrice {...itemPrices(item)} format={paidMoney} />
+          </span>
         </MeasureValue>
       </MeasureRow>
       {choice && (
         <LinkPreviewBox
-          unitPrice={item.unitPrice}
+          unitPrice={itemPrices(item).paid}
           unit={item.unit}
           supply={supply}
           choice={choice}
