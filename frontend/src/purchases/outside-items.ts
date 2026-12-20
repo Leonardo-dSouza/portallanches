@@ -14,8 +14,10 @@ export interface OutsideMarks {
   cents: number;
   /** Valor cheio dos itens de fora, sem o desconto. */
   grossCents: number;
-  /** Quanto do desconto ficou para a lanchonete. */
+  /** Quanto do desconto ficou para a lanchonete (calculado dos descontos dos itens, 2026-12-19). */
   businessDiscount: Money;
+  /** Descontos digitados dos itens (2026-12-19), só os maiores que zero. */
+  itemDiscounts: ItemDiscount[];
 }
 
 export interface InvoiceSplitInput {
@@ -60,6 +62,7 @@ export interface OutsideMarksInput {
   discount?: Money;
   businessDiscount?: Money;
   amountDue?: Money;
+  itemDiscounts?: ItemDiscount[];
 }
 
 /**
@@ -74,11 +77,9 @@ export function outsideMarksOf(input: OutsideMarksInput): OutsideMarks {
     discount = '0.00',
     businessDiscount = discount,
     amountDue = '0.00',
+    itemDiscounts = [],
   } = input;
-  const chosen = new Set(positions);
-  const grossCents = items
-    .filter((item) => chosen.has(item.position))
-    .reduce((sum, item) => sum + moneyToCents(item.total), 0);
+  const grossCents = outsideGrossCentsOf(items, positions);
   const split = calculateInvoiceSplit({
     amountDueCents: moneyToCents(amountDue),
     outsideGrossCents: grossCents,
@@ -90,7 +91,19 @@ export function outsideMarksOf(input: OutsideMarksInput): OutsideMarks {
     cents: split.outsideNetCents,
     grossCents,
     businessDiscount,
+    itemDiscounts,
   };
+}
+
+/** Valor cheio dos itens de fora, em centavos. */
+function outsideGrossCentsOf(
+  items: readonly InvoiceItem[],
+  positions: readonly number[],
+): number {
+  const chosen = new Set(positions);
+  return items
+    .filter((item) => chosen.has(item.position))
+    .reduce((sum, item) => sum + moneyToCents(item.total), 0);
 }
 
 /** As posições que a nota gravada marcou (a da prévia vem sem a marca: nenhuma). */
@@ -190,11 +203,7 @@ function businessDiscountParts(
     (item) => !outside.has(item.position),
     (item) => discountOf(item.position),
   );
-  const outsideGrossCents = sumCentsWhere(
-    items,
-    (item) => outside.has(item.position),
-    (item) => moneyToCents(item.total),
-  );
+  const outsideGrossCents = outsideGrossCentsOf(items, positions);
   const noteCents = moneyToCents(noteDiscount);
   const derivedCents = Math.min(
     noteCents,
@@ -288,4 +297,71 @@ export function discountTagText(discount: Money, total: Money): string {
         );
   const percent = `${Math.floor(hundredths / 100)},${String(hundredths % 100).padStart(2, '0')}`;
   return `desconto \u2212 ${formatAmount(discount)} (${percent}%)`;
+}
+
+/**
+ * Os descontos gravados nos itens da nota, só os maiores que zero (a prévia da SEFAZ vem sem).
+ *
+ * @example savedItemDiscounts(notaGravada.items) // [{ position: 2, discount: '2.16' }]
+ */
+export function savedItemDiscounts(
+  items: readonly InvoiceItem[],
+): ItemDiscount[] {
+  return items
+    .filter((item) => moneyToCents(item.discount ?? '0') > 0)
+    .map((item) => ({
+      position: item.position,
+      discount: item.discount ?? '0',
+    }));
+}
+
+/**
+ * Os itens com o desconto da lista (posição fora dela vale 0), para a nota em edição mostrar o
+ * riscado do que acabou de ser digitado.
+ *
+ * @example itemsWithDiscounts(items, [{ position: 3, discount: '1.00' }])[2].discount // '1.00'
+ */
+export function itemsWithDiscounts(
+  items: readonly InvoiceItem[],
+  discounts: readonly ItemDiscount[],
+): InvoiceItem[] {
+  const byPosition = new Map(discounts.map((d) => [d.position, d.discount]));
+  return items.map((item) => ({
+    ...item,
+    discount: byPosition.get(item.position) ?? '0.00',
+  }));
+}
+
+/** Itens, desconto e "a pagar" da nota, o que as marcas precisam. */
+interface MarkedInvoice {
+  items: InvoiceItem[];
+  discount: Money;
+  amountDue: Money;
+}
+
+/**
+ * As marcas com o desconto da lanchonete calculado dos descontos dos itens (2026-12-19): o que a
+ * caixinha "Fora" e o campo "Desconto R$" mandam a quem marca.
+ *
+ * @example marksWithItemDiscounts(invoice, [3], descontos).businessDiscount // '9.36'
+ */
+export function marksWithItemDiscounts(
+  invoice: MarkedInvoice,
+  positions: number[],
+  itemDiscounts: ItemDiscount[],
+): OutsideMarks {
+  const { items, discount, amountDue } = invoice;
+  return outsideMarksOf({
+    items,
+    positions,
+    discount,
+    amountDue,
+    itemDiscounts,
+    businessDiscount: derivedBusinessDiscount(
+      items,
+      positions,
+      itemDiscounts,
+      discount,
+    ),
+  });
 }

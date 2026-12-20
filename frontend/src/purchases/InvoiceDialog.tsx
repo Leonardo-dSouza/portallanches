@@ -1,22 +1,22 @@
 import { ExternalLink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { InvoiceView } from '../api/invoice-types';
-import { centsToMoney, formatMoney } from '../api/money';
+import { centsToMoney, formatMoney, moneyToCents } from '../api/money';
 import { Dialog } from '../components/Dialog';
-import { TextField } from '../components/TextField';
 import { formatCnpj, formatIssuedAt, sefazInvoiceUrl } from './invoice-format';
-import { marksWithDiscount } from './invoice-discount';
 import { InvoiceItemsTable } from './InvoiceItemsTable';
 import type { InvoiceItemGroup } from './invoice-item-groups';
 import {
   businessAmountOf,
+  itemsWithDiscounts,
+  outsideMarksOf,
   savedOutsidePositions,
   type OutsideMarks,
 } from './outside-items';
 import {
-  useInvoiceDiscount,
-  type DiscountFieldState,
-} from './use-invoice-discount';
+  useItemDiscounts,
+  type ItemDiscountsState,
+} from './use-item-discounts';
 import { useOutsideToggle, type OutsideMarking } from './use-outside-toggle';
 
 interface InvoiceDialogProps {
@@ -142,43 +142,62 @@ function InvoiceSheet({
 }: InvoiceSheetProps) {
   const { items } = invoice;
   const positions = marking?.positions ?? savedOutsidePositions(items);
-  const discount = useInvoiceDiscount(invoice, positions, marking);
+  const discounts = useItemDiscounts(invoice, marking);
   const toggle = useOutsideToggle(
     items,
     positions,
     marking,
-    invoice.discount,
-    discount.businessDiscount,
-    invoice.amountDue,
-  );
-  const outside = marksWithDiscount(
     invoice,
-    positions,
-    discount.businessDiscount,
+    discounts.itemDiscounts,
   );
+  const outside = outsideMarksOf({
+    ...invoice,
+    positions,
+    businessDiscount: discounts.businessDiscount,
+  });
+  // Nota sem desconto não tem o que repartir: sem campo (2026-12-19).
+  const typing = Boolean(marking) && moneyToCents(invoice.discount) > 0;
   return (
     <>
       <InvoiceFacts invoice={invoice} />
       {marking && <MarkingHint />}
       <InvoiceItemsTable
-        items={items}
+        items={itemsWithDiscounts(items, discounts.itemDiscounts)}
         outside={new Set(positions)}
         highlightCode={highlightCode}
         onToggle={toggle.onToggle}
         onLink={onLink}
+        discountField={typing ? discounts : undefined}
       />
       {toggle.problem && (
         <p className="form-error" role="alert">
           {toggle.problem}
         </p>
       )}
-      <InvoiceTotals
-        invoice={invoice}
-        outside={outside}
-        discountField={discount}
-      />
+      <InvoiceTotals invoice={invoice} outside={outside} />
+      {typing && <DiscountNotices discounts={discounts} />}
       <LaunchedNotice invoice={invoice} outside={outside} />
     </>
+  );
+}
+
+/**
+ * Abaixo dos totais (2026-12-19): a soma acima do desconto da nota (trava) ou quanto falta digitar
+ * para fechar o desconto (só aviso; o que ninguém digitou fica com os itens de fora ou a lanchonete).
+ */
+function DiscountNotices({ discounts }: { discounts: ItemDiscountsState }) {
+  if (discounts.sumProblem)
+    return (
+      <p className="form-error" role="alert">
+        {discounts.sumProblem}
+      </p>
+    );
+  if (discounts.missingCents === 0) return null;
+  const missing = formatMoney(centsToMoney(discounts.missingCents));
+  return (
+    <p className="invoice-missing-discount">
+      {`Faltam ${missing} para fechar o desconto da nota`}
+    </p>
   );
 }
 
@@ -205,14 +224,9 @@ function InvoiceFacts({ invoice }: { invoice: InvoiceView }) {
 interface InvoiceTotalsProps {
   invoice: InvoiceView;
   outside: OutsideMarks;
-  discountField?: DiscountFieldState;
 }
 
-function InvoiceTotals({
-  invoice,
-  outside,
-  discountField,
-}: InvoiceTotalsProps) {
+function InvoiceTotals({ invoice, outside }: InvoiceTotalsProps) {
   return (
     <dl className="invoice-totals">
       <div>
@@ -230,11 +244,7 @@ function InvoiceTotals({
         <dd>{formatMoney(invoice.amountDue)}</dd>
       </div>
       {outside.positions.length > 0 && (
-        <OutsideTotals
-          amountDue={invoice.amountDue}
-          outside={outside}
-          discountField={discountField}
-        />
+        <OutsideTotals amountDue={invoice.amountDue} outside={outside} />
       )}
     </dl>
   );
@@ -244,11 +254,9 @@ function InvoiceTotals({
 function OutsideTotals({
   amountDue,
   outside,
-  discountField,
 }: {
   amountDue: string;
   outside: OutsideMarks;
-  discountField?: DiscountFieldState;
 }) {
   return (
     <>
@@ -256,21 +264,6 @@ function OutsideTotals({
         <dt>{`Fora da lanchonete (${outside.positions.length})`}</dt>
         <dd>{`− ${formatMoney(centsToMoney(outside.cents))}`}</dd>
       </div>
-      {discountField?.showDiscountField && (
-        <div className="invoice-discount-row">
-          <TextField
-            label="Quanto do desconto é da lanchonete"
-            inputMode="decimal"
-            value={discountField.typedDiscount}
-            onChange={discountField.onDiscountChange}
-          />
-          {discountField.problem && (
-            <p className="form-error" role="alert">
-              {discountField.problem}
-            </p>
-          )}
-        </div>
-      )}
       <div className="invoice-business-total">
         <dt>Da lanchonete</dt>
         <dd>{formatMoney(businessAmountOf(amountDue, outside.cents))}</dd>

@@ -296,7 +296,7 @@ function DraftInvoiceDialog({
         invoiceId={draft.summary.id}
         marking={{
           positions: draft.outside?.positions ?? null,
-          businessDiscount: draft.outside?.businessDiscount ?? null,
+          itemDiscounts: draft.outside?.itemDiscounts ?? null,
           onChange: onOutsideChange,
         }}
         onClose={onClose}
@@ -309,7 +309,7 @@ function DraftInvoiceDialog({
       error={null}
       marking={{
         positions: draft.outside.positions,
-        businessDiscount: draft.outside.businessDiscount,
+        itemDiscounts: draft.outside.itemDiscounts,
         onChange: onOutsideChange,
       }}
       onClose={onClose}

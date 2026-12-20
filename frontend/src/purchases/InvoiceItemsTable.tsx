@@ -10,6 +10,7 @@ import { DiscountedPrice } from './DiscountedPrice';
 import { formatBaseDiffWords, itemCountLabel } from './invoice-format';
 import { discountTagText } from './outside-items';
 import { formatPaidAmount, paidUnitPriceOf } from './paid-price';
+import type { ItemDiscountField } from './use-item-discounts';
 
 interface InvoiceItemsTableProps {
   items: InvoiceItem[];
@@ -21,6 +22,8 @@ interface InvoiceItemsTableProps {
   onToggle?(positions: number[]): void;
   /** Ação de ligar ou editar a ligação do item a um insumo do estoque. */
   onLink?(group: InvoiceItemGroup): void;
+  /** Com ele, cada item da lanchonete ganha o campo "Desconto R$" (2026-12-19). */
+  discountField?: ItemDiscountField;
 }
 
 function ItemsHead({ withToggle }: { withToggle: boolean }) {
@@ -49,19 +52,20 @@ export function InvoiceItemsTable({
   highlightCode,
   onToggle,
   onLink,
+  discountField,
 }: InvoiceItemsTableProps) {
   const groups = groupInvoiceItems(items, outside);
   const outsideGroups = groups.filter((g) => outside.has(g.positions[0]));
   const businessGroups = groups.filter((g) => !outside.has(g.positions[0]));
   const columns = onToggle ? 5 : 4;
+  const actions = { onToggle, onLink, discountField };
   const rowOf = (group: InvoiceItemGroup) => (
     <InvoiceItemRow
       key={group.key}
       group={group}
       isOutside={outside.has(group.positions[0])}
       highlighted={group.code === highlightCode}
-      onToggle={onToggle}
-      onLink={onLink}
+      {...actions}
     />
   );
   return (
@@ -122,6 +126,7 @@ interface InvoiceItemRowProps {
   highlighted: boolean;
   onToggle?(positions: number[]): void;
   onLink?(group: InvoiceItemGroup): void;
+  discountField?: ItemDiscountField;
 }
 
 function formatLinkChoice(link: ItemSupplyLink): string {
@@ -202,6 +207,38 @@ function ItemMeta({
   );
 }
 
+/**
+ * "Desconto R$" embaixo do nome do item (2026-12-19), digitado do cupom impresso. O clique no
+ * campo não pode marcar a linha como "Fora" (a linha inteira troca a marca).
+ */
+function ItemDiscountInput({
+  group,
+  field,
+}: {
+  group: InvoiceItemGroup;
+  field: ItemDiscountField;
+}) {
+  const problem = field.problemFor(group);
+  return (
+    <span className="invoice-discount-field">
+      <label onClick={(event) => event.stopPropagation()}>
+        Desconto R$
+        <input
+          inputMode="decimal"
+          aria-label={`Desconto de ${group.description}`}
+          value={field.typedFor(group)}
+          onChange={(event) => field.onType(group, event.target.value)}
+        />
+      </label>
+      {problem && (
+        <span className="form-error" role="alert">
+          {problem}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const hasDiscount = (group: InvoiceItemGroup): boolean =>
   moneyToCents(group.discount) > 0;
 
@@ -249,6 +286,7 @@ function InvoiceItemRow({
   highlighted,
   onToggle,
   onLink,
+  discountField,
 }: InvoiceItemRowProps) {
   return (
     <tr
@@ -278,6 +316,9 @@ function InvoiceItemRow({
         {group.description}
         {isOutside && <span className="invoice-outside-tag">Fora</span>}
         <ItemMeta group={group} isOutside={isOutside} onLink={onLink} />
+        {discountField && !isOutside && (
+          <ItemDiscountInput group={group} field={discountField} />
+        )}
       </td>
       <PriceCells group={group} />
     </tr>

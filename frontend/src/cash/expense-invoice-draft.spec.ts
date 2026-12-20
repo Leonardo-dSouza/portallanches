@@ -86,6 +86,7 @@ const MARKS: OutsideMarks = {
   cents: 978,
   grossCents: 978,
   businessDiscount: '1.80',
+  itemDiscounts: [],
 };
 
 const expenseWith = (invoice: ExpenseInvoiceSummary | null): Expense => ({

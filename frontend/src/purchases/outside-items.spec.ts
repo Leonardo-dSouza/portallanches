@@ -9,6 +9,9 @@ import {
   calculateInvoiceSplit,
   derivedBusinessDiscount,
   discountTagText,
+  itemsWithDiscounts,
+  marksWithItemDiscounts,
+  savedItemDiscounts,
   type ItemDiscount,
   missingDiscountCents,
   spreadGroupDiscount,
@@ -77,6 +80,7 @@ describe('itens fora da lanchonete', () => {
       cents: 978,
       grossCents: 978,
       businessDiscount: '0.00',
+      itemDiscounts: [],
     });
     expect(outsideMarksOf({ items: ITEMS, positions: [] }).cents).toBe(0);
   });
@@ -95,6 +99,7 @@ describe('itens fora da lanchonete', () => {
       cents: 2137,
       grossCents: 2856,
       businessDiscount: '0.00',
+      itemDiscounts: [],
     });
     expect(businessAmountOf('43.14', marks.cents)).toBe('21.77');
   });
@@ -248,5 +253,61 @@ describe('discountTagText', () => {
   it('desconto do item e a fatia do total, com vírgula', () => {
     expect(discountTagText('2.16', '42.90')).toBe('desconto − 2,16 (5,03%)');
     expect(discountTagText('2.40', '13.74')).toBe('desconto − 2,40 (17,47%)');
+  });
+});
+
+describe('marcas com os descontos dos itens (2026-12-19)', () => {
+  it('outsideMarksOf leva os descontos dados; sem eles, lista vazia', () => {
+    const discounts = [{ position: 1, discount: '1.00' }];
+    expect(
+      outsideMarksOf({ items: ITEMS, positions: [2], itemDiscounts: discounts })
+        .itemDiscounts,
+    ).toEqual(discounts);
+    expect(
+      outsideMarksOf({ items: ITEMS, positions: [2] }).itemDiscounts,
+    ).toEqual([]);
+  });
+
+  it('itemsWithDiscounts troca o desconto de cada item pelo da lista (fora dela, 0)', () => {
+    const items = itemsWithDiscounts(COUPON_ITEMS, [
+      { position: 3, discount: '1.00' },
+    ]);
+    expect(items.map((item) => item.discount)).toEqual([
+      '0.00',
+      '0.00',
+      '1.00',
+      '0.00',
+      '0.00',
+      '0.00',
+      '0.00',
+      '0.00',
+    ]);
+  });
+});
+
+describe('savedItemDiscounts', () => {
+  it('os descontos gravados nos itens, só os maiores que zero', () => {
+    expect(savedItemDiscounts(COUPON_ITEMS)).toEqual(COUPON_DISCOUNTS);
+  });
+
+  it('a prévia da SEFAZ vem sem desconto: nenhum', () => {
+    expect(savedItemDiscounts(ITEMS)).toEqual([]);
+  });
+});
+
+describe('marksWithItemDiscounts', () => {
+  it('marcas com o desconto da lanchonete calculado dos descontos dos itens', () => {
+    const invoice = {
+      items: COUPON_ITEMS,
+      discount: COUPON_NOTE_DISCOUNT,
+      amountDue: '254.68',
+    };
+    expect(marksWithItemDiscounts(invoice, [3], COUPON_DISCOUNTS)).toEqual({
+      positions: [3],
+      cents: 2590,
+      grossCents: 2590,
+      businessDiscount: '9.36',
+      itemDiscounts: COUPON_DISCOUNTS,
+    });
   });
 });

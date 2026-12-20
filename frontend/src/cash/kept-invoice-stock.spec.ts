@@ -30,6 +30,7 @@ describe('stockCandidatesOf', () => {
         cents: 100,
         grossCents: 100,
         businessDiscount: '0.00',
+        itemDiscounts: [],
       },
     };
     expect(stockCandidatesOf(kept, null)).toEqual([]);

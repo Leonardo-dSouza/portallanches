@@ -23,19 +23,19 @@ export interface OutsideSaveState {
 
 /** As marcas na tela: posições de fora, desconto da lanchonete e a resposta da última gravação. */
 function useOutsideMarks() {
-  const [positions, setPositions] = useState<number[] | null>(null);
-  const [businessDiscount, setBusinessDiscount] = useState<string | null>(null);
+  // null = as marcas gravadas na nota (antes de mexer).
+  const [current, setCurrent] = useState<OutsideMarks | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState<OutsideItemsResult | null>(null);
   const change = (marks: OutsideMarks) => {
-    setPositions(marks.positions);
-    setBusinessDiscount(marks.businessDiscount);
+    setCurrent(marks);
     setDirty(true);
     setSaved(null);
   };
   return {
-    positions,
-    businessDiscount,
+    positions: current?.positions ?? null,
+    businessDiscount: current?.businessDiscount ?? null,
+    itemDiscounts: current?.itemDiscounts ?? null,
     dirty,
     setDirty,
     saved,
@@ -89,13 +89,11 @@ function useOutsideRequest(invoiceId: number) {
 
 function markingOf(
   marks: ReturnType<typeof useOutsideMarks>,
-  discounts: Omit<OutsideDiscounts, 'typed'>,
   setProblem: (problem: string | null) => void,
 ): OutsideMarking {
-  const { initial, invoice } = discounts;
   return {
     positions: marks.positions,
-    businessDiscount: marks.businessDiscount ?? initial ?? invoice ?? null,
+    itemDiscounts: marks.itemDiscounts,
     onChange: marks.change,
     onProblemChange: setProblem,
   };
@@ -123,7 +121,7 @@ export function useOutsideSave(
     if (!marks.dirty || positions === null || problem !== null) return;
     await saveOutsideMarks({ ...ctx, positions });
   };
-  const marking = markingOf(marks, discounts, setProblem);
+  const marking = markingOf(marks, setProblem);
   const { dirty, saved } = marks;
   return { marking, dirty, saving, error, problem, saved, save };
 }

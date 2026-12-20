@@ -3,6 +3,7 @@ import type {
   ExpenseInvoiceSummary,
   InvoiceItem,
   InvoicePreview,
+  InvoiceView,
 } from '../api/invoice-types';
 
 // Nota sintética (o repositório é público): mercado e chave de exemplo.
@@ -162,3 +163,27 @@ export const COUPON_DISCOUNTS = COUPON_ITEMS.filter(
   position: item.position,
   discount: item.discount ?? '0.00',
 }));
+
+/**
+ * O cupom aberto na janela da nota: `saved` = como gravado (com os descontos dos itens); sem ele,
+ * como a SEFAZ mostra (sem desconto por item, o caixa digita do papel).
+ */
+export function couponInvoiceView(saved = false): InvoiceView {
+  return {
+    accessKey: INVOICE_KEY,
+    vendorName: 'Exemplo',
+    legalName: 'MERCADO EXEMPLO LTDA',
+    issuerCnpj: '11222333000181',
+    number: 113,
+    series: 1,
+    issuedAt: '2026-12-19T15:00:00.000Z',
+    itemsTotal: '264.04',
+    discount: COUPON_NOTE_DISCOUNT,
+    amountDue: '254.68',
+    paymentLabel: 'Cartão de Débito',
+    items: saved
+      ? COUPON_ITEMS
+      : COUPON_ITEMS.map(({ discount: _typed, ...item }) => item),
+    expenseAmount: null,
+  };
+}

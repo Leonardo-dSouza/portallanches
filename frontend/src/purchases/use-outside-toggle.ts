@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { InvoiceItem } from '../api/invoice-types';
-import { centsToMoney, moneyToCents } from '../api/money';
 import type { Money } from '../api/types';
 import {
-  outsideMarksOf,
+  marksWithItemDiscounts,
   toggledPositions,
+  type ItemDiscount,
   type OutsideMarks,
 } from './outside-items';
 
@@ -12,8 +12,8 @@ import {
 export interface OutsideMarking {
   /** Posições de fora agora; null = as gravadas na nota (antes de mexer). */
   positions: number[] | null;
-  /** Desconto da lanchonete agora; null = o da nota (antes de mexer). */
-  businessDiscount?: string | null;
+  /** Descontos digitados dos itens agora (2026-12-19); null = os gravados (antes de mexer). */
+  itemDiscounts: ItemDiscount[] | null;
   onChange(marks: OutsideMarks): void;
   onProblemChange?(problem: string | null): void;
 }
@@ -24,72 +24,41 @@ export interface OutsideToggle {
   onToggle?(group: number[]): void;
 }
 
+/** Desconto e "a pagar" da nota inteira. */
+export interface InvoiceMoney {
+  discount: Money;
+  amountDue: Money;
+}
+
 const WHOLE_INVOICE_OUTSIDE =
   'A nota inteira não pode ficar fora da lanchonete: tire a nota do gasto ou deixe um item.';
 
 /**
- * Mantém o desconto digitado enquanto ele estiver na faixa das novas marcas (2026-11-08);
- * sem marcas, volta ao desconto total; fora da faixa, ajusta para o limite.
+ * As marcas com a nova lista de fora (2026-12-19): o item que vai para fora perde o desconto
+ * digitado (o campo some; desmarcar volta vazio) e o desconto da lanchonete é refeito.
  */
-function effectiveDiscountFor(
-  items: InvoiceItem[],
-  next: number[],
-  discount: Money,
-  businessDiscount: Money,
-): Money {
-  if (next.length === 0) return discount;
-  const chosen = new Set(next);
-  const nextGrossCents = items
-    .filter((item) => chosen.has(item.position))
-    .reduce((sum, item) => sum + moneyToCents(item.total), 0);
-  const discountCents = moneyToCents(discount);
-  const minCents = Math.max(0, discountCents - nextGrossCents);
-  const currentCents = moneyToCents(businessDiscount);
-  if (currentCents < minCents) return centsToMoney(minCents);
-  if (currentCents > discountCents) return discount;
-  return businessDiscount;
-}
-
-interface InvoiceMoney {
-  discount: Money;
-  businessDiscount: Money;
-  amountDue: Money;
-}
-
-/** As marcas com a nova lista de fora, com o desconto da lanchonete ajustado a ela. */
 function marksAfterToggle(
   items: InvoiceItem[],
   next: number[],
   money: InvoiceMoney,
+  itemDiscounts: readonly ItemDiscount[],
 ): OutsideMarks {
-  const { discount, businessDiscount, amountDue } = money;
-  return outsideMarksOf({
-    items,
-    positions: next,
-    discount,
-    businessDiscount: effectiveDiscountFor(
-      items,
-      next,
-      discount,
-      businessDiscount,
-    ),
-    amountDue,
-  });
+  const kept = itemDiscounts.filter((d) => !next.includes(d.position));
+  return marksWithItemDiscounts({ items, ...money }, next, kept);
 }
 
 /**
  * A caixinha de cada item: troca a marca e avisa quem marca. A nota inteira de fora não é gasto
  * da lanchonete (a API também recusa): fica o aviso e a marca não muda.
  *
- * @example const toggle = useOutsideToggle(invoice.items, [9], marking);
+ * @example const toggle = useOutsideToggle(invoice.items, [9], marking, invoice, discounts);
  */
 export function useOutsideToggle(
   items: InvoiceItem[],
   positions: number[],
   marking: OutsideMarking | undefined,
-  discount: Money = '0.00',
-  businessDiscount: Money = discount,
-  amountDue: Money = '0.00',
+  money: InvoiceMoney,
+  itemDiscounts: readonly ItemDiscount[],
 ): OutsideToggle {
   const [problem, setProblem] = useState<string | null>(null);
   if (!marking) return { problem: null };
@@ -97,8 +66,7 @@ export function useOutsideToggle(
     const next = toggledPositions(positions, group);
     if (next.length >= items.length) return setProblem(WHOLE_INVOICE_OUTSIDE);
     setProblem(null);
-    const money = { discount, businessDiscount, amountDue };
-    marking.onChange(marksAfterToggle(items, next, money));
+    marking.onChange(marksAfterToggle(items, next, money, itemDiscounts));
   };
   return { problem, onToggle };
 }
