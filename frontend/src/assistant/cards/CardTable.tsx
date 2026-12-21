@@ -41,6 +41,24 @@ function EmptyTable(props: {
   );
 }
 
+function ColumnHeads({ columns }: { columns: CardColumn[] }) {
+  return (
+    <thead>
+      <tr>
+        {columns.map((column) => (
+          <th
+            key={column.label}
+            scope="col"
+            className={column.numeric ? 'num' : undefined}
+          >
+            {column.label}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
 /**
  * Tabela de um cartão: título com o período, números à direita sem quebra, total no rodapé e corte em 10 linhas.
  *
@@ -61,19 +79,7 @@ export function CardTable<T>(props: CardTableProps<T>) {
             <strong className="card-title">{title}</strong>
             {subtitle && <span className="card-subtitle">{subtitle}</span>}
           </caption>
-          <thead>
-            <tr>
-              {columns.map((column) => (
-                <th
-                  key={column.label}
-                  scope="col"
-                  className={column.numeric ? 'num' : undefined}
-                >
-                  {column.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
+          <ColumnHeads columns={columns} />
           <tbody>
             {shown.map((row) => (
               <tr key={rowKey(row)}>{renderRow(row)}</tr>
