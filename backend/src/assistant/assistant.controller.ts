@@ -22,6 +22,7 @@ import type {
   ConversationMessage,
   ConversationSummary,
 } from './contracts/conversation.js';
+import { ItemAliasesService, type AliasView } from './item-aliases.service.js';
 import { RefineAnswerService } from './refine-answer.service.js';
 import {
   ASSISTANT_MODEL_SETTINGS,
@@ -41,6 +42,7 @@ export class AssistantController {
     private readonly conversations: AssistantConversationsService,
     @Inject(AskAssistantService) private readonly asker: AskAssistantService,
     @Inject(RefineAnswerService) private readonly refiner: RefineAnswerService,
+    @Inject(ItemAliasesService) private readonly aliases: ItemAliasesService,
   ) {}
 
   /** Sem chave no ambiente a aba mostra "desligado" em vez de tentar perguntar. */
@@ -110,5 +112,30 @@ export class AssistantController {
     @Body() body: unknown,
   ): Promise<ConversationMessage> {
     return this.refiner.refine(user, id, body);
+  }
+
+  /** Lista "Apelidos": o que o dono ensinou, com os itens válidos de cada apelido. */
+  @Get('aliases')
+  listAliases(): Promise<AliasView[]> {
+    return this.aliases.list();
+  }
+
+  /**
+   * Segundo clique em "Lembrar que …": grava o apelido da opção gravada no cartão (422 para outra opção).
+   *
+   * @example POST /assistant/aliases { "messageId": 42, "cardIndex": 0, "optionId": "remember" }
+   */
+  @Post('aliases')
+  learnAlias(
+    @CurrentUser() user: SessionUser,
+    @Body() body: unknown,
+  ): Promise<AliasView> {
+    return this.aliases.learn(user, body);
+  }
+
+  @Delete('aliases/:id')
+  @HttpCode(204)
+  removeAlias(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.aliases.remove(id);
   }
 }

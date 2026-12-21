@@ -16,6 +16,7 @@ import {
 } from './assistant-tool-sources.js';
 import { AssistantController } from './assistant.controller.js';
 import { DeterministicAnswerService } from './deterministic-answer.service.js';
+import { ItemAliasesService } from './item-aliases.service.js';
 import { RefineAnswerService } from './refine-answer.service.js';
 import { ALIAS_REPOSITORY } from './persistence/alias-repository.js';
 import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
@@ -63,6 +64,7 @@ import {
     AskAssistantService,
     DeterministicAnswerService,
     RefineAnswerService,
+    ItemAliasesService,
   ],
 })
 export class AssistantModule {}

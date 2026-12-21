@@ -10,7 +10,11 @@ import {
   TODAY,
 } from '../tools/tool-fakes.fixture.js';
 import { FakeProductRecords } from '../tools/product-fakes.fixture.js';
-import { FakeSupplyCatalog } from '../tools/supply-fakes.fixture.js';
+import {
+  FakeSupplyCatalog,
+  SUPPLY_CATALOG,
+} from '../tools/supply-fakes.fixture.js';
+import type { AliasReader } from '../tools/tool-reads.js';
 import type { AssistantToolkit } from './assistant-toolkit.js';
 import { buildAssistantToolkit } from './tool-catalog.js';
 
@@ -29,9 +33,12 @@ const HISTORY = {
 /**
  * As ferramentas de verdade, lendo dos `Fake*`.
  *
- * @example await fakeToolkit().run('get_stock_status', { filtro: 'todos', busca: 'pão' }, OWNER_CONTEXT)
+ * @example await fakeToolkit({ aliases }).run('get_stock_status', { filtro: 'todos', busca: 'pão' }, OWNER_CONTEXT)
  */
-export function fakeToolkit(): AssistantToolkit {
+export function fakeToolkit(
+  options: { aliases?: AliasReader } = {},
+): AssistantToolkit {
+  const { aliases } = options;
   return buildAssistantToolkit({
     analytics: new FakeAnalytics(),
     reports: new FakePeriodReports(),
@@ -40,8 +47,8 @@ export function fakeToolkit(): AssistantToolkit {
     purchases: new FakePriceBoard(),
     fiado: new FakeOpenFiado(),
     consumption: new FakeConsumptionSource(HISTORY),
-    products: new FakeProductRecords({ firstSaleDate: '2026-09-12' }),
-    supplies: new FakeSupplyCatalog(),
+    products: new FakeProductRecords({ firstSaleDate: '2026-09-12', aliases }),
+    supplies: new FakeSupplyCatalog(SUPPLY_CATALOG, aliases),
     today: () => TODAY,
   });
 }

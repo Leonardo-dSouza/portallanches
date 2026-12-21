@@ -13,7 +13,7 @@ import type { PeriodInput } from '../domain/periods.js';
 import { answerPeriodOf } from './answer-period.js';
 import {
   notFound,
-  pickSupplies,
+  pickFromCatalog,
   type SupplyNotFound,
   type SupplyTarget,
 } from './supply-pick.js';
@@ -80,7 +80,7 @@ export class GetSupplyPricesTool implements AssistantTool<
 
   async handle(call: ToolCall<SupplyPricesInput>): Promise<SupplyPricesOutput> {
     const { periodo, ...target } = call.input();
-    const picked = pickSupplies(target, await this.catalog.supplies());
+    const picked = await pickFromCatalog(target, this.catalog);
     if (picked && picked.found.length === 0) return notFound(target, picked);
     const period = await answerPeriodOf(periodo, this.today(), this.firstSale);
     const ids = picked?.found.map((supply) => supply.id);

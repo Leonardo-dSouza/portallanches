@@ -1,16 +1,18 @@
 import { BadRequestException } from '@nestjs/common';
 import { parseDateRange } from '../closing/business-date.js';
 import {
+  parseId,
   parseNonNegativeInt,
   parseObject,
   parseText,
 } from '../common/input-parsers.js';
 import { describeReceived } from '../common/received-value.js';
 
-/** Clique num botão de cartão: qual cartão da mensagem, qual opção e, no "Outro período…", as datas. */
-export type RefineBody = {
-  cardIndex: number;
-  optionId: string;
+/** Qual cartão da mensagem e qual opção dele (refino e apelido conferem a mesma opção gravada). */
+export type OptionClick = { cardIndex: number; optionId: string };
+
+/** Clique num botão de cartão; no "Outro período…", com as datas. */
+export type RefineBody = OptionClick & {
   periodo?: { de: string; ate: string };
 };
 
@@ -35,8 +37,25 @@ function parsePeriod(raw: unknown): { de: string; ate: string } {
  */
 export function parseRefineBody(body: unknown): RefineBody {
   const raw = parseObject(body, 'clique numa opção');
+  const click = parseClick(raw);
+  if (raw.periodo === undefined) return click;
+  return { ...click, periodo: parsePeriod(raw.periodo) };
+}
+
+function parseClick(raw: Record<string, unknown>): OptionClick {
   const cardIndex = parseNonNegativeInt(raw.cardIndex, 'cardIndex');
   const optionId = parseText(raw.optionId, 'optionId', OPTION_ID_MAX_LENGTH);
-  if (raw.periodo === undefined) return { cardIndex, optionId };
-  return { cardIndex, optionId, periodo: parsePeriod(raw.periodo) };
+  return { cardIndex, optionId };
+}
+
+/**
+ * Corpo do POST de apelido: a resposta e a opção "Lembrar que …" gravada nela.
+ *
+ * @example parseAliasBody({ messageId: 42, cardIndex: 0, optionId: 'remember' })
+ */
+export function parseAliasBody(
+  body: unknown,
+): OptionClick & { messageId: number } {
+  const raw = parseObject(body, 'apelido a lembrar');
+  return { messageId: parseId(raw.messageId, 'messageId'), ...parseClick(raw) };
 }

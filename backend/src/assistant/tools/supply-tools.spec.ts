@@ -4,7 +4,12 @@ import { GetStockStatusTool } from './get-stock-status.tool.js';
 import { GetSupplyConsumptionTool } from './get-supply-consumption.tool.js';
 import { GetSupplyPricesTool } from './get-supply-prices.tool.js';
 import { FakeProductRecords } from './product-fakes.fixture.js';
-import { FakeSupplyCatalog, PAES } from './supply-fakes.fixture.js';
+import {
+  FakeSupplyCatalog,
+  PAES,
+  SUPPLY_CATALOG,
+} from './supply-fakes.fixture.js';
+import { FakeAliasRepository } from '../persistence/learning-fakes.fixture.js';
 import {
   callWith,
   FakeConsumptionSource,
@@ -286,5 +291,69 @@ describe('get_supply_prices', () => {
     );
 
     expect(output.found && idsOf(output.rows)).toEqual([12, 30]);
+  });
+});
+
+describe('apelidos de insumo', () => {
+  async function aliasedCatalog(): Promise<FakeSupplyCatalog> {
+    const aliases = new FakeAliasRepository(() => new Date());
+    await aliases.save({
+      kind: 'SUPPLY',
+      alias: 'mucarela',
+      itemIds: [12],
+      createdBy: 1,
+    });
+    await aliases.save({
+      kind: 'PRODUCT',
+      alias: 'queijo',
+      itemIds: [99],
+      createdBy: 1,
+    });
+    return new FakeSupplyCatalog(SUPPLY_CATALOG, aliases);
+  }
+
+  it.each([
+    ['get_stock_status', { filtro: 'todos' }],
+    ['get_supply_prices', { periodo: { preset: 'este_mes' } }],
+    ['get_supply_consumption', { periodo: { preset: 'este_mes' } }],
+    ['forecast_supply_order', { dias: ['sexta'] }],
+  ])('%s: "Muçarela" acha o insumo do apelido', async (name, rest) => {
+    const supplies = await aliasedCatalog();
+    const products = new FakeProductRecords();
+    const sales = new FakeConsumptionSource(HISTORY);
+    const tools = {
+      get_stock_status: new GetStockStatusTool(new FakeStock(), supplies),
+      get_supply_prices: new GetSupplyPricesTool(
+        new FakePriceBoard(),
+        supplies,
+        products,
+        today,
+      ),
+      get_supply_consumption: new GetSupplyConsumptionTool(
+        sales,
+        supplies,
+        products,
+        today,
+      ),
+      forecast_supply_order: new ForecastSupplyOrderTool(
+        sales,
+        supplies,
+        new FakeStock(),
+        today,
+      ),
+    };
+    const tool = tools[name as keyof typeof tools] as {
+      handle(call: ReturnType<typeof callWith>): Promise<unknown>;
+    };
+
+    const output = (await tool.handle(
+      callWith({ busca: 'Muçarela', ...rest }),
+    )) as {
+      found: boolean;
+      rows: { supplyId: number }[];
+    };
+
+    expect(output.found).toBe(true);
+    expect(idsOf(output.rows)).toEqual([12]);
   });
 });

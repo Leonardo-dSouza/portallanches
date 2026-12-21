@@ -21,7 +21,7 @@ import { weekdayName, type WeekdayName } from '../domain/weekdays.js';
 import { answerPeriodOf } from './answer-period.js';
 import {
   notFound,
-  requirePick,
+  requireFromCatalog,
   type SupplyNotFound,
   type SupplyTarget,
 } from './supply-pick.js';
@@ -103,7 +103,7 @@ export class GetSupplyConsumptionTool implements AssistantTool<
     call: ToolCall<SupplyConsumptionInput>,
   ): Promise<SupplyConsumptionOutput> {
     const { periodo, ...target } = call.input();
-    const picked = requirePick(target, await this.catalog.supplies());
+    const picked = await requireFromCatalog(target, this.catalog);
     if (picked.found.length === 0) return notFound(target, picked);
     const period = await answerPeriodOf(periodo, this.today(), this.firstSale);
     const history = await this.sales.history(period.from, period.to);

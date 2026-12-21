@@ -12,7 +12,11 @@ import type {
 } from '../contracts/assistant-tool.js';
 import type { ProductLinesSource } from '../contracts/product-lines-source.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
-import { searchItems, type SearchableItem } from '../domain/item-search.js';
+import {
+  searchItems,
+  type ItemAlias,
+  type SearchableItem,
+} from '../domain/item-search.js';
 import type { PeriodInput } from '../domain/periods.js';
 import {
   productSales,
@@ -78,6 +82,7 @@ function requireProducts(
 function pickProducts(
   input: ProductSalesInput,
   catalog: readonly SearchableItem[],
+  aliases: readonly ItemAlias[],
 ): ItemPick {
   if (input.produtoIds) {
     return { ...ONLY_IDS, matches: requireProducts(catalog, input.produtoIds) };
@@ -85,6 +90,7 @@ function pickProducts(
   const { matches, similarCount, leftOut, suggestions } = searchItems(
     input.busca ?? '',
     catalog,
+    aliases,
   );
   return { matches, similarCount, leftOut, suggestions };
 }
@@ -109,11 +115,12 @@ export class GetProductSalesTool implements AssistantTool<
 
   async handle(call: ToolCall<ProductSalesInput>): Promise<ProductSalesOutput> {
     const input = call.input();
-    const [period, catalog] = await Promise.all([
+    const [period, catalog, aliases] = await Promise.all([
       answerPeriodOf(input.periodo, this.today(), this.records),
       this.records.products(),
+      this.records.aliases(),
     ]);
-    const { matches, ...picked } = pickProducts(input, catalog);
+    const { matches, ...picked } = pickProducts(input, catalog, aliases);
     if (matches.length === 0) {
       const { suggestions } = picked;
       return { found: false, busca: input.busca ?? '', period, suggestions };

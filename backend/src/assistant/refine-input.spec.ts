@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { parseRefineBody } from './refine-input.js';
+import { parseAliasBody, parseRefineBody } from './refine-input.js';
 
 describe('parseRefineBody', () => {
   it('aceita cartão e opção, com o período só quando vem', () => {
@@ -46,5 +46,22 @@ describe('parseRefineBody', () => {
   ])('recusa %j com 400 dizendo o que veio (%s)', (body, shown) => {
     expect(() => parseRefineBody(body)).toThrow(BadRequestException);
     expect(() => parseRefineBody(body)).toThrow(shown);
+  });
+});
+
+describe('parseAliasBody', () => {
+  it('mensagem, cartão e opção', () => {
+    expect(
+      parseAliasBody({ messageId: 42, cardIndex: 0, optionId: 'remember' }),
+    ).toEqual({ messageId: 42, cardIndex: 0, optionId: 'remember' });
+  });
+
+  it.each([
+    [{ cardIndex: 0, optionId: 'remember' }, 'messageId'],
+    [{ messageId: 0, cardIndex: 0, optionId: 'remember' }, 'messageId'],
+    [{ messageId: 4, optionId: 'remember' }, 'cardIndex'],
+  ])('recusa %j com 400 (%s)', (body, field) => {
+    expect(() => parseAliasBody(body)).toThrow(BadRequestException);
+    expect(() => parseAliasBody(body)).toThrow(field);
   });
 });

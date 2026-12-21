@@ -5,7 +5,8 @@ import type { ProductCostView } from '../../costs/cost-types.js';
 import type { SupplyPriceBoardRow } from '../../purchases/purchase-records.js';
 import type { PeriodTotals } from '../../report/period-report.js';
 import type { StockItem } from '../../stock/stock-status.js';
-import type { SearchableItem } from '../domain/item-search.js';
+import type { ItemKind } from '../contracts/answer-parts.js';
+import type { ItemAlias, SearchableItem } from '../domain/item-search.js';
 
 /** `AnalyticsService.forRange` (o iFood fica fora da Análise, decisão de 23/11). */
 export interface AnalyticsReader<Fields extends keyof AnalyticsReport> {
@@ -76,14 +77,21 @@ export interface PriceBoardReader {
 /** Insumo do cadastro com a seção do estoque como categoria (a análise de nomes também acha pela seção). */
 export type SupplyItem = SearchableItem & { countUnit: string };
 
-/** Todos os insumos do cadastro, para a análise de nomes das ferramentas de insumo. */
-export interface SupplyCatalogReader {
-  supplies(): Promise<SupplyItem[]>;
+/** Apelidos ensinados pelo dono por clique (`assistant_item_aliases`): camada 0 da análise de nomes. */
+export interface AliasReader {
+  list(kind: ItemKind): Promise<ItemAlias[]>;
 }
 
-/** Todos os produtos do cadastro (ativos e desativados), para a análise de nomes. */
+/** Todos os insumos do cadastro e os apelidos de insumo, para a análise de nomes das ferramentas de insumo. */
+export interface SupplyCatalogReader {
+  supplies(): Promise<SupplyItem[]>;
+  aliases(): Promise<ItemAlias[]>;
+}
+
+/** Todos os produtos do cadastro (ativos e desativados) e os apelidos de produto, para a análise de nomes. */
 export interface CatalogReader {
   products(): Promise<SearchableItem[]>;
+  aliases(): Promise<ItemAlias[]>;
 }
 
 /** Dia de negócio da primeira venda não cancelada (o "desde o início"); `null` sem venda. */

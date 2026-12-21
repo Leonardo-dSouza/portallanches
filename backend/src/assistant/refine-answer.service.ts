@@ -6,11 +6,8 @@ import {
   refineRejection,
   staleQuery,
 } from './assistant-errors.js';
-import type { AnswerCard, AnswerOption } from './contracts/answer-parts.js';
-import type {
-  ConversationMessage,
-  StoredAnswer,
-} from './contracts/conversation.js';
+import type { AnswerOption } from './contracts/answer-parts.js';
+import type { ConversationMessage } from './contracts/conversation.js';
 import { DeterministicAnswerService } from './deterministic-answer.service.js';
 import { RecentClicks } from './domain/recent-clicks.js';
 import { refinedToolInput, type RefineChoice } from './domain/refined-input.js';
@@ -18,6 +15,7 @@ import {
   ASSISTANT_REPOSITORY,
   type AssistantRepository,
 } from './persistence/assistant-repository.js';
+import { recordedOption } from './recorded-option.js';
 import { parseRefineBody, type RefineBody } from './refine-input.js';
 
 /** Duplo clique ou aba que reenvia: o mesmo clique em 10 s devolve a mesma mensagem (risco 8). */
@@ -32,24 +30,6 @@ const clickKey = (userId: number, messageId: number, click: RefineBody) =>
     click.periodo?.de ?? '',
     click.periodo?.ate ?? '',
   ].join(':');
-
-function cardAt(answer: StoredAnswer, cardIndex: number): AnswerCard {
-  const card = answer.cards.at(cardIndex);
-  if (card) return card;
-  const valid = answer.cards.map((_card, index) => index).join(', ');
-  throw refineRejection(
-    `Cartão ${cardIndex} não existe na mensagem ${answer.id}: esperado um de [${valid}]`,
-  );
-}
-
-function optionOf(card: AnswerCard, click: RefineBody): AnswerOption {
-  const option = card.options.find((item) => item.id === click.optionId);
-  if (option) return option;
-  const valid = card.options.map((item) => item.id).join(', ');
-  throw refineRejection(
-    `Opção "${click.optionId}" não existe no cartão ${click.cardIndex}: esperado uma de [${valid}]`,
-  );
-}
 
 /** O que o clique muda; "Lembrar que …" grava apelido (outra rota) e "Outro período…" exige as datas. */
 function choiceOf(option: AnswerOption, click: RefineBody): RefineChoice {
@@ -109,8 +89,8 @@ export class RefineAnswerService {
   ): Promise<ConversationMessage> {
     const answer = await this.repository.findAnswerMessage(user.id, messageId);
     if (!answer) throw answerNotFound(messageId);
-    const card = cardAt(answer, click.cardIndex);
-    const choice = choiceOf(optionOf(card, click), click);
+    const { card, option } = recordedOption(answer, click);
+    const choice = choiceOf(option, click);
     const step = card.source
       ? await this.repository.findStep(card.source.runId, card.source.stepIndex)
       : null;

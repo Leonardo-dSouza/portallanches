@@ -1,7 +1,7 @@
 import type { ItemRef } from '../contracts/answer-parts.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
-import { searchItems } from '../domain/item-search.js';
-import type { SupplyItem } from './tool-reads.js';
+import { searchItems, type ItemAlias } from '../domain/item-search.js';
+import type { SupplyCatalogReader, SupplyItem } from './tool-reads.js';
 
 /** As ferramentas de insumo respondem por até 10 achados ("quanto pão pedir?" = os 5 pães numa tabela). */
 export const MAX_SUPPLIES_FOUND = 10;
@@ -49,13 +49,14 @@ function requireSupplyItem(
 export function pickSupplies(
   target: SupplyTarget,
   catalog: readonly SupplyItem[],
+  aliases: readonly ItemAlias[] = [],
 ): SupplyPick | null {
   if (target.insumoId !== undefined) {
     const found = [requireSupplyItem(catalog, target.insumoId)];
     return { found, leftOut: [], suggestions: [] };
   }
   if (target.busca === undefined) return null;
-  const result = searchItems(target.busca, catalog);
+  const result = searchItems(target.busca, catalog, aliases);
   const byId = new Map(catalog.map((item) => [item.id, item]));
   const matches = result.matches.flatMap((item) => byId.get(item.id) ?? []);
   const extra = matches.slice(MAX_SUPPLIES_FOUND);
@@ -74,12 +75,45 @@ export function pickSupplies(
 export function requirePick(
   target: SupplyTarget,
   catalog: readonly SupplyItem[],
+  aliases: readonly ItemAlias[] = [],
 ): SupplyPick {
-  const picked = pickSupplies(target, catalog);
+  const picked = pickSupplies(target, catalog, aliases);
   if (picked) return picked;
   throw new ToolInputError(
     `Entrada ${JSON.stringify(target)} sem busca nem insumoId: esperado { busca } ou { insumoId }`,
   );
+}
+
+/**
+ * Lê o cadastro e os apelidos de insumo e escolhe pela busca ou pelo id (`null` sem nenhum dos dois).
+ *
+ * @example await pickFromCatalog({ busca: 'muçarela' }, catalog) // achados pelo apelido "mucarela"
+ */
+export async function pickFromCatalog(
+  target: SupplyTarget,
+  reader: SupplyCatalogReader,
+): Promise<SupplyPick | null> {
+  const [catalog, aliases] = await Promise.all([
+    reader.supplies(),
+    reader.aliases(),
+  ]);
+  return pickSupplies(target, catalog, aliases);
+}
+
+/**
+ * Como `pickFromCatalog`, para quem precisa de um insumo (previsão, consumo): sem busca nem id é erro.
+ *
+ * @example await requireFromCatalog({ insumoId: 10 }, catalog)
+ */
+export async function requireFromCatalog(
+  target: SupplyTarget,
+  reader: SupplyCatalogReader,
+): Promise<SupplyPick> {
+  const [catalog, aliases] = await Promise.all([
+    reader.supplies(),
+    reader.aliases(),
+  ]);
+  return requirePick(target, catalog, aliases);
 }
 
 /**

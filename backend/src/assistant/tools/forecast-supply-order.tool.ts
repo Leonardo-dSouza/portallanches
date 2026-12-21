@@ -27,7 +27,7 @@ import {
 } from '../domain/weekdays.js';
 import {
   notFound,
-  requirePick,
+  requireFromCatalog,
   type SupplyNotFound,
   type SupplyTarget,
 } from './supply-pick.js';
@@ -144,7 +144,7 @@ export class ForecastSupplyOrderTool implements AssistantTool<
     call: ToolCall<ForecastOrderInput>,
   ): Promise<ForecastOrderOutput> {
     const { dias, ...target } = call.input();
-    const picked = requirePick(target, await this.catalog.supplies());
+    const picked = await requireFromCatalog(target, this.catalog);
     if (picked.found.length === 0) return notFound(target, picked);
     const basis = await this.basisFor(dias);
     const rows = picked.found.map((supply) => forecastRow(supply, basis));

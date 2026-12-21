@@ -1,7 +1,12 @@
 // Catálogo sintético de insumos com seção (nomes genéricos): cinco pães para "quanto pão pedir?", uma Coca
 // sem controle de estoque e insumos dos outros fakes (Queijo 12, Coca 2L 30, Maionese 31).
 import { PAO } from './tool-fakes.fixture.js';
-import type { SupplyCatalogReader, SupplyItem } from './tool-reads.js';
+import type { ItemAlias } from '../domain/item-search.js';
+import type {
+  AliasReader,
+  SupplyCatalogReader,
+  SupplyItem,
+} from './tool-reads.js';
 
 const supply = (
   id: number,
@@ -26,9 +31,16 @@ export const SUPPLY_CATALOG: SupplyItem[] = [
 
 /** Insumos do cadastro, com a seção do estoque como categoria. */
 export class FakeSupplyCatalog implements SupplyCatalogReader {
-  constructor(private readonly items: SupplyItem[] = SUPPLY_CATALOG) {}
+  constructor(
+    private readonly items: SupplyItem[] = SUPPLY_CATALOG,
+    private readonly aliasBook: AliasReader | null = null,
+  ) {}
 
   async supplies(): Promise<SupplyItem[]> {
     return this.items;
+  }
+
+  async aliases(): Promise<ItemAlias[]> {
+    return (await this.aliasBook?.list('SUPPLY')) ?? [];
   }
 }

@@ -2,7 +2,7 @@ import type { ItemRef, StockCardRow } from '../contracts/answer-parts.js';
 import type { AssistantTool, ToolCall } from '../contracts/assistant-tool.js';
 import {
   notFound,
-  pickSupplies,
+  pickFromCatalog,
   type SupplyNotFound,
   type SupplyTarget,
 } from './supply-pick.js';
@@ -107,7 +107,7 @@ export class GetStockStatusTool implements AssistantTool<
     const stock = await this.stock.list();
     const listAll = target.busca === undefined && target.insumoId === undefined;
     if (listAll) return listed(stock.map(trackedRow), filtro, []);
-    const picked = pickSupplies(target, await this.catalog.supplies());
+    const picked = await pickFromCatalog(target, this.catalog);
     if (!picked || picked.found.length === 0) {
       return notFound(target, picked ?? NOTHING);
     }

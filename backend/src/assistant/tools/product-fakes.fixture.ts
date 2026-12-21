@@ -8,7 +8,9 @@ import type {
 import type { SearchableItem } from '../domain/item-search.js';
 import { SEARCH_CATALOG } from '../domain/item-search.fixture.js';
 import { PII } from './tool-fakes.fixture.js';
+import type { ItemAlias } from '../domain/item-search.js';
 import type {
+  AliasReader,
   AnalyticsReader,
   CatalogReader,
   FirstSaleReader,
@@ -18,6 +20,8 @@ type ProductRecords = {
   lines?: ProductLine[];
   bundles?: BundleRecipe[];
   firstSaleDate?: string | null;
+  /** Apelidos ensinados (o repositório de mentira serve: a busca vê o que o dono acabou de ensinar). */
+  aliases?: AliasReader;
 };
 
 /** Linhas, combos, catálogo e primeira venda em memória; guarda os períodos pedidos. */
@@ -47,6 +51,10 @@ export class FakeProductRecords
 
   async products(): Promise<SearchableItem[]> {
     return SEARCH_CATALOG;
+  }
+
+  async aliases(): Promise<ItemAlias[]> {
+    return (await this.records.aliases?.list('PRODUCT')) ?? [];
   }
 
   async firstSaleDate(): Promise<string | null> {

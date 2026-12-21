@@ -6,8 +6,13 @@ import type {
   ProductLine,
   ProductLinesSource,
 } from '../contracts/product-lines-source.js';
-import type { SearchableItem } from '../domain/item-search.js';
-import type { CatalogReader, FirstSaleReader } from '../tools/tool-reads.js';
+import type { ItemAlias, SearchableItem } from '../domain/item-search.js';
+import type {
+  AliasReader,
+  CatalogReader,
+  FirstSaleReader,
+} from '../tools/tool-reads.js';
+import { ALIAS_REPOSITORY } from './alias-repository.js';
 
 type ItemRow = {
   productId: number;
@@ -36,7 +41,15 @@ const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
 export class PrismaProductLinesSource
   implements ProductLinesSource, CatalogReader, FirstSaleReader
 {
-  constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(ALIAS_REPOSITORY) private readonly aliasBook: AliasReader,
+  ) {}
+
+  /** Apelidos de produto que o dono ensinou (camada 0 da análise de nomes). */
+  aliases(): Promise<ItemAlias[]> {
+    return this.aliasBook.list('PRODUCT');
+  }
 
   async lines(
     from: string,

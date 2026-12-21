@@ -1,5 +1,8 @@
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { PrismaProductLinesSource } from './prisma-product-lines.source.js';
+import { FakeAliasRepository } from './learning-fakes.fixture.js';
+
+const noAliases = () => new FakeAliasRepository(() => new Date());
 
 const decimal = (value: string) => ({ toString: () => value });
 
@@ -78,7 +81,7 @@ class FakeProductLinesPrisma {
 describe('PrismaProductLinesSource', () => {
   it('linhas dos pedidos não cancelados do período, só dos ids pedidos, com o canal', async () => {
     const prisma = new FakeProductLinesPrisma();
-    const source = new PrismaProductLinesSource(prisma.asClient());
+    const source = new PrismaProductLinesSource(prisma.asClient(), noAliases());
 
     const lines = await source.lines('2026-11-01', '2026-11-30', [1, 14]);
 
@@ -105,7 +108,7 @@ describe('PrismaProductLinesSource', () => {
 
   it('combos: só produtos com itens dentro, com o nome', async () => {
     const prisma = new FakeProductLinesPrisma();
-    const source = new PrismaProductLinesSource(prisma.asClient());
+    const source = new PrismaProductLinesSource(prisma.asClient(), noAliases());
 
     const bundles = await source.bundles();
 
@@ -119,7 +122,7 @@ describe('PrismaProductLinesSource', () => {
 
   it('catálogo inteiro, desativados também, com o nome da categoria', async () => {
     const prisma = new FakeProductLinesPrisma();
-    const source = new PrismaProductLinesSource(prisma.asClient());
+    const source = new PrismaProductLinesSource(prisma.asClient(), noAliases());
 
     const products = await source.products();
 
@@ -136,7 +139,7 @@ describe('PrismaProductLinesSource', () => {
 
   it('primeira venda: o fechamento mais antigo com pedido não cancelado; sem nenhum, null', async () => {
     const prisma = new FakeProductLinesPrisma();
-    const source = new PrismaProductLinesSource(prisma.asClient());
+    const source = new PrismaProductLinesSource(prisma.asClient(), noAliases());
 
     expect(await source.firstSaleDate()).toBe('2026-09-12');
     expect(prisma.queries.closings[0]).toMatchObject({
@@ -145,5 +148,29 @@ describe('PrismaProductLinesSource', () => {
     });
     prisma.firstClosing = null;
     expect(await source.firstSaleDate()).toBeNull();
+  });
+
+  it('apelidos: só os de produto', async () => {
+    const aliasBook = noAliases();
+    await aliasBook.save({
+      kind: 'PRODUCT',
+      alias: 'leite ninho',
+      itemIds: [24],
+      createdBy: 1,
+    });
+    await aliasBook.save({
+      kind: 'SUPPLY',
+      alias: 'mucarela',
+      itemIds: [12],
+      createdBy: 1,
+    });
+    const source = new PrismaProductLinesSource(
+      new FakeProductLinesPrisma().asClient(),
+      aliasBook,
+    );
+
+    expect(await source.aliases()).toMatchObject([
+      { alias: 'leite ninho', itemIds: [24] },
+    ]);
   });
 });

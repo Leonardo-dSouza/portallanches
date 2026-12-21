@@ -11,6 +11,7 @@ import {
   storeSale,
 } from './product-fakes.fixture.js';
 import { callWith, PII, TODAY } from './tool-fakes.fixture.js';
+import { FakeAliasRepository } from '../persistence/learning-fakes.fixture.js';
 
 const item = catalogItem;
 const COCA_SALES = [
@@ -118,6 +119,35 @@ describe('GetProductSalesTool', () => {
       ['Leite Condensado', 'include'],
       ['Leite em Pó', 'include'],
     ]);
+  });
+
+  it('apelido ensinado ("leite ninho" = Leite em Pó) vale como o nome exato', async () => {
+    const aliases = new FakeAliasRepository(() => new Date());
+    await aliases.save({
+      kind: 'PRODUCT',
+      alias: 'leite ninho',
+      itemIds: [24],
+      createdBy: 1,
+    });
+    await aliases.save({
+      kind: 'SUPPLY',
+      alias: 'coca',
+      itemIds: [30],
+      createdBy: 1,
+    });
+    const { run } = setup(new FakeProductRecords({ aliases }));
+
+    const ninho = await run({ busca: 'Leite Ninho' });
+    const coca = await run({ busca: 'coca' });
+
+    expect(ninho).toMatchObject({
+      found: true,
+      rows: [{ id: 24, name: 'Leite em Pó' }],
+      similarCount: 0,
+      leftOut: [],
+    });
+    // Apelido de insumo não vale para produto.
+    expect(coca.found && coca.rows.length).toBe(6);
   });
 
   it('busca e ids juntos (veio de um clique): usa os ids e oferece lembrar o apelido', async () => {
