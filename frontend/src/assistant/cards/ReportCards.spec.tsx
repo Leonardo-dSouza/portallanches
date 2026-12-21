@@ -128,7 +128,7 @@ describe('cartões da Análise, dos Custos e das Compras', () => {
     ).toBeInTheDocument();
   });
 
-  it('preços: a coluna do menor pago só existe quando o cartão tem (os da Etapa 1.5 não têm)', () => {
+  it('preços: o menor pago toma o lugar do mais barato quando o cartão tem (os da Etapa 1.5 não têm)', () => {
     if (PRICES_CARD.kind !== 'supply_prices') throw new Error('cartão errado');
     const [row] = PRICES_CARD.rows;
     show(PRICES_CARD);
@@ -139,8 +139,10 @@ describe('cartões da Análise, dos Custos e das Compras', () => {
       ...PRICES_CARD,
       rows: [{ ...row, lowest: PURCHASES_CARD.rows[0].lowest }],
     });
-    expect(rowsOf(/Preços pagos/)[0]).toContain('Menor pago');
-    expect(rowsOf(/Preços pagos/)[1]).toContain('R$ 29,90/kg em 01/12Feira');
+    expect(rowsOf(/Preços pagos/)[0]).toBe(
+      'Insumo | Último | Menor pago | Média',
+    );
+    expect(rowsOf(/Preços pagos/)[1]).toContain('R$ 29,90/kg01/12 · Feira');
   });
 
   it('cartão da Etapa 1.5 com a hora da nota gravada mostra só o dia', () => {

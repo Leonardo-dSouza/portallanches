@@ -59,8 +59,9 @@
   background: var(--brand-soft);
   border-bottom-right-radius: 0.25rem;
 }
+/* Largura da conversa, nunca a da tabela: sem isto, no celular uma tabela larga fazia a página rolar de lado. */
 .assistant-answer {
-  @apply flex max-w-[44rem] flex-col items-start gap-3 self-start;
+  @apply flex w-full max-w-[44rem] flex-col items-start gap-3 self-start;
 }
 .assistant-text {
   @apply m-0 leading-relaxed whitespace-pre-wrap;
@@ -190,6 +191,23 @@
   @apply ml-2 inline-block rounded-full px-2 text-xs font-medium;
   background: var(--danger-soft);
   color: var(--danger);
+}
+/* Celular: quatro colunas cabem sem rolar (a "Variação" do resumo ficava escondida); a data do preço e o selo
+   descem para a linha de baixo. */
+@media (max-width: 47.99rem) {
+  .card-table th,
+  .card-table td {
+    @apply px-1;
+  }
+  .card-table td.num {
+    @apply text-[0.8125rem];
+  }
+  .card-table .card-flag {
+    @apply ml-0 block w-fit;
+  }
+  .card-price-date {
+    @apply block text-xs text-muted;
+  }
 }
 .card-notes {
   @apply m-0 flex flex-col gap-1 text-sm text-muted;

@@ -7,15 +7,13 @@ import { noteDate, perUnit, periodSubtitle, withUnit } from './card-format';
 import type { CardOf } from './card-props';
 import { CardTable } from './CardTable';
 
-const PRICE_COLUMNS = [
+/** "Menor pago" toma o lugar de "Mais barato" quando o cartão o traz: as duas juntas confundem e não cabem. */
+const priceColumns = (hasLowest: boolean) => [
   { label: 'Insumo' },
   { label: 'Último', numeric: true },
-  { label: 'Mais barato', numeric: true },
+  { label: hasLowest ? 'Menor pago' : 'Mais barato', numeric: true },
   { label: 'Média', numeric: true },
 ];
-
-/** Só nos cartões que trazem o menor preço pago (da Etapa 1.6 em diante). */
-const LOWEST_COLUMN = { label: 'Menor pago', numeric: true };
 
 const CONSUMPTION_COLUMNS = [
   { label: 'Insumo' },
@@ -23,8 +21,33 @@ const CONSUMPTION_COLUMNS = [
   { label: 'Noites abertas', numeric: true },
 ];
 
-const paidText = (line: PaidLine, unit: string): string =>
-  `${perUnit(line.paidPerUnit, unit)} em ${noteDate(line.issuedAt)}`;
+function PaidText({ line, unit }: { line: PaidLine; unit: string }) {
+  return (
+    <>
+      {perUnit(line.paidPerUnit, unit)}
+      <span className="card-price-date">{` em ${noteDate(line.issuedAt)}`}</span>
+    </>
+  );
+}
+
+/** Menor preço pago com a data e o mercado; o cartão da Etapa 1.5 só tem o mais barato entre as últimas compras. */
+function LowestCell({ row }: { row: SupplyPriceRow }) {
+  const { lowest, countUnit } = row;
+  if (!lowest)
+    return (
+      <td className="num">
+        <PaidText line={row.cheapest} unit={countUnit} />
+      </td>
+    );
+  return (
+    <td className="num">
+      {perUnit(lowest.paidPerUnit, countUnit)}
+      <span className="card-subtitle whitespace-normal">
+        {`${noteDate(lowest.issuedAt)} · ${lowest.textoDeTerceiro.fornecedor}`}
+      </span>
+    </td>
+  );
+}
 
 /**
  * O produto como a SEFAZ escreveu fica fora: o nome é o do cadastro. O mercado aparece só no menor pago, que
@@ -35,19 +58,13 @@ function PriceCells({ row }: { row: SupplyPriceRow }) {
   return (
     <>
       <th scope="row">{row.supplyName}</th>
-      <td className="num">{paidText(row.last, unit)}</td>
-      <td className="num">{paidText(row.cheapest, unit)}</td>
+      <td className="num">
+        <PaidText line={row.last} unit={unit} />
+      </td>
+      <LowestCell row={row} />
       <td className="num">
         {row.averagePerUnit ? perUnit(row.averagePerUnit, unit) : '—'}
       </td>
-      {row.lowest && (
-        <td className="num">
-          {paidText(row.lowest, unit)}
-          <span className="card-subtitle">
-            {row.lowest.textoDeTerceiro.fornecedor}
-          </span>
-        </td>
-      )}
     </>
   );
 }
@@ -63,7 +80,7 @@ function ConsumptionCells({ row }: { row: SupplyConsumptionRow }) {
 }
 
 /**
- * Preços pagos por insumo no período: último, mais barato (com a data) e a média por unidade.
+ * Preços pagos por insumo no período: último, menor pago (com a data e o mercado) e a média por unidade.
  *
  * @example <SupplyPriceTable card={card} />
  */
@@ -73,7 +90,7 @@ export function SupplyPriceTable({ card }: { card: CardOf<'supply_prices'> }) {
     <CardTable
       title="Preços pagos"
       subtitle={periodSubtitle(card.period)}
-      columns={hasLowest ? [...PRICE_COLUMNS, LOWEST_COLUMN] : PRICE_COLUMNS}
+      columns={priceColumns(hasLowest)}
       rows={card.rows}
       rowKey={(row) => row.supplyId}
       renderRow={(row) => <PriceCells row={row} />}

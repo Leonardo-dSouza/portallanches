@@ -48,7 +48,7 @@ export function PurchasesTable({ card }: { card: CardOf<'supply_purchases'> }) {
       position,
     }));
     return (
-      <div key={row.supplyId}>
+      <div key={row.supplyId} className="w-full">
         <CardTable
           title={`Compras de ${row.supplyName}`}
           subtitle={periodSubtitle(card.period)}
