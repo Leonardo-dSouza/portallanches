@@ -19,12 +19,19 @@ export type ConversationWindow = {
   cardTexts: string[];
 };
 
-/** Resposta com cartão leva o texto dele junto ("e a 2L?" entende a tabela); a nascida de clique já é o texto. */
+/**
+ * Marca do texto do cartão na janela: a tabela foi mostrada pelo sistema, não escrita pelo modelo. Sem ela o
+ * modelo via a tabela como fala dele e passava a copiá-la no fim da resposta nova (regressão 2026-12-21).
+ */
+export const CARD_ON_SCREEN = '[Cartão na tela]';
+
+const onScreen = (text: string): string => `${CARD_ON_SCREEN}\n${text}`;
+
+/** Resposta com cartão leva o texto dele junto ("e a 2L?" entende a tabela); a nascida de clique só tem o cartão. */
 function windowContent(message: ConversationMessage): string {
-  const texts = message.cards
-    .map(cardText)
-    .filter((text) => text !== message.content);
-  return [message.content, ...texts].join('\n\n');
+  const texts = message.cards.map(cardText);
+  const spoken = texts.includes(message.content) ? [] : [message.content];
+  return [...spoken, ...texts.map(onScreen)].join('\n\n');
 }
 
 const isQuestion = (message: ConversationMessage): boolean =>

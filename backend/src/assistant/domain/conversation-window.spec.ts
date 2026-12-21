@@ -6,6 +6,7 @@ import type { AnswerCard } from '../contracts/answer-parts.js';
 import { PRODUCT_SALES_CARD } from './answer-cards.fixture.js';
 import { cardText } from './card-text.js';
 import {
+  CARD_ON_SCREEN,
   CONVERSATION_WINDOW,
   conversationWindow,
 } from './conversation-window.js';
@@ -65,7 +66,9 @@ describe('conversationWindow', () => {
     const answer = { ...message(2, 'ASSISTANT'), cards: [CARD] };
     const window = conversationWindow([message(1, 'USER'), answer]);
 
-    expect(window.messages[1].content).toBe(`m2\n\n${cardText(CARD)}`);
+    expect(window.messages[1].content).toBe(
+      `m2\n\n${CARD_ON_SCREEN}\n${cardText(CARD)}`,
+    );
     expect(window.cardTexts).toEqual([cardText(CARD)]);
   });
 
@@ -84,6 +87,17 @@ describe('conversationWindow', () => {
     };
     const window = conversationWindow([message(1, 'USER'), refined]);
 
-    expect(window.messages[1].content).toBe(text);
+    expect(window.messages[1].content).toBe(`${CARD_ON_SCREEN}\n${text}`);
+  });
+
+  // Regressão 2026-12-21 (Playwright da Tarefa 23): sem a marca, o modelo via a tabela como texto dele nas
+  // respostas anteriores e passou a copiá-la no fim da resposta nova.
+  it('marca o texto do cartão como mostrado pelo sistema, nunca como fala do modelo', () => {
+    const answer = { ...message(2, 'ASSISTANT'), cards: [CARD, CARD] };
+    const window = conversationWindow([message(1, 'USER'), answer]);
+
+    const content = window.messages[1].content;
+    expect(content.split(CARD_ON_SCREEN)).toHaveLength(3);
+    expect(content.startsWith('m2\n\n')).toBe(true);
   });
 });
