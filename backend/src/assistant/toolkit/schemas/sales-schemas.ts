@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { SalesTotals } from '../../../analytics/sales-summary.js';
 import type {
   ExpensesSummaryInput,
   ExpensesSummaryOutput,
@@ -16,25 +15,38 @@ import type {
   SalesByMonthInput,
   SalesByMonthOutput,
 } from '../../tools/get-sales-by-month.tool.js';
-import type {
-  TopProductsInput,
-  TopProductsOutput,
+import {
+  RANKING_VIEWS,
+  type TopProductsInput,
+  type TopProductsOutput,
 } from '../../tools/get-top-products.tool.js';
+import type { SalesFigures } from '../../contracts/report-rows.js';
+import {
+  SALES_BREAKDOWNS,
+  type SalesBreakdownInput,
+  type SalesBreakdownOutput,
+} from '../../tools/get-sales-breakdown.tool.js';
 import {
   moneySchema,
+  optionalPeriodSchema,
   percentSchema,
-  periodSchema,
+  periodLabelSchema,
   weekdaySchema,
 } from './shared-schemas.js';
 
 export const periodInputSchema: z.ZodType<
-  SalesSummaryInput &
-    SalesByWeekdayInput &
-    TopProductsInput &
-    ExpensesSummaryInput
-> = z.strictObject({ periodo: periodSchema });
+  SalesSummaryInput & SalesByWeekdayInput & ExpensesSummaryInput
+> = z.strictObject({ periodo: optionalPeriodSchema });
 
-const totalsSchema: z.ZodType<SalesTotals> = z.strictObject({
+export const topProductsInput: z.ZodType<TopProductsInput> = z.strictObject({
+  por: z
+    .enum(RANKING_VIEWS)
+    .optional()
+    .describe('Tabela mostrada: produto (padrão) ou categoria'),
+  periodo: optionalPeriodSchema,
+});
+
+const totalsSchema: z.ZodType<SalesFigures> = z.strictObject({
   orders: z.int(),
   revenue: moneySchema,
   averageTicket: moneySchema,
@@ -45,8 +57,7 @@ const totalsSchema: z.ZodType<SalesTotals> = z.strictObject({
 
 export const salesSummaryOutput: z.ZodType<SalesSummaryOutput> = z.strictObject(
   {
-    from: z.string(),
-    to: z.string(),
+    period: periodLabelSchema,
     countedUntil: z.string(),
     totals: totalsSchema,
     previous: z.strictObject({
@@ -88,8 +99,7 @@ export const salesSummaryOutput: z.ZodType<SalesSummaryOutput> = z.strictObject(
 
 export const salesByWeekdayOutput: z.ZodType<SalesByWeekdayOutput> =
   z.strictObject({
-    from: z.string(),
-    to: z.string(),
+    period: periodLabelSchema,
     weekdays: z.array(
       z.strictObject({
         weekday: weekdaySchema,
@@ -105,8 +115,7 @@ export const salesByWeekdayOutput: z.ZodType<SalesByWeekdayOutput> =
 const salesLine = { quantity: z.int(), revenue: moneySchema };
 
 export const topProductsOutput: z.ZodType<TopProductsOutput> = z.strictObject({
-  from: z.string(),
-  to: z.string(),
+  period: periodLabelSchema,
   topProducts: z.array(
     z.strictObject({
       name: z.string(),
@@ -121,9 +130,18 @@ export const topProductsOutput: z.ZodType<TopProductsOutput> = z.strictObject({
 
 export const expensesSummaryOutput: z.ZodType<ExpensesSummaryOutput> =
   z.strictObject({
-    from: z.string(),
-    to: z.string(),
-    expenses: z.strictObject({ count: z.int(), total: moneySchema }),
+    period: periodLabelSchema,
+    expenses: z.strictObject({
+      count: z.int(),
+      total: moneySchema,
+      byType: z.array(
+        z.strictObject({
+          name: z.string(),
+          count: z.int(),
+          total: moneySchema,
+        }),
+      ),
+    }),
     motoboy: z.strictObject({
       dailyRates: moneySchema,
       deliveryFees: moneySchema,
@@ -175,3 +193,41 @@ export const salesByMonthOutput: z.ZodType<SalesByMonthOutput> = z.strictObject(
     clamped: z.boolean(),
   },
 );
+
+export const salesBreakdownInput: z.ZodType<SalesBreakdownInput> =
+  z.strictObject({
+    por: z
+      .enum(SALES_BREAKDOWNS)
+      .describe('bairro = entregas por bairro; dia = noite a noite'),
+    periodo: optionalPeriodSchema,
+  });
+
+const neighborhoodBreakdown = z.strictObject({
+  por: z.literal('bairro'),
+  period: periodLabelSchema,
+  rows: z.array(
+    z.strictObject({
+      neighborhood: z.string(),
+      deliveries: z.int(),
+      revenue: moneySchema,
+    }),
+  ),
+  deliveries: z.int(),
+});
+
+const dailyBreakdown = z.strictObject({
+  por: z.literal('dia'),
+  period: periodLabelSchema,
+  rows: z.array(
+    z.strictObject({
+      businessDate: z.string(),
+      weekday: weekdaySchema,
+      orders: z.int(),
+      revenue: moneySchema,
+    }),
+  ),
+  total: monthTotalSchema,
+});
+
+export const salesBreakdownOutput: z.ZodType<SalesBreakdownOutput> =
+  z.discriminatedUnion('por', [neighborhoodBreakdown, dailyBreakdown]);

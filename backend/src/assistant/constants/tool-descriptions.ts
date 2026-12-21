@@ -14,10 +14,15 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
     description:
       'Pedidos e faturamento por dia da semana no período, com a média por noite aberta (noites sem expediente ficam fora). Use para "qual dia vende mais" ou "quanto vendo numa sexta". Sem iFood.',
   },
+  get_sales_breakdown: {
+    label: 'Vendas por bairro ou dia',
+    description:
+      'Vendas abertas por bairro (os 10 com mais entregas; deliveries é o total de entregas) ou noite a noite (por = dia, até 31 dias, com o dia da semana de cada data). Use para "qual bairro pede mais", "quais foram as melhores noites", "como foi cada dia da semana passada". Sem iFood.',
+  },
   get_top_products: {
     label: 'Mais vendidos',
     description:
-      'O ranking dos 10 produtos mais vendidos do período (quantidade e faturamento) e as vendas por categoria. Sem iFood. Para quantas unidades de um produto ou grupo ("quantas cocas"), use get_product_sales.',
+      'O ranking dos 10 produtos mais vendidos do período (quantidade e faturamento) e as vendas por categoria; por = categoria mostra a tabela das categorias. Sem iFood. Para quantas unidades de um produto ou grupo ("quantas cocas"), use get_product_sales.',
   },
   get_product_sales: {
     label: 'Vendas por produto',
@@ -47,7 +52,7 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
   get_product_costs: {
     label: 'Custos do cardápio',
     description:
-      'CMV, % do CMV, lucro e margem de cada lanche, e a meta de lucro. Filtre os abaixo da meta ou busque pelo nome. Use também para embasar ideias de promoção.',
+      'CMV, % do CMV, lucro e margem de cada lanche, da pior margem para a melhor, e a meta de lucro. Filtre os abaixo da meta ou busque pelo nome como o dono falou. truncated = você viu só as 40 piores; a tabela na tela tem todos. Use também para embasar ideias de promoção.',
   },
   get_supply_prices: {
     label: 'Preços pagos',
@@ -57,7 +62,7 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
   get_expenses_summary: {
     label: 'Gastos do período',
     description:
-      'Quantidade e total dos gastos lançados no período e o custo dos motoboys (diárias e taxas de entrega).',
+      'Gastos lançados no período: total e cada tipo (mercado, fornecedor, gás, freelancer), do maior para o menor, e o custo dos motoboys à parte (diárias e taxas de entrega, fora do total). Use para "quanto gastei no mercado X" ou "no que mais gastei". Gasto não é custo do que foi vendido: não calcule lucro nem sobra com ele.',
   },
   get_fiado_totals: {
     label: 'Fiado em aberto',

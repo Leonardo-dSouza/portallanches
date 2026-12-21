@@ -1,5 +1,6 @@
 import { ToolInputError } from '../contracts/tool-input-error.js';
 import {
+  limitDays,
   monthName,
   monthRange,
   resolveAnswerPeriod,
@@ -8,6 +9,28 @@ import {
 } from './periods.js';
 
 const TODAY = '2026-12-11';
+
+describe('limitDays', () => {
+  const month = {
+    from: '2026-10-01',
+    to: '2026-10-31',
+    label: 'outubro de 2026',
+    clamped: false,
+  };
+
+  it('mês de 31 dias cabe: volta igual', () => {
+    expect(limitDays(month, 31)).toBe(month);
+  });
+
+  it('um dia a mais corta o começo e troca o rótulo', () => {
+    expect(limitDays({ ...month, from: '2026-09-30' }, 31)).toEqual({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      label: 'últimos 31 dias do período',
+      clamped: true,
+    });
+  });
+});
 
 describe('resolvePeriod', () => {
   it.each([

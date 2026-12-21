@@ -5,10 +5,10 @@ const descriptionOf = (name: string) =>
   definitions().find((tool) => tool.name === name)?.description ?? '';
 
 describe('catálogo de ferramentas', () => {
-  it('13 ferramentas, sem find_supply (a busca está dentro das de insumo)', () => {
+  it('14 ferramentas, sem find_supply (a busca está dentro das de insumo)', () => {
     const names = definitions().map((tool) => tool.name);
 
-    expect(names).toHaveLength(13);
+    expect(names).toHaveLength(14);
     expect(names).not.toContain('find_supply');
   });
 

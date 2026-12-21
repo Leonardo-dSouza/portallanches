@@ -64,6 +64,21 @@ const firstOfMonth = (date: string): string => `${date.slice(0, 7)}-01`;
 
 const single = (date: string): DateRange => ({ from: date, to: date });
 
+/**
+ * Corta o período nos últimos `maxDays` dias e diz isso no rótulo; dentro do limite, volta igual.
+ *
+ * @example limitDays({ from: '2026-10-01', to: '2026-12-15', label: 'x', clamped: false }, 31).from // '2026-11-15'
+ */
+export function limitDays(
+  period: ResolvedPeriod,
+  maxDays: number,
+): ResolvedPeriod {
+  const from = shiftBusinessDate(period.to, 1 - maxDays);
+  if (period.from >= from) return period;
+  const label = `últimos ${maxDays} dias do período`;
+  return { from, to: period.to, label, clamped: true };
+}
+
 /** Segunda-feira da semana da data (`getUTCDay`: 0 = domingo, que fecha a semana). */
 function mondayOf(date: string): string {
   return shiftBusinessDate(date, -((weekdayOf(date) + 6) % 7));

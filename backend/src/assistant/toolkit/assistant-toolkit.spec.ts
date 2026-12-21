@@ -18,6 +18,7 @@ const period = { periodo: { preset: 'este_mes' } };
 const VALID_INPUTS: Record<string, unknown> = {
   get_sales_summary: period,
   get_sales_by_weekday: period,
+  get_sales_breakdown: { por: 'bairro' },
   get_top_products: period,
   get_product_sales: { busca: 'coca' },
   get_sales_by_month: { deMes: '2026-10', ateMes: '2026-11' },
@@ -47,7 +48,17 @@ const CALC_CONTEXT = {
 // Limites do modo strict somando todas as ferramentas de uma chamada (docs da API, "Schema complexity limits").
 // O adaptador desligou o strict em 2026-12-21 (a gramática das 13 passou do limite interno, que não tem
 // número público); a conta fica como orçamento para quando o strict voltar só nas ferramentas críticas.
+// 2026-12-21 (Etapa 1.6): com 14 ferramentas e período opcional em todas, a soma geral passa dos opcionais; o
+// orçamento vale para as críticas, as que recebem nome, id ou valores e não só um período.
 const STRICT_LIMITS = { tools: 20, optional: 24, unions: 16 };
+const CRITICAL_TOOLS = [
+  'get_product_sales',
+  'get_supply_consumption',
+  'forecast_supply_order',
+  'get_stock_status',
+  'get_supply_prices',
+  'calcular',
+];
 
 type SchemaLoad = { optional: number; unions: number };
 
@@ -119,10 +130,14 @@ const failing = new AssistantToolkit([
 ]);
 
 describe('AssistantToolkit', () => {
-  it('cabe nos limites do modo strict: ferramentas, opcionais e uniões', () => {
+  it('as críticas cabem nos limites do modo strict: ferramentas, opcionais e uniões', () => {
     const definitions = realToolkit().definitions();
-    const load = schemaLoad(definitions.map((tool) => tool.inputSchema));
+    const critical = definitions.filter((tool) =>
+      CRITICAL_TOOLS.includes(tool.name),
+    );
+    const load = schemaLoad(critical.map((tool) => tool.inputSchema));
 
+    expect(critical).toHaveLength(CRITICAL_TOOLS.length);
     expect(definitions.length).toBeLessThanOrEqual(STRICT_LIMITS.tools);
     expect(load.optional).toBeLessThanOrEqual(STRICT_LIMITS.optional);
     expect(load.unions).toBeLessThanOrEqual(STRICT_LIMITS.unions);

@@ -5,6 +5,8 @@ export const ITEM_SYNONYMS: Readonly<Record<string, string>> = {
   refri: 'refrigerante',
   'cachorro quente': 'hot dog',
   dogao: 'hot dog',
+  // O dono escreve como fala: "xis bacon" (Etapa 1.6).
+  xis: 'x',
 };
 
 /** Palavras vazias que saem da busca e do nome antes de comparar. */

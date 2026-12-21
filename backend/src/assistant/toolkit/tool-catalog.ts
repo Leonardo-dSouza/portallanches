@@ -6,12 +6,16 @@ import { CalculateTool } from '../tools/calculate.tool.js';
 import { ForecastSupplyOrderTool } from '../tools/forecast-supply-order.tool.js';
 import { GetExpensesSummaryTool } from '../tools/get-expenses-summary.tool.js';
 import { GetFiadoTotalsTool } from '../tools/get-fiado-totals.tool.js';
-import { GetProductCostsTool } from '../tools/get-product-costs.tool.js';
+import {
+  costsForModel,
+  GetProductCostsTool,
+} from '../tools/get-product-costs.tool.js';
 import {
   GetProductSalesTool,
   productSalesCard,
   type ProductRecords,
 } from '../tools/get-product-sales.tool.js';
+import { GetSalesBreakdownTool } from '../tools/get-sales-breakdown.tool.js';
 import { GetSalesByWeekdayTool } from '../tools/get-sales-by-weekday.tool.js';
 import {
   GetSalesByMonthTool,
@@ -47,8 +51,6 @@ import * as supply from './schemas/supply-schemas.js';
 
 export type ToolDependencies = {
   analytics: AnalyticsReader<
-    | 'from'
-    | 'to'
     | 'elapsedTo'
     | 'totals'
     | 'previous'
@@ -56,13 +58,12 @@ export type ToolDependencies = {
     | 'byWeekday'
     | 'topProducts'
     | 'byCategory'
+    | 'topNeighborhoods'
+    | 'daily'
+    | 'expenses'
   >;
   reports: PeriodTotalsReader<
-    | 'ifood'
-    | 'byPaymentMethod'
-    | 'withoutPaymentMethod'
-    | 'expenses'
-    | 'motoboy'
+    'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod' | 'motoboy'
   >;
   costs: ProductCostsReader;
   stock: StockReader;
@@ -91,23 +92,35 @@ type ToolFactory = (deps: ToolDependencies) => BoundTool;
 
 const salesSummary: ToolFactory = (deps) =>
   bound({
-    tool: new GetSalesSummaryTool(deps.analytics, deps.reports, deps.today),
+    tool: new GetSalesSummaryTool(
+      deps.analytics,
+      deps.reports,
+      deps.products,
+      deps.today,
+    ),
     input: sales.periodInputSchema,
     output: sales.salesSummaryOutput,
   });
 
 const salesByWeekday: ToolFactory = (deps) =>
   bound({
-    tool: new GetSalesByWeekdayTool(deps.analytics, deps.today),
+    tool: new GetSalesByWeekdayTool(deps.analytics, deps.products, deps.today),
     input: sales.periodInputSchema,
     output: sales.salesByWeekdayOutput,
   });
 
 const topProducts: ToolFactory = (deps) =>
   bound({
-    tool: new GetTopProductsTool(deps.analytics, deps.today),
-    input: sales.periodInputSchema,
+    tool: new GetTopProductsTool(deps.analytics, deps.products, deps.today),
+    input: sales.topProductsInput,
     output: sales.topProductsOutput,
+  });
+
+const salesBreakdown: ToolFactory = (deps) =>
+  bound({
+    tool: new GetSalesBreakdownTool(deps.analytics, deps.products, deps.today),
+    input: sales.salesBreakdownInput,
+    output: sales.salesBreakdownOutput,
   });
 
 const productSalesTool: ToolFactory = (deps) =>
@@ -138,7 +151,12 @@ const salesByMonth: ToolFactory = (deps) =>
 
 const expensesSummary: ToolFactory = (deps) =>
   bound({
-    tool: new GetExpensesSummaryTool(deps.reports, deps.today),
+    tool: new GetExpensesSummaryTool(
+      deps.analytics,
+      deps.reports,
+      deps.products,
+      deps.today,
+    ),
     input: sales.periodInputSchema,
     output: sales.expensesSummaryOutput,
   });
@@ -192,9 +210,10 @@ const supplyPrices: ToolFactory = (deps) =>
 
 const productCosts: ToolFactory = (deps) =>
   bound({
-    tool: new GetProductCostsTool(deps.costs),
+    tool: new GetProductCostsTool(deps.costs, deps.products),
     input: money.productCostsInput,
     output: money.productCostsOutput,
+    forModel: costsForModel,
   });
 
 const fiadoTotals: ToolFactory = (deps) =>
@@ -214,6 +233,7 @@ const calculation: ToolFactory = () =>
 const FACTORIES: readonly ToolFactory[] = [
   salesSummary,
   salesByWeekday,
+  salesBreakdown,
   topProducts,
   productSalesTool,
   salesByMonth,
@@ -230,7 +250,7 @@ const FACTORIES: readonly ToolFactory[] = [
 /**
  * Monta o toolkit com as ferramentas de leitura e a de contas.
  *
- * @example buildAssistantToolkit(deps).definitions().length // 13
+ * @example buildAssistantToolkit(deps).definitions().length // 14
  */
 export function buildAssistantToolkit(
   deps: ToolDependencies,

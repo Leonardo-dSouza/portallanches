@@ -16,6 +16,8 @@ export type ToolBinding<Input, Output> = {
   label: string;
   input: z.ZodType<Input>;
   output: z.ZodType<Output>;
+  /** O que o modelo lê, quando a saída inteira pesa demais (o cartão usa sempre a inteira). */
+  forModel?: (output: Output) => Output;
   /** Pode ler o banco (a série por mês lê a primeira venda para o botão "Desde o início"). */
   card?: (
     output: Output,
@@ -57,7 +59,7 @@ function validatedRun<Input, Output>(
       }),
     );
     const card = (await binding.card?.(output, parsed.data)) ?? null;
-    return { output, card };
+    return { output: binding.forModel?.(output) ?? output, card };
   };
 }
 

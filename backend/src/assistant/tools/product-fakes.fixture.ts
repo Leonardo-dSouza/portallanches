@@ -17,6 +17,7 @@ import type {
 } from './tool-reads.js';
 
 type ProductRecords = {
+  catalog?: SearchableItem[];
   lines?: ProductLine[];
   bundles?: BundleRecipe[];
   firstSaleDate?: string | null;
@@ -50,7 +51,7 @@ export class FakeProductRecords
   }
 
   async products(): Promise<SearchableItem[]> {
-    return SEARCH_CATALOG;
+    return this.records.catalog ?? SEARCH_CATALOG;
   }
 
   async aliases(): Promise<ItemAlias[]> {

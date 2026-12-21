@@ -27,6 +27,7 @@ describe('normalizeSearch', () => {
     ['COCAS', 'coca'],
     ['xsalada', 'x salada'],
     ['X-Salada', 'x salada'],
+    ['xis salada', 'x salada'],
     ['Porções', 'porcao'],
     ['refri', 'refrigerante'],
     ['Cachorros-quentes', 'hot dog'],

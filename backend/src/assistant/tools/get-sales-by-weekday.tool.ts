@@ -1,26 +1,21 @@
+import type { PeriodLabel } from '../contracts/answer-parts.js';
 import type {
   AssistantTool,
   BusinessToday,
   ToolCall,
 } from '../contracts/assistant-tool.js';
-import { resolvePeriod, type PeriodInput } from '../domain/periods.js';
+import type { WeekdayRow } from '../contracts/report-rows.js';
+import type { PeriodInput } from '../domain/periods.js';
 import { weekdayName, type WeekdayName } from '../domain/weekdays.js';
-import type { AnalyticsReader } from './tool-reads.js';
+import { answerPeriodOf } from './answer-period.js';
+import type { AnalyticsReader, FirstSaleReader } from './tool-reads.js';
 
-export type SalesByWeekdayInput = { periodo: PeriodInput };
+export type SalesByWeekdayInput = { periodo?: PeriodInput };
 
-export type WeekdaySalesView = {
-  weekday: WeekdayName;
-  nights: number;
-  orders: number;
-  revenue: string;
-  averageOrders: string;
-  averageRevenue: string;
-};
+export type WeekdaySalesView = WeekdayRow & { weekday: WeekdayName };
 
 export type SalesByWeekdayOutput = {
-  from: string;
-  to: string;
+  period: PeriodLabel;
   weekdays: WeekdaySalesView[];
 };
 
@@ -36,15 +31,17 @@ export class GetSalesByWeekdayTool implements AssistantTool<
   readonly name = 'get_sales_by_weekday';
 
   constructor(
-    private readonly analytics: AnalyticsReader<'from' | 'to' | 'byWeekday'>,
+    private readonly analytics: AnalyticsReader<'byWeekday'>,
+    private readonly firstSale: FirstSaleReader,
     private readonly today: BusinessToday,
   ) {}
 
   async handle(
     call: ToolCall<SalesByWeekdayInput>,
   ): Promise<SalesByWeekdayOutput> {
-    const { from, to } = resolvePeriod(call.input().periodo, this.today());
-    const report = await this.analytics.forRange(from, to);
+    const { periodo } = call.input();
+    const period = await answerPeriodOf(periodo, this.today(), this.firstSale);
+    const report = await this.analytics.forRange(period.from, period.to);
     const weekdays = report.byWeekday.map((day) => ({
       weekday: weekdayName(day.weekday),
       nights: day.nights,
@@ -53,6 +50,6 @@ export class GetSalesByWeekdayTool implements AssistantTool<
       averageOrders: day.averageOrders,
       averageRevenue: day.averageRevenue,
     }));
-    return { from: report.from, to: report.to, weekdays };
+    return { period, weekdays };
   }
 }

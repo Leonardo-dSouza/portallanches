@@ -23,6 +23,7 @@ export const productCostsOutput: z.ZodType<ProductCostsOutput> = z.strictObject(
   {
     products: z.array(
       z.strictObject({
+        id: z.int(),
         name: z.string(),
         salePrice: moneySchema.nullable(),
         cmv: moneySchema,
@@ -36,6 +37,8 @@ export const productCostsOutput: z.ZodType<ProductCostsOutput> = z.strictObject(
     ),
     total: z.int(),
     truncated: z.boolean(),
+    similarCount: z.int(),
+    suggestions: z.array(z.string()),
   },
 );
 

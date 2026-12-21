@@ -1,31 +1,35 @@
 import type { AnalyticsReport } from '../../analytics/analytics-report.js';
-import type { SalesTotals } from '../../analytics/sales-summary.js';
 import type { PaymentMode } from '../../orders/order-input.js';
 import type { PeriodTotals } from '../../report/period-report.js';
+import type { PeriodLabel } from '../contracts/answer-parts.js';
 import type {
   AssistantTool,
   BusinessToday,
   ToolCall,
 } from '../contracts/assistant-tool.js';
-import { resolvePeriod, type PeriodInput } from '../domain/periods.js';
-import type { AnalyticsReader, PeriodTotalsReader } from './tool-reads.js';
+import type {
+  IfoodFigures,
+  SalesChange,
+  SalesFigures,
+} from '../contracts/report-rows.js';
+import type { PeriodInput } from '../domain/periods.js';
+import { answerPeriodOf } from './answer-period.js';
+import type {
+  AnalyticsReader,
+  FirstSaleReader,
+  PeriodTotalsReader,
+} from './tool-reads.js';
 
-export type SalesSummaryInput = { periodo: PeriodInput };
+export type SalesSummaryInput = { periodo?: PeriodInput };
 
 export type SalesSummaryOutput = {
-  from: string;
-  to: string;
+  period: PeriodLabel;
   /** Período em andamento conta só até hoje. */
   countedUntil: string;
-  totals: SalesTotals;
-  previous: { from: string; to: string; totals: SalesTotals };
-  changePercent: {
-    revenue: string | null;
-    orders: string | null;
-    averageTicket: string | null;
-    deliveries: string | null;
-  };
-  ifood: { orders: number; gross: string; commission: string; net: string };
+  totals: SalesFigures;
+  previous: { from: string; to: string; totals: SalesFigures };
+  changePercent: SalesChange;
+  ifood: IfoodFigures;
   /**
    * O que entrou por forma de pagamento nos caixas do período, como no Relatório do período (12/12: "quanto
    * entrou em dinheiro"). Inclui o fiado recebido, por isso a soma pode passar do faturamento.
@@ -44,10 +48,9 @@ export type SalesSummaryOutput = {
 
 type PaymentFields = 'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod';
 
-type SalesFields =
-  'from' | 'to' | 'elapsedTo' | 'totals' | 'previous' | 'changes';
+type SalesFields = 'elapsedTo' | 'totals' | 'previous' | 'changes';
 
-const totalsView = (totals: SalesTotals): SalesTotals => ({
+const totalsView = (totals: SalesFigures): SalesFigures => ({
   orders: totals.orders,
   revenue: totals.revenue,
   averageTicket: totals.averageTicket,
@@ -58,12 +61,12 @@ const totalsView = (totals: SalesTotals): SalesTotals => ({
 
 function summaryView(
   sales: Pick<AnalyticsReport, SalesFields>,
-  period: Pick<PeriodTotals, PaymentFields>,
+  cash: Pick<PeriodTotals, PaymentFields>,
+  period: PeriodLabel,
 ): SalesSummaryOutput {
   const { previous, changes } = sales;
   return {
-    from: sales.from,
-    to: sales.to,
+    period,
     countedUntil: sales.elapsedTo,
     totals: totalsView(sales.totals),
     previous: {
@@ -72,8 +75,8 @@ function summaryView(
       totals: totalsView(previous.totals),
     },
     changePercent: changesView(changes),
-    ifood: ifoodView(period.ifood),
-    payments: paymentsView(period),
+    ifood: ifoodView(cash.ifood),
+    payments: paymentsView(cash),
   };
 }
 
@@ -128,15 +131,17 @@ export class GetSalesSummaryTool implements AssistantTool<
   constructor(
     private readonly analytics: AnalyticsReader<SalesFields>,
     private readonly reports: PeriodTotalsReader<PaymentFields>,
+    private readonly firstSale: FirstSaleReader,
     private readonly today: BusinessToday,
   ) {}
 
   async handle(call: ToolCall<SalesSummaryInput>): Promise<SalesSummaryOutput> {
-    const { from, to } = resolvePeriod(call.input().periodo, this.today());
-    const [sales, period] = await Promise.all([
-      this.analytics.forRange(from, to),
-      this.reports.forRange(from, to),
+    const { periodo } = call.input();
+    const period = await answerPeriodOf(periodo, this.today(), this.firstSale);
+    const [sales, cash] = await Promise.all([
+      this.analytics.forRange(period.from, period.to),
+      this.reports.forRange(period.from, period.to),
     ]);
-    return summaryView(sales, period.totals);
+    return summaryView(sales, cash.totals, period);
   }
 }

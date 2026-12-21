@@ -1,3 +1,4 @@
+import { FakeProductRecords } from './product-fakes.fixture.js';
 import { GetExpensesSummaryTool } from './get-expenses-summary.tool.js';
 import { GetSalesByWeekdayTool } from './get-sales-by-weekday.tool.js';
 import { GetSalesSummaryTool } from './get-sales-summary.tool.js';
@@ -10,6 +11,7 @@ import {
 } from './tool-fakes.fixture.js';
 
 const today = () => TODAY;
+const firstSale = new FakeProductRecords({ firstSaleDate: '2026-09-12' });
 const thisMonth = { periodo: { preset: 'este_mes' as const } };
 
 describe('ferramentas de vendas e gastos', () => {
@@ -18,6 +20,7 @@ describe('ferramentas de vendas e gastos', () => {
     const tool = new GetSalesSummaryTool(
       analytics,
       new FakePeriodReports(),
+      firstSale,
       today,
     );
 
@@ -41,6 +44,7 @@ describe('ferramentas de vendas e gastos', () => {
     const tool = new GetSalesSummaryTool(
       new FakeAnalytics(),
       new FakePeriodReports(),
+      firstSale,
       today,
     );
 
@@ -64,7 +68,11 @@ describe('ferramentas de vendas e gastos', () => {
   });
 
   it('get_sales_by_weekday: dia da semana pelo nome', async () => {
-    const tool = new GetSalesByWeekdayTool(new FakeAnalytics(), today);
+    const tool = new GetSalesByWeekdayTool(
+      new FakeAnalytics(),
+      firstSale,
+      today,
+    );
 
     const output = await tool.handle(callWith(thisMonth));
 
@@ -81,7 +89,7 @@ describe('ferramentas de vendas e gastos', () => {
   });
 
   it('get_top_products: ranking e categorias sem a lista aninhada nem ids', async () => {
-    const tool = new GetTopProductsTool(new FakeAnalytics(), today);
+    const tool = new GetTopProductsTool(new FakeAnalytics(), firstSale, today);
 
     const output = await tool.handle(callWith(thisMonth));
 
@@ -98,22 +106,53 @@ describe('ferramentas de vendas e gastos', () => {
     ]);
   });
 
-  it('get_expenses_summary: gastos e motoboy do período', async () => {
-    const tool = new GetExpensesSummaryTool(new FakePeriodReports(), today);
-
-    const output = await tool.handle(
-      callWith({ periodo: { de: '2026-11-01', ate: '2026-11-30' } }),
+  it('get_expenses_summary: total, todos os tipos e o motoboy à parte', async () => {
+    const tool = new GetExpensesSummaryTool(
+      new FakeAnalytics(),
+      new FakePeriodReports(),
+      firstSale,
+      today,
     );
 
+    const output = await tool.handle(callWith({ periodo: { mes: 11 } }));
+
     expect(output).toEqual({
-      from: '2026-11-01',
-      to: '2026-11-30',
-      expenses: { count: 5, total: '1250.00' },
+      period: {
+        from: '2026-11-01',
+        to: '2026-11-30',
+        label: 'novembro de 2026',
+        clamped: false,
+      },
+      expenses: {
+        count: 5,
+        total: '1250.00',
+        byType: [
+          { name: 'Assaí', count: 3, total: '1000.00' },
+          { name: 'Gás', count: 2, total: '250.00' },
+        ],
+      },
       motoboy: {
         dailyRates: '300.00',
         deliveryFees: '200.00',
         totalCost: '500.00',
       },
     });
+  });
+
+  it('sem período: as últimas 4 semanas, com o rótulo do cartão', async () => {
+    const analytics = new FakeAnalytics();
+    const tool = new GetSalesByWeekdayTool(analytics, firstSale, today);
+
+    const output = await tool.handle(callWith({}));
+
+    expect(output.period).toEqual({
+      from: '2026-11-19',
+      to: '2026-12-16',
+      label: 'últimas 4 semanas',
+      clamped: false,
+    });
+    expect(analytics.ranges).toEqual([
+      { from: '2026-11-19', to: '2026-12-16' },
+    ]);
   });
 });

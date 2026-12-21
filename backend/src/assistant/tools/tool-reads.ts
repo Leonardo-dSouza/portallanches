@@ -6,6 +6,7 @@ import type { SupplyPriceBoardRow } from '../../purchases/purchase-records.js';
 import type { PeriodTotals } from '../../report/period-report.js';
 import type { StockItem } from '../../stock/stock-status.js';
 import type { ItemKind } from '../contracts/answer-parts.js';
+import type { ProductCostLine } from '../contracts/report-rows.js';
 import type { ItemAlias, SearchableItem } from '../domain/item-search.js';
 
 /** `AnalyticsService.forRange` (o iFood fica fora da Análise, decisão de 23/11). */
@@ -21,18 +22,7 @@ export interface PeriodTotalsReader<Fields extends keyof PeriodTotals> {
   ): Promise<{ from: string; to: string; totals: Pick<PeriodTotals, Fields> }>;
 }
 
-export type ProductCostRow = Pick<
-  ProductCostView,
-  | 'name'
-  | 'salePrice'
-  | 'cmv'
-  | 'cmvComplete'
-  | 'cmvPercent'
-  | 'profit'
-  | 'marginPercent'
-  | 'profitTarget'
-  | 'belowTarget'
->;
+export type ProductCostRow = Pick<ProductCostView, keyof ProductCostLine>;
 
 /** `CostService.sheet`: CMV e margem de cada lanche. */
 export interface ProductCostsReader {

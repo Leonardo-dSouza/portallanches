@@ -67,7 +67,22 @@ type AnalyticsFields =
   | 'changes'
   | 'byWeekday'
   | 'topProducts'
-  | 'byCategory';
+  | 'byCategory'
+  | 'topNeighborhoods'
+  | 'daily'
+  | 'expenses';
+
+/** Domingo 13 fechou sem pedido (noite sem expediente): fica fora do dia a dia. */
+const NIGHTS = [
+  { businessDate: '2026-12-11', orders: 60, revenue: '1800.00' },
+  {
+    businessDate: '2026-12-13',
+    orders: 0,
+    revenue: '0.00',
+    noBusiness: true,
+  },
+  { businessDate: '2026-12-15', orders: 40, revenue: '1200.00' },
+];
 
 const ANALYTICS_BODY = {
   totals: totals('3000.00', 100),
@@ -109,6 +124,19 @@ const ANALYTICS_BODY = {
       products: [],
     },
   ],
+  topNeighborhoods: [
+    { neighborhood: 'Centro', deliveries: 7, revenue: '350.00' },
+    { neighborhood: 'Vila Nova', deliveries: 3, revenue: '120.00' },
+  ],
+  daily: NIGHTS,
+  expenses: {
+    total: '1250.00',
+    count: 5,
+    byType: [
+      { name: 'Assaí', count: 3, total: '1000.00' },
+      { name: 'Gás', count: 2, total: '250.00' },
+    ],
+  },
   topCustomers: [
     { name: PII[0], phone: PII[1], street: PII[2], total: '900.00' },
   ],
@@ -146,7 +174,6 @@ const PERIOD_TOTALS = {
     },
   ],
   withoutPaymentMethod: { count: 2, total: '50.00' },
-  expenses: { count: 5, total: '1250.00' },
   motoboy: {
     dailyRates: '300.00',
     deliveryFees: '200.00',
@@ -154,9 +181,9 @@ const PERIOD_TOTALS = {
   },
 };
 
-/** `PeriodReportService.forRange`: iFood, formas de pagamento, gastos e motoboy do período. */
+/** `PeriodReportService.forRange`: iFood, formas de pagamento e motoboy do período. */
 export class FakePeriodReports implements PeriodTotalsReader<
-  'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod' | 'expenses' | 'motoboy'
+  'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod' | 'motoboy'
 > {
   async forRange(from: string, to: string) {
     return { from, to, totals: PERIOD_TOTALS };
@@ -177,6 +204,7 @@ const PRODUCTS: MenuRecipe[] = [
 ];
 export const COST_ROWS: ProductCostRow[] = [
   {
+    id: 1,
     name: 'X Bacon',
     salePrice: '30.00',
     cmv: '9.80',
@@ -188,6 +216,7 @@ export const COST_ROWS: ProductCostRow[] = [
     belowTarget: false,
   },
   {
+    id: 2,
     name: 'X Salada',
     salePrice: '22.00',
     cmv: '11.00',
@@ -202,8 +231,10 @@ export const COST_ROWS: ProductCostRow[] = [
 
 /** `CostService.sheet`: CMV dos lanches (a planilha traz mais coisa, que a porta não pede). */
 export class FakeCostSheet implements ProductCostsReader {
+  constructor(private readonly rows: ProductCostRow[] = COST_ROWS) {}
+
   async sheet() {
-    return { products: COST_ROWS };
+    return { products: this.rows };
   }
 }
 
