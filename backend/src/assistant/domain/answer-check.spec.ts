@@ -49,6 +49,18 @@ describe('unverifiedValues', () => {
     expect(unverifiedValues(text, evidence(), true)).toEqual([]);
   });
 
+  it('com cartão: "últimas 4 sextas" é período, não quantidade', () => {
+    const text =
+      'Média das últimas 4 sextas e dos 2 últimos sábados: 3 terças.';
+    expect(unverifiedValues(text, evidence(), true)).toEqual([]);
+  });
+
+  it('com cartão: "7 lanches na sexta" continua conferido', () => {
+    expect(
+      unverifiedValues('Saíram 7 lanches na sexta.', evidence(), true),
+    ).toEqual(['7']);
+  });
+
   it('sem cartão: quantidades não são conferidas', () => {
     expect(unverifiedValues('Vendeu 99 Cocas.', evidence(), false)).toEqual([]);
   });

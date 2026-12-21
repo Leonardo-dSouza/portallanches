@@ -1,3 +1,17 @@
+import type {
+  CategoryRow,
+  DailyRow,
+  ExpenseTypeRow,
+  IfoodFigures,
+  MotoboyFigures,
+  NeighborhoodRow,
+  ProductCostLine,
+  RankedProductRow,
+  SalesChange,
+  SalesFigures,
+  WeekdayRow,
+} from './report-rows.js';
+
 // Partes tipadas da resposta (Etapa 1.5): cartões por domínio, nunca um "renderize assim" genérico. O backend
 // monta cartões e opções a partir das saídas das ferramentas; o modelo nunca escreve rótulo, id ou período de
 // opção. Tudo aqui é gravado com a mensagem (`assistant_messages.cards`) e volta igual ao reabrir a conversa.
@@ -34,7 +48,15 @@ export type AnswerOption =
       createdOn: string;
     }
   | { id: 'custom'; kind: 'custom_period'; label: 'Outro período…' }
-  | { id: string; kind: 'include'; label: string; productIds: number[] }
+  | {
+      id: string;
+      kind: 'include';
+      label: string;
+      /** Ids do tipo em `itemKind` (o nome ficou do tempo em que só produto se incluía). */
+      productIds: number[];
+      /** Ausente = produto: opções gravadas na Etapa 1.5 não têm o campo. */
+      itemKind?: ItemKind;
+    }
   | {
       id: string;
       kind: 'remember_alias';
@@ -120,11 +142,25 @@ export type SupplyPriceRow = {
   supplyName: string;
   countUnit: string;
   last: PaidLine;
+  /** O menor entre o último preço de cada marca e mercado. */
   cheapest: PaidLine;
+  /** O menor pago em qualquer compra do período; ausente nos cartões da Etapa 1.5. */
+  lowest?: PaidLine;
   spent: string;
   boughtQuantity: string;
   averagePerUnit: string | null;
   purchaseCount: number;
+};
+
+/** Uma linha comprada, com a quantidade em unidades do insumo; a mesma nota pode ter mais de uma. */
+export type PurchaseEntry = PaidLine & { quantity: string };
+
+export type SupplyPurchasesRow = {
+  supplyId: number;
+  supplyName: string;
+  countUnit: string;
+  lowest: PaidLine;
+  purchases: PurchaseEntry[];
 };
 
 export type SupplyConsumptionRow = {
@@ -180,6 +216,50 @@ export type CardBody =
       terms: CalcTerm[];
       result: string;
       expression: string;
+    }
+  | {
+      kind: 'supply_purchases';
+      period: PeriodLabel;
+      rows: SupplyPurchasesRow[];
+    }
+  /** Nenhum insumo com esse nome: só as sugestões, que viram botões. */
+  | { kind: 'supply_not_found'; query: string; suggestions: ItemRef[] }
+  | {
+      kind: 'neighborhood_sales';
+      period: PeriodLabel;
+      rows: NeighborhoodRow[];
+      deliveries: number;
+    }
+  | {
+      kind: 'daily_sales';
+      period: PeriodLabel;
+      rows: DailyRow[];
+      total: MonthTotal;
+    }
+  | { kind: 'product_ranking'; period: PeriodLabel; rows: RankedProductRow[] }
+  | { kind: 'category_sales'; period: PeriodLabel; rows: CategoryRow[] }
+  | { kind: 'weekday_sales'; period: PeriodLabel; rows: WeekdayRow[] }
+  | {
+      kind: 'sales_summary';
+      period: PeriodLabel;
+      totals: SalesFigures;
+      previous: { from: string; to: string; totals: SalesFigures };
+      changePercent: SalesChange;
+      ifood: IfoodFigures;
+    }
+  | {
+      kind: 'expenses';
+      period: PeriodLabel;
+      rows: ExpenseTypeRow[];
+      total: { count: number; total: string };
+      motoboy: MotoboyFigures;
+    }
+  | {
+      kind: 'product_costs';
+      query: string | null;
+      onlyBelowTarget: boolean;
+      rows: ProductCostLine[];
+      similarCount: number;
     };
 
 /** Cartão montado pelo backend a partir da saída da ferramenta (o runner põe versão e passo de origem). */

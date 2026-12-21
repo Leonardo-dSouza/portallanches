@@ -117,8 +117,8 @@ describe('rotas de clique do /assistant (refino, apelidos, perguntas salvas)', (
     const origin = await seedToolAnswer(
       repository,
       mine.id,
-      'get_supply_consumption',
-      CONSUMPTION,
+      'get_stock_status',
+      { busca: 'queijo prato', filtro: 'todos' },
     );
     const stock = await seedToolAnswer(
       repository,

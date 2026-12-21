@@ -5,7 +5,7 @@ import {
   FakeCostSheet,
   FakeOpenFiado,
   FakePeriodReports,
-  FakePriceBoard,
+  FakePriceHistory,
   FakeStock,
   TODAY,
 } from '../tools/tool-fakes.fixture.js';
@@ -44,7 +44,7 @@ export function fakeToolkit(
     reports: new FakePeriodReports(),
     costs: new FakeCostSheet(),
     stock: new FakeStock(),
-    purchases: new FakePriceBoard(),
+    purchases: new FakePriceHistory(),
     fiado: new FakeOpenFiado(),
     consumption: new FakeConsumptionSource(HISTORY),
     products: new FakeProductRecords({ firstSaleDate: '2026-09-12', aliases }),

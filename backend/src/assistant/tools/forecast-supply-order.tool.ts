@@ -32,6 +32,7 @@ import {
   type SupplyTarget,
 } from './supply-pick.js';
 import {
+  toReadableUnits,
   toUnits,
   type StockReader,
   type StockRow,
@@ -49,7 +50,10 @@ export type ForecastOrderOutput =
   | { found: true; rows: SupplyForecastRow[]; leftOut: ItemRef[] }
   | SupplyNotFound;
 
-function daysView(forecast: SupplyOrderForecast): SupplyForecastRow['days'] {
+function daysView(
+  forecast: SupplyOrderForecast,
+  unit: string,
+): SupplyForecastRow['days'] {
   return forecast.days.map((day) => ({
     businessDate: day.businessDate,
     weekday: weekdayName(day.weekday),
@@ -57,7 +61,10 @@ function daysView(forecast: SupplyOrderForecast): SupplyForecastRow['days'] {
       businessDate: night.businessDate,
       quantity: toUnits(night.milli),
     })),
-    average: day.averageMilli === null ? null : toUnits(day.averageMilli),
+    average:
+      day.averageMilli === null
+        ? null
+        : toReadableUnits(day.averageMilli, unit),
   }));
 }
 
@@ -70,10 +77,10 @@ function forecastView(
     supplyId: supply.id,
     supplyName: supply.name,
     countUnit: supply.countUnit,
-    days: daysView(forecast),
-    expected: toUnits(forecast.expectedMilli),
+    days: daysView(forecast, supply.countUnit),
+    expected: toReadableUnits(forecast.expectedMilli, supply.countUnit),
     marginPercent: forecast.marginPercent,
-    withMargin: toUnits(forecast.withMarginMilli),
+    withMargin: toReadableUnits(forecast.withMarginMilli, supply.countUnit),
     balance: toUnits(forecast.balanceMilli),
     balanceKnown,
     toOrder: forecast.toOrderUnits,

@@ -178,6 +178,59 @@ describe('defaultShortcutLabel', () => {
       { desdeOInicio: true },
       'Vendas por mês · desde o início',
     ],
+    ['get_sales_summary', {}, 'Resumo das vendas · últimas 4 semanas'],
+    [
+      'get_sales_breakdown',
+      { por: 'bairro', periodo: { preset: 'este_mes' } },
+      'Entregas por bairro · este mês',
+    ],
+    [
+      'get_sales_breakdown',
+      { por: 'dia', periodo: { preset: 'semana_passada' } },
+      'Vendas por dia · semana passada',
+    ],
+    ['get_top_products', {}, 'Mais vendidos · últimas 4 semanas'],
+    [
+      'get_top_products',
+      { por: 'categoria', periodo: { preset: 'hoje' } },
+      'Vendas por categoria · hoje',
+    ],
+    [
+      'get_sales_by_weekday',
+      { periodo: { preset: 'este_mes' } },
+      'Vendas por dia da semana · este mês',
+    ],
+    [
+      'get_expenses_summary',
+      { periodo: { preset: 'mes_passado' } },
+      'Gastos por tipo · mês passado',
+    ],
+    [
+      'get_product_costs',
+      { filtro: 'todos', busca: null },
+      'Custos dos lanches',
+    ],
+    [
+      'get_product_costs',
+      { filtro: 'abaixo_da_meta', busca: null },
+      'Lanches abaixo da meta',
+    ],
+    [
+      'get_supply_prices',
+      { busca: 'queijo', periodo: { preset: 'este_mes' } },
+      'Preços de queijo · este mês',
+    ],
+    [
+      'get_supply_prices',
+      { busca: 'queijo', ultimasCompras: 2 },
+      'Últimas 2 compras de queijo',
+    ],
+    ['get_supply_prices', { insumoId: 12, ultimasCompras: 1 }, 'Última compra'],
+    [
+      'get_supply_consumption',
+      { busca: 'pão', periodo: { preset: 'esta_semana' } },
+      'Consumo de pão · esta semana',
+    ],
     [
       'get_product_sales',
       { busca: 'refrigerante de dois litros gelado' },

@@ -13,7 +13,7 @@ import { FakeAliasRepository } from '../persistence/learning-fakes.fixture.js';
 import {
   callWith,
   FakeConsumptionSource,
-  FakePriceBoard,
+  FakePriceHistory,
   FakeStock,
   PAO,
   PRICE_ROWS,
@@ -232,7 +232,7 @@ describe('get_stock_status', () => {
 });
 
 describe('get_supply_prices', () => {
-  function pricesTool(purchases = new FakePriceBoard()) {
+  function pricesTool(purchases = new FakePriceHistory()) {
     return new GetSupplyPricesTool(
       purchases,
       catalog,
@@ -242,7 +242,7 @@ describe('get_supply_prices', () => {
   }
 
   it('filtra pelo insumo, não repassa as ofertas e marca o texto da nota', async () => {
-    const purchases = new FakePriceBoard();
+    const purchases = new FakePriceHistory();
 
     const output = await pricesTool(purchases).handle(
       callWith({ insumoId: 12, periodo: { preset: 'mes_passado' } }),
@@ -277,12 +277,60 @@ describe('get_supply_prices', () => {
       last: { ...row.last, productName: attack },
     }));
 
-    const output = await pricesTool(new FakePriceBoard(rows)).handle(
+    const output = await pricesTool(new FakePriceHistory(rows)).handle(
       callWith({ busca: 'queijo', periodo: { preset: 'este_mes' } }),
     );
 
     if (!output.found) throw new Error('esperado found: true');
     expect(output.rows[0].last.textoDeTerceiro.produto).toBe(attack);
+  });
+
+  // 21/12: "quanto eu paguei no kg do queijo nas últimas 2 compras?"
+  it('últimas 2 compras: desde o início, e as duas linhas da mesma nota são uma compra só', async () => {
+    const purchases = new FakePriceHistory();
+    const tool = new GetSupplyPricesTool(
+      purchases,
+      catalog,
+      new FakeProductRecords({ firstSaleDate: '2026-09-12' }),
+      today,
+    );
+
+    const output = await tool.handle(
+      callWith({ busca: 'queijo', ultimasCompras: 2 }),
+    );
+
+    if (!output.found) throw new Error('esperado found: true');
+    expect(purchases.ranges).toEqual([
+      { from: '2026-09-12', to: '2026-12-16' },
+    ]);
+    expect(
+      output.rows[0].purchases?.map((line) => [
+        line.issuedAt,
+        line.paidPerUnit,
+        line.quantity,
+        line.textoDeTerceiro.fornecedor,
+      ]),
+    ).toEqual([
+      ['2026-12-10', '34.64', '4.2', 'Assaí'],
+      ['2026-12-10', '39.9', '0.5', 'Assaí'],
+      ['2026-12-05', '31.7', '5', 'Spani'],
+    ]);
+  });
+
+  it('menor preço pago no período, com o mercado e o dia da lanchonete (não o de Londres)', async () => {
+    const output = await pricesTool().handle(callWith({ busca: 'queijo' }));
+
+    if (!output.found) throw new Error('esperado found: true');
+    expect(output.period.label).toBe('últimas 4 semanas');
+    expect(output.rows[0].lowest).toEqual({
+      paidPerUnit: '29.9',
+      issuedAt: '2026-12-01',
+      textoDeTerceiro: {
+        produto: 'Queijo Mussarela peça',
+        fornecedor: 'Feira',
+      },
+    });
+    expect(Object.keys(output.rows[0])).not.toContain('purchases');
   });
 
   it('sem busca: todos os insumos comprados no período', async () => {
@@ -324,7 +372,7 @@ describe('apelidos de insumo', () => {
     const tools = {
       get_stock_status: new GetStockStatusTool(new FakeStock(), supplies),
       get_supply_prices: new GetSupplyPricesTool(
-        new FakePriceBoard(),
+        new FakePriceHistory(),
         supplies,
         products,
         today,

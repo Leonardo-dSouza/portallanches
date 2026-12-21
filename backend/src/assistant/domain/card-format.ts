@@ -2,6 +2,9 @@
 // para o WhatsApp. Dinheiro chega como texto com 2 casas ("7183.50"), igual aos relatórios.
 import type { PeriodLabel } from '../contracts/answer-parts.js';
 
+/** Entre as partes de uma linha do texto dos cartões. */
+export const CARD_SEPARATOR = ' — ';
+
 const MONEY = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -29,6 +32,16 @@ export function brl(money: string): string {
  */
 export function formatQuantity(value: number | string): string {
   return QUANTITY.format(Number(value));
+}
+
+/**
+ * Variação percentual com sinal e vírgula.
+ *
+ * @example formatPercent('20.0') // '+20,0%'
+ */
+export function formatPercent(percent: string): string {
+  const sign = Number(percent) > 0 ? '+' : '';
+  return `${sign}${percent.replace('.', ',')}%`;
 }
 
 /**

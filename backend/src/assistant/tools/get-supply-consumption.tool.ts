@@ -26,13 +26,14 @@ import {
   type SupplyTarget,
 } from './supply-pick.js';
 import {
+  toReadableUnits,
   toUnits,
   type FirstSaleReader,
   type SupplyCatalogReader,
   type SupplyItem,
 } from './tool-reads.js';
 
-export type SupplyConsumptionInput = SupplyTarget & { periodo: PeriodInput };
+export type SupplyConsumptionInput = SupplyTarget & { periodo?: PeriodInput };
 
 /** `openNights`: noites com expediente no período (as sem expediente ficam fora das médias). */
 export type SupplyConsumptionDetail = SupplyConsumptionRow & {
@@ -57,11 +58,11 @@ const perNightView = (daily: DailyConsumption[]) =>
     quantity: toUnits(night.milli),
   }));
 
-const averagesView = (daily: DailyConsumption[]) =>
+const averagesView = (daily: DailyConsumption[], unit: string) =>
   averageByWeekday(daily).map((day) => ({
     weekday: weekdayName(day.weekday),
     nights: day.nights,
-    average: toUnits(day.averageMilli),
+    average: toReadableUnits(day.averageMilli, unit),
   }));
 
 function consumptionView(
@@ -76,7 +77,7 @@ function consumptionView(
     total: toUnits(daily.reduce((sum, night) => sum + night.milli, 0)),
     openNights: daily.length,
     perNight: withNights ? perNightView(daily) : [],
-    averageByWeekday: averagesView(daily),
+    averageByWeekday: averagesView(daily, supply.countUnit),
   };
 }
 

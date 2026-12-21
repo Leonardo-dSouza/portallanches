@@ -40,12 +40,23 @@ import {
 /** Até 8 por usuário (spec da Etapa 1.5, seção 13): os botões cabem acima do campo da pergunta. */
 export const MAX_SHORTCUTS = 8;
 
-/** Cartões que se fixam: vendas, estoque, previsão e série por mês (o resto não tem pergunta que se repete). */
+/** Cartões que se fixam: todos os de consulta (a conta e o "não achei" não têm pergunta que se repete). */
 const PINNABLE_KINDS: readonly CardBody['kind'][] = [
   'product_sales',
   'stock',
   'forecast',
   'monthly_sales',
+  'supply_prices',
+  'supply_purchases',
+  'supply_consumption',
+  'neighborhood_sales',
+  'daily_sales',
+  'product_ranking',
+  'category_sales',
+  'weekday_sales',
+  'sales_summary',
+  'expenses',
+  'product_costs',
 ];
 
 /** Botão da pergunta salva: a entrada da ferramenta fica no servidor. */

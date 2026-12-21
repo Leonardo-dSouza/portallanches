@@ -19,7 +19,7 @@ import {
   itemRefSchema,
   moneySchema,
   periodLabelSchema,
-  periodSchema,
+  optionalPeriodSchema,
   weekdaySchema,
 } from './shared-schemas.js';
 
@@ -42,11 +42,9 @@ const supplyTarget = {
     ),
 };
 
+/** Busca e id juntos valem: é o clique numa sugestão (o id escolhe, a busca vira apelido). */
 function targetIssue(input: SupplyTarget, required: boolean): string | null {
   const shown = JSON.stringify(input);
-  if (input.busca !== undefined && input.insumoId !== undefined) {
-    return `Entrada ${shown} com busca e insumoId: esperado só um dos dois`;
-  }
   if (required && input.busca === undefined && input.insumoId === undefined) {
     return `Entrada ${shown} sem busca nem insumoId: esperado { busca } ou { insumoId }`;
   }
@@ -78,7 +76,7 @@ const foundOf = <Shape extends z.ZodRawShape>(shape: Shape) =>
   ]);
 
 export const supplyConsumptionInput: z.ZodType<SupplyConsumptionInput> = z
-  .strictObject({ ...supplyTarget, periodo: periodSchema })
+  .strictObject({ ...supplyTarget, periodo: optionalPeriodSchema })
   .superRefine(checkTarget(true));
 
 export const supplyConsumptionOutput: z.ZodType<SupplyConsumptionOutput> =
@@ -179,8 +177,21 @@ export const stockStatusOutput: z.ZodType<StockStatusOutput> = foundOf({
 });
 
 export const supplyPricesInput: z.ZodType<SupplyPricesInput> = z
-  .strictObject({ ...supplyTarget, periodo: periodSchema })
-  .superRefine(checkTarget(false));
+  .strictObject({
+    ...supplyTarget,
+    periodo: optionalPeriodSchema,
+    ultimasCompras: z
+      .int()
+      .min(1)
+      .max(20)
+      .optional()
+      .describe(
+        'Quantas das últimas compras mostrar uma a uma ("últimas 2 compras" = 2)',
+      ),
+  })
+  .superRefine((input, context) =>
+    checkTarget(input.ultimasCompras !== undefined)(input, context),
+  );
 
 const paidSchema = z.strictObject({
   paidPerUnit: moneySchema,
@@ -200,6 +211,10 @@ export const supplyPricesOutput: z.ZodType<SupplyPricesOutput> = foundOf({
       countUnit: z.string(),
       last: paidSchema,
       cheapest: paidSchema,
+      lowest: paidSchema,
+      purchases: z
+        .array(paidSchema.extend({ quantity: z.string() }))
+        .optional(),
       spent: moneySchema,
       boughtQuantity: z.string(),
       averagePerUnit: moneySchema.nullable(),

@@ -33,7 +33,8 @@ function choiceOf(option: AnswerOption, click: RefineBody): RefineChoice {
   if (option.kind === 'period')
     return { kind: 'period', period: option.period };
   if (option.kind === 'include') {
-    return { kind: 'include', productIds: option.productIds };
+    const { productIds, itemKind } = option;
+    return { kind: 'include', productIds, itemKind };
   }
   if (option.kind === 'custom_period' && click.periodo) {
     return { kind: 'period', period: click.periodo };
@@ -107,5 +108,5 @@ export class RefineAnswerService {
 
 const notApplicable = (optionId: string, tool: string) =>
   refineRejection(
-    `Opção "${optionId}" não serve para ${tool}: esperado incluir produtos só nas vendas por produto`,
+    `Opção "${optionId}" não serve para ${tool}: esperado produto nas vendas por produto ou insumo nas ferramentas de insumo`,
   );

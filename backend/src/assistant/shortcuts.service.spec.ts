@@ -245,22 +245,22 @@ describe('ShortcutsService', () => {
     expect(ctx.repository.runs).toHaveLength(runsBefore);
   });
 
-  it('cartão que não se fixa (consumo) ou resposta alheia: 422 e 404', async () => {
+  it('cartão que não se fixa (não achei) ou resposta alheia: 422 e 404', async () => {
     const ctx = setup();
-    const consumption = await seedAnswer(ctx, 'get_supply_consumption', {
-      insumoId: PAO,
-      periodo: { preset: 'esta_semana' },
+    const missing = await seedAnswer(ctx, 'get_stock_status', {
+      busca: 'queijo prato',
+      filtro: 'todos',
     });
 
     const notPinnable = await rejectionOf(
-      ctx.service.create(OWNER, { messageId: consumption, cardIndex: 0 }),
+      ctx.service.create(OWNER, { messageId: missing, cardIndex: 0 }),
     );
     const alien = await rejectionOf(
-      ctx.service.create(OTHER_ADMIN, { messageId: consumption, cardIndex: 0 }),
+      ctx.service.create(OTHER_ADMIN, { messageId: missing, cardIndex: 0 }),
     );
 
     expect(notPinnable.status).toBe(422);
-    expect(notPinnable.message).toContain('supply_consumption');
+    expect(notPinnable.message).toContain('supply_not_found');
     expect(alien.status).toBe(404);
   });
 });

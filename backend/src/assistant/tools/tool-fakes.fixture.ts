@@ -11,8 +11,8 @@ import type {
   AnalyticsReader,
   OpenFiadoReader,
   PeriodTotalsReader,
-  PriceBoardReader,
-  PriceBoardRow,
+  PriceHistoryReader,
+  PriceHistoryRow,
   ProductCostRow,
   ProductCostsReader,
   StockReader,
@@ -302,19 +302,41 @@ export class FakeStock implements StockReader {
   }
 }
 
-const paid = (paidPerUnit: string, vendorName: string) => ({
+const paid = (
+  paidPerUnit: string,
+  vendorName: string,
+  issuedAt = '2026-12-10T15:00:00.000Z',
+) => ({
   productName: 'Queijo Mussarela peça',
   vendorName,
   paidPerUnit,
-  issuedAt: '2026-12-10',
+  issuedAt,
 });
-export const PRICE_ROWS: PriceBoardRow[] = [
+
+/** Três compras de queijo; a nota n9 tem duas linhas (peça e fatiado). O gasto g2 foi lançado às 22h de 01/12. */
+const CHEESE_LINES = [
+  { ...paid('34.64', 'Assaí'), purchaseKey: 'n9', quantity: '4.2' },
+  { ...paid('39.9', 'Assaí'), purchaseKey: 'n9', quantity: '0.5' },
+  {
+    ...paid('31.7', 'Spani', '2026-12-05T15:00:00.000Z'),
+    purchaseKey: 'n7',
+    quantity: '5',
+  },
+  {
+    ...paid('29.9', 'Feira', '2026-12-02T01:00:00.000Z'),
+    purchaseKey: 'g2',
+    quantity: '2',
+  },
+];
+export const PRICE_ROWS: PriceHistoryRow[] = [
   {
     supplyId: 12,
     supplyName: 'Queijo mussarela',
     countUnit: 'kg',
     last: paid('34.64', 'Assaí'),
     cheapest: paid('31.70', 'Spani'),
+    lowest: paid('29.9', 'Feira', '2026-12-02T01:00:00.000Z'),
+    lines: CHEESE_LINES,
     spent: '2532.00',
     boughtQuantity: '73.1',
     averagePerUnit: '34.6375',
@@ -326,6 +348,8 @@ export const PRICE_ROWS: PriceBoardRow[] = [
     countUnit: 'un',
     last: paid('9.99', 'Assaí'),
     cheapest: paid('9.49', 'Assaí'),
+    lowest: paid('9.49', 'Assaí'),
+    lines: [{ ...paid('9.99', 'Assaí'), purchaseKey: 'n3', quantity: '6' }],
     spent: '400.00',
     boughtQuantity: '41',
     averagePerUnit: '9.7561',
@@ -333,13 +357,13 @@ export const PRICE_ROWS: PriceBoardRow[] = [
   },
 ];
 
-/** `PurchaseService.priceBoard` com as ofertas por mercado (que a ferramenta não repassa). */
-export class FakePriceBoard implements PriceBoardReader {
+/** `PurchaseService.priceHistory` com as ofertas por mercado (que a ferramenta não repassa). */
+export class FakePriceHistory implements PriceHistoryReader {
   readonly ranges: { from: string; to: string }[] = [];
 
-  constructor(private readonly rows: PriceBoardRow[] = PRICE_ROWS) {}
+  constructor(private readonly rows: PriceHistoryRow[] = PRICE_ROWS) {}
 
-  async priceBoard(from: string, to: string) {
+  async priceHistory(from: string, to: string) {
     this.ranges.push({ from, to });
     return this.rows.map((row) => ({ ...row, offers: [] }));
   }

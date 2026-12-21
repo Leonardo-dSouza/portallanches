@@ -27,6 +27,14 @@ import { GetSupplyConsumptionTool } from '../tools/get-supply-consumption.tool.j
 import { GetSupplyPricesTool } from '../tools/get-supply-prices.tool.js';
 import { GetTopProductsTool } from '../tools/get-top-products.tool.js';
 import {
+  breakdownCard,
+  costsCard,
+  expensesCard,
+  rankingCard,
+  summaryCard,
+  weekdayCard,
+} from '../tools/report-cards.js';
+import {
   consumptionCard,
   forecastCard,
   pricesCard,
@@ -36,7 +44,7 @@ import type {
   AnalyticsReader,
   OpenFiadoReader,
   PeriodTotalsReader,
-  PriceBoardReader,
+  PriceHistoryReader,
   ProductCostsReader,
   StockReader,
   SupplyCatalogReader,
@@ -67,7 +75,7 @@ export type ToolDependencies = {
   >;
   costs: ProductCostsReader;
   stock: StockReader;
-  purchases: PriceBoardReader;
+  purchases: PriceHistoryReader;
   fiado: OpenFiadoReader;
   consumption: ConsumptionSource;
   products: ProductRecords;
@@ -100,6 +108,7 @@ const salesSummary: ToolFactory = (deps) =>
     ),
     input: sales.periodInputSchema,
     output: sales.salesSummaryOutput,
+    card: (output) => summaryCard(output, deps.today()),
   });
 
 const salesByWeekday: ToolFactory = (deps) =>
@@ -107,6 +116,7 @@ const salesByWeekday: ToolFactory = (deps) =>
     tool: new GetSalesByWeekdayTool(deps.analytics, deps.products, deps.today),
     input: sales.periodInputSchema,
     output: sales.salesByWeekdayOutput,
+    card: (output) => weekdayCard(output, deps.today()),
   });
 
 const topProducts: ToolFactory = (deps) =>
@@ -114,6 +124,7 @@ const topProducts: ToolFactory = (deps) =>
     tool: new GetTopProductsTool(deps.analytics, deps.products, deps.today),
     input: sales.topProductsInput,
     output: sales.topProductsOutput,
+    card: (output, input) => rankingCard(output, input, deps.today()),
   });
 
 const salesBreakdown: ToolFactory = (deps) =>
@@ -121,6 +132,7 @@ const salesBreakdown: ToolFactory = (deps) =>
     tool: new GetSalesBreakdownTool(deps.analytics, deps.products, deps.today),
     input: sales.salesBreakdownInput,
     output: sales.salesBreakdownOutput,
+    card: (output) => breakdownCard(output, deps.today()),
   });
 
 const productSalesTool: ToolFactory = (deps) =>
@@ -159,6 +171,7 @@ const expensesSummary: ToolFactory = (deps) =>
     ),
     input: sales.periodInputSchema,
     output: sales.expensesSummaryOutput,
+    card: (output) => expensesCard(output, deps.today()),
   });
 
 const supplyConsumption: ToolFactory = (deps) =>
@@ -171,7 +184,7 @@ const supplyConsumption: ToolFactory = (deps) =>
     ),
     input: supply.supplyConsumptionInput,
     output: supply.supplyConsumptionOutput,
-    card: (output) => consumptionCard(output, deps.today()),
+    card: (output, input) => consumptionCard(output, input, deps.today()),
   });
 
 const forecastOrder: ToolFactory = (deps) =>
@@ -205,7 +218,7 @@ const supplyPrices: ToolFactory = (deps) =>
     ),
     input: supply.supplyPricesInput,
     output: supply.supplyPricesOutput,
-    card: (output) => pricesCard(output, deps.today()),
+    card: (output, input) => pricesCard(output, input, deps.today()),
   });
 
 const productCosts: ToolFactory = (deps) =>
@@ -214,6 +227,7 @@ const productCosts: ToolFactory = (deps) =>
     input: money.productCostsInput,
     output: money.productCostsOutput,
     forModel: costsForModel,
+    card: costsCard,
   });
 
 const fiadoTotals: ToolFactory = (deps) =>

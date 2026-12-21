@@ -36,6 +36,41 @@ describe('refinedToolInput', () => {
     ).toEqual({ busca: 'coca', produtoIds: [1, 5, 9] });
   });
 
+  it('sugestão de insumo refaz as quatro ferramentas com o insumoId e mantém a busca', () => {
+    const include = {
+      kind: 'include' as const,
+      productIds: [24],
+      itemKind: 'SUPPLY' as const,
+    };
+    const stored = { busca: 'leite ninho', filtro: 'todos' };
+
+    for (const tool of [
+      'get_stock_status',
+      'get_supply_prices',
+      'get_supply_consumption',
+      'forecast_supply_order',
+    ]) {
+      expect(refinedToolInput(tool, stored, include)).toEqual({
+        ...stored,
+        insumoId: 24,
+      });
+    }
+    expect(refinedToolInput('get_product_sales', stored, include)).toBeNull();
+  });
+
+  it('período mantém o recorte e as últimas compras', () => {
+    expect(
+      refinedToolInput('get_sales_breakdown', { por: 'dia' }, NOVEMBER),
+    ).toEqual({ por: 'dia', periodo: NOVEMBER.period });
+    expect(
+      refinedToolInput(
+        'get_supply_prices',
+        { busca: 'queijo', ultimasCompras: 2 },
+        NOVEMBER,
+      ),
+    ).toEqual({ busca: 'queijo', ultimasCompras: 2, periodo: NOVEMBER.period });
+  });
+
   it('incluir em outra ferramenta e entrada gravada que não é objeto: null', () => {
     const include = { kind: 'include' as const, productIds: [3] };
 

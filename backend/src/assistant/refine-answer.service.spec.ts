@@ -332,6 +332,48 @@ describe('RefineAnswerService', () => {
     );
   });
 
+  it('insumo não achado: a sugestão refaz o estoque com aquele insumo e oferece lembrar', async () => {
+    const ctx = setup();
+    const origin = await seedAnswer(ctx, 'get_stock_status', {
+      busca: 'queijo prato',
+      filtro: 'todos',
+    });
+    expect(origin.card.kind).toBe('supply_not_found');
+
+    const message = await ctx.refiner.refine(OWNER, origin.messageId, {
+      cardIndex: 0,
+      optionId: 'suggest-12',
+    });
+
+    expect(message.cards[0]).toMatchObject({
+      kind: 'stock',
+      rows: [{ supplyId: 12 }],
+      options: [
+        {
+          kind: 'remember_alias',
+          alias: 'queijo prato',
+          itemKind: 'SUPPLY',
+          itemIds: [12],
+        },
+      ],
+    });
+  });
+
+  it('dia a dia: trocar o período mantém o recorte', async () => {
+    const ctx = setup();
+    const origin = await seedAnswer(ctx, 'get_sales_breakdown', { por: 'dia' });
+
+    const message = await ctx.refiner.refine(OWNER, origin.messageId, {
+      cardIndex: 0,
+      optionId: 'mes-2026-11',
+    });
+
+    expect(message.cards[0]).toMatchObject({
+      kind: 'daily_sales',
+      period: { from: '2026-11-01', to: '2026-11-30' },
+    });
+  });
+
   it('"Lembrar que …" não é refino: 422 apontando a rota de apelidos', async () => {
     const ctx = setup();
     const origin = await seedAnswer(ctx, 'get_product_sales', {

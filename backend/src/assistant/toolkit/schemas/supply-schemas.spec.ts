@@ -7,7 +7,7 @@ import { FakeSupplyCatalog } from '../../tools/supply-fakes.fixture.js';
 import {
   callWith,
   FakeConsumptionSource,
-  FakePriceBoard,
+  FakePriceHistory,
   FakeStock,
   TODAY,
 } from '../../tools/tool-fakes.fixture.js';
@@ -32,7 +32,7 @@ describe('entradas das ferramentas de insumo', () => {
     expect(supply.supplyConsumptionInput.safeParse(month).success).toBe(false);
   });
 
-  it('os dois juntos é erro nas quatro', () => {
+  it('os dois juntos valem nas quatro: é o clique numa sugestão, a busca vira apelido', () => {
     const both = { busca: 'pão', insumoId: 10 };
     const inputs = [
       supply.forecastOrderInput.safeParse({ ...both, dias: ['sexta'] }),
@@ -41,10 +41,13 @@ describe('entradas das ferramentas de insumo', () => {
       supply.supplyPricesInput.safeParse({ ...both, ...month }),
     ];
 
-    expect(messageOf(inputs[2])).toBe(
-      'Entrada {"busca":"pão","insumoId":10,"filtro":"todos"} com busca e insumoId: esperado só um dos dois',
-    );
-    expect(inputs.every((parsed) => !parsed.success)).toBe(true);
+    expect(inputs.every((parsed) => parsed.success)).toBe(true);
+  });
+
+  it('últimas compras sem insumo é erro: seriam as de todos', () => {
+    const parsed = supply.supplyPricesInput.safeParse({ ultimasCompras: 2 });
+
+    expect(messageOf(parsed)).toContain('sem busca nem insumoId');
   });
 
   it('estoque e preços sem busca nem id valem (listam tudo)', () => {
@@ -71,7 +74,7 @@ describe('saídas das ferramentas de insumo', () => {
     );
     const stock = new GetStockStatusTool(new FakeStock(), catalog);
     const prices = new GetSupplyPricesTool(
-      new FakePriceBoard(),
+      new FakePriceHistory(),
       catalog,
       records,
       today,

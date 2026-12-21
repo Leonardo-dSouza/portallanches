@@ -22,6 +22,18 @@ export function weekdayName(weekday: number): WeekdayName {
   return WEEKDAY_NAMES[weekday];
 }
 
+/** Com acento, para o texto dos cartões (o enum do modelo vai sem). */
+const ACCENTED: Record<string, string> = { terca: 'terça', sabado: 'sábado' };
+
+/**
+ * Nome do dia da semana como se escreve.
+ *
+ * @example weekdayLabel('terca') // 'terça'
+ */
+export function weekdayLabel(name: string): string {
+  return ACCENTED[name] ?? name;
+}
+
 /**
  * Próxima data desse dia da semana, hoje incluso.
  *

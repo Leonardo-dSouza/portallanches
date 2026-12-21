@@ -140,6 +140,14 @@ describe('rememberAliasOption', () => {
 });
 
 describe('suggestionOptions', () => {
+  it('insumo leva o tipo; produto fica como na Etapa 1.5, sem ele', () => {
+    const [supply] = suggestionOptions([COCA_LATA], 'SUPPLY');
+    const [product] = suggestionOptions([COCA_LATA]);
+
+    expect(supply).toMatchObject({ kind: 'include', itemKind: 'SUPPLY' });
+    expect(product).not.toHaveProperty('itemKind');
+  });
+
   it('um botão por sugestão, cada um refaz a consulta só com aquele item', () => {
     expect(suggestionOptions([COCA_LATA, COCA_2L])).toEqual([
       {

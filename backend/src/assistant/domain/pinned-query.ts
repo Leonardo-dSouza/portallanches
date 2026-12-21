@@ -100,14 +100,24 @@ export function runnableShortcutInput(
 const searchOf = (input: ToolInput): string | null =>
   typeof input.busca === 'string' ? input.busca : null;
 
-function salesLabel(input: ToolInput): string {
-  const search = searchOf(input);
-  const title = search ? `Vendas de ${search}` : 'Vendas por produto';
+/** Título com o período relativo; sem período na entrada, o padrão das respostas. */
+function withPeriod(title: string, input: ToolInput): string {
   const preset = isPreset(input.periodo)
     ? input.periodo.preset
     : DEFAULT_PRESET;
   return `${title} · ${PRESET_LABELS[preset]}`;
 }
+
+const withSearch = (title: string, input: ToolInput): string => {
+  const search = searchOf(input);
+  return search ? `${title} de ${search}` : title;
+};
+
+const salesLabel = (input: ToolInput): string =>
+  withPeriod(
+    searchOf(input) ? withSearch('Vendas', input) : 'Vendas por produto',
+    input,
+  );
 
 function monthlyLabel(input: ToolInput): string {
   if (input.desdeOInicio === true) return 'Vendas por mês · desde o início';
@@ -117,16 +127,48 @@ function monthlyLabel(input: ToolInput): string {
     : 'Vendas por mês';
 }
 
-const withSearch = (title: string, input: ToolInput): string => {
-  const search = searchOf(input);
-  return search ? `${title} de ${search}` : title;
-};
+/** "Últimas 2 compras" sem período vai desde o início: dizer "últimas 4 semanas" seria mentira. */
+function pricesLabel(input: ToolInput): string {
+  const count = input.ultimasCompras;
+  if (typeof count !== 'number') {
+    return withPeriod(withSearch('Preços', input), input);
+  }
+  const title = count === 1 ? 'Última compra' : `Últimas ${count} compras`;
+  const label = withSearch(title, input);
+  return isPreset(input.periodo) ? withPeriod(label, input) : label;
+}
+
+const costsLabel = (input: ToolInput): string =>
+  withSearch(
+    input.filtro === 'abaixo_da_meta'
+      ? 'Lanches abaixo da meta'
+      : 'Custos dos lanches',
+    input,
+  );
 
 const LABELS: Record<string, (input: ToolInput) => string> = {
   get_product_sales: salesLabel,
   get_sales_by_month: monthlyLabel,
   get_stock_status: (input) => withSearch('Estoque', input),
   forecast_supply_order: (input) => withSearch('Quanto pedir', input),
+  get_sales_summary: (input) => withPeriod('Resumo das vendas', input),
+  get_sales_by_weekday: (input) =>
+    withPeriod('Vendas por dia da semana', input),
+  get_sales_breakdown: (input) =>
+    withPeriod(
+      input.por === 'bairro' ? 'Entregas por bairro' : 'Vendas por dia',
+      input,
+    ),
+  get_top_products: (input) =>
+    withPeriod(
+      input.por === 'categoria' ? 'Vendas por categoria' : 'Mais vendidos',
+      input,
+    ),
+  get_expenses_summary: (input) => withPeriod('Gastos por tipo', input),
+  get_product_costs: costsLabel,
+  get_supply_prices: pricesLabel,
+  get_supply_consumption: (input) =>
+    withPeriod(withSearch('Consumo', input), input),
 };
 
 /**

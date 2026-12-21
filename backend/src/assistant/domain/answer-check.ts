@@ -13,8 +13,11 @@ import {
 
 /** Datas dd/mm e dd/mm/aaaa: não são quantidade. */
 const DATE_PATTERN = /(?<!\d)\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?!\d)/g;
-/** "4 semanas", "3 dias", "2 meses", "1 mês", "5 horas": duração, não quantidade. */
-const DURATION_AFTER = /^\s*(?:semanas?|dias?|m[eê]s(?:es)?|horas?)(?!\p{L})/iu;
+/**
+ * "4 semanas", "3 dias", "2 meses", "1 mês", "5 horas", "4 sextas", "2 últimos sábados": duração, não quantidade.
+ */
+const DURATION_AFTER =
+  /^\s*(?:[uú]ltim[ao]s\s+)?(?:semanas?|dias?|m[eê]s(?:es)?|horas?|(?:segunda|ter[cç]a|quarta|quinta|sexta)s?(?:-feiras?)?|s[aá]bados?|domingos?)(?!\p{L})/iu;
 const YEAR = /^20\d{2}$/;
 
 /** Troca os trechos por espaços do mesmo tamanho: as posições do texto continuam valendo. */

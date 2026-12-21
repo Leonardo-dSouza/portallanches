@@ -134,12 +134,16 @@ export function includeOption(
  *
  * @example suggestionOptions([leiteEmPo])[0] // { id: 'suggest-24', kind: 'include', label: 'Leite em Pó', productIds: [24] }
  */
-export function suggestionOptions(suggestions: ItemRef[]): AnswerOption[] {
+export function suggestionOptions(
+  suggestions: ItemRef[],
+  itemKind: ItemKind = 'PRODUCT',
+): AnswerOption[] {
   return suggestions.map((item) => ({
     id: `suggest-${item.id}`,
     kind: 'include',
     label: item.name,
     productIds: [item.id],
+    ...(itemKind === 'SUPPLY' ? { itemKind } : {}),
   }));
 }
 
@@ -150,7 +154,7 @@ export function suggestionOptions(suggestions: ItemRef[]): AnswerOption[] {
  */
 export function rememberAliasOption(
   query: string,
-  picked: ItemRef[],
+  picked: Pick<ItemRef, 'id' | 'name'>[],
   kind: ItemKind,
 ): AnswerOption {
   const alias = normalizeSearch(query);

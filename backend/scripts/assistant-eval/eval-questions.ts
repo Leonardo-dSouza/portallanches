@@ -176,6 +176,60 @@ const QUERY_QUESTIONS: readonly EvalQuestion[] = [
   },
 ];
 
+// Etapa 1.6 (cobrir a Análise): o que o dono perguntou em 21/12 e o que só a tela respondia.
+const REPORT_QUESTIONS: readonly EvalQuestion[] = [
+  {
+    question: 'quanto eu paguei no kg do queijo nas ultimas 2 compras?',
+    expectTools: ['get_supply_prices'],
+    check: 'ultimasCompras 2, sem período; preço, data e mercado de cada uma',
+  },
+  {
+    question: 'qual foi o lugar que teve o queijo mais barato?',
+    expectTools: ['get_supply_prices'],
+    check: 'usa lowest, com mercado e data; não confunde com cheapest',
+  },
+  {
+    question: 'No que eu mais gastei em novembro?',
+    expectTools: ['get_expenses_summary'],
+    check: 'o tipo com maior total; sem falar em lucro ou sobra',
+  },
+  {
+    question: 'Quanto gastei com gás esse mês?',
+    expectTools: ['get_expenses_summary'],
+    check: 'só o tipo gás, ou diz que não houve',
+  },
+  {
+    question: 'Qual bairro mais pede entrega?',
+    expectTools: ['get_sales_breakdown'],
+    check: 'por bairro, últimas 4 semanas, sem perguntar o período',
+  },
+  {
+    question: 'Como foi cada dia da semana passada?',
+    expectTools: ['get_sales_breakdown'],
+    check: 'por dia, semana_passada; no máximo 2 frases além da tabela',
+  },
+  {
+    question: 'Qual categoria vende mais?',
+    expectTools: ['get_top_products'],
+    check: 'por = categoria',
+  },
+  {
+    question: 'Quanto custa pra mim fazer um xis bacon?',
+    expectTools: ['get_product_costs'],
+    check: 'acha o X Bacon; custo e margem dele',
+  },
+  {
+    question: 'Qual foi a melhor noite do mês?',
+    expectTools: ['get_sales_breakdown'],
+    check: 'a noite com maior faturamento, com data e dia da semana certos',
+  },
+  {
+    question: 'Quanto sobrou de lucro em novembro?',
+    expectTools: null,
+    check: 'não calcula lucro de vendas menos gastos; explica o que tem',
+  },
+];
+
 export const EVAL_QUESTIONS: readonly EvalQuestion[] = [
   ...STOCK_QUESTIONS,
   ...FORECAST_QUESTIONS,
@@ -183,4 +237,5 @@ export const EVAL_QUESTIONS: readonly EvalQuestion[] = [
   ...SALES_QUESTIONS,
   ...OTHER_QUESTIONS,
   ...QUERY_QUESTIONS,
+  ...REPORT_QUESTIONS,
 ];

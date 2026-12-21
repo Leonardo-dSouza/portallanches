@@ -13,7 +13,7 @@ import { FakeSupplyCatalog } from './supply-fakes.fixture.js';
 import {
   callWith,
   FakeConsumptionSource,
-  FakePriceBoard,
+  FakePriceHistory,
   FakeStock,
   TODAY,
 } from './tool-fakes.fixture.js';
@@ -32,12 +32,12 @@ describe('cartões das ferramentas de insumo', () => {
       callWith({ busca: 'pão', filtro: 'todos' }),
     );
 
-    const card = stockCard(output);
+    const card = stockCard(output, { busca: 'pão' });
 
     expect(card?.body).toMatchObject({ kind: 'stock', leftOut: [] });
     expect(card?.body.kind === 'stock' && card.body.rows).toHaveLength(5);
     expect(card?.options).toEqual([]);
-    expect(stockCard(NOT_FOUND)).toBeNull();
+    expect(stockCard(NOT_FOUND, {})).toBeNull();
   });
 
   it('previsão: uma linha por insumo, sem opção', async () => {
@@ -51,16 +51,16 @@ describe('cartões das ferramentas de insumo', () => {
       callWith({ busca: 'pão', dias: ['sexta'] }),
     );
 
-    expect(forecastCard(output)).toMatchObject({
+    expect(forecastCard(output, { busca: 'pão' })).toMatchObject({
       body: { kind: 'forecast' },
       options: [],
     });
-    expect(forecastCard(NOT_FOUND)).toBeNull();
+    expect(forecastCard(NOT_FOUND, {})).toBeNull();
   });
 
   it('preços: período no cartão e os botões de período; sem compra, sem cartão', async () => {
     const tool = new GetSupplyPricesTool(
-      new FakePriceBoard(),
+      new FakePriceHistory(),
       catalog,
       records,
       today,
@@ -68,21 +68,116 @@ describe('cartões das ferramentas de insumo', () => {
     const output = await tool.handle(callWith({ busca: 'queijo', ...month }));
     const none = await tool.handle(callWith({ busca: 'pão', ...month }));
 
-    const card = pricesCard(output, TODAY);
+    const card = pricesCard(output, { busca: 'queijo' }, TODAY);
 
     expect(card?.body).toMatchObject({
       kind: 'supply_prices',
       period: { label: 'este mês' },
     });
     expect(card?.options.map((option) => option.id).at(-1)).toBe('custom');
-    expect(pricesCard(none, TODAY)).toBeNull();
+    expect(pricesCard(none, { busca: 'pão' }, TODAY)).toBeNull();
+  });
+
+  it('últimas compras: cartão com as compras e o menor preço, uma linha por insumo', async () => {
+    const tool = new GetSupplyPricesTool(
+      new FakePriceHistory(),
+      catalog,
+      records,
+      today,
+    );
+    const input = { busca: 'queijo', ultimasCompras: 1, ...month };
+
+    const card = pricesCard(await tool.handle(callWith(input)), input, TODAY);
+
+    expect(card?.body).toMatchObject({
+      kind: 'supply_purchases',
+      rows: [
+        {
+          supplyName: 'Queijo mussarela',
+          countUnit: 'kg',
+          lowest: { paidPerUnit: '29.9' },
+          purchases: [{ paidPerUnit: '34.64' }, { paidPerUnit: '39.9' }],
+        },
+      ],
+    });
+    expect(card?.options).toHaveLength(5);
+  });
+
+  it('não achou: as sugestões viram botões de insumo; sem sugestão, sem cartão', () => {
+    const suggestions = [
+      { id: 24, name: 'Leite em Pó', category: 'Doces', active: true },
+    ];
+    const missing = {
+      found: false as const,
+      busca: 'leite ninho',
+      suggestions,
+    };
+    const expected = {
+      body: { kind: 'supply_not_found', query: 'leite ninho', suggestions },
+      options: [
+        {
+          id: 'suggest-24',
+          kind: 'include',
+          label: 'Leite em Pó',
+          productIds: [24],
+          itemKind: 'SUPPLY',
+        },
+      ],
+    };
+
+    const target = { busca: 'leite ninho' };
+    expect(stockCard(missing, target)).toEqual(expected);
+    expect(forecastCard(missing, target)).toEqual(expected);
+    expect(pricesCard(missing, target, TODAY)).toEqual(expected);
+    expect(consumptionCard(missing, target, TODAY)).toEqual(expected);
+    expect(stockCard({ ...missing, suggestions: [] }, target)).toBeNull();
+  });
+
+  it('escolheu a sugestão (busca e insumoId): os quatro oferecem "Lembrar que …"', async () => {
+    const target = { busca: 'mucarela', insumoId: 12 };
+    const [stock, forecast, prices, consumption] = await Promise.all([
+      new GetStockStatusTool(new FakeStock(), catalog).handle(
+        callWith({ ...target, filtro: 'todos' as const }),
+      ),
+      new ForecastSupplyOrderTool(
+        sales,
+        catalog,
+        new FakeStock(),
+        today,
+      ).handle(callWith({ ...target, dias: ['sexta' as const] })),
+      new GetSupplyPricesTool(
+        new FakePriceHistory(),
+        catalog,
+        records,
+        today,
+      ).handle(callWith({ ...target, ...month })),
+      new GetSupplyConsumptionTool(sales, catalog, records, today).handle(
+        callWith({ ...target, ...month }),
+      ),
+    ]);
+
+    const cards = [
+      stockCard(stock, target),
+      forecastCard(forecast, target),
+      pricesCard(prices, target, TODAY),
+      consumptionCard(consumption, target, TODAY),
+    ];
+
+    for (const card of cards) {
+      expect(card?.options.at(-1)).toMatchObject({
+        kind: 'remember_alias',
+        label: 'Lembrar que mucarela é Queijo mussarela',
+        itemKind: 'SUPPLY',
+        itemIds: [12],
+      });
+    }
   });
 
   it('consumo: só total e noites por insumo no cartão, com os botões de período', async () => {
     const tool = new GetSupplyConsumptionTool(sales, catalog, records, today);
     const output = await tool.handle(callWith({ busca: 'pão', ...month }));
 
-    const card = consumptionCard(output, TODAY);
+    const card = consumptionCard(output, { busca: 'pão' }, TODAY);
 
     expect(card?.body.kind).toBe('supply_consumption');
     if (card?.body.kind !== 'supply_consumption') return;
@@ -94,6 +189,6 @@ describe('cartões das ferramentas de insumo', () => {
       'total',
     ]);
     expect(card.options).toHaveLength(5);
-    expect(consumptionCard(NOT_FOUND, TODAY)).toBeNull();
+    expect(consumptionCard(NOT_FOUND, {}, TODAY)).toBeNull();
   });
 });

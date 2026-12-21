@@ -6,19 +6,37 @@ import type {
   ItemRef,
   MonthRow,
   MonthTotal,
+  PaidLine,
   ProductSalesRow,
   StockCardRow,
   StockFlags,
   SupplyForecastRow,
   SupplyPriceRow,
+  SupplyPurchasesRow,
 } from '../contracts/answer-parts.js';
-import { brl, dayMonth, formatQuantity, periodHeader } from './card-format.js';
+import {
+  CARD_SEPARATOR,
+  brl,
+  dayMonth,
+  formatQuantity,
+  periodHeader,
+} from './card-format.js';
 import { formatCalcValue } from './calculation.js';
 import { monthLabel } from './periods.js';
+import {
+  categoryText,
+  costsText,
+  dailyText,
+  expensesText,
+  neighborhoodText,
+  rankingText,
+  summaryText,
+  weekdayText,
+} from './report-card-text.js';
 
 type Body<K extends CardBody['kind']> = Extract<CardBody, { kind: K }>;
 
-const SEP = ' — ';
+const SEP = CARD_SEPARATOR;
 
 const FLAG_TEXTS: [keyof StockFlags, string][] = [
   ['expired', 'vencido'],
@@ -125,6 +143,9 @@ function forecastRow(row: SupplyForecastRow): string {
   return `${row.supplyName}${SEP}pedir ${row.toOrder} ${unit} (${account})`;
 }
 
+const lowestText = (lowest: PaidLine, unit: string): string =>
+  `menor preço pago ${brl(lowest.paidPerUnit)}${unit} em ${dayMonth(lowest.issuedAt)}`;
+
 function priceRow(row: SupplyPriceRow): string {
   const unit = `/${row.countUnit}`;
   const average =
@@ -133,12 +154,40 @@ function priceRow(row: SupplyPriceRow): string {
     row.supplyName,
     `último ${brl(row.last.paidPerUnit)}${unit} em ${dayMonth(row.last.issuedAt)}`,
     `mais barato ${brl(row.cheapest.paidPerUnit)}${unit} em ${dayMonth(row.cheapest.issuedAt)}`,
+    row.lowest && lowestText(row.lowest, unit),
     average,
     `${row.purchaseCount} compras, ${brl(row.spent)}`,
   ]
     .filter(Boolean)
     .join(SEP);
 }
+
+/** Mercado e marca vêm da nota: ficam na tabela da tela, fora do texto (risco 6). */
+function purchasesOf(row: SupplyPurchasesRow): string[] {
+  const unit = `/${row.countUnit}`;
+  const entries = row.purchases.map((entry) =>
+    [
+      dayMonth(entry.issuedAt),
+      `${formatQuantity(entry.quantity)} ${row.countUnit}`,
+      `${brl(entry.paidPerUnit)}${unit}`,
+    ].join(SEP),
+  );
+  return [row.supplyName, ...entries, lowestText(row.lowest, unit)];
+}
+
+function purchasesText(card: Body<'supply_purchases'>): string[] {
+  const header = `Últimas compras · ${periodHeader(card.period)}`;
+  return [header, ...card.rows.flatMap(purchasesOf)];
+}
+
+function pricesText(card: Body<'supply_prices'>): string[] {
+  const header = `Preços pagos · ${periodHeader(card.period)}`;
+  return [header, ...card.rows.map(priceRow)];
+}
+
+const notFoundText = (card: Body<'supply_not_found'>): string[] => [
+  `Não achei "${card.query}"; quis dizer: ${names(card.suggestions)}?`,
+];
 
 function consumptionText(card: Body<'supply_consumption'>): string[] {
   const rows = card.rows.map(
@@ -155,27 +204,33 @@ function calculationText(card: Body<'calculation'>): string[] {
   return [`Conta: ${card.expression}`, `Parcelas: ${terms.join(', ')}`];
 }
 
-function cardLines(card: CardBody): (string | null)[] {
-  switch (card.kind) {
-    case 'product_sales':
-      return productSalesText(card);
-    case 'monthly_sales':
-      return monthlyText(card);
-    case 'stock':
-      return stockText(card);
-    case 'forecast':
-      return ['Quanto pedir', ...card.rows.map(forecastRow)];
-    case 'supply_prices':
-      return [
-        `Preços pagos · ${periodHeader(card.period)}`,
-        ...card.rows.map(priceRow),
-      ];
-    case 'supply_consumption':
-      return consumptionText(card);
-    case 'calculation':
-      return calculationText(card);
-  }
-}
+type CardTexts = {
+  [K in CardBody['kind']]: (card: Body<K>) => (string | null)[];
+};
+
+const CARD_TEXTS: CardTexts = {
+  product_sales: productSalesText,
+  monthly_sales: monthlyText,
+  stock: stockText,
+  forecast: (card) => ['Quanto pedir', ...card.rows.map(forecastRow)],
+  supply_prices: pricesText,
+  supply_purchases: purchasesText,
+  supply_not_found: notFoundText,
+  supply_consumption: consumptionText,
+  calculation: calculationText,
+  neighborhood_sales: neighborhoodText,
+  daily_sales: dailyText,
+  product_ranking: rankingText,
+  category_sales: categoryText,
+  weekday_sales: weekdayText,
+  sales_summary: summaryText,
+  expenses: expensesText,
+  product_costs: costsText,
+};
+
+/** O mapa casa cada `kind` com o seu texto; o TypeScript não liga os dois sozinho, daí o cast. */
+const cardLines = (card: CardBody): (string | null)[] =>
+  (CARD_TEXTS[card.kind] as (body: CardBody) => (string | null)[])(card);
 
 /**
  * Texto puro do cartão, uma linha por item.

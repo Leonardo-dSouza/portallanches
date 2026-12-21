@@ -2,7 +2,10 @@
 // pela forma). Lista de clientes e outros campos com dados pessoais nem chegam ao tipo.
 import type { AnalyticsReport } from '../../analytics/analytics-report.js';
 import type { ProductCostView } from '../../costs/cost-types.js';
-import type { SupplyPriceBoardRow } from '../../purchases/purchase-records.js';
+import type {
+  PurchaseLine,
+  SupplyPriceBoardRow,
+} from '../../purchases/purchase-records.js';
 import type { PeriodTotals } from '../../report/period-report.js';
 import type { StockItem } from '../../stock/stock-status.js';
 import type { ItemKind } from '../contracts/answer-parts.js';
@@ -48,7 +51,7 @@ export interface StockReader {
 /** Preço do quadro sem o cheio riscado (2026-12-19): o assistente lê só o preço pago. */
 type PaidBoardPrice = Omit<SupplyPriceBoardRow['last'], 'grossPerUnit'>;
 
-export type PriceBoardRow = Pick<
+export type PriceHistoryRow = Pick<
   SupplyPriceBoardRow,
   | 'supplyId'
   | 'supplyName'
@@ -57,11 +60,17 @@ export type PriceBoardRow = Pick<
   | 'boughtQuantity'
   | 'averagePerUnit'
   | 'purchaseCount'
-> & { last: PaidBoardPrice; cheapest: PaidBoardPrice };
+> & {
+  last: PaidBoardPrice;
+  cheapest: PaidBoardPrice;
+  lowest: PaidBoardPrice;
+  /** Da compra mais nova à mais antiga; linhas da mesma nota têm o mesmo `purchaseKey`. */
+  lines: Omit<PurchaseLine, 'grossPerUnit'>[];
+};
 
-/** `PurchaseService.priceBoard`: preço pago por insumo nas notas do período. */
-export interface PriceBoardReader {
-  priceBoard(from: string, to: string): Promise<PriceBoardRow[]>;
+/** `PurchaseService.priceHistory`: preços pagos por insumo e cada compra do período. */
+export interface PriceHistoryReader {
+  priceHistory(from: string, to: string): Promise<PriceHistoryRow[]>;
 }
 
 /** Insumo do cadastro com a seção do estoque como categoria (a análise de nomes também acha pela seção). */
@@ -96,3 +105,14 @@ export interface OpenFiadoReader {
 
 /** Milésimos → unidades de contagem, para a resposta ler "46 un" e não "46000". */
 export const toUnits = (milli: number): number => milli / 1000;
+
+/**
+ * Média para ler: 1 casa em unidades (32,3 pães); 2 no que se pesa ou mede, onde 1 casa apagaria 0,05 kg. A conta
+ * do pedido continua em milésimos.
+ *
+ * @example toReadableUnits(32333, 'un') // 32.3
+ */
+export function toReadableUnits(milli: number, countUnit: string): number {
+  const places = countUnit === 'un' ? 1 : 2;
+  return Number(toUnits(milli).toFixed(places));
+}
