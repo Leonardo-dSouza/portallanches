@@ -84,8 +84,19 @@ function savedEntry(message: AssistantMessage): ChatEntry {
   return { id, role, content, sources, cards, unverified, replaced: false };
 }
 
+/** Pergunta que o backend não gravou (recusa, ou pergunta salva repetida) sai da tela. */
+function withoutUnsavedQuestion(entries: ChatEntry[]): ChatEntry[] {
+  const last = entries.at(-1);
+  const unsaved = last?.role === 'USER' && last.id === null;
+  return unsaved ? entries.slice(0, -1) : entries;
+}
+
 function appendedState(state: ChatState, message: AssistantMessage): ChatState {
-  const entries = [...state.entries, savedEntry(message)];
+  // Clique repetido em 10 s recebe do backend a mesma mensagem: ela já está na tela, e a pergunta de novo não.
+  const shown = state.entries.some((entry) => entry.id === message.id);
+  const entries = shown
+    ? withoutUnsavedQuestion(state.entries)
+    : [...state.entries, savedEntry(message)];
   return { ...state, entries, pending: null, error: null };
 }
 
@@ -114,9 +125,7 @@ function askedState(state: ChatState, text: string): ChatState {
 }
 
 function rejectedState(state: ChatState, message: string): ChatState {
-  const last = state.entries.at(-1);
-  const unsaved = last?.role === 'USER' && last.id === null;
-  const entries = unsaved ? state.entries.slice(0, -1) : state.entries;
+  const entries = withoutUnsavedQuestion(state.entries);
   return { ...state, entries, pending: null, error: message };
 }
 

@@ -9,7 +9,7 @@ import {
 import type { AnswerOption } from './contracts/answer-parts.js';
 import type { ConversationMessage } from './contracts/conversation.js';
 import { DeterministicAnswerService } from './deterministic-answer.service.js';
-import { RecentClicks } from './domain/recent-clicks.js';
+import { RecentClicks, REPEATED_CLICK_MS } from './domain/recent-clicks.js';
 import { refinedToolInput, type RefineChoice } from './domain/refined-input.js';
 import {
   ASSISTANT_REPOSITORY,
@@ -17,9 +17,6 @@ import {
 } from './persistence/assistant-repository.js';
 import { recordedOption } from './recorded-option.js';
 import { parseRefineBody, type RefineBody } from './refine-input.js';
-
-/** Duplo clique ou aba que reenvia: o mesmo clique em 10 s devolve a mesma mensagem (risco 8). */
-const REPEATED_CLICK_MS = 10_000;
 
 const clickKey = (userId: number, messageId: number, click: RefineBody) =>
   [

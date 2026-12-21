@@ -17,6 +17,7 @@ import {
   relativeShortcutInput,
   runnableShortcutInput,
 } from './domain/pinned-query.js';
+import { RecentClicks, REPEATED_CLICK_MS } from './domain/recent-clicks.js';
 import { isToolInput } from './domain/refined-input.js';
 import {
   ASSISTANT_REPOSITORY,
@@ -71,6 +72,9 @@ function pinnableCard(card: AnswerCard): AnswerCard {
  */
 @Injectable()
 export class ShortcutsService {
+  // Duplo clique no botão da pergunta salva: o segundo devolve a resposta do primeiro, sem gravar de novo.
+  private readonly clicks: RecentClicks<ConversationMessage>;
+
   constructor(
     @Inject(SHORTCUT_REPOSITORY)
     private readonly shortcuts: ShortcutRepository,
@@ -80,7 +84,10 @@ export class ShortcutsService {
     private readonly answers: DeterministicAnswerService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(BUSINESS_TIMEZONE) private readonly timeZone: string,
-  ) {}
+  ) {
+    const now = () => clock().getTime();
+    this.clicks = new RecentClicks(REPEATED_CLICK_MS, now);
+  }
 
   async list(user: SessionUser): Promise<ShortcutView[]> {
     return (await this.shortcuts.list(user.id)).map(viewOf);
@@ -121,6 +128,15 @@ export class ShortcutsService {
     body: unknown,
   ): Promise<ConversationMessage> {
     const { conversationId } = parseShortcutRun(body);
+    const key = [user.id, id, conversationId].join(':');
+    return this.clicks.once(key, () => this.runIn(user, id, conversationId));
+  }
+
+  private async runIn(
+    user: SessionUser,
+    id: number,
+    conversationId: number,
+  ): Promise<ConversationMessage> {
     const shortcut = await this.owned(user, id);
     const conversation = await this.repository.findConversation(
       user.id,

@@ -1,3 +1,6 @@
+/** Duplo clique ou aba que reenvia: o mesmo clique em 10 s devolve a mesma mensagem (risco 8). */
+export const REPEATED_CLICK_MS = 10_000;
+
 /**
  * Clique repetido (duplo clique, aba que reenvia) dentro da janela devolve a mesma promessa em vez de abrir outra
  * execução (risco 8). Promessa recusada é esquecida: o clique seguinte tenta de novo.

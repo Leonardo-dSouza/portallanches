@@ -120,6 +120,39 @@ describe('chatReducer', () => {
     });
   });
 
+  it('clique repetido que devolve a mesma mensagem não a mostra duas vezes', () => {
+    // O backend devolve a mesma mensagem para o mesmo clique em 10 s (duplo clique depois da resposta pronta).
+    const refined = { ...CONVERSATION.messages[1], id: 7, refineOf: 2 };
+    const appended = { type: 'appended', message: refined } as const;
+
+    const state = run(
+      EMPTY_CHAT,
+      loaded,
+      { type: 'clicked' },
+      appended,
+      { type: 'clicked' },
+      appended,
+    );
+
+    expect(state.pending).toBeNull();
+    expect(state.entries.map((entry) => entry.id)).toEqual([1, 2, 7]);
+  });
+
+  it('pergunta salva repetida em 10 s não deixa a pergunta duas vezes na tela', () => {
+    const answer = { ...CONVERSATION.messages[1], id: 9 };
+    const clicked = { type: 'clicked', question: 'Estoque de pão' } as const;
+    const appended = { type: 'appended', message: answer } as const;
+
+    const state = run(EMPTY_CHAT, loaded, clicked, appended, clicked, appended);
+
+    expect(state.entries.map((entry) => [entry.role, entry.id])).toEqual([
+      ['USER', 1],
+      ['ASSISTANT', 2],
+      ['USER', null],
+      ['ASSISTANT', 9],
+    ]);
+  });
+
   it('nova conversa limpa tudo', () => {
     const state = run(EMPTY_CHAT, loaded, asked, { type: 'cleared' });
 

@@ -206,6 +206,27 @@ describe('ShortcutsService', () => {
     expect(await ctx.service.list(OWNER)).toHaveLength(1);
   });
 
+  it('duplo clique em 10 s devolve a mesma resposta e grava uma vez; depois roda de novo', async () => {
+    const ctx = setup();
+    const asked = await seedAnswer(ctx, 'get_stock_status', STOCK_INPUT);
+    const pinned = await ctx.service.create(OWNER, {
+      messageId: asked,
+      cardIndex: 0,
+    });
+    const target = { conversationId: ctx.conversation.id };
+    const runsBefore = ctx.repository.runs.length;
+
+    const first = await ctx.service.run(OWNER, pinned.id, target);
+    ctx.clock.at = new Date(ctx.clock.at.getTime() + 2_000);
+    const repeated = await ctx.service.run(OWNER, pinned.id, target);
+    ctx.clock.at = new Date(ctx.clock.at.getTime() + 10_000);
+    const later = await ctx.service.run(OWNER, pinned.id, target);
+
+    expect(repeated.id).toBe(first.id);
+    expect(later.id).not.toBe(first.id);
+    expect(ctx.repository.runs).toHaveLength(runsBefore + 2);
+  });
+
   it('rodar numa conversa de outro usuário: 404 e nada gravado', async () => {
     const ctx = setup();
     const asked = await seedAnswer(ctx, 'get_stock_status', STOCK_INPUT);
