@@ -15,8 +15,12 @@ import {
   AssistantToolSources,
 } from './assistant-tool-sources.js';
 import { AssistantController } from './assistant.controller.js';
+import { ALIAS_REPOSITORY } from './persistence/alias-repository.js';
 import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
+import { PrismaAliasRepository } from './persistence/prisma-alias.repository.js';
 import { PrismaAssistantRepository } from './persistence/prisma-assistant.repository.js';
+import { PrismaShortcutRepository } from './persistence/prisma-shortcut.repository.js';
+import { SHORTCUT_REPOSITORY } from './persistence/shortcut-repository.js';
 import { PrismaConsumptionSource } from './persistence/prisma-consumption.source.js';
 import {
   ASSISTANT_MODEL_SETTINGS,
@@ -42,6 +46,8 @@ import {
     },
     ...BUSINESS_CLOCK_PROVIDERS,
     { provide: ASSISTANT_REPOSITORY, useClass: PrismaAssistantRepository },
+    { provide: ALIAS_REPOSITORY, useClass: PrismaAliasRepository },
+    { provide: SHORTCUT_REPOSITORY, useClass: PrismaShortcutRepository },
     AssistantConversationsService,
     PrismaConsumptionSource,
     AssistantToolSources,
