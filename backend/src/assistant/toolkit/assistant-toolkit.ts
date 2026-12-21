@@ -15,18 +15,29 @@ export type ToolOutcome =
       output: unknown;
       card: CardDraft | null;
     }
-  | { ok: false; name: string; label: string; error: string };
+  | {
+      ok: false;
+      name: string;
+      label: string;
+      error: string;
+      /** `input`: entrada recusada (mensagem nossa); `unavailable`: banco ou erro inesperado (aviso genérico). */
+      cause: 'input' | 'unavailable';
+    };
+
+type ToolFailure = Extract<ToolOutcome, { ok: false }>;
 
 const GENERIC_FAILURE =
   'Falha ao consultar os dados agora. Diga ao dono que não conseguiu consultar; não invente números.';
 
 /** Só mensagens escritas por nós voltam ao modelo; erro de banco ou de formato vira o aviso genérico. */
-function messageFor(error: unknown): string {
-  if (error instanceof ToolInputError) return error.message;
-  if (error instanceof HttpException && error.getStatus() < 500) {
-    return error.message;
+function failureOf(error: unknown): Pick<ToolFailure, 'error' | 'cause'> {
+  if (error instanceof ToolInputError) {
+    return { error: error.message, cause: 'input' };
   }
-  return GENERIC_FAILURE;
+  if (error instanceof HttpException && error.getStatus() < 500) {
+    return { error: error.message, cause: 'input' };
+  }
+  return { error: GENERIC_FAILURE, cause: 'unavailable' };
 }
 
 /**
@@ -58,13 +69,13 @@ export class AssistantToolkit {
     if (!tool) {
       const known = [...this.byName.keys()].join(', ');
       const error = `Ferramenta "${name}" não existe: esperado uma de [${known}]`;
-      return { ok: false, name, label: name, error };
+      return { ok: false, name, label: name, error, cause: 'input' };
     }
     try {
       const { output, card } = await tool.run(rawInput, context);
       return { ok: true, name, label: tool.label, output, card };
     } catch (error) {
-      return { ok: false, name, label: tool.label, error: messageFor(error) };
+      return { ok: false, name, label: tool.label, ...failureOf(error) };
     }
   }
 }

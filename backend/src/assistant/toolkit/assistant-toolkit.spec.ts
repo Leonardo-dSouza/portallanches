@@ -235,6 +235,12 @@ describe('AssistantToolkit', () => {
       'Falha ao consultar',
     );
     expect(JSON.stringify(database)).not.toContain('ECONNREFUSED');
+    // O refino responde 422 ao erro de entrada e 503 à falha do banco.
+    expect([missing, http, database]).toMatchObject([
+      { cause: 'input' },
+      { cause: 'input' },
+      { cause: 'unavailable' },
+    ]);
   });
 
   it('saída com campo fora do schema não passa (vira aviso genérico)', async () => {

@@ -19,6 +19,15 @@ const isAlive = (run: RecentRun, now: Date): boolean =>
   now.getTime() - run.startedAt.getTime() < STALE_RUN_MS;
 
 /**
+ * Há execução viva (RUNNING há menos de 2 min)? O caminho sem modelo (refino, pergunta salva) só respeita isto,
+ * não o limite do dia.
+ *
+ * @example isBusy(recentRuns, new Date()) // true
+ */
+export const isBusy = (runs: readonly RecentRun[], now: Date): boolean =>
+  runs.some((run) => isAlive(run, now));
+
+/**
  * Por que a pergunta não pode começar agora, ou `null` se pode: uma resposta por vez e no máximo 60 por
  * dia (todas as execuções do modelo no dia contam, inclusive as que falharam; refino não conta).
  *
@@ -29,7 +38,7 @@ export function quotaRejection(
   now: Date,
   timeZone: string,
 ): QuotaRejection | null {
-  if (runs.some((run) => isAlive(run, now))) return 'ASSISTANT_BUSY';
+  if (isBusy(runs, now)) return 'ASSISTANT_BUSY';
   const today = toBusinessDate(now, timeZone);
   // Refino (provider 'none') não chama o modelo nem gasta: trava a vez, mas não conta para o limite do dia.
   const todays = runs.filter(

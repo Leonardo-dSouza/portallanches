@@ -1,7 +1,13 @@
-import { HttpException, NotFoundException } from '@nestjs/common';
+import {
+  HttpException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ERROR_MESSAGES } from './constants/assistant-instructions.js';
 import type { AssistantErrorCode } from './contracts/assistant-run.js';
 import type { AssistantStreamEvent } from './contracts/stream-events.js';
+import type { ToolOutcome } from './toolkit/assistant-toolkit.js';
 
 /**
  * Conversa que não existe ou é de outro usuário: as duas somem como 404 (como no Stardust).
@@ -34,3 +40,45 @@ export const errorEvent = (code: AssistantErrorCode): AssistantStreamEvent => ({
   code,
   message: ERROR_MESSAGES[code],
 });
+
+/**
+ * Resposta que não existe ou é de conversa alheia: some como 404, igual à conversa.
+ *
+ * @example throw answerNotFound(42)
+ */
+export const answerNotFound = (messageId: number) =>
+  new NotFoundException(
+    `Mensagem ${messageId} não encontrada: esperado o id de uma resposta do assistente numa conversa sua`,
+  );
+
+/**
+ * Cartão sem passo de origem (os passos somem em 90 dias): não há o que refazer.
+ *
+ * @example throw staleQuery(42)
+ */
+export const staleQuery = (messageId: number) =>
+  new NotFoundException(
+    `Mensagem ${messageId}: consulta antiga; pergunte de novo (os passos guardados somem em 90 dias)`,
+  );
+
+/**
+ * Clique que não serve (cartão, opção, apelido, período): 422 com o que veio e o que se espera.
+ *
+ * @example throw refineRejection('Opção "ontem" não existe no cartão 0: esperado uma de [esta_semana]')
+ */
+export const refineRejection = (message: string) =>
+  new UnprocessableEntityException(message);
+
+/**
+ * Ferramenta que recusou a entrada refeita (422 com a mensagem dela) ou cuja leitura caiu (503, sem detalhe).
+ *
+ * @example throw toolRejection({ ok: false, cause: 'input', error: 'Insumo 99 não existe: ...', ... })
+ */
+export function toolRejection(
+  failure: Extract<ToolOutcome, { ok: false }>,
+): HttpException {
+  if (failure.cause === 'input') return refineRejection(failure.error);
+  return new ServiceUnavailableException(
+    `Falha ao consultar ${failure.label} agora: tente de novo em instantes`,
+  );
+}

@@ -19,8 +19,10 @@ import { AskAssistantService } from './ask-assistant.service.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
 import type {
   ConversationDetail,
+  ConversationMessage,
   ConversationSummary,
 } from './contracts/conversation.js';
+import { RefineAnswerService } from './refine-answer.service.js';
 import {
   ASSISTANT_MODEL_SETTINGS,
   assistantStatusOf,
@@ -38,6 +40,7 @@ export class AssistantController {
     @Inject(AssistantConversationsService)
     private readonly conversations: AssistantConversationsService,
     @Inject(AskAssistantService) private readonly asker: AskAssistantService,
+    @Inject(RefineAnswerService) private readonly refiner: RefineAnswerService,
   ) {}
 
   /** Sem chave no ambiente a aba mostra "desligado" em vez de tentar perguntar. */
@@ -92,5 +95,20 @@ export class AssistantController {
     await streamAnswer(response, (channel) =>
       this.asker.answer(prepared, channel),
     );
+  }
+
+  /**
+   * Clique num botão de cartão: refaz a consulta sem o modelo e devolve a mensagem nova (JSON, sem stream).
+   * Corpo inválido 400, resposta alheia 404, opção que não está no cartão 422, outra resposta rodando 429.
+   *
+   * @example POST /assistant/messages/42/refine { "cardIndex": 0, "optionId": "mes-2026-11" }
+   */
+  @Post('messages/:id/refine')
+  refine(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: unknown,
+  ): Promise<ConversationMessage> {
+    return this.refiner.refine(user, id, body);
   }
 }

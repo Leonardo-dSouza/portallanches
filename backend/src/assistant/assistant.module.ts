@@ -15,6 +15,8 @@ import {
   AssistantToolSources,
 } from './assistant-tool-sources.js';
 import { AssistantController } from './assistant.controller.js';
+import { DeterministicAnswerService } from './deterministic-answer.service.js';
+import { RefineAnswerService } from './refine-answer.service.js';
 import { ALIAS_REPOSITORY } from './persistence/alias-repository.js';
 import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
 import { PrismaAliasRepository } from './persistence/prisma-alias.repository.js';
@@ -59,6 +61,8 @@ import {
     ASSISTANT_RUNNER_PROVIDER,
     { provide: ASSISTANT_LOG, useValue: jsonAssistantLog },
     AskAssistantService,
+    DeterministicAnswerService,
+    RefineAnswerService,
   ],
 })
 export class AssistantModule {}

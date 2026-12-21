@@ -1,5 +1,9 @@
 import type { RecentRun } from '../contracts/assistant-run.js';
-import { DAILY_QUESTION_LIMIT, quotaRejection } from './assistant-quota.js';
+import {
+  DAILY_QUESTION_LIMIT,
+  isBusy,
+  quotaRejection,
+} from './assistant-quota.js';
 
 const ZONE = 'America/Sao_Paulo';
 // 23h de sexta, 11/12, em Brasília.
@@ -74,5 +78,19 @@ describe('quotaRejection', () => {
     expect(quotaRejection([...today(59), earlyTonight], NOW, ZONE)).toBe(
       'ASSISTANT_DAILY_LIMIT',
     );
+  });
+});
+
+describe('isBusy', () => {
+  const running = (minutes: number): RecentRun => ({
+    status: 'RUNNING',
+    startedAt: minutesAgo(minutes),
+    provider: 'none',
+  });
+
+  it('execução viva trava; morta (mais de 2 min) ou fechada não', () => {
+    expect(isBusy([running(1)], NOW)).toBe(true);
+    expect(isBusy([running(3)], NOW)).toBe(false);
+    expect(isBusy(today(DAILY_QUESTION_LIMIT), NOW)).toBe(false);
   });
 });

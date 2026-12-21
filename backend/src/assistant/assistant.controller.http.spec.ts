@@ -13,6 +13,9 @@ import {
 import { ASSISTANT_LOG } from './assistant-log.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
 import { AssistantController } from './assistant.controller.js';
+import { DeterministicAnswerService } from './deterministic-answer.service.js';
+import { RefineAnswerService } from './refine-answer.service.js';
+import { AssistantToolkit } from './toolkit/assistant-toolkit.js';
 import { FakeAssistantRepository } from './persistence/assistant-fakes.fixture.js';
 import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
 import {
@@ -26,6 +29,8 @@ import {
   type ScriptedStep,
 } from './runtime/fake-assistant-model.fixture.js';
 import { fakeToolkit } from './toolkit/toolkit-fakes.fixture.js';
+import { answerCardOf } from './domain/answer-card.js';
+import { OWNER_CONTEXT, PAO } from './tools/tool-fakes.fixture.js';
 
 const SESSIONS: Record<string, SessionUser> = {
   admin: { id: 1, name: 'dono', role: 'ADMIN' },
@@ -51,6 +56,39 @@ const FIADO_SCRIPT: ScriptedStep[] = [
 const scriptedRunner = (script: ScriptedStep[] = FIADO_SCRIPT) =>
   new AssistantRunner(new FakeAssistantModel(script), fakeToolkit());
 
+/** Resposta com o cartão do consumo do pão, como o runner grava (execução, passo e cartão ligado a ele). */
+async function seedConsumptionAnswer(
+  repository: FakeAssistantRepository,
+  conversationId: number,
+): Promise<number> {
+  const input = { insumoId: PAO, periodo: { preset: 'ultimas_4_semanas' } };
+  const outcome = await fakeToolkit().run(
+    'get_supply_consumption',
+    input,
+    OWNER_CONTEXT,
+  );
+  if (!outcome.ok || !outcome.card) throw new Error('consumo sem cartão');
+  const run = repository.seedRun({ userId: 0, conversationId });
+  await repository.addSteps(run.id, [
+    {
+      index: 0,
+      kind: 'TOOL',
+      tool: 'get_supply_consumption',
+      input,
+      output: outcome.output,
+      outcome: 'ok',
+      durationMs: 5,
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedTokens: 0,
+    },
+  ]);
+  const card = answerCardOf(outcome.card, { runId: run.id, stepIndex: 0 });
+  return repository.addMessage(conversationId, 'ASSISTANT', 'consumo', {
+    cards: [card],
+  });
+}
+
 type AppOptions = {
   settings?: AssistantModelSettings;
   repository?: FakeAssistantRepository;
@@ -67,6 +105,9 @@ async function startApp(options: AppOptions = {}): Promise<INestApplication> {
     providers: [
       AssistantConversationsService,
       AskAssistantService,
+      DeterministicAnswerService,
+      RefineAnswerService,
+      { provide: AssistantToolkit, useValue: fakeToolkit() },
       { provide: ASSISTANT_RUNNER, useValue: options.runner ?? null },
       { provide: ASSISTANT_LOG, useValue: () => undefined },
       { provide: BUSINESS_TIMEZONE, useValue: 'America/Sao_Paulo' },
@@ -101,6 +142,7 @@ const ROUTES: [Method, string][] = [
   ['get', '/assistant/conversations/1'],
   ['delete', '/assistant/conversations/1'],
   ['post', '/assistant/conversations/1/messages'],
+  ['post', '/assistant/messages/1/refine'],
 ];
 
 /** Nomes dos eventos do corpo SSE, na ordem. */
@@ -270,6 +312,32 @@ describe('rotas /assistant', () => {
     const response = await ask(app, 1, 'oi').expect(503);
 
     expect(response.body).toMatchObject({ code: 'ASSISTANT_DISABLED' });
+  });
+
+  it('refino: 201 com a mensagem nova; corpo inválido 400; resposta de outro admin 404', async () => {
+    const repository = new FakeAssistantRepository(() => NOW);
+    const mine = repository.seed({ userId: SESSIONS.admin.id });
+    const others = repository.seed({ userId: SESSIONS.outro.id });
+    const origin = await seedConsumptionAnswer(repository, mine.id);
+    const alien = await seedConsumptionAnswer(repository, others.id);
+    app = await startApp({ repository });
+    const refine = (id: number, body: object) =>
+      call(app, 'post', `/assistant/messages/${id}/refine`, 'admin').send(body);
+
+    const created = await refine(origin, {
+      cardIndex: 0,
+      optionId: 'esta_semana',
+    }).expect(201);
+    await refine(origin, { cardIndex: 'zero', optionId: 'esta_semana' }).expect(
+      400,
+    );
+    await refine(alien, { cardIndex: 0, optionId: 'esta_semana' }).expect(404);
+
+    expect(created.body).toMatchObject({
+      role: 'ASSISTANT',
+      refineOf: origin,
+      cards: [{ kind: 'supply_consumption', v: 1 }],
+    });
   });
 
   it('texto vazio: 400; conversa de outro admin: 404', async () => {

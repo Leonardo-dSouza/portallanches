@@ -12,6 +12,7 @@ import type {
 import type { MessageSource } from '../contracts/conversation.js';
 import type { EmitEvent } from '../contracts/stream-events.js';
 import type { TokenUsage } from '../contracts/token-usage.js';
+import { answerCardOf } from '../domain/answer-card.js';
 import type { ToolOutcome } from '../toolkit/assistant-toolkit.js';
 
 export type { ToolCallRecord };
@@ -109,13 +110,7 @@ export class RunState {
   /** Cartão da ferramenta que acabou de rodar, com versão e o passo de origem (o refino refaz esse passo). */
   addCard(draft: CardDraft): AnswerCard {
     const stepIndex = this.steps.length - 1;
-    const source = { runId: this.request.runId, stepIndex };
-    const card: AnswerCard = {
-      ...draft.body,
-      v: 1,
-      options: draft.options,
-      source,
-    };
+    const card = answerCardOf(draft, { runId: this.request.runId, stepIndex });
     this.cards.push(card);
     return card;
   }
