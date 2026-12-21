@@ -17,7 +17,11 @@ export type EvalOutcome = {
   text: string;
   /** O texto do modelo quando a conferência de R$ o trocou pelo aviso. */
   originalText: string | null;
+  /** Valores da resposta sem fonte, marcados "não conferido" (alvo da Etapa 1.5: ≤ 10% das respostas). */
+  unverified: string[];
   errorCode: string | null;
+  /** Status e tipo do erro do provedor (nunca a mensagem dele), para saber se o pedido foi recusado. */
+  errorDetail: string | null;
   cards: number;
   usage: TokenUsage;
   costMicroUsd: number;
@@ -99,11 +103,14 @@ export function toOutcome(
       ...measured,
       text: '',
       originalText: null,
+      unverified: [],
       errorCode: result.code,
+      errorDetail: result.detail,
     };
   }
-  const { text, originalText } = result.answer;
-  return { ...measured, text, originalText, errorCode: null };
+  const { text, originalText, unverified } = result.answer;
+  const done = { text, originalText, unverified };
+  return { ...measured, ...done, errorCode: null, errorDetail: null };
 }
 
 function gradeLine(grade: ToolGrade): string {
@@ -126,8 +133,13 @@ function usageLine(outcome: EvalOutcome): string {
 
 function answerLines(outcome: EvalOutcome): string[] {
   if (outcome.status === 'FAILED')
-    return [`ERRO: ${outcome.errorCode ?? 'aba fechada'}`];
+    return [
+      `ERRO: ${outcome.errorCode ?? 'aba fechada'} (${outcome.errorDetail})`,
+    ];
   const lines = [`resposta: ${outcome.text}`];
+  if (outcome.unverified.length) {
+    lines.push(`não conferido: ${outcome.unverified.join('; ')}`);
+  }
   if (outcome.originalText !== null) {
     lines.push(
       `TROCADA pelo aviso; o modelo tinha escrito: ${outcome.originalText}`,

@@ -42,7 +42,13 @@ type EvalSession = {
   today: string;
 };
 
-type EvalTally = { asked: number; passed: number; costMicroUsd: number };
+type EvalTally = {
+  asked: number;
+  passed: number;
+  /** Respostas com algum valor marcado "não conferido". */
+  unverified: number;
+  costMicroUsd: number;
+};
 
 /** Espera de um 429 do provedor antes da única nova tentativa. */
 const RATE_LIMIT_WAIT_MS = 30_000;
@@ -131,6 +137,7 @@ function record(
 ): void {
   tally.asked += 1;
   tally.costMicroUsd += outcome.costMicroUsd;
+  if (outcome.unverified.length) tally.unverified += 1;
   const answered = outcome.status !== 'FAILED';
   if (answered && gradeTools(item.expectTools, outcome.tools).ok)
     tally.passed += 1;
@@ -140,7 +147,12 @@ async function runQuestions(
   session: EvalSession,
   options: EvalOptions,
 ): Promise<EvalTally> {
-  const tally: EvalTally = { asked: 0, passed: 0, costMicroUsd: 0 };
+  const tally: EvalTally = {
+    asked: 0,
+    passed: 0,
+    unverified: 0,
+    costMicroUsd: 0,
+  };
   for (const [index, item] of selectedQuestions(options)) {
     if (tally.costMicroUsd >= options.capMicroUsd) {
       console.log(
@@ -169,7 +181,7 @@ async function main(): Promise<void> {
     );
     const tally = await runQuestions(session, options);
     console.log(
-      `${tally.passed}/${tally.asked} com as ferramentas certas; gasto da rodada ${formatUsd(tally.costMicroUsd)}`,
+      `${tally.passed}/${tally.asked} com as ferramentas certas; ${tally.unverified} com "não conferido"; gasto da rodada ${formatUsd(tally.costMicroUsd)}`,
     );
   } finally {
     await app.close();

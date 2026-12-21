@@ -106,6 +106,15 @@ describe('toOutcome', () => {
     });
   });
 
+  it('leva os valores marcados como não conferidos', () => {
+    const marked: RunResult = {
+      ...COMPLETED,
+      answer: { ...COMPLETED.answer, unverified: ['R$ 878,00'] },
+    };
+    const outcome = toOutcome(marked, HAIKU, { cards: 0, durationMs: 1 });
+    expect(outcome.unverified).toEqual(['R$ 878,00']);
+  });
+
   it('numa falha guarda o código e o custo do que já foi gasto', () => {
     const failed: RunResult = {
       status: 'FAILED',
@@ -117,6 +126,7 @@ describe('toOutcome', () => {
     expect(outcome).toMatchObject({
       text: '',
       errorCode: 'PROVIDER_LIMIT',
+      errorDetail: 'status=429',
       costMicroUsd: 240,
     });
   });
@@ -157,12 +167,23 @@ describe('outcomeLines', () => {
     );
   });
 
+  it('mostra os valores não conferidos logo depois da resposta', () => {
+    const marked: RunResult = {
+      ...COMPLETED,
+      answer: { ...COMPLETED.answer, unverified: ['R$ 878,00', '12 un'] },
+    };
+    const outcome = toOutcome(marked, HAIKU, { cards: 0, durationMs: 1 });
+    const lines = outcomeLines(1, question, outcome);
+    const answer = lines.indexOf('resposta: Peça 40 pães.');
+    expect(lines[answer + 1]).toBe('não conferido: R$ 878,00; 12 un');
+  });
+
   it('numa falha mostra o código e a ferramenta que faltou', () => {
     const failed = toOutcome(
       {
         status: 'FAILED',
         code: 'ASSISTANT_TIMEOUT',
-        detail: 'x',
+        detail: 'status=400 type=invalid_request_error',
         trace: { usages: [], toolCalls: [], steps: [] },
       },
       HAIKU,
@@ -173,6 +194,8 @@ describe('outcomeLines', () => {
     expect(lines).toContain(
       'ferramentas: FALHOU (faltou find_supply, forecast_supply_order)',
     );
-    expect(lines).toContain('ERRO: ASSISTANT_TIMEOUT');
+    expect(lines).toContain(
+      'ERRO: ASSISTANT_TIMEOUT (status=400 type=invalid_request_error)',
+    );
   });
 });
