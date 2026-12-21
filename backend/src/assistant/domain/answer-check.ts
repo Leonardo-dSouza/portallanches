@@ -33,6 +33,18 @@ function writtenQuantities(text: string): WrittenAmount[] {
 }
 
 /**
+ * Números que as evidências sustentam (saídas, cartões gravados e perguntas do dono).
+ *
+ * @example evidenceNumbers({ toolOutputs: [{ total: '12.50' }], cardTexts: [], questions: [] }) // [12.5]
+ */
+export function evidenceNumbers(evidence: AnswerEvidence): number[] {
+  return groundedNumbers({
+    toolOutputs: evidence.toolOutputs,
+    texts: [...evidence.cardTexts, ...evidence.questions],
+  });
+}
+
+/**
  * Valores da resposta sem fonte, como escritos, na ordem e sem repetição. R$ sempre; quantidade só quando a
  * resposta tem cartão (o comentário não pode contradizer a tabela).
  *
@@ -43,10 +55,7 @@ export function unverifiedValues(
   evidence: AnswerEvidence,
   hasCard: boolean,
 ): string[] {
-  const grounded = groundedNumbers({
-    toolOutputs: evidence.toolOutputs,
-    texts: [...evidence.cardTexts, ...evidence.questions],
-  });
+  const grounded = evidenceNumbers(evidence);
   const written = [
     ...readAmounts(text),
     ...(hasCard ? writtenQuantities(text) : []),

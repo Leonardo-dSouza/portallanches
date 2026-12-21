@@ -11,6 +11,7 @@ import {
   type ModelTurn,
 } from '../contracts/assistant-model.js';
 import type { AssistantErrorCode } from '../contracts/assistant-run.js';
+import type { ToolRunContext } from '../contracts/assistant-tool.js';
 import type { MessageSource } from '../contracts/conversation.js';
 import type { TokenUsage } from '../contracts/token-usage.js';
 import { assistantContext } from '../domain/assistant-context.js';
@@ -109,10 +110,11 @@ export class AssistantRunner {
   }
 
   private async runTools(state: RunState, calls: readonly ModelToolCall[]) {
-    const { user, emit } = state.request;
+    const { emit } = state.request;
     const results = [];
     for (const call of calls) {
-      const outcome = await this.toolkit.run(call.name, call.input, user);
+      const context = toolContext(state);
+      const outcome = await this.toolkit.run(call.name, call.input, context);
       emit({ type: 'step', tool: outcome.name, label: outcome.label });
       if (outcome.ok && outcome.card) {
         emit({ type: 'card', kind: outcome.card, data: outcome.output });
@@ -121,6 +123,16 @@ export class AssistantRunner {
     }
     return results;
   }
+}
+
+/** Evidência das ferramentas: saídas desta execução e perguntas do dono da janela, nunca respostas do modelo. */
+function toolContext(state: RunState): ToolRunContext {
+  const { user, messages } = state.request;
+  const questions = messages
+    .filter((message) => message.role === 'USER')
+    .map((message) => message.content);
+  const evidence = { toolOutputs: state.toolOutputs, cardTexts: [], questions };
+  return { user, evidence };
 }
 
 function trace(state: RunState): RunTrace {

@@ -2,6 +2,7 @@
 import { TOOL_TEXTS } from '../constants/tool-descriptions.js';
 import type { BusinessToday } from '../contracts/assistant-tool.js';
 import type { ConsumptionSource } from '../contracts/consumption-source.js';
+import { CalculateTool } from '../tools/calculate.tool.js';
 import { FindSupplyTool } from '../tools/find-supply.tool.js';
 import { ForecastSupplyOrderTool } from '../tools/forecast-supply-order.tool.js';
 import { GetExpensesSummaryTool } from '../tools/get-expenses-summary.tool.js';
@@ -24,6 +25,7 @@ import type {
 } from '../tools/tool-reads.js';
 import { AssistantToolkit } from './assistant-toolkit.js';
 import { bindTool, type BoundTool, type ToolBinding } from './bound-tool.js';
+import * as calc from './schemas/calc-schemas.js';
 import * as money from './schemas/money-schemas.js';
 import * as sales from './schemas/sales-schemas.js';
 import * as supply from './schemas/supply-schemas.js';
@@ -157,6 +159,13 @@ const fiadoTotals: ToolFactory = (deps) =>
     output: money.fiadoTotalsOutput,
   });
 
+const calculation: ToolFactory = () =>
+  bound({
+    tool: new CalculateTool(),
+    input: calc.calcInput,
+    output: calc.calcOutput,
+  });
+
 const FACTORIES: readonly ToolFactory[] = [
   salesSummary,
   salesByWeekday,
@@ -169,12 +178,13 @@ const FACTORIES: readonly ToolFactory[] = [
   supplyPrices,
   expensesSummary,
   fiadoTotals,
+  calculation,
 ];
 
 /**
- * Monta o toolkit com as 11 ferramentas de leitura da Etapa 1.
+ * Monta o toolkit com as ferramentas de leitura e a de contas.
  *
- * @example buildAssistantToolkit(deps).definitions().length // 11
+ * @example buildAssistantToolkit(deps).definitions().length // 12
  */
 export function buildAssistantToolkit(
   deps: ToolDependencies,

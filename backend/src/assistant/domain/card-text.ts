@@ -13,6 +13,7 @@ import type {
   SupplyPriceRow,
 } from '../contracts/answer-parts.js';
 import { brl, dayMonth, formatQuantity, periodHeader } from './card-format.js';
+import { formatCalcValue } from './calculation.js';
 import { monthLabel } from './periods.js';
 
 type Body<K extends CardBody['kind']> = Extract<CardBody, { kind: K }>;
@@ -148,7 +149,9 @@ function consumptionText(card: Body<'supply_consumption'>): string[] {
 }
 
 function calculationText(card: Body<'calculation'>): string[] {
-  const terms = card.terms.map((term) => `${term.rotulo} (${brl(term.valor)})`);
+  const terms = card.terms.map(
+    (term) => `${term.rotulo} (${formatCalcValue(term.valor, card.unit)})`,
+  );
   return [`Conta: ${card.expression}`, `Parcelas: ${terms.join(', ')}`];
 }
 

@@ -59,4 +59,9 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
     description:
       'Quantos clientes têm fiado em aberto e o total a receber. Não existem nomes de clientes aqui: nunca invente nomes.',
   },
+  calcular: {
+    label: 'Conta',
+    description:
+      'Faz contas que nenhuma consulta faz pronta: soma (parcela com sinal "-" subtrai), subtração (a primeira menos as outras), média, percentual (a de b) e razão (a por b). Cada valor tem de vir de uma consulta desta resposta, de um cartão da conversa ou da pergunta do dono, copiado com ponto e até 2 casas ("4943.40"); valor sem fonte é recusado. Use sempre que for somar, subtrair, dividir ou tirar média de números; nunca faça conta de cabeça.',
+  },
 };

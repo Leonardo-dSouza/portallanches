@@ -140,6 +140,9 @@ export type CalcOperation =
 
 export type CalcTerm = { rotulo: string; valor: string; sinal: '+' | '-' };
 
+/** Como mostrar as parcelas: em R$ ou como número (pedidos, unidades). */
+export type CalcUnit = 'reais' | 'quantidade';
+
 export type CardBody =
   | {
       kind: 'product_sales';
@@ -173,6 +176,7 @@ export type CardBody =
   | {
       kind: 'calculation';
       operation: CalcOperation;
+      unit: CalcUnit;
       terms: CalcTerm[];
       result: string;
       expression: string;

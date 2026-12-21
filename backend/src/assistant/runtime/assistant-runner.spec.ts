@@ -17,7 +17,11 @@ const QUESTION = [{ role: 'USER' as const, content: 'quanto tenho de fiado?' }];
 
 async function runScript(
   script: ScriptedStep[],
-  options: { timeoutMs?: number; abort?: AbortController } = {},
+  options: {
+    timeoutMs?: number;
+    abort?: AbortController;
+    question?: string;
+  } = {},
 ) {
   const model = new FakeAssistantModel(script);
   const limits = { maxSteps: 6, timeoutMs: options.timeoutMs ?? 5_000 };
@@ -26,7 +30,9 @@ async function runScript(
   const signal = (options.abort ?? new AbortController()).signal;
   const result = await runner.run({
     user: OWNER,
-    messages: QUESTION,
+    messages: options.question
+      ? [{ role: 'USER' as const, content: options.question }]
+      : QUESTION,
     today: TODAY,
     signal,
     emit: (event) => events.push(event),
@@ -72,7 +78,32 @@ describe('AssistantRunner', () => {
       },
     ]);
     expect(model.requests[0].context).toContain('(2026-12-16)');
-    expect(model.requests[0].tools).toHaveLength(11);
+    expect(model.requests[0].tools).toHaveLength(12);
+  });
+
+  it('calcular aceita valor da pergunta do dono e da saída desta execução', async () => {
+    const parcelas = [
+      { rotulo: 'fiado', valor: '200.00', sinal: '+' },
+      { rotulo: 'reserva', valor: '50.00', sinal: '+' },
+    ];
+    const { model } = await runScript(
+      [
+        { calls: [{ name: 'get_fiado_totals', input: {} }] },
+        {
+          calls: [
+            {
+              name: 'calcular',
+              input: { operacao: 'soma', unidade: 'reais', parcelas },
+            },
+          ],
+        },
+        { deltas: ['Dá R$ 250,00.'] },
+      ],
+      { question: 'fiado mais os R$ 50 da reserva?' },
+    );
+
+    expect(model.answers[1][0]).toMatchObject({ isError: false });
+    expect(model.answers[1][0].content).toContain('"result":"250.00"');
   });
 
   it('previsão de pedido emite o cartão com a conta logo depois do step', async () => {

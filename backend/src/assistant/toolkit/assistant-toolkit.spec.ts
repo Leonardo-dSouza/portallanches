@@ -1,7 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
 import type { AssistantTool } from '../contracts/assistant-tool.js';
-import { callWith, OWNER, PAO, PII } from '../tools/tool-fakes.fixture.js';
+import {
+  callWith,
+  OWNER,
+  OWNER_CONTEXT,
+  PAO,
+  PII,
+} from '../tools/tool-fakes.fixture.js';
 import { AssistantToolkit } from './assistant-toolkit.js';
 import { bindTool } from './bound-tool.js';
 import { fakeToolkit } from './toolkit-fakes.fixture.js';
@@ -21,7 +27,41 @@ const VALID_INPUTS: Record<string, unknown> = {
   get_supply_prices: { insumoId: null, ...period },
   get_product_costs: { filtro: 'todos', busca: null },
   get_fiado_totals: {},
+  calcular: {
+    operacao: 'soma',
+    unidade: 'reais',
+    parcelas: [
+      { rotulo: 'a', valor: '10.00', sinal: '+' },
+      { rotulo: 'b', valor: '20.00', sinal: '+' },
+    ],
+  },
 };
+
+/** Valores do `calcular` de VALID_INPUTS ditos pelo dono. */
+const CALC_CONTEXT = {
+  ...OWNER_CONTEXT,
+  evidence: { ...OWNER_CONTEXT.evidence, questions: ['soma 10 e 20'] },
+};
+
+// Limites do modo strict somando todas as ferramentas de uma chamada (docs da API, "Schema complexity limits").
+const STRICT_LIMITS = { tools: 20, optional: 24, unions: 16 };
+
+type SchemaLoad = { optional: number; unions: number };
+
+/** Parâmetros opcionais e com união (anyOf/type lista) do JSON Schema, contando os aninhados. */
+function schemaLoad(node: unknown): SchemaLoad {
+  const total = { optional: 0, unions: 0 };
+  for (const object of objectNodes(node)) {
+    const properties = (object.properties ?? {}) as Record<string, SchemaNode>;
+    const required = (object.required ?? []) as string[];
+    for (const [key, property] of Object.entries(properties)) {
+      if (!required.includes(key)) total.optional += 1;
+      if ('anyOf' in property || Array.isArray(property.type))
+        total.unions += 1;
+    }
+  }
+  return total;
+}
 
 type SchemaNode = Record<string, unknown>;
 const UNSUPPORTED = [
@@ -76,7 +116,16 @@ const failing = new AssistantToolkit([
 ]);
 
 describe('AssistantToolkit', () => {
-  it('11 ferramentas com descrição e entrada no formato do modo strict', () => {
+  it('cabe nos limites do modo strict: ferramentas, opcionais e uniões', () => {
+    const definitions = realToolkit().definitions();
+    const load = schemaLoad(definitions.map((tool) => tool.inputSchema));
+
+    expect(definitions.length).toBeLessThanOrEqual(STRICT_LIMITS.tools);
+    expect(load.optional).toBeLessThanOrEqual(STRICT_LIMITS.optional);
+    expect(load.unions).toBeLessThanOrEqual(STRICT_LIMITS.unions);
+  });
+
+  it('ferramentas com descrição e entrada no formato do modo strict', () => {
     const definitions = realToolkit().definitions();
     const objects = objectNodes(definitions.map((tool) => tool.inputSchema));
 
@@ -97,11 +146,15 @@ describe('AssistantToolkit', () => {
   it('roda com a entrada válida e devolve o rótulo do "De onde veio"; previsão leva o cartão', async () => {
     const toolkit = realToolkit();
 
-    const found = await toolkit.run('find_supply', { busca: 'pão' }, OWNER);
+    const found = await toolkit.run(
+      'find_supply',
+      { busca: 'pão' },
+      OWNER_CONTEXT,
+    );
     const forecast = await toolkit.run(
       'forecast_supply_order',
       VALID_INPUTS.forecast_supply_order,
-      OWNER,
+      OWNER_CONTEXT,
     );
 
     expect(found).toMatchObject({ ok: true, label: 'Busca de insumo' });
@@ -112,7 +165,7 @@ describe('AssistantToolkit', () => {
     const outcome = await realToolkit().run(
       'get_fiado_totals',
       { userId: 99 },
-      OWNER,
+      OWNER_CONTEXT,
     );
 
     expect(outcome.ok).toBe(false);
@@ -122,7 +175,7 @@ describe('AssistantToolkit', () => {
   });
 
   it('ferramenta que não existe: erro com a lista das que existem', async () => {
-    const outcome = await realToolkit().run('apagar_tudo', {}, OWNER);
+    const outcome = await realToolkit().run('apagar_tudo', {}, OWNER_CONTEXT);
 
     expect(outcome.ok === false && outcome.error).toContain(
       '"apagar_tudo" não existe',
@@ -135,17 +188,17 @@ describe('AssistantToolkit', () => {
     const missing = await toolkit.run(
       'get_supply_consumption',
       { insumoId: 99, ...period },
-      OWNER,
+      OWNER_CONTEXT,
     );
     const http = await failing.run(
       'fake_failing',
       { quebra: 'http400' },
-      OWNER,
+      OWNER_CONTEXT,
     );
     const database = await failing.run(
       'fake_failing',
       { quebra: 'banco' },
-      OWNER,
+      OWNER_CONTEXT,
     );
 
     expect(missing.ok === false && missing.error).toContain(
@@ -164,7 +217,7 @@ describe('AssistantToolkit', () => {
     const outcome = await failing.run(
       'fake_failing',
       { quebra: 'saida' },
-      OWNER,
+      OWNER_CONTEXT,
     );
 
     expect(outcome.ok === false && outcome.error).toContain(
@@ -176,7 +229,7 @@ describe('AssistantToolkit', () => {
     const toolkit = realToolkit();
 
     for (const [name, input] of Object.entries(VALID_INPUTS)) {
-      const outcome = await toolkit.run(name, input, OWNER);
+      const outcome = await toolkit.run(name, input, CALC_CONTEXT);
       expect(outcome.ok, name).toBe(true);
       for (const secret of PII) {
         expect(JSON.stringify(outcome), name).not.toContain(secret);

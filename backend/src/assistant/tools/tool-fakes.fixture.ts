@@ -1,7 +1,8 @@
 // Fakes nomeados das portas das ferramentas. Os dados trazem de propósito campos com dados de clientes
 // (nome, telefone, rua) além do que a porta pede: a spec de PII prova que nada disso sai.
 import type { SessionUser } from '../../auth/session-user.js';
-import type { ToolCall } from '../contracts/assistant-tool.js';
+import type { AnswerEvidence } from '../contracts/answer-parts.js';
+import type { ToolCall, ToolRunContext } from '../contracts/assistant-tool.js';
 import type {
   ConsumptionHistory,
   ConsumptionSource,
@@ -26,13 +27,28 @@ export const OWNER: SessionUser = { id: 1, name: 'dono', role: 'ADMIN' };
 export const TODAY = '2026-12-16';
 export const PII = ['Maria da Silva', '11 98888-7777', 'Rua das Flores'];
 
+export const NO_EVIDENCE: AnswerEvidence = {
+  toolOutputs: [],
+  cardTexts: [],
+  questions: [],
+};
+
+/** Contexto de execução do dono sem evidência nenhuma (para `toolkit.run`). */
+export const OWNER_CONTEXT: ToolRunContext = {
+  user: OWNER,
+  evidence: NO_EVIDENCE,
+};
+
 /**
- * Chamada de ferramenta com a entrada já validada e o dono da sessão.
+ * Chamada de ferramenta com a entrada já validada, o dono da sessão e as evidências.
  *
  * @example await tool.handle(callWith({ periodo: { preset: 'hoje' } }))
  */
-export function callWith<Input>(input: Input): ToolCall<Input> {
-  return { input: () => input, user: () => OWNER };
+export function callWith<Input>(
+  input: Input,
+  evidence: AnswerEvidence = NO_EVIDENCE,
+): ToolCall<Input> {
+  return { input: () => input, user: () => OWNER, evidence: () => evidence };
 }
 
 const totals = (revenue: string, orders: number) => ({

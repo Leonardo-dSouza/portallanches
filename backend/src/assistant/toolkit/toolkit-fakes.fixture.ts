@@ -1,4 +1,4 @@
-// Toolkit real (11 ferramentas, schemas, validação) sobre os fakes das portas: para specs do toolkit e do runner.
+// Toolkit real (todas as ferramentas, schemas, validação) sobre os fakes das portas: para specs do toolkit e do runner.
 import {
   FakeAnalytics,
   FakeConsumptionSource,
@@ -25,9 +25,9 @@ const HISTORY = {
 };
 
 /**
- * As 11 ferramentas de verdade, lendo dos `Fake*`.
+ * As ferramentas de verdade, lendo dos `Fake*`.
  *
- * @example await fakeToolkit().run('find_supply', { busca: 'pão' }, OWNER)
+ * @example await fakeToolkit().run('find_supply', { busca: 'pão' }, OWNER_CONTEXT)
  */
 export function fakeToolkit(): AssistantToolkit {
   return buildAssistantToolkit({

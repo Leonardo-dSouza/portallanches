@@ -1,6 +1,8 @@
 import { HttpException } from '@nestjs/common';
-import type { SessionUser } from '../../auth/session-user.js';
-import type { ToolDefinition } from '../contracts/assistant-tool.js';
+import type {
+  ToolDefinition,
+  ToolRunContext,
+} from '../contracts/assistant-tool.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
 import type { BoundTool, ToolCard } from './bound-tool.js';
 
@@ -23,7 +25,7 @@ function messageFor(error: unknown): string {
 /**
  * A lista fechada de ferramentas do assistente: definições para o modelo e execução validada.
  *
- * @example await toolkit.run('find_supply', { busca: 'pão' }, admin) // { ok: true, output: { matches: [...] }, ... }
+ * @example await toolkit.run('find_supply', { busca: 'pão' }, { user: admin, evidence }) // { ok: true, output: { matches: [...] }, ... }
  */
 export class AssistantToolkit {
   private readonly byName: Map<string, BoundTool>;
@@ -43,7 +45,7 @@ export class AssistantToolkit {
   async run(
     name: string,
     rawInput: unknown,
-    user: SessionUser,
+    context: ToolRunContext,
   ): Promise<ToolOutcome> {
     const tool = this.byName.get(name);
     if (!tool) {
@@ -52,7 +54,7 @@ export class AssistantToolkit {
       return { ok: false, name, label: name, error };
     }
     try {
-      const output = await tool.run(rawInput, user);
+      const output = await tool.run(rawInput, context);
       return { ok: true, name, label: tool.label, output, card: tool.card };
     } catch (error) {
       return { ok: false, name, label: tool.label, error: messageFor(error) };

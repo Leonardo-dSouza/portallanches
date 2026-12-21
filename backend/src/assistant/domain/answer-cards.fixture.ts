@@ -179,6 +179,7 @@ export const SUPPLY_CONSUMPTION_CARD: Body<'supply_consumption'> = {
 export const CALCULATION_CARD: Body<'calculation'> = {
   kind: 'calculation',
   operation: 'soma',
+  unit: 'reais',
   terms: [
     { rotulo: 'outubro', valor: '4943.40', sinal: '+' },
     { rotulo: 'novembro', valor: '5340.10', sinal: '+' },
