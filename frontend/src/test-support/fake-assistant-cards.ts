@@ -128,3 +128,138 @@ export function savedMessage(
     ...fields,
   };
 }
+
+const NO_FLAGS = {
+  expired: false,
+  expiringSoon: false,
+  belowMin: false,
+  outOfStock: false,
+  oversold: false,
+};
+
+const FOUR_WEEKS = {
+  from: '2026-11-19',
+  to: '2026-12-16',
+  label: 'últimas 4 semanas',
+  clamped: false,
+};
+
+/** Outubro fechado e novembro fechado, com a média dos dois. */
+export const MONTHLY_CARD: AnswerCard = {
+  kind: 'monthly_sales',
+  rows: [
+    {
+      month: '2026-10',
+      revenue: '4943.40',
+      orders: 120,
+      byPayment: [{ method: 'Pix', total: '3943.40' }],
+      ifoodGross: '0.00',
+    },
+    {
+      month: '2026-11',
+      revenue: '5340.10',
+      orders: 130,
+      byPayment: [{ method: 'Pix', total: '5340.10' }],
+      ifoodGross: '120.00',
+    },
+  ],
+  total: { revenue: '10283.50', orders: 250 },
+  closedMonthsAverage: { revenue: '5141.75', orders: 125 },
+  averagedMonths: ['2026-10', '2026-11'],
+  clamped: false,
+  v: 1,
+  options: [],
+  source: { runId: 7, stepIndex: 1 },
+};
+
+/** Pão abaixo do mínimo e vencendo; refrigerante sem controle de estoque. */
+export const STOCK_CARD: AnswerCard = {
+  kind: 'stock',
+  rows: [
+    {
+      supplyId: 10,
+      name: 'Pão de hambúrguer',
+      countUnit: 'un',
+      tracked: true,
+      quantity: '4.000',
+      minStock: '20.000',
+      nextExpiry: '2026-12-18',
+      flags: { ...NO_FLAGS, expiringSoon: true, belowMin: true },
+    },
+    {
+      supplyId: 11,
+      name: 'Coca-Cola 2,5L',
+      countUnit: 'un',
+      tracked: false,
+      quantity: null,
+      minStock: null,
+      nextExpiry: null,
+      flags: NO_FLAGS,
+    },
+  ],
+  leftOut: [],
+  v: 1,
+  options: [],
+  source: { runId: 8, stepIndex: 1 },
+};
+
+const paid = (paidPerUnit: string, issuedAt: string) => ({
+  paidPerUnit,
+  issuedAt,
+  textoDeTerceiro: { produto: 'QUEIJO MUSS', fornecedor: 'Atacado Exemplo' },
+});
+
+export const PRICES_CARD: AnswerCard = {
+  kind: 'supply_prices',
+  period: FOUR_WEEKS,
+  rows: [
+    {
+      supplyId: 12,
+      supplyName: 'Muçarela',
+      countUnit: 'kg',
+      last: paid('32.90', '2026-12-10'),
+      cheapest: paid('29.90', '2026-11-25'),
+      spent: '310.00',
+      boughtQuantity: '10.000',
+      averagePerUnit: '31.00',
+      purchaseCount: 3,
+    },
+  ],
+  v: 1,
+  options: [],
+  source: { runId: 9, stepIndex: 1 },
+};
+
+export const CONSUMPTION_CARD: AnswerCard = {
+  kind: 'supply_consumption',
+  period: FOUR_WEEKS,
+  rows: [
+    {
+      supplyId: 10,
+      supplyName: 'Pão de hambúrguer',
+      countUnit: 'un',
+      total: 312.5,
+      openNights: 24,
+    },
+  ],
+  v: 1,
+  options: [],
+  source: { runId: 10, stepIndex: 1 },
+};
+
+/** "Outubro + novembro − gastos de novembro". */
+export const CALC_CARD: AnswerCard = {
+  kind: 'calculation',
+  operation: 'soma',
+  unit: 'reais',
+  terms: [
+    { rotulo: 'Vendas de outubro', valor: '4943.40', sinal: '+' },
+    { rotulo: 'Vendas de novembro', valor: '5340.10', sinal: '+' },
+    { rotulo: 'Gastos de novembro', valor: '3100.00', sinal: '-' },
+  ],
+  result: '7183.50',
+  expression: 'R$ 4.943,40 + R$ 5.340,10 − R$ 3.100,00 = R$ 7.183,50',
+  v: 1,
+  options: [],
+  source: null,
+};

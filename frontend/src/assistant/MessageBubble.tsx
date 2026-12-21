@@ -1,7 +1,8 @@
 import { Check, TriangleAlert } from 'lucide-react';
 import type { AnswerCard } from '../api/assistant-card-types';
+import { AnswerCardView } from './cards/AnswerCardView';
+import type { OptionHandler } from './cards/card-props';
 import type { ChatEntry, ChatStep, PendingAnswer } from './chat-state';
-import { ForecastCard } from './ForecastCard';
 import { plainAnswer } from './plain-answer';
 import { SourcesDisclosure } from './SourcesDisclosure';
 
@@ -9,17 +10,30 @@ interface AnswerBodyProps {
   text: string;
   cards: AnswerCard[];
   replaced: boolean;
+  /** Sem clique (resposta ainda chegando, sem id): os botões dos cartões ficam desligados. */
+  onOption?: OptionHandler;
+  busy?: boolean;
 }
 
-/** Por ora só o cartão de "quanto pedir" tem desenho; os outros cartões chegam na Tarefa 18. */
-const forecastsOf = (cards: AnswerCard[]) =>
-  cards.flatMap((card) => (card.kind === 'forecast' ? card.rows : []));
+const IGNORE_OPTION: OptionHandler = () => undefined;
 
-function AnswerBody({ text, cards, replaced }: AnswerBodyProps) {
+function AnswerBody({
+  text,
+  cards,
+  replaced,
+  onOption,
+  busy,
+}: AnswerBodyProps) {
   return (
     <>
-      {forecastsOf(cards).map((forecast) => (
-        <ForecastCard key={forecast.supplyId} forecast={forecast} />
+      {cards.map((card, index) => (
+        <AnswerCardView
+          key={`${card.kind}-${index}`}
+          card={card}
+          index={index}
+          onOption={onOption ?? IGNORE_OPTION}
+          busy={busy === true || !onOption}
+        />
       ))}
       {text && (
         <p className="assistant-text">

@@ -148,3 +148,79 @@
 .forecast-row dd {
   @apply m-0 text-right font-medium whitespace-nowrap tabular-nums;
 }
+
+/* Cartões da resposta (Etapa 1.5): tabela com o período no título, números à direita sem quebrar, total
+   no rodapé. O nome do produto quebra no celular; o número não. */
+.answer-card {
+  @apply flex w-full flex-col items-start gap-2;
+}
+.card-table-wrap {
+  @apply flex w-full max-w-[36rem] flex-col items-start gap-1;
+}
+.card-table-wrap .table-scroll {
+  @apply w-full;
+}
+.card-table caption {
+  @apply pb-2 text-left;
+}
+.card-title {
+  @apply block font-semibold text-ink;
+}
+.card-subtitle {
+  @apply block text-xs text-muted;
+}
+.card-table th[scope='row'] {
+  @apply text-left font-normal whitespace-normal normal-case tracking-normal text-sm text-ink;
+}
+.card-table tbody th[scope='row'],
+.card-table tbody td {
+  @apply bg-transparent py-2;
+}
+.card-table .totals th[scope='row'] {
+  @apply font-semibold text-ink;
+}
+.card-table td.num {
+  @apply whitespace-nowrap;
+}
+.card-flag {
+  @apply ml-2 inline-block rounded-full px-2 text-xs font-medium;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.card-notes {
+  @apply m-0 flex flex-col gap-1 text-sm text-muted;
+}
+.card-notes p {
+  @apply m-0;
+}
+.card-option-row {
+  @apply flex flex-wrap gap-2;
+}
+.card-fallback {
+  @apply m-0 w-full max-w-[36rem] rounded-control border border-line bg-sunken px-3 py-2 font-sans text-sm whitespace-pre-wrap;
+}
+.forecast-cards {
+  @apply flex w-full flex-wrap gap-3;
+}
+.calc-card {
+  @apply m-0 w-full max-w-[26rem] rounded-panel border border-line bg-surface px-4 py-3;
+}
+.calc-terms {
+  @apply mt-2 mb-0 flex list-none flex-col gap-1 p-0 text-sm;
+}
+.calc-terms li {
+  @apply grid items-baseline gap-2;
+  grid-template-columns: 1rem 1fr auto;
+}
+.calc-terms .num {
+  @apply text-right whitespace-nowrap tabular-nums;
+}
+.calc-sign {
+  @apply font-semibold text-muted;
+}
+.calc-result {
+  @apply my-2 border-t border-line pt-2 text-right font-display text-2xl font-bold tabular-nums;
+}
+.calc-expression {
+  @apply m-0 text-xs text-muted;
+}
