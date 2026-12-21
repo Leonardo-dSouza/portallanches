@@ -177,13 +177,14 @@ export class DeterministicAnswerService {
     request: DeterministicRequest,
     run: OpenRun,
   ): Promise<ConversationMessage> {
-    if (request.question !== null) {
-      await this.addQuestion(request.conversationId, request.question);
-    }
     const outcome = await this.runTool(user, request, run.runId);
     if (!outcome.ok) {
       await this.finish(run, request, outcome);
       throw toolRejection(outcome);
+    }
+    // A pergunta salva só grava depois que a leitura deu certo: recusada, não fica pergunta sem resposta.
+    if (request.question !== null) {
+      await this.addQuestion(request.conversationId, request.question);
     }
     const message = await this.save(request, run.runId, outcome);
     await this.finish(run, request, outcome);

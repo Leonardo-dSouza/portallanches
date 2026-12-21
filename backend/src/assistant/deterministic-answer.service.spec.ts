@@ -156,6 +156,24 @@ describe('DeterministicAnswerService', () => {
     ]);
   });
 
+  it('pergunta salva cuja leitura cai: a pergunta não fica gravada sem resposta', async () => {
+    const { answers, repository, conversationId } = setup(
+      undefined,
+      unreachableToolkit(),
+    );
+    const request = {
+      ...SHORTCUT,
+      conversationId,
+      tool: 'fake_unreachable',
+      input: {},
+    };
+
+    await statusOf(answers.answer(OWNER, request));
+
+    const detail = await repository.findConversation(OWNER.id, conversationId);
+    expect(detail?.messages).toEqual([]);
+  });
+
   it('banco cai ao gravar a resposta: a linha de falha sai (só o nome do erro) e o erro sobe', async () => {
     const repository = new FailingAnswerRepository(() => NOW);
     const { answers, log, conversationId } = setup(repository);
