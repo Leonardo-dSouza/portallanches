@@ -21,6 +21,15 @@ const WEEKDAY_LABEL: Record<Weekday, string> = {
 };
 
 /**
+ * Dia da semana da API (sem acento) como se escreve.
+ *
+ * @example weekdayLabel('terca') // 'Terça'
+ */
+export function weekdayLabel(weekday: string): string {
+  return weekday in WEEKDAY_LABEL ? WEEKDAY_LABEL[weekday as Weekday] : weekday;
+}
+
+/**
  * Quantidade de insumo no padrão brasileiro, até 2 casas.
  *
  * @example formatCount(2.5) // '2,5'

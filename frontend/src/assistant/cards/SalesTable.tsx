@@ -41,7 +41,14 @@ export function SalesTable({
   ...actions
 }: { card: SalesCard } & CardActions) {
   if (card.rows.length === 0)
-    return <SuggestionList card={card} {...actions} />;
+    return (
+      <SuggestionList
+        query={card.query}
+        options={card.options}
+        where="nas vendas"
+        {...actions}
+      />
+    );
   return (
     <>
       <CardTable

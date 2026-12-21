@@ -36,7 +36,14 @@ export type AnswerOption =
       createdOn: string;
     }
   | { id: 'custom'; kind: 'custom_period'; label: string }
-  | { id: string; kind: 'include'; label: string; productIds: number[] }
+  | {
+      id: string;
+      kind: 'include';
+      label: string;
+      productIds: number[];
+      /** Ausente = produto (opções gravadas antes da Etapa 1.6). */
+      itemKind?: ItemKind;
+    }
   | {
       id: string;
       kind: 'remember_alias';
@@ -110,10 +117,85 @@ export interface SupplyPriceRow {
   countUnit: string;
   last: PaidLine;
   cheapest: PaidLine;
+  /** Menor preço pago em qualquer compra do período; ausente nos cartões da Etapa 1.5. */
+  lowest?: PaidLine;
   spent: string;
   boughtQuantity: string;
   averagePerUnit: string | null;
   purchaseCount: number;
+}
+
+export type PurchaseEntry = PaidLine & { quantity: string };
+
+export interface SupplyPurchasesRow {
+  supplyId: number;
+  supplyName: string;
+  countUnit: string;
+  lowest: PaidLine;
+  purchases: PurchaseEntry[];
+}
+
+export interface NeighborhoodRow {
+  neighborhood: string;
+  deliveries: number;
+  revenue: string;
+}
+
+export interface DailyRow {
+  businessDate: string;
+  weekday: string;
+  orders: number;
+  revenue: string;
+}
+
+export interface RankedProductRow {
+  name: string;
+  categoryName: string;
+  quantity: number;
+  revenue: string;
+}
+
+export interface CategoryRow {
+  categoryName: string;
+  quantity: number;
+  revenue: string;
+}
+
+export interface WeekdayRow {
+  weekday: string;
+  nights: number;
+  orders: number;
+  revenue: string;
+  averageOrders: string;
+  averageRevenue: string;
+}
+
+export interface SalesFigures {
+  orders: number;
+  revenue: string;
+  averageTicket: string;
+  counter: number;
+  deliveries: number;
+  deliveryFees: string;
+}
+
+export interface ExpenseTypeRow {
+  name: string;
+  count: number;
+  total: string;
+}
+
+export interface ProductCostLine {
+  id: number;
+  name: string;
+  salePrice: string | null;
+  cmv: string;
+  cmvComplete: boolean;
+  cmvPercent: string | null;
+  profit: string | null;
+  marginPercent: string | null;
+  profitTarget: string | null;
+  belowTarget: boolean;
 }
 
 export interface SupplyConsumptionRow {
@@ -171,6 +253,54 @@ export type CardBody =
       terms: CalcTerm[];
       result: string;
       expression: string;
+    }
+  | {
+      kind: 'supply_purchases';
+      period: PeriodLabel;
+      rows: SupplyPurchasesRow[];
+    }
+  | { kind: 'supply_not_found'; query: string; suggestions: ItemRef[] }
+  | {
+      kind: 'neighborhood_sales';
+      period: PeriodLabel;
+      rows: NeighborhoodRow[];
+      deliveries: number;
+    }
+  | {
+      kind: 'daily_sales';
+      period: PeriodLabel;
+      rows: DailyRow[];
+      total: MonthTotal;
+    }
+  | { kind: 'product_ranking'; period: PeriodLabel; rows: RankedProductRow[] }
+  | { kind: 'category_sales'; period: PeriodLabel; rows: CategoryRow[] }
+  | { kind: 'weekday_sales'; period: PeriodLabel; rows: WeekdayRow[] }
+  | {
+      kind: 'sales_summary';
+      period: PeriodLabel;
+      totals: SalesFigures;
+      previous: { from: string; to: string; totals: SalesFigures };
+      changePercent: {
+        revenue: string | null;
+        orders: string | null;
+        averageTicket: string | null;
+        deliveries: string | null;
+      };
+      ifood: { orders: number; gross: string; commission: string; net: string };
+    }
+  | {
+      kind: 'expenses';
+      period: PeriodLabel;
+      rows: ExpenseTypeRow[];
+      total: { count: number; total: string };
+      motoboy: { dailyRates: string; deliveryFees: string; totalCost: string };
+    }
+  | {
+      kind: 'product_costs';
+      query: string | null;
+      onlyBelowTarget: boolean;
+      rows: ProductCostLine[];
+      similarCount: number;
     };
 
 /** Cartão gravado com a resposta. `v` ou `kind` desconhecido: a tela mostra o texto da mensagem. */

@@ -19,6 +19,26 @@ interface CardTableProps<T> {
   renderRow: (row: T) => ReactNode;
   /** Células da linha de total, no `tfoot`. */
   footer?: ReactNode;
+  /** Sem linhas, isto no lugar da tabela (os botões de período continuam embaixo). */
+  empty?: string;
+}
+
+function EmptyTable(props: {
+  title: string;
+  subtitle?: string | null;
+  empty: string;
+}) {
+  return (
+    <div className="card-table-wrap">
+      <p className="card-notes">
+        <strong className="card-title">{props.title}</strong>
+        {props.subtitle && (
+          <span className="card-subtitle">{props.subtitle}</span>
+        )}
+        <span>{props.empty}</span>
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -29,6 +49,9 @@ interface CardTableProps<T> {
 export function CardTable<T>(props: CardTableProps<T>) {
   const { title, subtitle, columns, rows, rowKey, renderRow, footer } = props;
   const [expanded, setExpanded] = useState(false);
+  const { empty } = props;
+  if (rows.length === 0 && empty !== undefined)
+    return <EmptyTable title={title} subtitle={subtitle} empty={empty} />;
   const shown = expanded ? rows : rows.slice(0, VISIBLE_ROWS);
   return (
     <div className="card-table-wrap">
