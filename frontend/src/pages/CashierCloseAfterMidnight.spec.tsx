@@ -63,6 +63,19 @@ describe('Caixa: fechar a noite depois da meia-noite (regressão 2026-12-21)', (
     expect(linesAfterClose(api)).toContain(`GET ${CLOSED_NIGHT_PATH}`);
   });
 
+  it('o caixa volta da noite fechada para a noite nova', async () => {
+    await renderCashier(countingApi('2026-09-23'));
+    await countAndClose();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Voltar para hoje' }),
+    );
+
+    expect(
+      await nightHeading('Caixa de 23/09/2026 - Quarta'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Aberto')).toBeInTheDocument();
+  });
+
   it('fechar antes da meia-noite segue no hoje ao vivo', async () => {
     vi.setSystemTime(BEFORE_MIDNIGHT);
     const api = await renderCashier(countingApi(null));

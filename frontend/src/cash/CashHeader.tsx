@@ -2,6 +2,7 @@ import { Banknote, HandCoins, RefreshCw } from 'lucide-react';
 import { formatMoney } from '../api/money';
 import { useAuth } from '../auth/auth-context';
 import { formatDateWithWeekday } from '../history/date-keys';
+import { BackToTodayKey } from './BackToTodayKey';
 import { DayPicker } from './DayPicker';
 import { openAccountsSummary } from './open-accounts';
 import type { CashDay } from './use-cash-day';
@@ -88,6 +89,11 @@ export function CashHeader({
           isToday={isToday}
           onPick={onPickDate}
         />
+      )}
+      {/* O caixa não tem calendário (2026-10-15), mas fica num dia fixado depois de fechar de
+          madrugada (regressão 2026-12-21). */}
+      {!isAdmin && !isToday && (
+        <BackToTodayKey onBack={() => onPickDate(null)} />
       )}
       <button
         type="button"

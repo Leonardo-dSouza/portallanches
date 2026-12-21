@@ -1,4 +1,5 @@
 import { DateField } from '../calendar/DateField';
+import { BackToTodayKey } from './BackToTodayKey';
 
 interface DayPickerProps {
   value: string;
@@ -22,15 +23,7 @@ export function DayPicker({ value, today, isToday, onPick }: DayPickerProps) {
         today={today}
         onChange={onPick}
       />
-      {!isToday && (
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={() => onPick(null)}
-        >
-          Voltar para hoje
-        </button>
-      )}
+      {!isToday && <BackToTodayKey onBack={() => onPick(null)} />}
     </div>
   );
 }
