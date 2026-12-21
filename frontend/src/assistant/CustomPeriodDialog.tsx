@@ -31,10 +31,13 @@ export function CustomPeriodDialog({
       <PeriodPicker
         choice={period.choice}
         custom={period.custom}
+        month={period.month}
+        currentMonth={period.currentMonth}
         today={today}
         problem={period.problem}
         onChoice={period.setChoice}
         onCustom={period.setCustom}
+        onMonth={period.setMonth}
       />
       <footer className="dialog-actions">
         <button

@@ -520,3 +520,29 @@
 .new-entry-fields:has(select) {
   @apply md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)];
 }
+
+/* "Mês" com setas (2026-12-20, prévia opção 2): ocupa a célula do botão, com a cor do escolhido. */
+.month-choice {
+  @apply flex;
+}
+.month-stepper {
+  @apply flex w-full items-center justify-between rounded-control border border-brand bg-brand-soft text-sm font-medium text-brand-strong;
+}
+.month-stepper button {
+  @apply flex h-full cursor-pointer items-center rounded-control border-0 bg-transparent px-2 py-2.5 text-current;
+}
+.month-stepper button:hover:not(:disabled) {
+  @apply bg-brand/15;
+}
+.month-stepper button:focus-visible {
+  @apply outline-2 outline-offset-1 outline-focus;
+}
+.month-stepper button:disabled {
+  @apply cursor-default opacity-35;
+}
+.month-stepper svg {
+  @apply size-4;
+}
+.month-stepper-label {
+  @apply whitespace-nowrap tabular-nums;
+}

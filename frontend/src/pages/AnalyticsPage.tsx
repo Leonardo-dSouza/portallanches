@@ -51,10 +51,13 @@ function AnalyticsView({
       <PeriodPicker
         choice={period.choice}
         custom={period.custom}
+        month={period.month}
+        currentMonth={period.currentMonth}
         today={toDateKey(now)}
         problem={period.problem}
         onChoice={period.setChoice}
         onCustom={period.setCustom}
+        onMonth={period.setMonth}
       />
       <SubSections
         initial={entry.tab}

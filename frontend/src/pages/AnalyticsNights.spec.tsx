@@ -111,9 +111,23 @@ describe('Análise: aba Noites (o antigo Histórico)', () => {
     api.periodReport = twoDays();
     renderHistory(api);
     await screen.findByText('ter 22/09');
-    await userEvent.click(screen.getByLabelText('Este mês'));
+    await userEvent.click(screen.getByLabelText('Mês'));
     await waitFor(() =>
       expect(api.lines).toContain('GET /reports?from=2026-09-01&to=2026-09-30'),
+    );
+  });
+
+  it('‹ no mês busca o mês anterior inteiro', async () => {
+    const api = new FakeApiClient();
+    api.periodReport = twoDays();
+    renderHistory(api);
+    await screen.findByText('ter 22/09');
+    await userEvent.click(screen.getByLabelText('Mês'));
+    await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+
+    expect(screen.getByText('Ago 2026')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.lines).toContain('GET /reports?from=2026-08-01&to=2026-08-31'),
     );
   });
 
