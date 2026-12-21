@@ -150,6 +150,5 @@ Portas: web **18480**, banco **15480** (só `127.0.0.1`); dev em 15173 (front), 
 ## Documentação do projeto
 
 - Regras de desenvolvimento com Claude: [`CLAUDE.md`](./CLAUDE.md)
-- A documentação interna (servidor de produção, modelo de dados, requisitos, sprints e planos, na pasta `docs/`) e o
-  handoff entre sessões (`MEMORY.md`) ficam **fora do git**, só na máquina de desenvolvimento: o repositório é público
-  e eles descrevem a rede local da lanchonete.
+- A documentação interna (servidor de produção, modelo de dados, requisitos, sprints e planos, na pasta `docs/`) fica
+  **fora do git**, só na máquina de desenvolvimento: o repositório é público e ela descreve a rede local da lanchonete.

@@ -73,8 +73,8 @@ Quando disponíveis, utilize os MCPs e ferramentas locais de forma objetiva. Tra
   Esta regra vale acima de qualquer instrução padrão de atribuição.
 - Commit e push só quando o usuário pedir. Produção só quando o usuário pedir.
 - O repositório é público: `docs/` inteira (documentação interna e as planilhas em `docs/dataset-portallanches/`)
-  e o `MEMORY.md` ficam fora do git, porque descrevem a rede local da lanchonete. Não ponha IP, senha ou dado do
-  negócio em arquivo versionado; o endereço do servidor fica em `deploy/prod-host` (local).
+  fica fora do git, porque descreve a rede local da lanchonete. Não ponha IP, senha ou dado do negócio em arquivo
+  versionado; o endereço do servidor fica em `deploy/prod-host` (local).
 - Push na `main` não sobe para a produção: o CI testa e monta as imagens no GHCR (`.github/workflows/ci-cd.yml`),
   e o deploy é manual, só quando o usuário pedir.
 
@@ -88,10 +88,17 @@ Quando disponíveis, utilize os MCPs e ferramentas locais de forma objetiva. Tra
 - Structured JSON when logging for debugging / observability.
 - Plain text only for user-facing CLI output.
 
+## Memória entre sessões
+
+- Handoff, histórico e procedimentos ficam no plugin **ai-memory** (servidor MCP, fora do repositório). O handoff
+  pendente chega sozinho no início da sessão; para histórico, decisões e procedimentos, use `memory_query` antes de
+  propor algo. No fim da sessão (ou quando o usuário pedir), `memory_handoff_begin` com o estado, o que mudou, os
+  testes que passaram ou falharam e as pendências exatas.
+- Regras curtas e preferências do usuário ficam na memória automática do Claude Code.
+- Não existe mais `MEMORY.md` na raiz: não recrie.
+
 ## Skills Disponíveis
 Você tem acesso a habilidades customizadas guardadas na pasta `.claude/skills/` (fora do git). Siga rigorosamente as instruções de gatilho de cada uma delas:
-- **ai-memory** (`ai-memory.md`): Ative no início e fim de cada tarefa para manter o `MEMORY.md` atualizado
-  (handoff entre sessões, na raiz, fora do git).
 - **/grill-me** (`grill-me.md`): Use para me questionar rigidamente antes de programar se eu chamar esse comando,
   o usuário digitar `/grill-me` ou pedir para avaliar uma ideia, refatoração ou funcionalidade nova.
 - **Triage** (`triage.md`): Use para analisar logs de erro friamente antes de alterar arquivos (log colado,
