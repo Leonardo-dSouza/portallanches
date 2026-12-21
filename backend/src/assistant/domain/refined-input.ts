@@ -6,7 +6,8 @@ export type RefineChoice =
   | { kind: 'period'; period: { de: string; ate: string } }
   | { kind: 'include'; productIds: number[] };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+/** Entrada gravada no passo é JSON: só objeto vira entrada de ferramenta. */
+export const isToolInput = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A série por mês recebe meses (AAAA-MM), não datas; o intervalo do botão já começa no dia 1. */
@@ -33,7 +34,7 @@ export function refinedToolInput(
   stored: unknown,
   choice: RefineChoice,
 ): Record<string, unknown> | null {
-  if (!isRecord(stored)) return null;
+  if (!isToolInput(stored)) return null;
   if (choice.kind === 'include') {
     if (tool !== 'get_product_sales') return null;
     return { ...stored, produtoIds: choice.productIds };

@@ -82,3 +82,13 @@ export function toolRejection(
     `Falha ao consultar ${failure.label} agora: tente de novo em instantes`,
   );
 }
+
+/**
+ * Pergunta salva que não existe ou é de outro usuário: some como 404.
+ *
+ * @example throw shortcutNotFound(5)
+ */
+export const shortcutNotFound = (id: number) =>
+  new NotFoundException(
+    `Pergunta salva ${id} não encontrada: esperado o id de uma pergunta salva sua`,
+  );

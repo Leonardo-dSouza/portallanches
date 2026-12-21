@@ -3,7 +3,15 @@ import type { AnswerCard, AnswerOption } from './contracts/answer-parts.js';
 import type { StoredAnswer } from './contracts/conversation.js';
 import type { OptionClick } from './refine-input.js';
 
-function cardAt(answer: StoredAnswer, cardIndex: number): AnswerCard {
+/**
+ * Cartão gravado na resposta pelo índice; fora da lista é 422 com os índices que valem.
+ *
+ * @example recordedCard(answer, 0).kind // 'product_sales'
+ */
+export function recordedCard(
+  answer: StoredAnswer,
+  cardIndex: number,
+): AnswerCard {
   const card = answer.cards.at(cardIndex);
   if (card) return card;
   const valid = answer.cards.map((_card, index) => index).join(', ');
@@ -31,6 +39,6 @@ export function recordedOption(
   answer: StoredAnswer,
   click: OptionClick,
 ): { card: AnswerCard; option: AnswerOption } {
-  const card = cardAt(answer, click.cardIndex);
+  const card = recordedCard(answer, click.cardIndex);
   return { card, option: optionOf(card, click) };
 }

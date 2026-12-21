@@ -47,7 +47,8 @@ const MONTH_NAMES = [
   'dezembro',
 ];
 
-const PRESET_LABELS: Record<PeriodPreset, string> = {
+/** Como o período pronto aparece no cartão e no rótulo da pergunta salva. */
+export const PRESET_LABELS: Record<PeriodPreset, string> = {
   hoje: 'hoje',
   ontem: 'ontem',
   ultimos_7_dias: 'últimos 7 dias',

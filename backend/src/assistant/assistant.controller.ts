@@ -7,6 +7,7 @@ import {
   Inject,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Res,
 } from '@nestjs/common';
@@ -24,6 +25,7 @@ import type {
 } from './contracts/conversation.js';
 import { ItemAliasesService, type AliasView } from './item-aliases.service.js';
 import { RefineAnswerService } from './refine-answer.service.js';
+import { ShortcutsService, type ShortcutView } from './shortcuts.service.js';
 import {
   ASSISTANT_MODEL_SETTINGS,
   assistantStatusOf,
@@ -43,6 +45,7 @@ export class AssistantController {
     @Inject(AskAssistantService) private readonly asker: AskAssistantService,
     @Inject(RefineAnswerService) private readonly refiner: RefineAnswerService,
     @Inject(ItemAliasesService) private readonly aliases: ItemAliasesService,
+    @Inject(ShortcutsService) private readonly shortcuts: ShortcutsService,
   ) {}
 
   /** Sem chave no ambiente a aba mostra "desligado" em vez de tentar perguntar. */
@@ -137,5 +140,56 @@ export class AssistantController {
   @HttpCode(204)
   removeAlias(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.aliases.remove(id);
+  }
+
+  /** Perguntas salvas do dono, na ordem em que fixou (botões acima do campo da pergunta). */
+  @Get('shortcuts')
+  listShortcuts(@CurrentUser() user: SessionUser): Promise<ShortcutView[]> {
+    return this.shortcuts.list(user);
+  }
+
+  /**
+   * Fixa um cartão: guarda a ferramenta e a entrada com período relativo. Até 8 (409 com o total).
+   *
+   * @example POST /assistant/shortcuts { "messageId": 42, "cardIndex": 0, "label": "Cocas da semana" }
+   */
+  @Post('shortcuts')
+  pinShortcut(
+    @CurrentUser() user: SessionUser,
+    @Body() body: unknown,
+  ): Promise<ShortcutView> {
+    return this.shortcuts.create(user, body);
+  }
+
+  @Patch('shortcuts/:id')
+  renameShortcut(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: unknown,
+  ): Promise<ShortcutView> {
+    return this.shortcuts.rename(user, id, body);
+  }
+
+  @Delete('shortcuts/:id')
+  @HttpCode(204)
+  removeShortcut(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<void> {
+    return this.shortcuts.remove(user, id);
+  }
+
+  /**
+   * Roda a pergunta salva na conversa: grava o rótulo como pergunta e a resposta só com o cartão (sem modelo).
+   *
+   * @example POST /assistant/shortcuts/5/run { "conversationId": 3 }
+   */
+  @Post('shortcuts/:id/run')
+  runShortcut(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: unknown,
+  ): Promise<ConversationMessage> {
+    return this.shortcuts.run(user, id, body);
   }
 }

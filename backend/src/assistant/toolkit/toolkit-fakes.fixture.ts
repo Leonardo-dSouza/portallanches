@@ -36,9 +36,9 @@ const HISTORY = {
  * @example await fakeToolkit({ aliases }).run('get_stock_status', { filtro: 'todos', busca: 'pão' }, OWNER_CONTEXT)
  */
 export function fakeToolkit(
-  options: { aliases?: AliasReader } = {},
+  options: { aliases?: AliasReader; today?: () => string } = {},
 ): AssistantToolkit {
-  const { aliases } = options;
+  const { aliases, today = () => TODAY } = options;
   return buildAssistantToolkit({
     analytics: new FakeAnalytics(),
     reports: new FakePeriodReports(),
@@ -49,6 +49,6 @@ export function fakeToolkit(
     consumption: new FakeConsumptionSource(HISTORY),
     products: new FakeProductRecords({ firstSaleDate: '2026-09-12', aliases }),
     supplies: new FakeSupplyCatalog(SUPPLY_CATALOG, aliases),
-    today: () => TODAY,
+    today,
   });
 }

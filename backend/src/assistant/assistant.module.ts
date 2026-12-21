@@ -17,6 +17,7 @@ import {
 import { AssistantController } from './assistant.controller.js';
 import { DeterministicAnswerService } from './deterministic-answer.service.js';
 import { ItemAliasesService } from './item-aliases.service.js';
+import { ShortcutsService } from './shortcuts.service.js';
 import { RefineAnswerService } from './refine-answer.service.js';
 import { ALIAS_REPOSITORY } from './persistence/alias-repository.js';
 import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
@@ -65,6 +66,7 @@ import {
     DeterministicAnswerService,
     RefineAnswerService,
     ItemAliasesService,
+    ShortcutsService,
   ],
 })
 export class AssistantModule {}
