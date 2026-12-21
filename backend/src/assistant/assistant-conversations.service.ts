@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
 import { CLOCK, type Clock } from '../common/clock.js';
+import type { TraceView } from './contracts/assistant-run.js';
 import type {
   ConversationDetail,
   ConversationSummary,
 } from './contracts/conversation.js';
-import { conversationNotFound } from './assistant-errors.js';
+import { answerNotFound, conversationNotFound } from './assistant-errors.js';
 import { idleCutoff } from './domain/conversation-retention.js';
 import {
   ASSISTANT_REPOSITORY,
@@ -28,14 +29,27 @@ export class AssistantConversationsService {
   }
 
   /**
-   * Abre conversa nova e aproveita para apagar as do usuário paradas há mais de 90 dias.
+   * Abre conversa nova e aproveita para apagar as do usuário paradas há mais de 90 dias e os passos do rastro
+   * de execuções com mais de 90 dias (risco 7: a execução fica para cota e custo, a saída das ferramentas não).
    *
    * @example await service.create(admin) // { id: 12 }
    */
   async create(user: SessionUser): Promise<{ id: number }> {
     const idleBefore = idleCutoff(this.clock());
     await this.repository.deleteIdleConversations(user.id, idleBefore);
+    await this.repository.deleteStepsBefore(idleBefore);
     return { id: await this.repository.createConversation(user.id) };
+  }
+
+  /**
+   * Painel "Rastro" de uma resposta: execução (custo, tokens) e passos na ordem; sem execução, vazio.
+   *
+   * @example await service.trace(admin, 42) // { run: { model: 'claude-haiku-5-5', ... }, steps: [...] }
+   */
+  async trace(user: SessionUser, messageId: number): Promise<TraceView> {
+    const trace = await this.repository.listTrace(user.id, messageId);
+    if (!trace) throw answerNotFound(messageId);
+    return trace;
   }
 
   async read(

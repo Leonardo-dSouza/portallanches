@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
+import type { RunStepRecord } from './contracts/assistant-run.js';
 import { FakeAssistantRepository } from './persistence/assistant-fakes.fixture.js';
 
 const OWNER: SessionUser = { id: 1, name: 'dono', role: 'ADMIN' };
@@ -87,4 +88,91 @@ describe('AssistantConversationsService', () => {
     );
     expect(repository.conversationIds()).toEqual([others.id]);
   });
+
+  it('criar também apaga os passos do rastro de execuções com mais de 90 dias (de todos)', async () => {
+    const { repository, service } = build();
+    const old = repository.seedRun({
+      userId: OTHER.id,
+      startedAt: daysAgo(91),
+    });
+    const recent = repository.seedRun({
+      userId: OWNER.id,
+      startedAt: daysAgo(89),
+    });
+    await repository.addSteps(old.id, [toolStep(0)]);
+    await repository.addSteps(recent.id, [toolStep(0)]);
+
+    await service.create(OWNER);
+
+    expect(repository.steps.has(old.id)).toBe(false);
+    expect(repository.steps.get(recent.id)).toHaveLength(1);
+  });
+
+  it('rastro: execução e passos na ordem; mensagem sem execução vem vazia', async () => {
+    const { repository, service } = build();
+    const conversation = repository.seed({ userId: OWNER.id });
+    const run = repository.seedRun({
+      userId: OWNER.id,
+      conversationId: conversation.id,
+    });
+    await repository.addSteps(run.id, [toolStep(1), modelStep(0)]);
+    const answer = repository.addMessage(conversation.id, 'ASSISTANT', 'ok', {
+      runId: run.id,
+    });
+    const question = repository.addMessage(conversation.id, 'USER', 'oi');
+
+    const trace = await service.trace(OWNER, answer);
+    const empty = await service.trace(OWNER, question);
+
+    expect(trace.run).toMatchObject({
+      model: 'fake-model',
+      status: 'COMPLETED',
+    });
+    expect(trace.steps.map((step) => [step.index, step.kind])).toEqual([
+      [0, 'MODEL'],
+      [1, 'TOOL'],
+    ]);
+    expect(empty).toEqual({ run: null, steps: [] });
+  });
+
+  it('rastro de mensagem de outro usuário ou inexistente: 404 com o id', async () => {
+    const { repository, service } = build();
+    const others = repository.seed({ userId: OTHER.id });
+    const alien = repository.addMessage(others.id, 'ASSISTANT', 'deles');
+
+    await expect(service.trace(OWNER, alien)).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(service.trace(OWNER, 999)).rejects.toThrow(
+      'Mensagem 999 não encontrada',
+    );
+  });
 });
+
+function modelStep(index: number): RunStepRecord {
+  return {
+    index,
+    kind: 'MODEL',
+    tool: null,
+    input: null,
+    output: null,
+    outcome: null,
+    durationMs: 800,
+    inputTokens: 1000,
+    outputTokens: 50,
+    cachedTokens: 0,
+  };
+}
+
+function toolStep(index: number): RunStepRecord {
+  return {
+    ...modelStep(index),
+    kind: 'TOOL',
+    tool: 'get_fiado_totals',
+    input: {},
+    output: { clientes: 2 },
+    outcome: 'ok',
+    inputTokens: 0,
+    outputTokens: 0,
+  };
+}

@@ -18,6 +18,7 @@ import type { SessionUser } from '../auth/session-user.js';
 import { streamAnswer } from './answer-stream.js';
 import { AskAssistantService } from './ask-assistant.service.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
+import type { TraceView } from './contracts/assistant-run.js';
 import type {
   ConversationDetail,
   ConversationMessage,
@@ -100,6 +101,15 @@ export class AssistantController {
     await streamAnswer(response, (channel) =>
       this.asker.answer(prepared, channel),
     );
+  }
+
+  /** Rastro de uma resposta da própria conversa (alheia = 404): passos com entrada, saída, tempo e tokens. */
+  @Get('messages/:id/trace')
+  trace(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<TraceView> {
+    return this.conversations.trace(user, id);
   }
 
   /**

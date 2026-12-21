@@ -31,6 +31,7 @@ const ROUTES: [Method, string][] = [
   ['get', '/assistant/conversations/1'],
   ['delete', '/assistant/conversations/1'],
   ['post', '/assistant/conversations/1/messages'],
+  ['get', '/assistant/messages/1/trace'],
 ];
 
 /** Nomes dos eventos do corpo SSE, na ordem. */
@@ -200,6 +201,30 @@ describe('rotas /assistant', () => {
     const response = await ask(app, 1, 'oi').expect(503);
 
     expect(response.body).toMatchObject({ code: 'ASSISTANT_DISABLED' });
+  });
+
+  it('rastro: 200 da própria resposta, 404 da alheia', async () => {
+    const repository = new FakeAssistantRepository(() => NOW);
+    const mine = repository.seed({ userId: SESSIONS.admin.id });
+    const others = repository.seed({ userId: SESSIONS.outro.id });
+    const answer = repository.addMessage(mine.id, 'ASSISTANT', 'ok');
+    const alien = repository.addMessage(others.id, 'ASSISTANT', 'deles');
+    app = await startApp({ repository });
+
+    const trace = await call(
+      app,
+      'get',
+      `/assistant/messages/${answer}/trace`,
+      'admin',
+    ).expect(200);
+    await call(
+      app,
+      'get',
+      `/assistant/messages/${alien}/trace`,
+      'admin',
+    ).expect(404);
+
+    expect(trace.body).toEqual({ run: null, steps: [] });
   });
 
   it('texto vazio: 400; conversa de outro admin: 404', async () => {
