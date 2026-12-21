@@ -1,5 +1,6 @@
 import type { AnswerCard } from '../../api/assistant-card-types';
 import { ForecastCard } from '../ForecastCard';
+import { RefineChips } from '../RefineChips';
 import { CalculationCard } from './CalculationCard';
 import { fallbackCardText, type UnknownCard } from './card-text';
 import type { CardActions, CardOf } from './card-props';
@@ -53,7 +54,7 @@ function KnownCard({ card, ...actions }: { card: AnswerCard } & CardActions) {
 /**
  * Um cartão da resposta pelo seu `kind`; `kind` ou versão que a tela não conhece vira texto puro.
  *
- * @example <AnswerCardView card={card} index={0} onOption={(i, option) => refine(i, option)} busy={false} />
+ * @example <AnswerCardView card={card} index={0} onOption={refine} busy={false} today="2026-12-16" />
  */
 export function AnswerCardView({
   card,
@@ -63,7 +64,10 @@ export function AnswerCardView({
   return (
     <div className="answer-card">
       {known ? (
-        <KnownCard card={card} {...actions} />
+        <>
+          <KnownCard card={card} {...actions} />
+          <RefineChips card={card} {...actions} />
+        </>
       ) : (
         <pre className="card-fallback">
           {fallbackCardText(card as UnknownCard)}

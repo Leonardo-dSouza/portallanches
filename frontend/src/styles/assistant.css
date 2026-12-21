@@ -224,3 +224,16 @@
 .calc-expression {
   @apply m-0 text-xs text-muted;
 }
+
+/* Botões de refino: teclas de caixa pequenas, a do período do cartão travada em mostarda. */
+.refine-chips {
+  @apply flex flex-wrap items-center gap-2;
+}
+.refine-label {
+  @apply text-sm text-muted;
+}
+mark.unverified {
+  @apply rounded-sm px-0.5;
+  background: var(--brand-soft);
+  color: inherit;
+}

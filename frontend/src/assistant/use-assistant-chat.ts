@@ -15,6 +15,7 @@ import {
   type ChatAction,
   type ChatState,
 } from './chat-state';
+import { useCardClicks, type CardClick } from './use-card-clicks';
 
 export const OFFLINE_MESSAGE =
   'Não consegui falar com o servidor. Confira a conexão e tente de novo.';
@@ -27,6 +28,8 @@ export interface AssistantChat {
   clear(): void;
   /** Falso quando a pergunta foi recusada antes do stream: o texto volta para o campo. */
   ask(text: string): Promise<boolean>;
+  /** Clique num botão de cartão (refino sem modelo ou "Lembrar que…"). */
+  click: CardClick;
 }
 
 interface QuestionDeps {
@@ -151,6 +154,7 @@ export function useAssistantChat(
   const [chat, dispatch] = useReducer(chatReducer, EMPTY_CHAT);
   const nextSignal = useAbortSlot();
   const { select, clear } = useConversationSwitch(api, dispatch, nextSignal);
+  const click = useCardClicks(api, dispatch, nextSignal);
   const { conversationId: current } = chat;
   const ask = useCallback(
     (text: string) =>
@@ -160,5 +164,5 @@ export function useAssistantChat(
       ),
     [api, open, current, nextSignal],
   );
-  return { chat, select, clear, ask };
+  return { chat, select, clear, ask, click };
 }

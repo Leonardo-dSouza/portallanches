@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toDateKey } from '../history/date-keys';
 import type { AssistantApi } from '../api/assistant-api';
 import type { ConversationSummary } from '../api/assistant-types';
 import type { EventStreamOpener } from '../api/event-stream';
@@ -7,6 +8,7 @@ import { Composer } from './Composer';
 import { ConversationList } from './ConversationList';
 import { RemoveConversationDialog } from './RemoveConversationDialog';
 import { useAssistantChat, type AssistantChat } from './use-assistant-chat';
+import type { CardClick } from './use-card-clicks';
 import {
   useConversationList,
   type ConversationList as ConversationListState,
@@ -52,6 +54,11 @@ function useWorkspace(api: AssistantApi, open: EventStreamOpener) {
     void list.refresh();
     return accepted;
   };
+  const click: CardClick = async (...args) => {
+    const done = await assistant.click(...args);
+    void list.refresh();
+    return done;
+  };
   const listProps = {
     conversations: list.conversations,
     activeId: assistant.chat.conversationId,
@@ -59,7 +66,7 @@ function useWorkspace(api: AssistantApi, open: EventStreamOpener) {
     onNew: assistant.clear,
     onRemove: removal.setRemoving,
   };
-  return { listProps, chat: assistant.chat, ask, removal };
+  return { listProps, chat: assistant.chat, ask, click, removal };
 }
 
 /**
@@ -68,12 +75,13 @@ function useWorkspace(api: AssistantApi, open: EventStreamOpener) {
  * @example <AssistantWorkspace api={assistantApi} open={openStream} />
  */
 export function AssistantWorkspace({ api, open }: AssistantWorkspaceProps) {
-  const { listProps, chat, ask, removal } = useWorkspace(api, open);
+  const { listProps, chat, ask, click, removal } = useWorkspace(api, open);
+  const [today] = useState(() => toDateKey(new Date()));
   return (
     <div className="assistant-workspace">
       <ConversationList {...listProps} />
       <div className="assistant-chat">
-        <ChatThread chat={chat} />
+        <ChatThread chat={chat} onOption={click} today={today} />
         <Composer busy={chat.pending !== null} onAsk={ask} />
       </div>
       <RemovalDialog removal={removal} />

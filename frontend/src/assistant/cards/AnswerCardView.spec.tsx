@@ -15,7 +15,13 @@ import { AnswerCardView } from './AnswerCardView';
 function show(card: AnswerCard) {
   const onOption = vi.fn();
   render(
-    <AnswerCardView card={card} index={0} onOption={onOption} busy={false} />,
+    <AnswerCardView
+      card={card}
+      index={0}
+      onOption={onOption}
+      busy={false}
+      today="2026-12-16"
+    />,
   );
   return { onOption };
 }
@@ -45,6 +51,7 @@ describe('AnswerCardView', () => {
         index={0}
         onOption={vi.fn()}
         busy={false}
+        today="2026-12-16"
       />,
     );
 
@@ -61,6 +68,7 @@ describe('AnswerCardView', () => {
         index={0}
         onOption={vi.fn()}
         busy={false}
+        today="2026-12-16"
       />,
     );
 

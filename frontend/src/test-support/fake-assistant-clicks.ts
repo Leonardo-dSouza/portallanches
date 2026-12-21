@@ -38,6 +38,8 @@ export class FakeAssistantClicks {
   };
   /** Recusa do próximo clique (ex.: 404 "consulta antiga"); nula = responde. */
   rejection: ApiError | null = null;
+  /** Segura a resposta do refino até a promessa cumprir (para ver os botões desligados). */
+  hold: Promise<void> | null = null;
   /** O apelido que "Lembrar que…" grava. */
   learnable: Omit<AliasView, 'id'> = {
     kind: 'PRODUCT',
@@ -53,10 +55,14 @@ export class FakeAssistantClicks {
     this.store = store;
   }
 
-  refine(messageId: number, _body: RefineBody): AssistantMessage {
+  refine(
+    messageId: number,
+    _body: RefineBody,
+  ): AssistantMessage | Promise<AssistantMessage> {
     const conversation = this.conversationOf(messageId);
     this.throwRejection();
-    return this.answerIn(conversation, messageId);
+    const answer = () => this.answerIn(conversation, messageId);
+    return this.hold ? this.hold.then(answer) : answer();
   }
 
   trace(messageId: number): TraceView {

@@ -16,7 +16,13 @@ const sales = SALES_CARD as SalesCard;
 function show(card: SalesCard, busy = false) {
   const onOption = vi.fn();
   render(
-    <AnswerCardView card={card} index={2} onOption={onOption} busy={busy} />,
+    <AnswerCardView
+      card={card}
+      index={2}
+      onOption={onOption}
+      busy={busy}
+      today="2026-12-16"
+    />,
   );
   return { onOption, user: userEvent.setup() };
 }

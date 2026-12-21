@@ -49,6 +49,8 @@ export type ChatAction =
   /** Nova conversa: tela limpa; a conversa só é criada no backend na primeira pergunta. */
   | { type: 'cleared' }
   | { type: 'asked'; text: string }
+  /** Clique num cartão (refino, pergunta salva): a resposta chega sem pergunta nova na tela. */
+  | { type: 'clicked' }
   /** Resposta que nasceu de um clique (refino, pergunta salva): já gravada, vai para o fim. */
   | { type: 'appended'; message: AssistantMessage }
   | { type: 'event'; event: AssistantStreamEvent }
@@ -81,7 +83,7 @@ function savedEntry(message: AssistantMessage): ChatEntry {
 
 function appendedState(state: ChatState, message: AssistantMessage): ChatState {
   const entries = [...state.entries, savedEntry(message)];
-  return { ...state, entries, error: null };
+  return { ...state, entries, pending: null, error: null };
 }
 
 function loadedState(conversation: ConversationDetail): ChatState {
@@ -199,6 +201,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return EMPTY_CHAT;
     case 'asked':
       return askedState(state, action.text);
+    case 'clicked':
+      return { ...state, pending: EMPTY_ANSWER, error: null };
     case 'appended':
       return appendedState(state, action.message);
     case 'event':

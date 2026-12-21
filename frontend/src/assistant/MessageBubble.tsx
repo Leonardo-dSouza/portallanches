@@ -5,24 +5,35 @@ import type { OptionHandler } from './cards/card-props';
 import type { ChatEntry, ChatStep, PendingAnswer } from './chat-state';
 import { plainAnswer } from './plain-answer';
 import { SourcesDisclosure } from './SourcesDisclosure';
+import { markUnverified } from './unverified-marks';
+import type { CardClick } from './use-card-clicks';
+
+/** O que a resposta gravada recebe da conversa: o clique, se há resposta correndo e hoje. */
+export interface MessageActions {
+  onOption: CardClick;
+  busy: boolean;
+  today: string;
+}
 
 interface AnswerBodyProps {
   text: string;
   cards: AnswerCard[];
   replaced: boolean;
-  /** Sem clique (resposta ainda chegando, sem id): os botões dos cartões ficam desligados. */
-  onOption?: OptionHandler;
-  busy?: boolean;
+  unverified: string[];
+  onOption: OptionHandler;
+  busy: boolean;
+  today: string;
 }
 
-const IGNORE_OPTION: OptionHandler = () => undefined;
+/** Resposta ainda chegando não tem id: os botões dos cartões ficam desligados e o clique não vai a lugar algum. */
+const IGNORE_OPTION: OptionHandler = () => Promise.resolve(false);
 
 function AnswerBody({
   text,
   cards,
   replaced,
-  onOption,
-  busy,
+  unverified,
+  ...actions
 }: AnswerBodyProps) {
   return (
     <>
@@ -31,8 +42,7 @@ function AnswerBody({
           key={`${card.kind}-${index}`}
           card={card}
           index={index}
-          onOption={onOption ?? IGNORE_OPTION}
-          busy={busy === true || !onOption}
+          {...actions}
         />
       ))}
       {text && (
@@ -40,7 +50,7 @@ function AnswerBody({
           {replaced && (
             <TriangleAlert aria-hidden className="assistant-notice-icon" />
           )}
-          {plainAnswer(text)}
+          {markUnverified(plainAnswer(text), unverified)}
         </p>
       )}
     </>
@@ -64,12 +74,21 @@ function StepList({ steps }: { steps: ChatStep[] }) {
 /**
  * Uma mensagem gravada: a pergunta do dono à direita, a resposta com cartões e "De onde veio" à esquerda.
  *
- * @example <MessageBubble entry={entry} />
+ * @example <MessageBubble entry={entry} actions={{ onOption: click, busy: false, today: '2026-12-16' }} />
  */
-export function MessageBubble({ entry }: { entry: ChatEntry }) {
-  if (entry.role === 'USER') {
+export function MessageBubble({
+  entry,
+  actions,
+}: {
+  entry: ChatEntry;
+  actions: MessageActions;
+}) {
+  if (entry.role === 'USER' || entry.id === null) {
     return <li className="assistant-question">{entry.content}</li>;
   }
+  const messageId = entry.id;
+  const onOption: OptionHandler = (cardIndex, option, periodo) =>
+    actions.onOption(messageId, cardIndex, option, periodo);
   const replaced = entry.replaced ? ' assistant-answer-replaced' : '';
   return (
     <li className={`assistant-answer${replaced}`}>
@@ -77,6 +96,10 @@ export function MessageBubble({ entry }: { entry: ChatEntry }) {
         text={entry.content}
         cards={entry.cards}
         replaced={entry.replaced}
+        unverified={entry.unverified}
+        onOption={onOption}
+        busy={actions.busy}
+        today={actions.today}
       />
       <SourcesDisclosure sources={entry.sources} />
     </li>
@@ -84,7 +107,7 @@ export function MessageBubble({ entry }: { entry: ChatEntry }) {
 }
 
 /**
- * A resposta chegando: as consultas já feitas, os cartões e o texto ao vivo.
+ * A resposta chegando (pergunta ou clique): as consultas já feitas, os cartões sem botões e o texto ao vivo.
  *
  * @example <PendingBubble pending={chat.pending} />
  */
@@ -92,7 +115,13 @@ export function PendingBubble({ pending }: { pending: PendingAnswer }) {
   return (
     <li className="assistant-answer" aria-busy="true">
       <StepList steps={pending.steps} />
-      <AnswerBody {...pending} />
+      <AnswerBody
+        {...pending}
+        unverified={[]}
+        onOption={IGNORE_OPTION}
+        busy
+        today=""
+      />
       {!pending.text && (
         <p role="status" className="assistant-thinking">
           Consultando os números…

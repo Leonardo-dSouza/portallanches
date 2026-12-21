@@ -62,6 +62,19 @@ describe('chatReducer', () => {
     });
   });
 
+  it('clique num cartão abre uma resposta chegando, sem pergunta nova', () => {
+    const state = run(EMPTY_CHAT, loaded, { type: 'clicked' });
+
+    expect(state.entries.map((entry) => entry.id)).toEqual([1, 2]);
+    expect(state.pending).toEqual({
+      steps: [],
+      text: '',
+      cards: [],
+      replaced: false,
+    });
+    expect(state.error).toBeNull();
+  });
+
   it('mensagem de refino ou de pergunta salva vai para o fim, já gravada', () => {
     const refined = {
       ...CONVERSATION.messages[1],
@@ -70,11 +83,14 @@ describe('chatReducer', () => {
       refineOf: 2,
     };
 
-    const state = run(EMPTY_CHAT, loaded, {
-      type: 'appended',
-      message: refined,
-    });
+    const state = run(
+      EMPTY_CHAT,
+      loaded,
+      { type: 'clicked' },
+      { type: 'appended', message: refined },
+    );
 
+    expect(state.pending).toBeNull();
     expect(state.entries.map((entry) => entry.id)).toEqual([1, 2, 7]);
     expect(state.entries.at(-1)).toMatchObject({
       role: 'ASSISTANT',

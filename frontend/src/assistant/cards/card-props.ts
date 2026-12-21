@@ -6,12 +6,27 @@ export type CardOf<K extends AnswerCard['kind']> = Extract<
   { kind: K }
 >;
 
-/** Clique numa opção do cartão `cardIndex` da mensagem (refino, incluir, lembrar). */
-export type OptionHandler = (cardIndex: number, option: AnswerOption) => void;
+/** Datas de "Outro período…", como o backend recebe. */
+export interface PeriodInput {
+  de: string;
+  ate: string;
+}
 
-/** O que todo cartão com botão recebe: onde está na mensagem, o clique e se há resposta correndo. */
+/**
+ * Clique numa opção do cartão `cardIndex` da mensagem (refino, incluir, lembrar). Verdadeiro quando deu certo
+ * (o "Lembrar que…" vira "Lembrado").
+ */
+export type OptionHandler = (
+  cardIndex: number,
+  option: AnswerOption,
+  periodo?: PeriodInput,
+) => Promise<boolean>;
+
+/** O que todo cartão com botão recebe: onde está na mensagem, o clique, se há resposta correndo e hoje. */
 export interface CardActions {
   index: number;
   onOption: OptionHandler;
   busy: boolean;
+  /** Hoje (`AAAA-MM-DD`): botão relativo de outro dia mostra as datas. */
+  today: string;
 }

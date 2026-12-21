@@ -11,13 +11,13 @@ export function OptionButton({
   index,
   onOption,
   busy,
-}: { option: AnswerOption } & CardActions) {
+}: { option: AnswerOption } & Omit<CardActions, 'today'>) {
   return (
     <button
       type="button"
       className="button-ghost button-sm card-option"
       disabled={busy}
-      onClick={() => onOption(index, option)}
+      onClick={() => void onOption(index, option)}
     >
       {option.label}
     </button>
