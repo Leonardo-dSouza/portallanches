@@ -1,4 +1,5 @@
-import { resolvePeriod } from './periods.js';
+import { ToolInputError } from '../contracts/tool-input-error.js';
+import { monthRange, resolveAnswerPeriod, resolvePeriod } from './periods.js';
 
 const TODAY = '2026-12-11';
 
@@ -51,5 +52,105 @@ describe('resolvePeriod', () => {
     expect(() =>
       resolvePeriod({ de: '2025-01-01', ate: '2026-10-01' }, TODAY),
     ).toThrow('366 dias');
+  });
+});
+
+describe('resolvePeriod com mês e desde o início', () => {
+  it('mês sem ano vira o mais recente que já começou', () => {
+    expect(resolvePeriod({ mes: 11 }, TODAY)).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
+  });
+
+  it('desde o início, sem a data da primeira venda, vale os últimos 366 dias', () => {
+    expect(resolvePeriod({ preset: 'desde_o_inicio' }, TODAY)).toEqual({
+      from: '2025-12-11',
+      to: TODAY,
+    });
+  });
+});
+
+describe('resolveAnswerPeriod', () => {
+  const HOJE = '2026-12-20';
+
+  it('sem período: últimas 4 semanas, decidido no código', () => {
+    expect(resolveAnswerPeriod(undefined, HOJE, null)).toEqual({
+      from: '2026-11-23',
+      to: '2026-12-20',
+      label: 'últimas 4 semanas',
+      clamped: false,
+    });
+  });
+
+  it.each([
+    [{ mes: 11 }, '2027-01-10', '2026-11-01', '2026-11-30', 'novembro de 2026'],
+    [{ mes: 12 }, HOJE, '2026-12-01', '2026-12-20', 'dezembro de 2026'],
+    [{ mes: 1 }, HOJE, '2026-01-01', '2026-01-31', 'janeiro de 2026'],
+    [
+      { mes: 2, ano: 2026 },
+      HOJE,
+      '2026-02-01',
+      '2026-02-28',
+      'fevereiro de 2026',
+    ],
+  ])('mês %j em %s → %s a %s', (input, today, from, to, label) => {
+    expect(resolveAnswerPeriod(input, today, null)).toEqual({
+      from,
+      to,
+      label,
+      clamped: false,
+    });
+  });
+
+  it('mês que ainda não começou é erro com o mês', () => {
+    expect(() =>
+      resolveAnswerPeriod({ mes: 1, ano: 2027 }, HOJE, null),
+    ).toThrow(/2027-01.*ainda não começou/);
+  });
+
+  it('desde o início: da primeira venda até hoje', () => {
+    expect(
+      resolveAnswerPeriod({ preset: 'desde_o_inicio' }, HOJE, '2026-09-12'),
+    ).toEqual({
+      from: '2026-09-12',
+      to: HOJE,
+      label: 'desde o início',
+      clamped: false,
+    });
+  });
+
+  it('desde o início acima de 366 dias corta e avisa', () => {
+    expect(
+      resolveAnswerPeriod({ preset: 'desde_o_inicio' }, HOJE, '2025-06-01'),
+    ).toMatchObject({ from: '2025-12-20', to: HOJE, clamped: true });
+  });
+
+  it('desde o início sem venda nenhuma é erro de entrada', () => {
+    const run = () =>
+      resolveAnswerPeriod({ preset: 'desde_o_inicio' }, HOJE, null);
+    expect(run).toThrow(ToolInputError);
+    expect(run).toThrow('sem venda registrada');
+  });
+
+  it.each([
+    [{ preset: 'esta_semana' } as const, 'esta semana'],
+    [{ de: '2026-10-01', ate: '2026-10-31' }, 'outubro de 2026'],
+    [{ de: '2026-10-05', ate: '2026-10-18' }, '05/10 a 18/10'],
+  ])('rótulo de %j: %s', (input, label) => {
+    expect(resolveAnswerPeriod(input, HOJE, null).label).toBe(label);
+  });
+});
+
+describe('monthRange', () => {
+  it('mês fechado vai até o último dia; o atual, até hoje', () => {
+    expect(monthRange('2026-11', '2026-12-20')).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
+    expect(monthRange('2026-12', '2026-12-20')).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-20',
+    });
   });
 });

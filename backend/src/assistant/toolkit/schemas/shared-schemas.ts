@@ -2,10 +2,25 @@ import { z } from 'zod';
 import { PERIOD_PRESETS, type PeriodInput } from '../../domain/periods.js';
 import { WEEKDAY_NAMES } from '../../domain/weekdays.js';
 
-/** Período pronto ou intervalo de datas (o backend resolve; o modelo não faz conta de data). */
+const outOfRangeMonth = (issue: { input?: unknown }): string =>
+  `Mês ${String(issue.input)} fora de 1 a 12: esperado o número do mês`;
+
+/** Período pronto, mês ou intervalo de datas (o backend resolve; o modelo não faz conta de data). */
 export const periodSchema: z.ZodType<PeriodInput> = z.union([
   z.strictObject({
     preset: z.enum(PERIOD_PRESETS).describe('Período pronto'),
+  }),
+  z.strictObject({
+    mes: z
+      .int()
+      .min(1, { error: outOfRangeMonth })
+      .max(12, { error: outOfRangeMonth })
+      .describe('Mês de 1 a 12 ("novembro" = 11)'),
+    ano: z
+      .int()
+      .min(2026)
+      .optional()
+      .describe('Só se o dono disser o ano; sem ele, o mês mais recente'),
   }),
   z.strictObject({
     de: z.iso.date().describe('Primeiro dia, AAAA-MM-DD'),
