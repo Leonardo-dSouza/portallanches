@@ -13,15 +13,16 @@ import type { TokenUsage } from '../../contracts/token-usage.js';
 export const MAX_TOKENS = 4096;
 
 /**
- * `strict: true` garante a entrada no schema (os objetos já vêm com `additionalProperties: false`).
- * Sem `eager_input_streaming`: as entradas são pequenas e ele desligaria a validação do servidor.
+ * Sem `strict`: com as 13 ferramentas da Etapa 1.5 a gramática compilada passou do limite interno da API
+ * (400 "The compiled grammar is too large", 2026-12-21), mesmo dentro dos limites explícitos. A entrada é
+ * conferida pelo zod do `bindTool`, e o erro volta ao modelo com o formato esperado.
+ * Sem `eager_input_streaming`: as entradas são pequenas.
  */
 export function toAnthropicTool(definition: ToolDefinition): Anthropic.Tool {
   return {
     name: definition.name,
     description: definition.description,
     input_schema: { ...definition.inputSchema, type: 'object' },
-    strict: true,
   };
 }
 

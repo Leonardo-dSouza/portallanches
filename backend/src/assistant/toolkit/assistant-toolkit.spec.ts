@@ -45,6 +45,8 @@ const CALC_CONTEXT = {
 };
 
 // Limites do modo strict somando todas as ferramentas de uma chamada (docs da API, "Schema complexity limits").
+// O adaptador desligou o strict em 2026-12-21 (a gramática das 13 passou do limite interno, que não tem
+// número público); a conta fica como orçamento para quando o strict voltar só nas ferramentas críticas.
 const STRICT_LIMITS = { tools: 20, optional: 24, unions: 16 };
 
 type SchemaLoad = { optional: number; unions: number };

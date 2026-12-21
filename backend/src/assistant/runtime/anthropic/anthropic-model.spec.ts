@@ -70,7 +70,7 @@ async function failureOf(error: unknown): Promise<unknown> {
 }
 
 describe('AnthropicModel', () => {
-  it('pedido: modelo, cache nas instruções e no histórico, ferramentas strict, esforço baixo', async () => {
+  it('pedido: modelo, cache nas instruções e no histórico, ferramentas sem strict, esforço baixo', async () => {
     const { client, turn, options } = turnWith([
       { content: [text('ok')], stopReason: 'end_turn' },
     ]);
@@ -96,10 +96,12 @@ describe('AnthropicModel', () => {
     expect(request.tools).toEqual([
       expect.objectContaining({
         name: 'get_fiado_totals',
-        strict: true,
         input_schema: expect.objectContaining({ type: 'object' }),
       }),
     ]);
+    // Regressão 2026-12-21: com strict nas 13 ferramentas a API recusou o pedido (400, "The compiled
+    // grammar is too large"); a entrada é conferida pelo zod do bindTool.
+    expect(request.tools?.[0]).not.toHaveProperty('strict');
     expect(request.messages.map((message) => message.role)).toEqual([
       'user',
       'assistant',
