@@ -1150,6 +1150,9 @@ model AssistantMessage {
   refinements  AssistantMessage[]    @relation("AssistantMessageRefine")
 
   @@index([conversationId, id])
+  // Chaves estrangeiras sem índice: apagar conversa (cascata nas mensagens) conferia refine_of por varredura.
+  @@index([runId])
+  @@index([refineOf])
   @@map("assistant_messages")
 }
 
