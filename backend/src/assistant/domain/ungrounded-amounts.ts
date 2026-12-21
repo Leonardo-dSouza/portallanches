@@ -4,7 +4,11 @@
 
 /** Palavra de escala depois do número; a lookahead impede ler "mi" dentro de "mínimo". */
 const SCALE = String.raw`(?:\s*(milh(?:ão|ao|ões|oes)|bilh(?:ão|ao|ões|oes)|mil|mi|bi)(?![\p{L}\d]))?`;
-const AMOUNT_PATTERN = new RegExp(String.raw`R\$\s*(\d[\d.,]*)${SCALE}`, 'giu');
+/** Valor em R$ escrito ("R$ 1.234,56", "R$ 2 mi"). */
+export const AMOUNT_PATTERN = new RegExp(
+  String.raw`R\$\s*(\d[\d.,]*)${SCALE}`,
+  'giu',
+);
 const NUMBER_PATTERN = new RegExp(
   String.raw`(?<![\p{L}\d])(\d[\d.,]*)${SCALE}`,
   'giu',
@@ -26,8 +30,11 @@ export type GroundingEvidence = {
   texts: readonly string[];
 };
 
-type WrittenAmount = {
+export type WrittenAmount = {
   text: string;
+  /** Posição no texto e onde termina o trecho lido (para olhar o que vem depois). */
+  index: number;
+  end: number;
   value: number;
   /** Menor casa escrita: 0,01 em "R$ 36,90", 100 mil em "R$ 2,3 mi". */
   unit: number;
@@ -57,8 +64,11 @@ function readAmount(match: RegExpMatchArray): WrittenAmount {
   const { whole, fraction } = splitNumber(match[1]);
   const scale = scaleOf(match[2]);
   const digits = `${whole.replace(/[.,]/g, '')}.${fraction || '0'}`;
+  const index = match.index ?? 0;
   return {
     text: stripTrailing(match[0].trim()),
+    index,
+    end: index + match[0].length,
     value: Number(digits) * scale,
     unit: 10 ** -fraction.length * scale,
     truncatable: scale === 1 && fraction.length === 0,
@@ -77,11 +87,46 @@ function numbersInJson(value: unknown): number[] {
   return [];
 }
 
-const numbersInText = (text: string): number[] =>
-  [...text.matchAll(NUMBER_PATTERN)].map((match) => readAmount(match).value);
+/**
+ * Números escritos no texto, com ou sem R$ ("98", "1.234,5", "2 mi").
+ *
+ * @example readNumbers('Vendeu 98 Cocas')[0].value // 98
+ */
+export function readNumbers(text: string): WrittenAmount[] {
+  return [...text.matchAll(NUMBER_PATTERN)].map(readAmount);
+}
 
-/** O sinal não conta: "-R$ 5,00" e "saldo negativo de R$ 5,00" dizem o mesmo valor. */
-function isSupportedBy(written: WrittenAmount, grounded: number): boolean {
+/**
+ * Valores em R$ escritos no texto.
+ *
+ * @example readAmounts('Total R$ 7.183,50')[0].text // 'R$ 7.183,50'
+ */
+export function readAmounts(text: string): WrittenAmount[] {
+  return [...text.matchAll(AMOUNT_PATTERN)].map(readAmount);
+}
+
+/**
+ * Todos os números que as evidências sustentam: os do JSON das ferramentas e os escritos nos textos.
+ *
+ * @example groundedNumbers({ toolOutputs: [{ total: '12.50' }], texts: ['R$ 3,00'] }) // [12.5, 3]
+ */
+export function groundedNumbers(evidence: GroundingEvidence): number[] {
+  return [
+    ...evidence.toolOutputs.flatMap(numbersInJson),
+    ...evidence.texts.flatMap((text) => readNumbers(text).map((n) => n.value)),
+  ];
+}
+
+/**
+ * O número escrito bate com o valor da fonte (arredondado à casa escrita). O sinal não conta: "-R$ 5,00" e
+ * "saldo negativo de R$ 5,00" dizem o mesmo valor.
+ *
+ * @example isSupportedBy(readNumbers('R$ 1.234')[0], 1234.56) // true
+ */
+export function isSupportedBy(
+  written: WrittenAmount,
+  grounded: number,
+): boolean {
   const target = Math.round(written.value / written.unit);
   const scaled = Math.abs(grounded) / written.unit;
   if (Math.round(scaled) === target) return true;
@@ -97,12 +142,8 @@ export function ungroundedAmounts(
   answer: string,
   evidence: GroundingEvidence,
 ): string[] {
-  const grounded = [
-    ...evidence.toolOutputs.flatMap(numbersInJson),
-    ...evidence.texts.flatMap(numbersInText),
-  ];
-  return [...answer.matchAll(AMOUNT_PATTERN)]
-    .map(readAmount)
+  const grounded = groundedNumbers(evidence);
+  return readAmounts(answer)
     .filter(
       (written) => !grounded.some((value) => isSupportedBy(written, value)),
     )
