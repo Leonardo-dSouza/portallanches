@@ -1,16 +1,20 @@
 import { Check, TriangleAlert } from 'lucide-react';
 import type { AnswerCard } from '../api/assistant-card-types';
+import type { TraceView } from '../api/assistant-types';
 import { AnswerCardView } from './cards/AnswerCardView';
 import type { OptionHandler } from './cards/card-props';
 import type { ChatEntry, ChatStep, PendingAnswer } from './chat-state';
 import { plainAnswer } from './plain-answer';
 import { SourcesDisclosure } from './SourcesDisclosure';
+import { TracePanel } from './TracePanel';
 import { markUnverified } from './unverified-marks';
 import type { CardClick } from './use-card-clicks';
 
-/** O que a resposta gravada recebe da conversa: o clique, se há resposta correndo e hoje. */
+/** O que a resposta gravada recebe da conversa: os cliques, o rastro, se há resposta correndo e hoje. */
 export interface MessageActions {
   onOption: CardClick;
+  onPin(messageId: number, cardIndex: number): Promise<boolean>;
+  loadTrace(messageId: number): Promise<TraceView>;
   busy: boolean;
   today: string;
 }
@@ -21,6 +25,7 @@ interface AnswerBodyProps {
   replaced: boolean;
   unverified: string[];
   onOption: OptionHandler;
+  onPin?: (cardIndex: number) => Promise<boolean>;
   busy: boolean;
   today: string;
 }
@@ -98,10 +103,14 @@ export function MessageBubble({
         replaced={entry.replaced}
         unverified={entry.unverified}
         onOption={onOption}
+        onPin={(cardIndex) => actions.onPin(messageId, cardIndex)}
         busy={actions.busy}
         today={actions.today}
       />
-      <SourcesDisclosure sources={entry.sources} />
+      <div className="assistant-answer-meta">
+        <SourcesDisclosure sources={entry.sources} />
+        <TracePanel messageId={messageId} load={actions.loadTrace} />
+      </div>
     </li>
   );
 }

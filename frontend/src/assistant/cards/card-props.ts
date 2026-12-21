@@ -29,4 +29,6 @@ export interface CardActions {
   busy: boolean;
   /** Hoje (`AAAA-MM-DD`): botão relativo de outro dia mostra as datas. */
   today: string;
+  /** "Fixar" como pergunta salva; ausente na resposta que ainda chega. */
+  onPin?: (cardIndex: number) => Promise<boolean>;
 }

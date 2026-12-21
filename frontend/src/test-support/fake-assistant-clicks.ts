@@ -179,7 +179,8 @@ const CLICK_ROUTES: ClickRoute[] = [
   {
     method: 'GET',
     path: /^\/assistant\/aliases$/,
-    answer: (clicks) => clicks.aliases,
+    // Cópia, como a rede entrega: a lista mutada no lugar não muda a referência para o React.
+    answer: (clicks) => [...clicks.aliases],
   },
   {
     method: 'POST',
@@ -194,7 +195,8 @@ const CLICK_ROUTES: ClickRoute[] = [
   {
     method: 'GET',
     path: /^\/assistant\/shortcuts$/,
-    answer: (clicks) => clicks.shortcuts,
+    // Cópia, como a rede entrega: a lista mutada no lugar não muda a referência para o React.
+    answer: (clicks) => [...clicks.shortcuts],
   },
   {
     method: 'POST',

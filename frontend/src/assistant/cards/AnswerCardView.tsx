@@ -5,6 +5,7 @@ import { CalculationCard } from './CalculationCard';
 import { fallbackCardText, type UnknownCard } from './card-text';
 import type { CardActions, CardOf } from './card-props';
 import { MonthlyTable } from './MonthlyTable';
+import { PinButton } from './PinButton';
 import { SalesTable } from './SalesTable';
 import { StockTable } from './StockTable';
 import { SupplyConsumptionTable, SupplyPriceTable } from './SupplyTable';
@@ -20,6 +21,14 @@ const KNOWN_KINDS = new Set<string>([
   'supply_prices',
   'supply_consumption',
   'calculation',
+]);
+
+/** Cartões que viram pergunta salva (spec, seção 13). */
+const PINNABLE_KINDS = new Set<string>([
+  'product_sales',
+  'stock',
+  'forecast',
+  'monthly_sales',
 ]);
 
 function ForecastList({ card }: { card: CardOf<'forecast'> }) {
@@ -67,6 +76,13 @@ export function AnswerCardView({
         <>
           <KnownCard card={card} {...actions} />
           <RefineChips card={card} {...actions} />
+          {actions.onPin && PINNABLE_KINDS.has(card.kind) && (
+            <PinButton
+              index={actions.index}
+              busy={actions.busy}
+              onPin={actions.onPin}
+            />
+          )}
         </>
       ) : (
         <pre className="card-fallback">

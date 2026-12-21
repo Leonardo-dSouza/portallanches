@@ -6,7 +6,6 @@ import {
   PendingBubble,
   type MessageActions,
 } from './MessageBubble';
-import type { CardClick } from './use-card-clicks';
 
 /** Mantém o fim da conversa à vista quando chega mensagem ou texto novo. */
 function useScrollToEnd(chat: ChatState) {
@@ -41,23 +40,24 @@ function Messages({
 const EMPTY_HINT =
   'Vendas, consumo de insumos, estoque, custos, compras e fiado. Por exemplo: quanto pão pedir para sexta e sábado?';
 
-interface ChatThreadProps {
-  chat: ChatState;
-  /** Clique num botão de cartão; desligado enquanto uma resposta corre. */
-  onOption: CardClick;
-  /** Hoje (`AAAA-MM-DD`), para os rótulos dos botões de período. */
-  today: string;
-}
+/** Cliques, rastro e hoje; "ocupado" sai da própria conversa (resposta correndo). */
+export type ThreadActions = Omit<MessageActions, 'busy'>;
 
 /**
  * A conversa aberta: mensagens, resposta em andamento e o erro da última pergunta ou clique.
  *
- * @example <ChatThread chat={chat} onOption={click} today="2026-12-16" />
+ * @example <ChatThread chat={chat} actions={{ onOption: click, onPin: pin, loadTrace: api.trace, today }} />
  */
-export function ChatThread({ chat, onOption, today }: ChatThreadProps) {
+export function ChatThread({
+  chat,
+  actions: thread,
+}: {
+  chat: ChatState;
+  actions: ThreadActions;
+}) {
   const end = useScrollToEnd(chat);
   const empty = chat.entries.length === 0 && !chat.pending;
-  const actions = { onOption, busy: chat.pending !== null, today };
+  const actions = { ...thread, busy: chat.pending !== null };
   return (
     <div className="assistant-thread">
       {empty ? (

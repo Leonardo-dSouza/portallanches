@@ -15,7 +15,9 @@ import {
   type ChatAction,
   type ChatState,
 } from './chat-state';
+import { ensureConversation } from './open-conversation';
 import { useCardClicks, type CardClick } from './use-card-clicks';
+import { useShortcutRun, type ShortcutRun } from './use-shortcut-run';
 
 export const OFFLINE_MESSAGE =
   'Não consegui falar com o servidor. Confira a conexão e tente de novo.';
@@ -30,23 +32,14 @@ export interface AssistantChat {
   ask(text: string): Promise<boolean>;
   /** Clique num botão de cartão (refino sem modelo ou "Lembrar que…"). */
   click: CardClick;
+  /** Pergunta salva: roda sem modelo na conversa aberta (ou numa nova). */
+  runShortcut: ShortcutRun;
 }
 
 interface QuestionDeps {
   api: AssistantApi;
   open: EventStreamOpener;
   dispatch: Dispatch<ChatAction>;
-}
-
-async function conversationFor(
-  deps: QuestionDeps,
-  current: number | null,
-): Promise<number> {
-  if (current !== null) return current;
-  const { id } = await deps.api.createConversation();
-  const conversation = { id, title: null, lastMessageAt: '', messages: [] };
-  deps.dispatch({ type: 'loaded', conversation });
-  return id;
 }
 
 /** Depois do primeiro evento a pergunta já está gravada: o fim é corte, não recusa. */
@@ -69,7 +62,7 @@ async function streamQuestion(
   question: Question,
   onEvent: StreamListener,
 ): Promise<void> {
-  const id = await conversationFor(deps, question.current);
+  const id = await ensureConversation(deps, question.current);
   deps.dispatch({ type: 'asked', text: question.text });
   await askAssistant(deps.open, id, question.text, onEvent, question.signal);
   deps.dispatch({ type: 'ended' });
@@ -156,6 +149,7 @@ export function useAssistantChat(
   const { select, clear } = useConversationSwitch(api, dispatch, nextSignal);
   const click = useCardClicks(api, dispatch, nextSignal);
   const { conversationId: current } = chat;
+  const runShortcut = useShortcutRun({ api, dispatch }, current, nextSignal);
   const ask = useCallback(
     (text: string) =>
       sendQuestion(
@@ -164,5 +158,5 @@ export function useAssistantChat(
       ),
     [api, open, current, nextSignal],
   );
-  return { chat, select, clear, ask, click };
+  return { chat, select, clear, ask, click, runShortcut };
 }

@@ -237,3 +237,57 @@ mark.unverified {
   background: var(--brand-soft);
   color: inherit;
 }
+
+/* Coluna da esquerda: conversas em cima, apelidos ensinados embaixo. */
+.assistant-side {
+  @apply flex min-h-0 flex-col gap-4;
+}
+.assistant-side .assistant-sidebar {
+  @apply min-h-0 flex-1;
+}
+.assistant-aliases {
+  @apply flex max-h-[40%] min-h-0 flex-col gap-1 border-t border-line pt-3;
+}
+.assistant-aliases-title {
+  @apply m-0 text-xs font-semibold tracking-wide text-muted uppercase;
+}
+.assistant-aliases ul {
+  @apply m-0 flex min-h-0 list-none flex-col gap-1 overflow-y-auto p-0;
+}
+.assistant-aliases li {
+  @apply flex items-center justify-between gap-2 text-sm;
+}
+.assistant-aliases li > span {
+  @apply flex min-w-0 flex-col;
+}
+.assistant-aliases .hint {
+  @apply m-0 truncate text-xs;
+}
+
+/* "De onde veio" e "Rastro" lado a lado embaixo da resposta. */
+.assistant-answer-meta {
+  @apply flex flex-wrap items-start gap-x-5 gap-y-1;
+}
+.assistant-trace p {
+  @apply my-1;
+}
+.trace-steps {
+  @apply mt-1.5 mb-0 flex flex-col gap-1 pl-5;
+}
+.trace-io pre {
+  @apply my-1 max-h-60 overflow-auto rounded-control bg-sunken p-2 text-xs;
+}
+
+/* Perguntas salvas: teclas acima do campo da pergunta. */
+.shortcut-bar {
+  @apply flex flex-wrap items-center gap-2 border-t border-line bg-surface px-3 pt-3;
+}
+.shortcut-bar .assistant-error {
+  @apply mt-0 w-full;
+}
+.shortcut-editor {
+  @apply inline-flex items-center gap-1;
+}
+.shortcut-editor input {
+  @apply h-8 w-48 rounded-control border border-line-strong bg-surface px-2 text-sm text-ink;
+}

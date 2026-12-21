@@ -75,6 +75,27 @@ describe('chatReducer', () => {
     expect(state.error).toBeNull();
   });
 
+  it('pergunta salva mostra o rótulo como pergunta (sem id) enquanto roda; recusa tira', () => {
+    const clicked: ChatAction = {
+      type: 'clicked',
+      question: 'Cocas da semana',
+    };
+
+    const running = run(EMPTY_CHAT, loaded, clicked);
+    const refused = run(running, {
+      type: 'rejected',
+      message: 'Pergunta salva 9 não encontrada',
+    });
+
+    expect(running.entries.at(-1)).toMatchObject({
+      id: null,
+      role: 'USER',
+      content: 'Cocas da semana',
+    });
+    expect(running.pending).not.toBeNull();
+    expect(refused.entries.map((entry) => entry.id)).toEqual([1, 2]);
+  });
+
   it('mensagem de refino ou de pergunta salva vai para o fim, já gravada', () => {
     const refined = {
       ...CONVERSATION.messages[1],
