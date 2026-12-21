@@ -42,6 +42,26 @@ describe('Análise → gastos por tipo (2026-12-17)', () => {
     expect(rows[0]).toContain('2 lançamentos');
   });
 
+  it('mostra só os 10 maiores tipos, com o total de todos', async () => {
+    const api = new FakeApiClient();
+    const byType = Array.from({ length: 12 }, (_, index) => ({
+      name: `Mercado ${index + 1}`,
+      count: 1,
+      total: `${100 - index}.00`,
+    }));
+    api.analyticsReport = {
+      ...weekAnalytics(),
+      expenses: { total: '1134.00', count: 12, byType },
+    };
+    renderAnalytics(api, WEEK_PATH);
+    const block = within(
+      await screen.findByRole('region', { name: 'Gastos por tipo' }),
+    );
+    expect(block.getAllByRole('listitem')).toHaveLength(10);
+    expect(block.getByText('em 12 lançamentos')).toBeInTheDocument();
+    expect(block.getByText(/os 10 maiores/)).toBeInTheDocument();
+  });
+
   it('período sem gasto diz que não houve', async () => {
     const api = new FakeApiClient();
     api.analyticsReport = weekAnalytics();

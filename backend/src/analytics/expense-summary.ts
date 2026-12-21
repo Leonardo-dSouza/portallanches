@@ -40,20 +40,16 @@ function groupByType(rows: AnalyticsExpenseRow[]): TypeGroup[] {
 }
 
 /**
- * Gastos do período (função pura, centavos): o total e os tipos do maior valor ao menor, até
- * `limit`. O total soma todos, inclusive os tipos fora do ranking.
+ * Gastos do período (função pura, centavos): o total e todos os tipos, do maior valor ao menor. O
+ * corte nos 10 maiores é da tela: o assistente responde por qualquer tipo (2026-12-21).
  *
- * @example expenseSummary(rows, 10).byType[0] // { name: 'Assaí', count: 3, total: '812.40' }
+ * @example expenseSummary(rows).byType[0] // { name: 'Assaí', count: 3, total: '812.40' }
  */
-export function expenseSummary(
-  rows: AnalyticsExpenseRow[],
-  limit: number,
-): ExpenseSummary {
+export function expenseSummary(rows: AnalyticsExpenseRow[]): ExpenseSummary {
   const groups = groupByType(rows);
   const cents = groups.reduce((sum, group) => sum + group.cents, 0);
   const byType = groups
     .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))
-    .slice(0, limit)
     .map(({ name, count, cents: total }) => ({
       name,
       count,

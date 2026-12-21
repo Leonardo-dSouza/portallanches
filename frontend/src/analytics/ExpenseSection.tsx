@@ -4,8 +4,11 @@ import { AnalyticsSection } from './AnalyticsSection';
 import { countLabel } from './analytics-format';
 import { BarList, type BarRow } from './BarList';
 
+/** O backend manda todos os tipos; a tela fica nos maiores, e o total em cima soma todos. */
+const VISIBLE_TYPES = 10;
+
 const typeRows = (summary: ExpenseSummary): BarRow[] =>
-  summary.byType.map((type) => ({
+  summary.byType.slice(0, VISIBLE_TYPES).map((type) => ({
     key: type.name,
     label: type.name,
     value: moneyToCents(type.total),
@@ -36,6 +39,9 @@ export function ExpenseSection({ report }: { report: AnalyticsReport }) {
             <span>
               em {countLabel(summary.count, 'lançamento', 'lançamentos')}
             </span>
+            {summary.byType.length > VISIBLE_TYPES && (
+              <span>· os {VISIBLE_TYPES} maiores tipos abaixo</span>
+            )}
           </p>
           <BarList rows={typeRows(summary)} empty="" label="Tipos de gasto" />
         </>

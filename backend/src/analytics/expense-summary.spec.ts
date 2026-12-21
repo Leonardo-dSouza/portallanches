@@ -15,7 +15,7 @@ describe('expenseSummary', () => {
       expense(2, 'Assaí', '0.20'),
       expense(3, 'Freelancers', '150.00'),
     ];
-    expect(expenseSummary(rows, 10)).toEqual({
+    expect(expenseSummary(rows)).toEqual({
       total: '570.30',
       count: 4,
       byType: [
@@ -26,27 +26,25 @@ describe('expenseSummary', () => {
     });
   });
 
-  it('o ranking para no limite, mas o total conta todos os tipos', () => {
-    const rows = [
-      expense(1, 'Gás', '50.00'),
-      expense(2, 'Assaí', '80.00'),
-      expense(3, 'Spani', '20.00'),
-    ];
-    const summary = expenseSummary(rows, 2);
-    expect(summary.byType.map((type) => type.name)).toEqual(['Assaí', 'Gás']);
-    expect(summary).toMatchObject({ total: '150.00', count: 3 });
+  it('devolve todos os tipos: o corte nos 10 maiores é da tela (o assistente responde por qualquer um)', () => {
+    const rows = Array.from({ length: 12 }, (_, index) =>
+      expense(index + 1, `Mercado ${index + 1}`, '10.00'),
+    );
+    const summary = expenseSummary(rows);
+    expect(summary.byType).toHaveLength(12);
+    expect(summary).toMatchObject({ total: '120.00', count: 12 });
   });
 
   it('empate no valor fica em ordem alfabética', () => {
     const rows = [expense(1, 'Spani', '10.00'), expense(2, 'Assaí', '10.00')];
-    expect(expenseSummary(rows, 10).byType.map((t) => t.name)).toEqual([
+    expect(expenseSummary(rows).byType.map((t) => t.name)).toEqual([
       'Assaí',
       'Spani',
     ]);
   });
 
   it('período sem gasto: zero e lista vazia', () => {
-    expect(expenseSummary([], 10)).toEqual({
+    expect(expenseSummary([])).toEqual({
       total: '0.00',
       count: 0,
       byType: [],

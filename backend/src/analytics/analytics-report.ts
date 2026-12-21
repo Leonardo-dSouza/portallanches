@@ -158,6 +158,6 @@ export function buildAnalyticsReport(input: AnalyticsInput): AnalyticsReport {
       RANKING_LIMIT,
     ),
     splitOrdersCount: countSplitOrders(input.orders, methods),
-    expenses: expenseSummary(input.expenses, RANKING_LIMIT),
+    expenses: expenseSummary(input.expenses),
   };
 }
