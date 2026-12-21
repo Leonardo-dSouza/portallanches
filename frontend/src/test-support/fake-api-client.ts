@@ -7,6 +7,7 @@ import type {
   ClosingStatus,
   Customer,
   DeliveryZone,
+  DrawerReport,
   Expense,
   ExpenseType,
   MotoboyRate,
@@ -116,6 +117,14 @@ export class FakeApiClient
   rejectDate: string | null = null;
   closingStatus: ClosingStatus = 'OPEN';
   openingCash: string | null = '30.00';
+  /** A gaveta do relatório (contagem cega); sem ela o relatório não pede contagem. */
+  drawer?: DrawerReport;
+  /**
+   * A noite que o "hoje" do servidor vira ao fechar: de madrugada o backend troca a noite de
+   * ontem, já fechada, pela de hoje, ainda vazia (`currentNight` do backend); null = não vira.
+   */
+  nightAfterClose: string | null = null;
+  private currentNight = TODAY;
   openDrawerRefusal: string | null = null;
   /** Mensagem do 403 ao reabrir (ex.: caixa num dia que não é o último); null = reabre. */
   reopenRefusal: string | null = null;
@@ -312,7 +321,10 @@ export class FakeApiClient
       '/costs',
       (r) => fakeCostRoute(this.costs, r.method, r.path, r.query, r.body),
     ],
-    ['/assistant', (r) => fakeAssistantRoute(this.assistant, r.method, r.path)],
+    [
+      '/assistant',
+      (r) => fakeAssistantRoute(this.assistant, r.method, r.path, r.body),
+    ],
   ];
 
   private route(
@@ -394,7 +406,7 @@ export class FakeApiClient
   private closing(date: string | null = null): Closing {
     return {
       id: 10,
-      businessDate: date ?? TODAY,
+      businessDate: date ?? this.currentNight,
       status: this.closingStatus,
       openingCash: this.openingCash,
     };
@@ -402,7 +414,12 @@ export class FakeApiClient
 
   private closeDay() {
     this.closingStatus = 'CLOSED';
-    return this.closing();
+    const closed = this.closing();
+    if (this.nightAfterClose === null) return closed;
+    this.currentNight = this.nightAfterClose;
+    this.closingStatus = 'OPEN';
+    this.openingCash = null;
+    return closed;
   }
 
   /** Relatório do dia (o fake não soma por forma; `reportPayments` define as formas). */

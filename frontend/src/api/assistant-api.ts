@@ -1,14 +1,21 @@
 import type { ApiClient } from './api-client';
 import type {
+  AliasView,
+  AssistantMessage,
   AssistantStatus,
   AssistantStreamEvent,
   ConversationDetail,
   ConversationSummary,
+  CreateShortcutBody,
+  RefineBody,
+  RememberAliasBody,
+  ShortcutView,
+  TraceView,
 } from './assistant-types';
 import type { EventStreamOpener, SseEvent } from './event-stream';
 
-/** Rotas do assistente do dono (só admin). A pergunta vai por `askAssistant`, que lê o stream. */
-export interface AssistantApi {
+/** Conversas: listar, abrir, criar e apagar. */
+interface ConversationRoutes {
   status(): Promise<AssistantStatus>;
   listConversations(): Promise<ConversationSummary[]>;
   createConversation(): Promise<{ id: number }>;
@@ -16,12 +23,26 @@ export interface AssistantApi {
   deleteConversation(id: number): Promise<void>;
 }
 
-/**
- * Cria o cliente do assistente sobre a instância de `ApiClient`.
- *
- * @example const assistant = createAssistantApi(api); const { enabled } = await assistant.status();
- */
-export function createAssistantApi(api: ApiClient): AssistantApi {
+/** Cliques nos cartões, sem modelo: refino, rastro, apelidos e perguntas salvas. */
+interface ClickRoutes {
+  /** Refaz a consulta do cartão com o botão clicado; devolve a resposta nova (já gravada). */
+  refine(messageId: number, body: RefineBody): Promise<AssistantMessage>;
+  trace(messageId: number): Promise<TraceView>;
+  listAliases(): Promise<AliasView[]>;
+  rememberAlias(body: RememberAliasBody): Promise<AliasView>;
+  deleteAlias(id: number): Promise<void>;
+  listShortcuts(): Promise<ShortcutView[]>;
+  createShortcut(body: CreateShortcutBody): Promise<ShortcutView>;
+  renameShortcut(id: number, label: string): Promise<ShortcutView>;
+  deleteShortcut(id: number): Promise<void>;
+  /** Roda a pergunta salva na conversa; o backend grava o rótulo como pergunta e devolve a resposta. */
+  runShortcut(id: number, conversationId: number): Promise<AssistantMessage>;
+}
+
+/** Rotas do assistente do dono (só admin). A pergunta vai por `askAssistant`, que lê o stream. */
+export type AssistantApi = ConversationRoutes & ClickRoutes;
+
+function conversationRoutes(api: ApiClient): ConversationRoutes {
   const conversation = (id: number) => `/assistant/conversations/${id}`;
   return {
     status: () => api.request<AssistantStatus>('GET', '/assistant/status'),
@@ -33,6 +54,54 @@ export function createAssistantApi(api: ApiClient): AssistantApi {
       api.request<ConversationDetail>('GET', conversation(id)),
     deleteConversation: (id) => api.request<void>('DELETE', conversation(id)),
   };
+}
+
+const message = (id: number) => `/assistant/messages/${id}`;
+const alias = (id: number) => `/assistant/aliases/${id}`;
+const shortcut = (id: number) => `/assistant/shortcuts/${id}`;
+
+function aliasRoutes(api: ApiClient) {
+  return {
+    listAliases: () => api.request<AliasView[]>('GET', '/assistant/aliases'),
+    rememberAlias: (body: RememberAliasBody) =>
+      api.request<AliasView>('POST', '/assistant/aliases', body),
+    deleteAlias: (id: number) => api.request<void>('DELETE', alias(id)),
+  };
+}
+
+function shortcutRoutes(api: ApiClient) {
+  return {
+    listShortcuts: () =>
+      api.request<ShortcutView[]>('GET', '/assistant/shortcuts'),
+    createShortcut: (body: CreateShortcutBody) =>
+      api.request<ShortcutView>('POST', '/assistant/shortcuts', body),
+    renameShortcut: (id: number, label: string) =>
+      api.request<ShortcutView>('PATCH', shortcut(id), { label }),
+    deleteShortcut: (id: number) => api.request<void>('DELETE', shortcut(id)),
+    runShortcut: (id: number, conversationId: number) =>
+      api.request<AssistantMessage>('POST', `${shortcut(id)}/run`, {
+        conversationId,
+      }),
+  };
+}
+
+function clickRoutes(api: ApiClient): ClickRoutes {
+  return {
+    refine: (id, body) =>
+      api.request<AssistantMessage>('POST', `${message(id)}/refine`, body),
+    trace: (id) => api.request<TraceView>('GET', `${message(id)}/trace`),
+    ...aliasRoutes(api),
+    ...shortcutRoutes(api),
+  };
+}
+
+/**
+ * Cria o cliente do assistente sobre a instância de `ApiClient`.
+ *
+ * @example const assistant = createAssistantApi(api); const { enabled } = await assistant.status();
+ */
+export function createAssistantApi(api: ApiClient): AssistantApi {
+  return { ...conversationRoutes(api), ...clickRoutes(api) };
 }
 
 const STREAM_TYPES = new Set<string>([

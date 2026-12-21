@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAO_FORECAST } from '../test-support/fake-assistant-routes';
+import { PAO_FORECAST } from '../test-support/fake-assistant-cards';
 import { formatCount, forecastRows } from './forecast-rows';
 import { titleOf } from './conversation-title';
 

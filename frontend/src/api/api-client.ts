@@ -1,4 +1,4 @@
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Contrato de acesso à API que o restante do app usa; a implementação HTTP é trocável (testes usam fakes). */
 export interface ApiClient {

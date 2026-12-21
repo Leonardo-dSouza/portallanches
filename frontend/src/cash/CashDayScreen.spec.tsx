@@ -174,6 +174,34 @@ describe('CashDayScreen: diálogo de abertura do caixa', () => {
     ).toBeInTheDocument();
   });
 
+  it('não deixa a contagem da noite fechada de madrugada presa girando na noite nova (regressão 2026-12-21)', async () => {
+    vi.setSystemTime(AFTER_MIDNIGHT);
+    const api = new FakeApiClient();
+    api.drawer = {
+      openingCash: '30.00',
+      cashTolerance: '2.00',
+      countRequired: true,
+      toCount: [{ paymentMethodId: 2, name: 'Dinheiro', isCash: true }],
+      check: null,
+    };
+    api.nightAfterClose = '2026-09-23';
+    renderScreen(api, null);
+
+    await waitForHeader();
+    await userEvent.click(screen.getByRole('tab', { name: 'Relatório' }));
+    await userEvent.type(await screen.findByLabelText(/Dinheiro/), '113,40');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Conferir e fechar' }),
+    );
+
+    await waitForHeader('Caixa de 23/09/2026 - Quarta');
+    const closeKey = await screen.findByRole('button', {
+      name: 'Conferir e fechar',
+    });
+    expect(closeKey).not.toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByDisplayValue('113,40')).not.toBeInTheDocument();
+  });
+
   it('não mostra a tecla do topo quando o troco já está gravado', async () => {
     const api = new FakeApiClient();
     api.openingCash = '30.00';

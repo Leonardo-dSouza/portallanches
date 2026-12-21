@@ -6,9 +6,10 @@ import { ApiContext } from '../api/api-context';
 import { EventStreamContext } from '../api/event-stream-context';
 import { FakeApiClient } from '../test-support/fake-api-client';
 import {
-  FakeAssistantStream,
-  PAO_FORECAST,
-} from '../test-support/fake-assistant-routes';
+  PAO_FORECAST_CARD,
+  savedMessage,
+} from '../test-support/fake-assistant-cards';
+import { FakeAssistantStream } from '../test-support/fake-assistant-routes';
 import { AssistantPage } from './AssistantPage';
 
 const FORECAST_SOURCE = {
@@ -59,10 +60,15 @@ describe('AssistantPage', () => {
     const { client, stream, user } = renderPage();
     stream.script = [
       { type: 'step', ...FORECAST_SOURCE },
-      { type: 'card', kind: 'forecast', data: PAO_FORECAST },
+      { type: 'card', card: PAO_FORECAST_CARD },
       { type: 'delta', text: 'Peça 40 pães ' },
       { type: 'delta', text: 'para sexta.' },
-      { type: 'done', messageId: 9, sources: [FORECAST_SOURCE] },
+      {
+        type: 'done',
+        messageId: 9,
+        sources: [FORECAST_SOURCE],
+        unverified: [],
+      },
     ];
 
     await askByTyping(user, 'quanto pão pedir para sexta?');
@@ -95,7 +101,7 @@ describe('AssistantPage', () => {
     stream.script = [
       { type: 'step', tool: 'get_fiado_totals', label: 'Fiado em aberto' },
       { type: 'delta', text: 'São 2 clientes' },
-      { type: 'done', messageId: 3, sources: [] },
+      { type: 'done', messageId: 3, sources: [], unverified: [] },
     ];
     stream.pauseBefore = 2;
 
@@ -119,7 +125,9 @@ describe('AssistantPage', () => {
 
   it('enquanto não chega texto, avisa que está consultando', async () => {
     const { stream, user } = renderPage();
-    stream.script = [{ type: 'done', messageId: 3, sources: [] }];
+    stream.script = [
+      { type: 'done', messageId: 3, sources: [], unverified: [] },
+    ];
     stream.pauseBefore = 0;
 
     await askByTyping(user, 'oi');
@@ -136,7 +144,7 @@ describe('AssistantPage', () => {
     stream.script = [
       { type: 'delta', text: 'Você faturou R$ 999.999,00.' },
       { type: 'replace', text: notice },
-      { type: 'done', messageId: 4, sources: [] },
+      { type: 'done', messageId: 4, sources: [], unverified: [] },
     ];
 
     await askByTyping(user, 'quanto faturei?');
@@ -186,7 +194,9 @@ describe('AssistantPage', () => {
 
   it('Enter envia e Shift+Enter só quebra a linha', async () => {
     const { stream, user } = renderPage();
-    stream.script = [{ type: 'done', messageId: 2, sources: [] }];
+    stream.script = [
+      { type: 'done', messageId: 2, sources: [], unverified: [] },
+    ];
 
     await user.type(
       await questionField(),
@@ -208,20 +218,17 @@ describe('AssistantPage', () => {
         title: 'quanto tenho de fiado?',
         lastMessageAt: '2026-12-15T22:00:00.000Z',
         messages: [
-          {
+          savedMessage({
             id: 1,
             role: 'USER',
             content: 'quanto tenho de fiado?',
-            sources: [],
-            createdAt: '2026-12-15T21:59:00.000Z',
-          },
-          {
+          }),
+          savedMessage({
             id: 2,
             role: 'ASSISTANT',
             content: 'São 2 clientes, R$ 200,00 no total.',
             sources: [{ tool: 'get_fiado_totals', label: 'Fiado em aberto' }],
-            createdAt: '2026-12-15T22:00:00.000Z',
-          },
+          }),
         ],
       },
     ];

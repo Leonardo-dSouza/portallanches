@@ -3,7 +3,11 @@ import type {
   AssistantStreamEvent,
   ConversationDetail,
 } from '../api/assistant-types';
-import { PAO_FORECAST } from '../test-support/fake-assistant-routes';
+import {
+  PAO_FORECAST_CARD,
+  SALES_CARD,
+  savedMessage,
+} from '../test-support/fake-assistant-cards';
 import {
   chatReducer,
   EMPTY_CHAT,
@@ -17,20 +21,16 @@ const CONVERSATION: ConversationDetail = {
   title: 'oi',
   lastMessageAt: '2026-12-16T22:00:00.000Z',
   messages: [
-    {
-      id: 1,
-      role: 'USER',
-      content: 'oi',
-      sources: [],
-      createdAt: '2026-12-16T21:59:00.000Z',
-    },
-    {
+    savedMessage({ id: 1, role: 'USER', content: 'oi' }),
+    savedMessage({
       id: 2,
       role: 'ASSISTANT',
       content: 'Olá!',
-      sources: [{ tool: 'get_fiado_totals', label: 'Fiado em aberto' }],
-      createdAt: '2026-12-16T22:00:00.000Z',
-    },
+      sources: [{ tool: 'get_product_sales', label: 'Vendas por produto' }],
+      cards: [SALES_CARD],
+      unverified: ['R$ 7.183,50'],
+      runId: 5,
+    }),
   ],
 };
 
@@ -46,7 +46,7 @@ const loaded: ChatAction = { type: 'loaded', conversation: CONVERSATION };
 const asked: ChatAction = { type: 'asked', text: 'quanto pão pedir?' };
 
 describe('chatReducer', () => {
-  it('carregar põe as mensagens gravadas, sem cartões, e limpa o resto', () => {
+  it('carregar põe as mensagens gravadas com os cartões (reabrir não perde a tabela)', () => {
     const dirty: ChatState = { ...EMPTY_CHAT, error: 'antigo' };
 
     const state = run(dirty, loaded);
@@ -56,8 +56,30 @@ describe('chatReducer', () => {
     expect(state.entries.map((entry) => entry.content)).toEqual(['oi', 'Olá!']);
     expect(state.entries[1]).toMatchObject({
       id: 2,
-      cards: [],
-      sources: [{ tool: 'get_fiado_totals', label: 'Fiado em aberto' }],
+      cards: [SALES_CARD],
+      unverified: ['R$ 7.183,50'],
+      sources: [{ tool: 'get_product_sales', label: 'Vendas por produto' }],
+    });
+  });
+
+  it('mensagem de refino ou de pergunta salva vai para o fim, já gravada', () => {
+    const refined = {
+      ...CONVERSATION.messages[1],
+      id: 7,
+      content: 'Vendas de cocas · novembro',
+      refineOf: 2,
+    };
+
+    const state = run(EMPTY_CHAT, loaded, {
+      type: 'appended',
+      message: refined,
+    });
+
+    expect(state.entries.map((entry) => entry.id)).toEqual([1, 2, 7]);
+    expect(state.entries.at(-1)).toMatchObject({
+      role: 'ASSISTANT',
+      cards: [SALES_CARD],
+      replaced: false,
     });
   });
 
@@ -89,7 +111,7 @@ describe('chatReducer', () => {
       loaded,
       asked,
       event({ type: 'step', tool: 'forecast_supply_order', label: 'Previsão' }),
-      event({ type: 'card', kind: 'forecast', data: PAO_FORECAST }),
+      event({ type: 'card', card: PAO_FORECAST_CARD }),
       event({ type: 'delta', text: 'Peça ' }),
       event({ type: 'delta', text: '40 pães.' }),
     );
@@ -97,12 +119,15 @@ describe('chatReducer', () => {
     expect(state.pending).toEqual({
       steps: [{ tool: 'forecast_supply_order', label: 'Previsão' }],
       text: 'Peça 40 pães.',
-      cards: [PAO_FORECAST],
+      cards: [PAO_FORECAST_CARD],
       replaced: false,
     });
 
     const sources = [{ tool: 'forecast_supply_order', label: 'Previsão' }];
-    const done = run(state, event({ type: 'done', messageId: 9, sources }));
+    const done = run(
+      state,
+      event({ type: 'done', messageId: 9, sources, unverified: ['40'] }),
+    );
 
     expect(done.pending).toBeNull();
     expect(done.entries.at(-1)).toEqual({
@@ -110,9 +135,22 @@ describe('chatReducer', () => {
       role: 'ASSISTANT',
       content: 'Peça 40 pães.',
       sources,
-      cards: [PAO_FORECAST],
+      cards: [PAO_FORECAST_CARD],
+      unverified: ['40'],
       replaced: false,
     });
+  });
+
+  it('evento card antigo (kind forecast com data, sem card) é ignorado sem quebrar', () => {
+    const old = {
+      type: 'card',
+      kind: 'forecast',
+      data: {},
+    } as unknown as AssistantStreamEvent;
+
+    const state = run(EMPTY_CHAT, asked, event(old));
+
+    expect(state.pending?.cards).toEqual([]);
   });
 
   it('replace troca o texto pelo aviso e marca a resposta', () => {
@@ -121,7 +159,7 @@ describe('chatReducer', () => {
       asked,
       event({ type: 'delta', text: 'R$ 999,00' }),
       event({ type: 'replace', text: 'Não consegui conferir os valores.' }),
-      event({ type: 'done', messageId: 4, sources: [] }),
+      event({ type: 'done', messageId: 4, sources: [], unverified: [] }),
     );
 
     expect(state.entries.at(-1)).toMatchObject({
@@ -169,7 +207,7 @@ describe('chatReducer', () => {
     const answered = run(
       EMPTY_CHAT,
       asked,
-      event({ type: 'done', messageId: 4, sources: [] }),
+      event({ type: 'done', messageId: 4, sources: [], unverified: [] }),
     );
 
     expect(run(answered, { type: 'ended' })).toBe(answered);

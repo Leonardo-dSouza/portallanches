@@ -1,5 +1,5 @@
 import { Check, TriangleAlert } from 'lucide-react';
-import type { SupplyForecast } from '../api/assistant-types';
+import type { AnswerCard } from '../api/assistant-card-types';
 import type { ChatEntry, ChatStep, PendingAnswer } from './chat-state';
 import { ForecastCard } from './ForecastCard';
 import { plainAnswer } from './plain-answer';
@@ -7,15 +7,19 @@ import { SourcesDisclosure } from './SourcesDisclosure';
 
 interface AnswerBodyProps {
   text: string;
-  cards: SupplyForecast[];
+  cards: AnswerCard[];
   replaced: boolean;
 }
+
+/** Por ora só o cartão de "quanto pedir" tem desenho; os outros cartões chegam na Tarefa 18. */
+const forecastsOf = (cards: AnswerCard[]) =>
+  cards.flatMap((card) => (card.kind === 'forecast' ? card.rows : []));
 
 function AnswerBody({ text, cards, replaced }: AnswerBodyProps) {
   return (
     <>
-      {cards.map((card) => (
-        <ForecastCard key={card.supplyId} forecast={card} />
+      {forecastsOf(cards).map((forecast) => (
+        <ForecastCard key={forecast.supplyId} forecast={forecast} />
       ))}
       {text && (
         <p className="assistant-text">

@@ -1,4 +1,5 @@
 // Formatos das rotas /assistant/* (backend/src/assistant/contracts/). Datas chegam como texto ISO.
+import type { AnswerCard, ItemKind, ItemRef } from './assistant-card-types';
 
 export interface AssistantStatus {
   enabled: boolean;
@@ -18,6 +19,13 @@ export interface AssistantMessage {
   role: AssistantRole;
   content: string;
   sources: MessageSource[];
+  /** Cartões gravados com a resposta: voltam iguais ao reabrir a conversa. */
+  cards: AnswerCard[];
+  /** Valores marcados "não conferido". */
+  unverified: string[];
+  runId: number | null;
+  /** Mensagem de origem, quando a resposta nasceu de um clique (refino, pergunta salva). */
+  refineOf: number | null;
   createdAt: string;
 }
 
@@ -70,7 +78,79 @@ export type AssistantErrorCode =
 export type AssistantStreamEvent =
   | { type: 'step'; tool: string; label: string }
   | { type: 'delta'; text: string }
-  | { type: 'card'; kind: 'forecast'; data: SupplyForecast }
+  | { type: 'card'; card: AnswerCard }
   | { type: 'replace'; text: string }
-  | { type: 'done'; messageId: number; sources: MessageSource[] }
+  | {
+      type: 'done';
+      messageId: number;
+      sources: MessageSource[];
+      unverified: string[];
+    }
   | { type: 'error'; code: AssistantErrorCode; message: string };
+
+/** Clique num botão de cartão; "Outro período…" leva as datas. */
+export interface RefineBody {
+  cardIndex: number;
+  optionId: string;
+  periodo?: { de: string; ate: string };
+}
+
+export type RunStatus = 'RUNNING' | 'COMPLETED' | 'REPLACED' | 'FAILED';
+
+/** Um passo do rastro: chamada ao modelo (tokens) ou ferramenta (entrada e saída inteiras). */
+export interface TraceStep {
+  index: number;
+  kind: 'MODEL' | 'TOOL';
+  tool: string | null;
+  input: unknown;
+  output: unknown;
+  outcome: 'ok' | 'error' | null;
+  durationMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+}
+
+/** Painel "Rastro" de uma resposta: a execução (custo, tokens) e os passos na ordem. */
+export interface TraceView {
+  run: {
+    model: string;
+    provider: string;
+    status: RunStatus;
+    durationMs: number | null;
+    inputTokens: number;
+    outputTokens: number;
+    cachedTokens: number;
+    costMicroUsd: number;
+    unverifiedCount: number;
+  } | null;
+  steps: TraceStep[];
+}
+
+/** Apelido ensinado pelo dono, com os itens válidos que ele aponta. */
+export interface AliasView {
+  id: number;
+  kind: ItemKind;
+  alias: string;
+  items: ItemRef[];
+}
+
+/** O clique em "Lembrar que …" de um cartão. */
+export interface RememberAliasBody {
+  messageId: number;
+  cardIndex: number;
+  optionId: string;
+}
+
+/** Pergunta salva (botão acima do campo da pergunta). */
+export interface ShortcutView {
+  id: number;
+  label: string;
+  tool: string;
+}
+
+export interface CreateShortcutBody {
+  messageId: number;
+  cardIndex: number;
+  label?: string;
+}

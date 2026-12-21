@@ -4,30 +4,12 @@ import type {
   AssistantStreamEvent,
   ConversationDetail,
   ConversationSummary,
-  SupplyForecast,
 } from '../api/assistant-types';
 import type { EventStreamOpener, SseEvent } from '../api/event-stream';
-
-/** Previsão de pão para sexta 18/12: 40 esperados, 44 com a folga, 4 no estoque, pedir 40. */
-export const PAO_FORECAST: SupplyForecast = {
-  supplyId: 10,
-  supplyName: 'Pão de hambúrguer',
-  countUnit: 'un',
-  days: [
-    {
-      businessDate: '2026-12-18',
-      weekday: 'sexta',
-      samples: [{ businessDate: '2026-12-11', quantity: 40 }],
-      average: 40,
-    },
-  ],
-  expected: 40,
-  marginPercent: 10,
-  withMargin: 44,
-  balance: 4,
-  balanceKnown: true,
-  toOrder: 40,
-};
+import {
+  FakeAssistantClicks,
+  fakeAssistantClickRoute,
+} from './fake-assistant-clicks';
 
 const CONVERSATION_ROUTE = /^\/assistant\/conversations\/(\d+)$/;
 
@@ -36,6 +18,8 @@ export class FakeAssistantData {
   status: AssistantStatus = { enabled: true, model: 'claude-haiku-5-5' };
   conversations: ConversationDetail[] = [];
   now = '2026-12-16T22:00:00.000Z';
+  /** Refino, rastro, apelidos e perguntas salvas. */
+  readonly clicks = new FakeAssistantClicks(this);
   private nextId = 1;
 
   create(): { id: number } {
@@ -66,13 +50,16 @@ export class FakeAssistantData {
 /**
  * Trata as rotas `/assistant/*` como o backend (conversa que não existe = 404).
  *
- * @example fakeAssistantRoute(data, 'GET', '/assistant/status')
+ * @example fakeAssistantRoute(data, 'GET', '/assistant/status', {})
  */
 export function fakeAssistantRoute(
   data: FakeAssistantData,
   method: HttpMethod,
   path: string,
+  body: Record<string, unknown>,
 ): unknown {
+  const click = fakeAssistantClickRoute(data.clicks, method, path, body);
+  if (click) return click.answer;
   const key = `${method} ${path}`;
   if (key === 'GET /assistant/status') return data.status;
   if (key === 'GET /assistant/conversations') return data.summaries();
