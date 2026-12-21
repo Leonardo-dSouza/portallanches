@@ -170,16 +170,6 @@ export class FakeAssistantRepository implements AssistantRepository {
     return (await this.removeWhere(owned)) > 0;
   }
 
-  async listRunsSince(userId: number, since: Date): Promise<RecentRun[]> {
-    return this.runs
-      .filter((run) => run.userId === userId && run.startedAt >= since)
-      .map(({ status, startedAt, provider }) => ({
-        status,
-        startedAt,
-        provider,
-      }));
-  }
-
   async addQuestion(
     conversationId: number,
     question: { content: string; title: string; at: Date },
@@ -200,10 +190,6 @@ export class FakeAssistantRepository implements AssistantRepository {
     const id = this.addMessage(conversationId, 'ASSISTANT', content, extra);
     this.originals.set(id, originalContent);
     return id;
-  }
-
-  async startRun(run: NewRun & { startedAt: Date }): Promise<number> {
-    return this.seedRun({ ...run, status: 'RUNNING' }).id;
   }
 
   /** Como a trava do banco: em JS o trecho síncrono entre ler e gravar não intercala com outra pergunta. */

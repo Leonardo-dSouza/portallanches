@@ -203,13 +203,6 @@ export class PrismaAssistantRepository implements AssistantRepository {
     return deleted.count > 0;
   }
 
-  listRunsSince(userId: number, since: Date): Promise<RecentRun[]> {
-    return this.prisma.assistantRun.findMany({
-      where: { userId, startedAt: { gte: since } },
-      select: QUOTA_FIELDS,
-    });
-  }
-
   async addQuestion(
     conversationId: number,
     question: { content: string; title: string; at: Date },
@@ -245,14 +238,6 @@ export class PrismaAssistantRepository implements AssistantRepository {
       }),
     ]);
     return message.id;
-  }
-
-  async startRun(run: NewRun & { startedAt: Date }): Promise<number> {
-    const created = await this.prisma.assistantRun.create({
-      data: run,
-      select: { id: true },
-    });
-    return created.id;
   }
 
   async startRunExclusive(

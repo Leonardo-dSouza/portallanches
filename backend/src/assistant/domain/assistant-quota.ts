@@ -20,7 +20,7 @@ const isAlive = (run: RecentRun, now: Date): boolean =>
 
 /**
  * Por que a pergunta não pode começar agora, ou `null` se pode: uma resposta por vez e no máximo 60 por
- * dia (todas as execuções do dia contam, inclusive as que falharam).
+ * dia (todas as execuções do modelo no dia contam, inclusive as que falharam; refino não conta).
  *
  * @example quotaRejection(recentRuns, new Date(), 'America/Sao_Paulo') // 'ASSISTANT_BUSY'
  */
@@ -31,8 +31,11 @@ export function quotaRejection(
 ): QuotaRejection | null {
   if (runs.some((run) => isAlive(run, now))) return 'ASSISTANT_BUSY';
   const today = toBusinessDate(now, timeZone);
+  // Refino (provider 'none') não chama o modelo nem gasta: trava a vez, mas não conta para o limite do dia.
   const todays = runs.filter(
-    (run) => toBusinessDate(run.startedAt, timeZone) === today,
+    (run) =>
+      run.provider !== 'none' &&
+      toBusinessDate(run.startedAt, timeZone) === today,
   );
   return todays.length >= DAILY_QUESTION_LIMIT ? 'ASSISTANT_DAILY_LIMIT' : null;
 }

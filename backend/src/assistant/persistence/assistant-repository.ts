@@ -28,8 +28,6 @@ export interface AssistantRepository {
   ): Promise<ConversationDetail | null>;
   /** `false` quando a conversa não existe ou é de outro usuário. */
   deleteConversation(userId: number, conversationId: number): Promise<boolean>;
-  /** Execuções do usuário iniciadas desde `since` (cota do dia e resposta em andamento). */
-  listRunsSince(userId: number, since: Date): Promise<RecentRun[]>;
   /** Grava a pergunta e move a conversa para o topo; `title` só entra se a conversa ainda não tem. */
   addQuestion(
     conversationId: number,
@@ -40,8 +38,6 @@ export interface AssistantRepository {
     conversationId: number,
     answer: SavedAnswer & { at: Date },
   ): Promise<number>;
-  /** Abre o registro como `RUNNING` e devolve o id. */
-  startRun(run: NewRun & { startedAt: Date }): Promise<number>;
   /**
    * Abre a execução só se o `guard` deixar, numa transação com trava por usuário (`pg_advisory_xact_lock`):
    * duas perguntas ao mesmo tempo não passam juntas. O `guard` lança a rejeição.

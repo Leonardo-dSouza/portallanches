@@ -17,7 +17,7 @@ import {
 import { MODEL_PRICES } from './constants/model-prices.js';
 import type { ChatMessage } from './contracts/assistant-model.js';
 import type { ConversationDetail } from './contracts/conversation.js';
-import type { FinishedRun } from './contracts/assistant-run.js';
+import type { FinishedRun, RecentRun } from './contracts/assistant-run.js';
 import type {
   AssistantStreamEvent,
   EmitEvent,
@@ -109,7 +109,6 @@ export class AskAssistantService {
       conversationId,
     );
     if (!conversation) throw conversationNotFound(conversationId);
-    await this.checkQuota(user.id);
     return this.record(runner, user, conversation, question);
   }
 
@@ -137,12 +136,23 @@ export class AskAssistantService {
     return this.runner;
   }
 
-  private async checkQuota(userId: number): Promise<void> {
-    const now = this.clock();
-    const since = new Date(now.getTime() - QUOTA_LOOKBACK_MS);
-    const runs = await this.repository.listRunsSince(userId, since);
-    const rejection = quotaRejection(runs, now, this.timeZone);
-    if (rejection) throw assistantRejection(rejection);
+  /**
+   * Abre a execução sob a trava do usuário no banco: duas perguntas ao mesmo tempo não passam juntas pela
+   * cota (a segunda vê a primeira RUNNING e recebe ASSISTANT_BUSY).
+   */
+  private startRun(
+    runner: AssistantRunner,
+    run: { userId: number; conversationId: number },
+    at: Date,
+  ): Promise<number> {
+    const { provider, model } = runner.model;
+    const since = new Date(at.getTime() - QUOTA_LOOKBACK_MS);
+    const guard = (runs: RecentRun[]) => {
+      const rejection = quotaRejection(runs, at, this.timeZone);
+      if (rejection) throw assistantRejection(rejection);
+    };
+    const opened = { ...run, provider, model, startedAt: at };
+    return this.repository.startRunExclusive(opened, since, guard);
   }
 
   private async record(
@@ -153,12 +163,12 @@ export class AskAssistantService {
   ): Promise<PreparedQuestion> {
     const at = this.clock();
     const conversationId = conversation.id;
+    const run = { userId: user.id, conversationId };
+    // A execução abre antes da pergunta: recusada pela cota, nada fica gravado.
+    const runId = await this.startRun(runner, run, at);
     const title = conversationTitle(question);
     const content = question;
     await this.repository.addQuestion(conversationId, { content, title, at });
-    const { provider, model } = runner.model;
-    const run = { userId: user.id, conversationId, provider, model };
-    const runId = await this.repository.startRun({ ...run, startedAt: at });
     const window = windowWith(conversation, question, at);
     return { user, conversationId, runId, ...window, startedAt: at };
   }

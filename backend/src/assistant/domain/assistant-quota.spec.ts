@@ -29,6 +29,25 @@ describe('quotaRejection', () => {
     expect(quotaRejection([running], NOW, ZONE)).toBe('ASSISTANT_BUSY');
   });
 
+  it('refino (provider none) não conta para o limite do dia', () => {
+    const refines = Array.from(
+      { length: DAILY_QUESTION_LIMIT },
+      (): RecentRun => ({ ...finished(minutesAgo(30)), provider: 'none' }),
+    );
+
+    expect(quotaRejection(refines, NOW, ZONE)).toBeNull();
+  });
+
+  it('refino em andamento ainda trava a próxima pergunta', () => {
+    const refining: RecentRun = {
+      status: 'RUNNING',
+      startedAt: minutesAgo(0),
+      provider: 'none',
+    };
+
+    expect(quotaRejection([refining], NOW, ZONE)).toBe('ASSISTANT_BUSY');
+  });
+
   it('RUNNING há mais de 2 min conta como morta e não trava', () => {
     const dead: RecentRun = {
       status: 'RUNNING',

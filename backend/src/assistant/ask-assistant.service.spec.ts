@@ -166,6 +166,32 @@ describe('AskAssistantService.prepare', () => {
     expect(rejection).toEqual({ status: 429, code: 'ASSISTANT_DAILY_LIMIT' });
   });
 
+  it('duas perguntas ao mesmo tempo: a segunda recebe ASSISTANT_BUSY e não grava pergunta', async () => {
+    const { asker, repository, conversationId } = setup();
+    const body = { text: QUESTION };
+
+    const results = await Promise.allSettled([
+      asker.prepare(OWNER, conversationId, body),
+      asker.prepare(OWNER, conversationId, body),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    const rejected = results[1] as PromiseRejectedResult;
+    expect(await rejectionOf(Promise.reject(rejected.reason))).toEqual({
+      status: 429,
+      code: 'ASSISTANT_BUSY',
+    });
+    expect(repository.runs).toHaveLength(1);
+    const conversation = await repository.findConversation(
+      OWNER.id,
+      conversationId,
+    );
+    expect(conversation?.messages).toHaveLength(1);
+  });
+
   it('grava a pergunta, dá o título e abre a execução; a janela termina na pergunta', async () => {
     const context = setup();
     const { repository, conversationId } = context;
