@@ -19,6 +19,11 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
     description:
       'Os 10 produtos mais vendidos do período (quantidade e faturamento) e as vendas por categoria. Sem iFood.',
   },
+  get_product_sales: {
+    label: 'Vendas por produto',
+    description:
+      'Quantas unidades e quanto faturou cada produto (itens pedidos), achando os produtos pelo nome como o dono falou ("cocas", "x salada"); responde todos os que casam, não só os 10 do ranking. Sem período, últimas 4 semanas. iFood e unidades dentro de combos vêm à parte, fora do total. Se não achar, devolve sugestões; para refazer com uma delas, mande produtoIds.',
+  },
   find_supply: {
     label: 'Busca de insumo',
     description:

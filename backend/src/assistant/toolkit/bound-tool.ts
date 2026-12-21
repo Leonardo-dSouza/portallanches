@@ -1,14 +1,11 @@
 import type { z } from 'zod';
-import type { AnswerOption, CardBody } from '../contracts/answer-parts.js';
+import type { CardDraft } from '../contracts/answer-parts.js';
 import type {
   AssistantTool,
   ToolRunContext,
 } from '../contracts/assistant-tool.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
 import { strictInputSchema } from './json-schema.js';
-
-/** Cartão montado pelo backend a partir da saída (o runner põe versão e passo de origem). */
-export type CardDraft = { body: CardBody; options: AnswerOption[] };
 
 /** Saída validada e, quando a ferramenta tem tabela, o cartão. */
 export type ToolRun = { output: unknown; card: CardDraft | null };

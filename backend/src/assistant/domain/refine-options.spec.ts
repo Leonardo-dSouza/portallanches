@@ -4,6 +4,7 @@ import {
   monthlyOptions,
   periodOptions,
   rememberAliasOption,
+  suggestionOptions,
 } from './refine-options.js';
 
 describe('periodOptions', () => {
@@ -135,5 +136,24 @@ describe('rememberAliasOption', () => {
       'PRODUCT',
     );
     expect(option.label).toBe('Lembrar que coca são estes 2');
+  });
+});
+
+describe('suggestionOptions', () => {
+  it('um botão por sugestão, cada um refaz a consulta só com aquele item', () => {
+    expect(suggestionOptions([COCA_LATA, COCA_2L])).toEqual([
+      {
+        id: `suggest-${COCA_LATA.id}`,
+        kind: 'include',
+        label: COCA_LATA.name,
+        productIds: [COCA_LATA.id],
+      },
+      {
+        id: `suggest-${COCA_2L.id}`,
+        kind: 'include',
+        label: COCA_2L.name,
+        productIds: [COCA_2L.id],
+      },
+    ]);
   });
 });

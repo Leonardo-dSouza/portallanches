@@ -22,6 +22,7 @@ import { PrismaAssistantRepository } from './persistence/prisma-assistant.reposi
 import { PrismaShortcutRepository } from './persistence/prisma-shortcut.repository.js';
 import { SHORTCUT_REPOSITORY } from './persistence/shortcut-repository.js';
 import { PrismaConsumptionSource } from './persistence/prisma-consumption.source.js';
+import { PrismaProductLinesSource } from './persistence/prisma-product-lines.source.js';
 import {
   ASSISTANT_MODEL_SETTINGS,
   readModelSettings,
@@ -50,6 +51,7 @@ import {
     { provide: SHORTCUT_REPOSITORY, useClass: PrismaShortcutRepository },
     AssistantConversationsService,
     PrismaConsumptionSource,
+    PrismaProductLinesSource,
     AssistantToolSources,
     ASSISTANT_TOOLKIT_PROVIDER,
     ASSISTANT_RUNNER_PROVIDER,

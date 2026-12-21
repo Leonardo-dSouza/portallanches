@@ -19,6 +19,7 @@ const VALID_INPUTS: Record<string, unknown> = {
   get_sales_summary: period,
   get_sales_by_weekday: period,
   get_top_products: period,
+  get_product_sales: { busca: 'coca' },
   get_expenses_summary: period,
   find_supply: { busca: 'pão' },
   get_supply_consumption: { insumoId: PAO, ...period },

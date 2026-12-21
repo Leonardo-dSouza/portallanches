@@ -8,6 +8,11 @@ import { ForecastSupplyOrderTool } from '../tools/forecast-supply-order.tool.js'
 import { GetExpensesSummaryTool } from '../tools/get-expenses-summary.tool.js';
 import { GetFiadoTotalsTool } from '../tools/get-fiado-totals.tool.js';
 import { GetProductCostsTool } from '../tools/get-product-costs.tool.js';
+import {
+  GetProductSalesTool,
+  productSalesCard,
+  type ProductRecords,
+} from '../tools/get-product-sales.tool.js';
 import { GetSalesByWeekdayTool } from '../tools/get-sales-by-weekday.tool.js';
 import { GetSalesSummaryTool } from '../tools/get-sales-summary.tool.js';
 import { GetStockStatusTool } from '../tools/get-stock-status.tool.js';
@@ -27,6 +32,7 @@ import { AssistantToolkit } from './assistant-toolkit.js';
 import { bindTool, type BoundTool, type ToolBinding } from './bound-tool.js';
 import * as calc from './schemas/calc-schemas.js';
 import * as money from './schemas/money-schemas.js';
+import * as product from './schemas/product-schemas.js';
 import * as sales from './schemas/sales-schemas.js';
 import * as supply from './schemas/supply-schemas.js';
 
@@ -54,6 +60,7 @@ export type ToolDependencies = {
   purchases: PriceBoardReader;
   fiado: OpenFiadoReader;
   consumption: ConsumptionSource;
+  products: ProductRecords;
   today: BusinessToday;
 };
 
@@ -91,6 +98,14 @@ const topProducts: ToolFactory = (deps) =>
     tool: new GetTopProductsTool(deps.analytics, deps.today),
     input: sales.periodInputSchema,
     output: sales.topProductsOutput,
+  });
+
+const productSalesTool: ToolFactory = (deps) =>
+  bound({
+    tool: new GetProductSalesTool(deps.analytics, deps.products, deps.today),
+    input: product.productSalesInput,
+    output: product.productSalesOutput,
+    card: (output, input) => productSalesCard(output, input, deps.today()),
   });
 
 const expensesSummary: ToolFactory = (deps) =>
@@ -173,6 +188,7 @@ const FACTORIES: readonly ToolFactory[] = [
   salesSummary,
   salesByWeekday,
   topProducts,
+  productSalesTool,
   findSupply,
   supplyConsumption,
   forecastOrder,
@@ -187,7 +203,7 @@ const FACTORIES: readonly ToolFactory[] = [
 /**
  * Monta o toolkit com as ferramentas de leitura e a de contas.
  *
- * @example buildAssistantToolkit(deps).definitions().length // 12
+ * @example buildAssistantToolkit(deps).definitions().length // 13
  */
 export function buildAssistantToolkit(
   deps: ToolDependencies,

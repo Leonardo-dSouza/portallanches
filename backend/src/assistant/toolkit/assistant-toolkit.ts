@@ -4,7 +4,8 @@ import type {
   ToolRunContext,
 } from '../contracts/assistant-tool.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
-import type { BoundTool, CardDraft } from './bound-tool.js';
+import type { CardDraft } from '../contracts/answer-parts.js';
+import type { BoundTool } from './bound-tool.js';
 
 export type ToolOutcome =
   | {

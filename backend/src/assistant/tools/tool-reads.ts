@@ -6,6 +6,7 @@ import type { SupplyPriceBoardRow } from '../../purchases/purchase-records.js';
 import type { PeriodTotals } from '../../report/period-report.js';
 import type { StockItem } from '../../stock/stock-status.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
+import type { SearchableItem } from '../domain/item-search.js';
 
 export type SupplyName = Pick<CostSupply, 'id' | 'name' | 'countUnit'>;
 
@@ -81,6 +82,16 @@ export type PriceBoardRow = Pick<
 /** `PurchaseService.priceBoard`: preço pago por insumo nas notas do período. */
 export interface PriceBoardReader {
   priceBoard(from: string, to: string): Promise<PriceBoardRow[]>;
+}
+
+/** Todos os produtos do cadastro (ativos e desativados), para a análise de nomes. */
+export interface CatalogReader {
+  products(): Promise<SearchableItem[]>;
+}
+
+/** Dia de negócio da primeira venda não cancelada (o "desde o início"); `null` sem venda. */
+export interface FirstSaleReader {
+  firstSaleDate(): Promise<string | null>;
 }
 
 /** `FiadoQueryService.listOpen`: só o total em aberto de cada cliente é lido. */

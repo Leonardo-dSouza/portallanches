@@ -130,6 +130,20 @@ export function includeOption(
 }
 
 /**
+ * "Não achei; quis dizer…?": cada sugestão vira um botão que refaz a consulta só com aquele item.
+ *
+ * @example suggestionOptions([leiteEmPo])[0] // { id: 'suggest-24', kind: 'include', label: 'Leite em Pó', productIds: [24] }
+ */
+export function suggestionOptions(suggestions: ItemRef[]): AnswerOption[] {
+  return suggestions.map((item) => ({
+    id: `suggest-${item.id}`,
+    kind: 'include',
+    label: item.name,
+    productIds: [item.id],
+  }));
+}
+
+/**
  * Botão "Lembrar que …": o segundo clique do dono grava o apelido (o modelo nunca cria apelido).
  *
  * @example rememberAliasOption('leite ninho', [leiteEmPo], 'SUPPLY').label // 'Lembrar que leite ninho é Leite em Pó'

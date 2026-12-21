@@ -8,6 +8,7 @@ import { PurchaseService } from '../purchases/purchase.service.js';
 import { PeriodReportService } from '../report/period-report.service.js';
 import { StockService } from '../stock/stock.service.js';
 import { PrismaConsumptionSource } from './persistence/prisma-consumption.source.js';
+import { PrismaProductLinesSource } from './persistence/prisma-product-lines.source.js';
 import { AssistantToolkit } from './toolkit/assistant-toolkit.js';
 import {
   buildAssistantToolkit,
@@ -30,6 +31,7 @@ export class AssistantToolSources implements ToolDependencies {
     readonly purchases: PurchaseService,
     readonly fiado: FiadoQueryService,
     readonly consumption: PrismaConsumptionSource,
+    readonly products: PrismaProductLinesSource,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(BUSINESS_TIMEZONE) private readonly timeZone: string,
   ) {}
@@ -37,7 +39,7 @@ export class AssistantToolSources implements ToolDependencies {
   readonly today = (): string => toBusinessDate(this.clock(), this.timeZone);
 }
 
-/** O toolkit das 11 ferramentas de leitura, montado sobre os serviços reais. */
+/** O toolkit das ferramentas de leitura e da de contas, montado sobre os serviços reais. */
 export const ASSISTANT_TOOLKIT_PROVIDER: Provider = {
   provide: AssistantToolkit,
   inject: [AssistantToolSources],

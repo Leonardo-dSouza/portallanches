@@ -9,6 +9,7 @@ import {
   FakeStock,
   TODAY,
 } from '../tools/tool-fakes.fixture.js';
+import { FakeProductRecords } from '../tools/product-fakes.fixture.js';
 import type { AssistantToolkit } from './assistant-toolkit.js';
 import { buildAssistantToolkit } from './tool-catalog.js';
 
@@ -38,6 +39,7 @@ export function fakeToolkit(): AssistantToolkit {
     purchases: new FakePriceBoard(),
     fiado: new FakeOpenFiado(),
     consumption: new FakeConsumptionSource(HISTORY),
+    products: new FakeProductRecords(),
     today: () => TODAY,
   });
 }

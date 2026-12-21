@@ -4,7 +4,7 @@ import type {
   ModelToolCall,
   ModelToolResult,
 } from '../contracts/assistant-model.js';
-import type { AnswerCard } from '../contracts/answer-parts.js';
+import type { AnswerCard, CardDraft } from '../contracts/answer-parts.js';
 import type {
   RunStepRecord,
   ToolCallRecord,
@@ -13,7 +13,6 @@ import type { MessageSource } from '../contracts/conversation.js';
 import type { EmitEvent } from '../contracts/stream-events.js';
 import type { TokenUsage } from '../contracts/token-usage.js';
 import type { ToolOutcome } from '../toolkit/assistant-toolkit.js';
-import type { CardDraft } from '../toolkit/bound-tool.js';
 
 export type { ToolCallRecord };
 

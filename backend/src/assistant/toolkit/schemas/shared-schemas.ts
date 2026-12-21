@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import type {
+  ItemRef,
+  PeriodLabel,
+  SalesTotal,
+} from '../../contracts/answer-parts.js';
 import { PERIOD_PRESETS, type PeriodInput } from '../../domain/periods.js';
 import { WEEKDAY_NAMES } from '../../domain/weekdays.js';
 
@@ -28,6 +33,11 @@ export const periodSchema: z.ZodType<PeriodInput> = z.union([
   }),
 ]);
 
+/** Período da resposta; sem ele, as últimas 4 semanas (o dono refina com os botões do cartão). */
+export const optionalPeriodSchema = periodSchema
+  .optional()
+  .describe('Só se o dono disser o período; sem ele, últimas 4 semanas');
+
 export const weekdaySchema = z.enum(WEEKDAY_NAMES);
 export const supplyIdSchema = z
   .int()
@@ -36,3 +46,22 @@ export const supplyIdSchema = z
 /** Dinheiro como texto com 2 casas ("1234.50"), igual aos relatórios. */
 export const moneySchema = z.string();
 export const percentSchema = z.string().nullable();
+
+export const itemRefSchema: z.ZodType<ItemRef> = z.strictObject({
+  id: z.int(),
+  name: z.string(),
+  category: z.string(),
+  active: z.boolean(),
+});
+
+export const periodLabelSchema: z.ZodType<PeriodLabel> = z.strictObject({
+  from: z.string(),
+  to: z.string(),
+  label: z.string(),
+  clamped: z.boolean(),
+});
+
+export const salesTotalSchema: z.ZodType<SalesTotal> = z.strictObject({
+  quantity: z.int(),
+  revenue: moneySchema,
+});
