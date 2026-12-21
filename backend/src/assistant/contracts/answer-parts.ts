@@ -182,8 +182,6 @@ export type CardBody =
       expression: string;
     };
 
-export type CardKind = CardBody['kind'];
-
 /** Cartão gravado: `v` permite ao front cair no texto quando não conhece a versão (risco 11). */
 export type AnswerCard = CardBody & {
   v: 1;
