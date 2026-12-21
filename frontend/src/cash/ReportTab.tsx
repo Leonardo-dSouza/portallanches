@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CashApi } from '../api/cash-api';
 import { errorMessage } from '../api/error-message';
-import type { ClosingReport } from '../api/types';
+import type { Closing, ClosingReport } from '../api/types';
 import { Skeleton } from '../components/Skeleton';
 import { CloseDayButton } from './CloseDayButton';
 import { OpeningCashCorrection } from './CorrectOpeningCashButton';
@@ -16,6 +16,8 @@ interface ReportTabProps {
   cash: CashApi;
   day: CashDay;
   onChanged(): void;
+  /** A noite fechou: quem segura a tela decide se fica nela ou segue ao vivo. */
+  onClosed(closed: Closing): void;
 }
 
 /**
@@ -39,12 +41,12 @@ function OpenAccountsWarning({ open }: { open: Order[] }) {
   );
 }
 
-interface ClosePanelProps extends ReportTabProps {
+interface ClosePanelProps extends Omit<ReportTabProps, 'onChanged'> {
   report: ClosingReport;
 }
 
 /** Fechamento: contagem da gaveta (quando Cadastros pede) ou só a tecla de fechar. */
-function ClosePanel({ cash, day, report, onChanged }: ClosePanelProps) {
+function ClosePanel({ cash, day, report, onClosed }: ClosePanelProps) {
   const blocked = openAccountsOf(day.orders).length > 0;
   return (
     <section className="card close-panel">
@@ -59,18 +61,18 @@ function ClosePanel({ cash, day, report, onChanged }: ClosePanelProps) {
         <DrawerCountForm
           cash={cash}
           toCount={report.drawer.toCount}
-          onClosed={onChanged}
+          onClosed={onClosed}
           blocked={blocked}
         />
       ) : (
-        <CloseDayButton cash={cash} onClosed={onChanged} blocked={blocked} />
+        <CloseDayButton cash={cash} onClosed={onClosed} blocked={blocked} />
       )}
     </section>
   );
 }
 
 /** Confere os totais do dia antes de fechar; recarrega quando pedidos ou gastos mudam. */
-export function ReportTab({ cash, day, onChanged }: ReportTabProps) {
+export function ReportTab({ cash, day, onChanged, onClosed }: ReportTabProps) {
   const [report, setReport] = useState<ClosingReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -98,12 +100,7 @@ export function ReportTab({ cash, day, onChanged }: ReportTabProps) {
         }
       />
       {day.closing.status === 'OPEN' && (
-        <ClosePanel
-          cash={cash}
-          day={day}
-          report={report}
-          onChanged={onChanged}
-        />
+        <ClosePanel cash={cash} day={day} report={report} onClosed={onClosed} />
       )}
     </div>
   );

@@ -162,6 +162,9 @@ describe('DrawerCountForm', () => {
       note: 'Tirei 10 para o pão',
     });
     expect(onClosed).toHaveBeenCalledTimes(1);
+    expect(onClosed).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'CLOSED' }),
+    );
   });
 
   it('exibe erro retornado pela API e destrava o botão', async () => {

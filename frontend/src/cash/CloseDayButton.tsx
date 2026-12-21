@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { CashApi } from '../api/cash-api';
+import type { Closing } from '../api/types';
 import { FormError } from '../components/FormError';
 import { useSubmitState } from './use-submit-state';
 
 interface CloseDayButtonProps {
   cash: CashApi;
-  onClosed(): void;
+  onClosed(closed: Closing): void;
   /** Conta A pagar na noite (card 8): o botão fica travado até receber. */
   blocked?: boolean;
 }
@@ -20,8 +21,7 @@ export function CloseDayButton({
   const { busy, error, run } = useSubmitState();
   const close = () =>
     run(async () => {
-      await cash.closeToday();
-      onClosed();
+      onClosed(await cash.closeToday());
     });
   return (
     <div className="close-day">

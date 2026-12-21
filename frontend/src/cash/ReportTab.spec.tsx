@@ -85,6 +85,7 @@ describe('ReportTab', () => {
           cash={api as unknown as CashApi}
           day={makeDay()}
           onChanged={vi.fn()}
+          onClosed={vi.fn()}
         />
       </FakeAuth>,
     );
@@ -112,6 +113,7 @@ describe('ReportTab', () => {
           cash={api as unknown as CashApi}
           day={makeDay()}
           onChanged={vi.fn()}
+          onClosed={vi.fn()}
         />
       </FakeAuth>,
     );
@@ -149,6 +151,7 @@ describe('ReportTab', () => {
           cash={api as unknown as CashApi}
           day={makeDay([openOrder])}
           onChanged={vi.fn()}
+          onClosed={vi.fn()}
         />
       </FakeAuth>,
     );
@@ -169,7 +172,12 @@ describe('ReportTab', () => {
     ) as unknown as CashApi;
     const { unmount } = render(
       <FakeAuth role="ADMIN">
-        <ReportTab cash={cash} day={makeDay()} onChanged={vi.fn()} />
+        <ReportTab
+          cash={cash}
+          day={makeDay()}
+          onChanged={vi.fn()}
+          onClosed={vi.fn()}
+        />
       </FakeAuth>,
     );
     expect(
@@ -178,7 +186,12 @@ describe('ReportTab', () => {
     unmount();
     render(
       <FakeAuth role="CAIXA">
-        <ReportTab cash={cash} day={makeDay()} onChanged={vi.fn()} />
+        <ReportTab
+          cash={cash}
+          day={makeDay()}
+          onChanged={vi.fn()}
+          onClosed={vi.fn()}
+        />
       </FakeAuth>,
     );
     await screen.findByRole('heading', { name: 'Conferência' });

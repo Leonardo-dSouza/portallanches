@@ -13,6 +13,8 @@ import { ReportTab } from './ReportTab';
 import { StaffConsumptionTab } from '../staff-consumption/StaffConsumptionTab';
 import { FiadoTab } from '../fiado/FiadoTab';
 import { useCashDay, type CashDay } from './use-cash-day';
+import { closedNightToKeep } from './closed-night';
+import type { Closing } from '../api/types';
 import { useDrawerOpening } from './use-drawer-opening';
 import { useAutoRefresh } from './use-auto-refresh';
 import { useLiveChanges } from './use-live-changes';
@@ -29,7 +31,10 @@ interface CashDayScreenProps {
   date: string | null;
   /** Hoje (`YYYY-MM-DD`), para o calendário marcar o dia e limitar a janela do caixa. */
   today: string;
-  onPickDate(date: string | null): void;
+  /** `tab` é a aba em que a tela do dia escolhido abre (sem ela, Pedidos). */
+  onPickDate(date: string | null, tab?: TabId): void;
+  /** Aba inicial: fechar de madrugada remonta a tela e segue no Relatório (2026-12-21). */
+  initialTab?: TabId;
   /** Gasto a abrir em edição (link do "Preço a conferir"): começa na aba Gastos. */
   editExpenseId?: number | null;
 }
@@ -38,7 +43,7 @@ function LoadFailure({
   message,
   date,
   onPickDate,
-}: Omit<CashDayScreenProps, 'today'> & { message: string }) {
+}: Pick<CashDayScreenProps, 'date' | 'onPickDate'> & { message: string }) {
   return (
     <div className="form-error" role="alert">
       <p>{message}</p>
@@ -56,9 +61,9 @@ function LoadFailure({
 }
 
 /** A aba aberta e o filtro da lista de pedidos. */
-function useCashTabs(editExpenseId: number | null) {
+function useCashTabs(editExpenseId: number | null, initialTab: TabId) {
   const [tab, setTab] = useState<TabId>(
-    editExpenseId === null ? 'orders' : 'expenses',
+    editExpenseId === null ? initialTab : 'expenses',
   );
   // O filtro da lista mora aqui (card 8): o "A pagar" do topo troca a aba e o filtro juntos.
   const [orderFilter, setOrderFilter] = useState<OrderCriteria>(ALL_ORDERS);
@@ -78,6 +83,20 @@ function useDayRefresh(date: string | null, refresh: () => void) {
   useAutoRefresh(refresh, { enabled: date === null && !live.connected });
 }
 
+/** Depois de fechar: fica na noite fechada se o "hoje" do servidor virou; senão, só recarrega. */
+function useNightClosed(
+  cash: CashApi,
+  { date, onPickDate }: Pick<CashDayScreenProps, 'date' | 'onPickDate'>,
+  refresh: () => void,
+) {
+  return async (closed: Closing) => {
+    if (date !== null) return refresh();
+    const night = await closedNightToKeep(cash, closed);
+    if (night === null) return refresh();
+    onPickDate(night, 'report');
+  };
+}
+
 function tabCountsOf(day: CashDay) {
   return {
     // O cancelado não conta na aba (2026-10-15); fica no filtro Cancelados.
@@ -92,6 +111,7 @@ interface CashTabPanelProps extends Pick<CashDayScreenProps, 'date' | 'today'> {
   tabs: ReturnType<typeof useCashTabs>;
   shared: { cash: CashApi; day: CashDay; onChanged(): void };
   reload(): Promise<CashDay | null>;
+  onClosed(closed: Closing): void;
   editExpenseId: number | null;
 }
 
@@ -99,6 +119,7 @@ function CashTabPanel({
   tabs,
   shared,
   reload,
+  onClosed,
   date,
   today,
   editExpenseId,
@@ -129,7 +150,7 @@ function CashTabPanel({
       )}
       {tab === 'staff' && <StaffConsumptionTab {...shared} />}
       {tab === 'fiado' && <FiadoTab {...shared} />}
-      {tab === 'report' && <ReportTab {...shared} />}
+      {tab === 'report' && <ReportTab {...shared} onClosed={onClosed} />}
     </div>
   );
 }
@@ -167,14 +188,17 @@ export function CashDayScreen({
   date,
   today,
   onPickDate,
+  initialTab = 'orders',
   editExpenseId = null,
 }: CashDayScreenProps) {
   const api = useApi();
   const cash = useMemo(() => createCashApi(api, date), [api, date]);
   const { day, error, reload } = useCashDay(cash);
-  const tabs = useCashTabs(editExpenseId);
+  const tabs = useCashTabs(editExpenseId, initialTab);
   const refresh = () => void reload();
   useDayRefresh(date, refresh);
+  const nightClosed = useNightClosed(cash, { date, onPickDate }, refresh);
+  const onClosed = (closed: Closing) => void nightClosed(closed);
   const opening = useDrawerOpening(cash, day?.closing, date === null);
   if (!day && error)
     return <LoadFailure message={error} date={date} onPickDate={onPickDate} />;
@@ -198,7 +222,9 @@ export function CashDayScreen({
         counts={tabCountsOf(day)}
         onSelect={tabs.setTab}
       />
-      <CashTabPanel {...{ tabs, shared, reload, date, today, editExpenseId }} />
+      <CashTabPanel
+        {...{ tabs, shared, reload, onClosed, date, today, editExpenseId }}
+      />
       {opening.showDialog && (
         <OpeningDialog cash={cash} opening={opening} onSaved={refresh} />
       )}

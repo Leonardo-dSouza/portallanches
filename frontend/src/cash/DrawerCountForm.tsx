@@ -2,7 +2,7 @@ import type { KeyboardEvent, RefObject } from 'react';
 import { useRef, useState } from 'react';
 import type { CashApi } from '../api/cash-api';
 import { errorMessage } from '../api/error-message';
-import type { DrawerToCount } from '../api/types';
+import type { Closing, DrawerToCount } from '../api/types';
 import { TextField } from '../components/TextField';
 import { buildDrawerCount, drawerCountFieldLabel } from './drawer-count-values';
 import { FormError } from '../components/FormError';
@@ -10,7 +10,7 @@ import { FormError } from '../components/FormError';
 interface DrawerCountFormProps {
   cash: CashApi;
   toCount: readonly DrawerToCount[];
-  onClosed(): void;
+  onClosed(closed: Closing): void;
   blocked?: boolean;
 }
 
@@ -28,7 +28,7 @@ function passOnEnter(
 function useDrawerCountSubmit(
   cash: CashApi,
   toCount: readonly DrawerToCount[],
-  onClosed: () => void,
+  onClosed: (closed: Closing) => void,
 ) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,8 +39,7 @@ function useDrawerCountSubmit(
     setBusy(true);
     setError(null);
     try {
-      await cash.closeToday(parsed.count);
-      onClosed();
+      onClosed(await cash.closeToday(parsed.count));
     } catch (failure) {
       setError(errorMessage(failure));
       setBusy(false);
