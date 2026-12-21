@@ -105,7 +105,12 @@ function CashTabPanel({
 }: CashTabPanelProps) {
   const { tab } = tabs;
   return (
-    <div key={tab} className="tab-panel">
+    // A tela sem data segue o "hoje" do servidor, que de madrugada vira a noite nova sem remontar
+    // a tela: a noite na chave impede o formulário de uma passar para a outra (regressão 2026-12-21).
+    <div
+      key={`${tab}:${shared.day.closing.businessDate}`}
+      className="tab-panel"
+    >
       {tab === 'orders' && (
         <OrdersTab
           {...shared}

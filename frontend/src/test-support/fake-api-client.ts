@@ -7,6 +7,7 @@ import type {
   ClosingStatus,
   Customer,
   DeliveryZone,
+  DrawerReport,
   Expense,
   ExpenseType,
   MotoboyRate,
@@ -117,6 +118,13 @@ export class FakeApiClient
   closingStatus: ClosingStatus = 'OPEN';
   openingCash: string | null = '30.00';
   openDrawerRefusal: string | null = null;
+  /** A gaveta do relatório; sem ela, o fake não pede contagem. */
+  drawer?: DrawerReport;
+  /** A noite que o servidor devolve sem data. */
+  currentNight = TODAY;
+  /** Fechar de madrugada: a noite que passa a ser a atual (regressão 2026-12-21). */
+  nightAfterClose: string | null = null;
+  closedNights: string[] = [];
   /** Mensagem do 403 ao reabrir (ex.: caixa num dia que não é o último); null = reabre. */
   reopenRefusal: string | null = null;
   paymentMethods: PaymentMethod[] = [
@@ -395,17 +403,28 @@ export class FakeApiClient
   }
 
   private closing(date: string | null = null): Closing {
+    const businessDate = date ?? this.currentNight;
     return {
       id: 10,
-      businessDate: date ?? TODAY,
-      status: this.closingStatus,
+      businessDate,
+      status: this.closedNights.includes(businessDate)
+        ? 'CLOSED'
+        : this.closingStatus,
       openingCash: this.openingCash,
     };
   }
 
   private closeDay() {
-    this.closingStatus = 'CLOSED';
-    return this.closing();
+    if (this.nightAfterClose === null) {
+      this.closingStatus = 'CLOSED';
+      return this.closing();
+    }
+    this.closedNights.push(this.currentNight);
+    const closed = this.closing();
+    this.currentNight = this.nightAfterClose;
+    this.closingStatus = 'OPEN';
+    this.openingCash = null;
+    return closed;
   }
 
   /** Relatório do dia (o fake não soma por forma; `reportPayments` define as formas). */
