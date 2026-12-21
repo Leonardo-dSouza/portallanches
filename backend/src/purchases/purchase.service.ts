@@ -7,7 +7,7 @@ import {
 import { parseDateRange } from '../closing/business-date.js';
 import { planOutsideItemsChange } from './expense-rebalance.js';
 import { parseItemLinkInput } from './item-link-input.js';
-import { buildPriceBoard } from './price-board.js';
+import { buildPriceBoard, buildPriceHistory } from './price-board.js';
 import { summarizePrices, withLinkTags } from './price-summary.js';
 import {
   parseIssuedRange,
@@ -27,6 +27,7 @@ import type {
   SupplyPriceRow,
   VendorSummary,
   SupplyPriceBoardRow,
+  SupplyPriceHistoryRow,
 } from './purchase-records.js';
 import {
   PURCHASE_REPOSITORY,
@@ -76,6 +77,19 @@ export class PurchaseService {
   ): Promise<SupplyPriceBoardRow[]> {
     const range = parseIssuedRange(rawFrom, rawTo);
     return buildPriceBoard(await this.purchases.listLinkedPurchases(range));
+  }
+
+  /**
+   * O quadro com as compras uma a uma e o menor preço pago, numa leitura só do banco.
+   *
+   * @example (await service.priceHistory('2026-10-01', '2026-10-31'))[0].lines
+   */
+  async priceHistory(
+    rawFrom?: string,
+    rawTo?: string,
+  ): Promise<SupplyPriceHistoryRow[]> {
+    const range = parseIssuedRange(rawFrom, rawTo);
+    return buildPriceHistory(await this.purchases.listLinkedPurchases(range));
   }
 
   async listProducts(

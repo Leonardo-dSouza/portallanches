@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPriceBoard } from './price-board.js';
+import { buildPriceBoard, buildPriceHistory } from './price-board.js';
 import type { LinkedPurchase } from './purchase-records.js';
 
 const bacon = (
@@ -68,6 +68,65 @@ const PURCHASES: LinkedPurchase[] = [
     discount: '0.00',
   },
 ];
+
+// 2026-12-21: "quanto paguei no kg do queijo nas últimas 2 compras?" e "onde o queijo foi mais barato?".
+describe('buildPriceHistory', () => {
+  it('menor preço pago no período, mesmo quando aquele mercado depois subiu', () => {
+    const [row] = buildPriceHistory([
+      bacon({ purchaseKey: 'n9', unitPrice: '36.90' }),
+      bacon({
+        purchaseKey: 'n2',
+        unitPrice: '30.00',
+        issuedAt: new Date('2026-10-01T12:00:00Z'),
+      }),
+    ]);
+
+    expect(row.cheapest.paidPerUnit).toBe('36.9');
+    expect(row.lowest).toMatchObject({
+      paidPerUnit: '30',
+      vendorName: 'Assaí',
+      issuedAt: '2026-10-01T12:00:00.000Z',
+    });
+  });
+
+  it('menor preço empatado: vale a compra mais recente', () => {
+    const [row] = buildPriceHistory([
+      bacon({ purchaseKey: 'n1', issuedAt: new Date('2026-11-01T12:00:00Z') }),
+      bacon({ purchaseKey: 'n2', marketKey: 'v3', vendorName: 'Spani' }),
+    ]);
+
+    expect(row.lowest.vendorName).toBe('Spani');
+  });
+
+  it('compras uma a uma, da mais nova à mais antiga, com desconto e quantidade em unidades do insumo', () => {
+    const [row] = buildPriceHistory([
+      bacon({
+        purchaseKey: 'g4',
+        marketKey: 't4',
+        vendorName: 'Feira',
+        issuedAt: new Date('2026-11-01T12:00:00Z'),
+        unitPrice: '75.00',
+        baseQuantity: '2.5',
+      }),
+      bacon({ purchaseKey: 'n7', quantity: '3', paidUnitPrice: '33.00' }),
+    ]);
+
+    expect(row.lines).toEqual([
+      expect.objectContaining({
+        purchaseKey: 'n7',
+        vendorName: 'Assaí',
+        paidPerUnit: '33',
+        quantity: '3',
+      }),
+      expect.objectContaining({
+        purchaseKey: 'g4',
+        vendorName: 'Feira',
+        paidPerUnit: '30',
+        quantity: '2.5',
+      }),
+    ]);
+  });
+});
 
 describe('buildPriceBoard', () => {
   it('um insumo por linha, em ordem de nome, com o último pago e o mais barato', () => {

@@ -6,7 +6,9 @@ import type {
   BoardOffer,
   BoardPrice,
   LinkedPurchase,
+  PurchaseLine,
   SupplyPriceBoardRow,
+  SupplyPriceHistoryRow,
 } from './purchase-records.js';
 
 /*
@@ -131,6 +133,27 @@ function boardRowOf(purchases: PricedPurchase[]): SupplyPriceBoardRow {
   };
 }
 
+/** Compras de cada insumo, da mais nova à mais antiga, com o preço por unidade. */
+const pricedBySupply = (purchases: LinkedPurchase[]): PricedPurchase[][] =>
+  groupBy([...purchases].sort(newestFirst).map(pricedOf), (p) =>
+    String(p.supplyId),
+  );
+
+const bySupplyName = (a: SupplyPriceBoardRow, b: SupplyPriceBoardRow) =>
+  a.supplyName.localeCompare(b.supplyName, 'pt-BR');
+
+const toPurchaseLine = (p: PricedPurchase): PurchaseLine => ({
+  ...toBoardPrice(p),
+  purchaseKey: p.purchaseKey,
+  quantity: fromMilli(Number(unitsMilliOf(p))),
+});
+
+const historyRowOf = (purchases: PricedPurchase[]): SupplyPriceHistoryRow => ({
+  ...boardRowOf(purchases),
+  lowest: toBoardPrice([...purchases].sort(cheapestFirst)[0]),
+  lines: purchases.map(toPurchaseLine),
+});
+
 /**
  * Monta o quadro por insumo a partir das compras do período; insumos em ordem de nome.
  *
@@ -139,8 +162,16 @@ function boardRowOf(purchases: PricedPurchase[]): SupplyPriceBoardRow {
 export function buildPriceBoard(
   purchases: LinkedPurchase[],
 ): SupplyPriceBoardRow[] {
-  const priced = [...purchases].sort(newestFirst).map(pricedOf);
-  return groupBy(priced, (p) => String(p.supplyId))
-    .map(boardRowOf)
-    .sort((a, b) => a.supplyName.localeCompare(b.supplyName, 'pt-BR'));
+  return pricedBySupply(purchases).map(boardRowOf).sort(bySupplyName);
+}
+
+/**
+ * O quadro com cada compra do período e o menor preço pago ("últimas 2 compras", "onde foi mais barato").
+ *
+ * @example buildPriceHistory(purchases)[0].lowest // { paidPerUnit: '30', vendorName: 'Assaí', … }
+ */
+export function buildPriceHistory(
+  purchases: LinkedPurchase[],
+): SupplyPriceHistoryRow[] {
+  return pricedBySupply(purchases).map(historyRowOf).sort(bySupplyName);
 }

@@ -309,6 +309,21 @@ export interface SupplyPriceBoardRow {
   offers: BoardOffer[];
 }
 
+/** Uma linha comprada do insumo; linhas da mesma nota ou gasto têm o mesmo `purchaseKey`. */
+export interface PurchaseLine extends BoardPrice {
+  purchaseKey: string;
+  /** Unidades do insumo na linha, até 3 casas. */
+  quantity: string;
+}
+
+/** O quadro de um insumo com cada compra do período e o menor preço pago nelas (assistente, 2026-12-21). */
+export interface SupplyPriceHistoryRow extends SupplyPriceBoardRow {
+  /** Menor preço pago no período; `cheapest` compara só o último preço de cada oferta. */
+  lowest: BoardPrice;
+  /** Da compra mais nova à mais antiga. */
+  lines: PurchaseLine[];
+}
+
 /** Mapa da última compra ligada de cada insumo indexado pelo supplyId. */
 export type SupplyLastPricesMap = Record<number, SupplyLastPrice>;
 

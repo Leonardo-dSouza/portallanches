@@ -325,6 +325,39 @@ describe('PurchaseService.markOutsideItems (2026-10-25)', () => {
     });
   });
 
+  describe('priceHistory', () => {
+    it('compras uma a uma do período, com uma leitura só do banco', async () => {
+      const repo = new FakePurchaseRepository();
+      repo.linkedPurchases.push({
+        supplyId: 10,
+        supplyName: 'Bacon',
+        countUnit: 'kg',
+        productName: 'Bacon Seara kg',
+        marketKey: 'v2',
+        vendorName: 'Assaí',
+        purchaseKey: 'n11',
+        issuedAt: new Date('2026-11-11T12:00:00Z'),
+        position: 1,
+        unitPrice: '36.90',
+        paidUnitPrice: '36.90',
+        quantity: '2',
+        baseQuantity: '1',
+        total: '73.80',
+        discount: '0.00',
+      });
+      const service = new PurchaseService(repo);
+
+      const [row] = await service.priceHistory('2026-11-01', '2026-11-30');
+
+      expect(row).toMatchObject({
+        supplyName: 'Bacon',
+        lowest: { paidPerUnit: '36.9' },
+        lines: [{ purchaseKey: 'n11', quantity: '2' }],
+      });
+      expect(repo.linkedRanges).toHaveLength(1);
+    });
+  });
+
   describe('listLinkProducts', () => {
     it('devolve os produtos distintos de cada insumo, por nome', async () => {
       const repo = new FakePurchaseRepository();
