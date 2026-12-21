@@ -1,5 +1,11 @@
 import { ToolInputError } from '../contracts/tool-input-error.js';
-import { monthRange, resolveAnswerPeriod, resolvePeriod } from './periods.js';
+import {
+  monthName,
+  monthRange,
+  resolveAnswerPeriod,
+  resolvePeriod,
+  shiftMonth,
+} from './periods.js';
 
 const TODAY = '2026-12-11';
 
@@ -152,5 +158,20 @@ describe('monthRange', () => {
       from: '2026-12-01',
       to: '2026-12-20',
     });
+  });
+});
+
+describe('shiftMonth e monthName', () => {
+  it.each([
+    ['2027-01', -1, '2026-12'],
+    ['2026-12', 1, '2027-01'],
+    ['2026-12', -5, '2026-07'],
+    ['2026-03', -15, '2024-12'],
+  ])('%s %i → %s', (month, delta, expected) => {
+    expect(shiftMonth(month, delta)).toBe(expected);
+  });
+
+  it('nome do mês', () => {
+    expect(monthName('2026-03')).toBe('março');
   });
 });

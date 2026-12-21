@@ -2,6 +2,7 @@
 // resolve as datas. O modelo não faz conta de data.
 import { shiftBusinessDate, weekdayOf } from '../../closing/business-date.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
+import { dayMonth } from './card-format.js';
 
 export const PERIOD_PRESETS = [
   'hoje',
@@ -60,9 +61,6 @@ const PRESET_LABELS: Record<PeriodPreset, string> = {
 
 const firstOfMonth = (date: string): string => `${date.slice(0, 7)}-01`;
 
-const dayMonth = (date: string): string =>
-  `${date.slice(8, 10)}/${date.slice(5, 7)}`;
-
 const single = (date: string): DateRange => ({ from: date, to: date });
 
 /** Segunda-feira da semana da data (`getUTCDay`: 0 = domingo, que fecha a semana). */
@@ -81,12 +79,7 @@ function lastMonth(today: string): DateRange {
 }
 
 function lastDayOfMonth(month: string): string {
-  const [year, number] = month.split('-').map(Number);
-  const next =
-    number === 12
-      ? `${year + 1}-01-01`
-      : `${year}-${String(number + 1).padStart(2, '0')}-01`;
-  return shiftBusinessDate(next, -1);
+  return shiftBusinessDate(`${shiftMonth(month, 1)}-01`, -1);
 }
 
 /** Até 366 dias para trás, hoje incluso. */
@@ -148,8 +141,35 @@ function monthOf(period: { mes: number; ano?: number }, today: string): string {
   return `${thisYear}-01` <= today ? thisYear : `${year - 1}-${number}`;
 }
 
-const monthLabel = (month: string): string =>
-  `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} de ${month.slice(0, 4)}`;
+/**
+ * Nome do mês AAAA-MM, em minúsculas.
+ *
+ * @example monthName('2026-11') // 'novembro'
+ */
+export function monthName(month: string): string {
+  return MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+}
+
+/**
+ * Mês AAAA-MM por extenso.
+ *
+ * @example monthLabel('2026-11') // 'novembro de 2026'
+ */
+export function monthLabel(month: string): string {
+  return `${monthName(month)} de ${month.slice(0, 4)}`;
+}
+
+/**
+ * Mês AAAA-MM deslocado de `delta` meses (negativo volta).
+ *
+ * @example shiftMonth('2027-01', -1) // '2026-12'
+ */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, number] = month.split('-').map(Number);
+  const index = year * 12 + number - 1 + delta;
+  const shifted = String((index % 12) + 1).padStart(2, '0');
+  return `${Math.floor(index / 12)}-${shifted}`;
+}
 
 function rangeLabel({ from, to }: DateRange): string {
   const month = from.slice(0, 7);
