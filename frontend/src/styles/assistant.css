@@ -176,6 +176,10 @@
 .card-table tbody td {
   @apply bg-transparent py-2;
 }
+/* A regra da tabela tira a borda só dos `td` da última linha; o nome é `th`. */
+.card-table tbody tr:last-child th {
+  @apply border-b-0;
+}
 .card-table .totals th[scope='row'] {
   @apply font-semibold text-ink;
 }
