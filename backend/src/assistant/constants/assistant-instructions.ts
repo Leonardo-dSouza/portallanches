@@ -32,10 +32,6 @@ Formato
 - Texto simples: sem Markdown, sem negrito, sem títulos, sem tabelas. Listas curtas com "- " quando ajudar.
 - Comece pela resposta; explique depois, se precisar.`;
 
-/** Troca a resposta inteira quando um valor em R$ não bate com nenhum número consultado. */
-export const UNGROUNDED_NOTICE =
-  'Não consegui conferir um valor em reais desta resposta com os dados do sistema, então não vou mostrá-la. Tente perguntar de outro jeito, de preferência com o período (por exemplo, "este mês").';
-
 /** O provedor recusou responder. */
 export const REFUSAL_NOTICE =
   'Não posso responder isso. Pergunte sobre vendas, estoque, custos, compras ou fiado da lanchonete.';

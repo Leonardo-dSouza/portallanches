@@ -4,18 +4,28 @@ import type {
   ModelToolCall,
   ModelToolResult,
 } from '../contracts/assistant-model.js';
-import type { ToolCallRecord } from '../contracts/assistant-run.js';
+import type { AnswerCard } from '../contracts/answer-parts.js';
+import type {
+  RunStepRecord,
+  ToolCallRecord,
+} from '../contracts/assistant-run.js';
 import type { MessageSource } from '../contracts/conversation.js';
 import type { EmitEvent } from '../contracts/stream-events.js';
 import type { TokenUsage } from '../contracts/token-usage.js';
 import type { ToolOutcome } from '../toolkit/assistant-toolkit.js';
+import type { CardDraft } from '../toolkit/bound-tool.js';
 
 export type { ToolCallRecord };
 
 export type RunRequest = {
   user: SessionUser;
+  /** Execução aberta no banco: origem dos cartões (`source.runId`). */
+  runId: number;
   /** Janela da conversa terminando na pergunta nova. */
   messages: readonly ChatMessage[];
+  /** Evidências da janela: perguntas do dono e texto dos cartões gravados (nunca o texto do modelo). */
+  questions: readonly string[];
+  cardTexts: readonly string[];
   today: string;
   /** Aborta quando a aba fecha a conexão. */
   signal: AbortSignal;
@@ -31,6 +41,9 @@ export class RunState {
   readonly usages: TokenUsage[] = [];
   readonly toolCalls: ToolCallRecord[] = [];
   readonly toolOutputs: unknown[] = [];
+  /** Rastro: cada chamada ao modelo e cada ferramenta, na ordem. */
+  readonly steps: RunStepRecord[] = [];
+  readonly cards: AnswerCard[] = [];
   private readonly sourcesByTool = new Map<string, MessageSource>();
   private written = '';
   private stepStarted = false;
@@ -59,9 +72,63 @@ export class RunState {
     this.request.emit({ type: 'delta', text: separator + delta });
   }
 
+  /** Passo do modelo no rastro: tokens como o registro da execução soma (escrita do cache entra na entrada). */
+  recordModelStep(usage: TokenUsage, durationMs: number): void {
+    this.steps.push({
+      index: this.steps.length,
+      kind: 'MODEL',
+      tool: null,
+      input: null,
+      output: null,
+      outcome: null,
+      durationMs,
+      inputTokens: usage.inputTokens + usage.cacheWriteTokens,
+      outputTokens: usage.outputTokens,
+      cachedTokens: usage.cacheReadTokens,
+    });
+  }
+
+  private recordToolStep(
+    call: ModelToolCall,
+    outcome: ToolOutcome,
+    durationMs: number,
+  ): void {
+    this.steps.push({
+      index: this.steps.length,
+      kind: 'TOOL',
+      tool: call.name,
+      input: call.input,
+      output: outcome.ok ? outcome.output : { error: outcome.error },
+      outcome: outcome.ok ? 'ok' : 'error',
+      durationMs,
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedTokens: 0,
+    });
+  }
+
+  /** Cartão da ferramenta que acabou de rodar, com versão e o passo de origem (o refino refaz esse passo). */
+  addCard(draft: CardDraft): AnswerCard {
+    const stepIndex = this.steps.length - 1;
+    const source = { runId: this.request.runId, stepIndex };
+    const card: AnswerCard = {
+      ...draft.body,
+      v: 1,
+      options: draft.options,
+      source,
+    };
+    this.cards.push(card);
+    return card;
+  }
+
   /** Registra a chamada e devolve o resultado no formato que volta ao modelo. */
-  record(call: ModelToolCall, outcome: ToolOutcome): ModelToolResult {
+  record(
+    call: ModelToolCall,
+    outcome: ToolOutcome,
+    durationMs: number,
+  ): ModelToolResult {
     const result = outcome.ok ? 'ok' : 'error';
+    this.recordToolStep(call, outcome, durationMs);
     this.toolCalls.push({
       name: call.name,
       input: call.input,

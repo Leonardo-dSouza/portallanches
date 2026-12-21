@@ -8,7 +8,7 @@ describe('SseWriter', () => {
 
     writer.open();
     writer.send({ type: 'delta', text: 'linha 1\nlinha 2' });
-    writer.send({ type: 'done', messageId: 7, sources: [] });
+    writer.send({ type: 'done', messageId: 7, sources: [], unverified: [] });
 
     expect(response.headers['Content-Type']).toBe(
       'text/event-stream; charset=utf-8',
@@ -17,7 +17,7 @@ describe('SseWriter', () => {
     expect(response.flushed).toBe(true);
     expect(response.chunks).toEqual([
       'event: delta\ndata: {"text":"linha 1\\nlinha 2"}\n\n',
-      'event: done\ndata: {"messageId":7,"sources":[]}\n\n',
+      'event: done\ndata: {"messageId":7,"sources":[],"unverified":[]}\n\n',
     ]);
   });
 

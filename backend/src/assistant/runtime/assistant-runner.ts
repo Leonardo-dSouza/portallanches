@@ -2,20 +2,23 @@ import {
   ASSISTANT_INSTRUCTIONS,
   INCOMPLETE_NOTICE,
   REFUSAL_NOTICE,
-  UNGROUNDED_NOTICE,
 } from '../constants/assistant-instructions.js';
+import type { AnswerCard, AnswerEvidence } from '../contracts/answer-parts.js';
 import {
   ModelError,
   type AssistantModel,
   type ModelToolCall,
   type ModelTurn,
 } from '../contracts/assistant-model.js';
-import type { AssistantErrorCode } from '../contracts/assistant-run.js';
-import type { ToolRunContext } from '../contracts/assistant-tool.js';
+import type {
+  AssistantErrorCode,
+  RunStepRecord,
+} from '../contracts/assistant-run.js';
 import type { MessageSource } from '../contracts/conversation.js';
 import type { TokenUsage } from '../contracts/token-usage.js';
+import { unverifiedValues } from '../domain/answer-check.js';
 import { assistantContext } from '../domain/assistant-context.js';
-import { ungroundedAmounts } from '../domain/ungrounded-amounts.js';
+import { cardText } from '../domain/card-text.js';
 import type { AssistantToolkit } from '../toolkit/assistant-toolkit.js';
 import { RunState, type RunRequest, type ToolCallRecord } from './run-state.js';
 
@@ -24,7 +27,11 @@ export type RunLimits = { maxSteps: number; timeoutMs: number };
 /** 6 passos (o último sem ferramentas) e 60 s por resposta (plano, "Minhas escolhas"). */
 export const RUN_LIMITS: RunLimits = { maxSteps: 6, timeoutMs: 60_000 };
 
-export type RunTrace = { usages: TokenUsage[]; toolCalls: ToolCallRecord[] };
+export type RunTrace = {
+  usages: TokenUsage[];
+  toolCalls: ToolCallRecord[];
+  steps: RunStepRecord[];
+};
 
 export type RunAnswer = {
   /** O texto que fica na conversa (o aviso, quando trocado). */
@@ -32,6 +39,9 @@ export type RunAnswer = {
   /** O texto do modelo quando foi trocado pelo aviso; nulo quando ficou. */
   originalText: string | null;
   sources: MessageSource[];
+  cards: AnswerCard[];
+  /** Valores sem fonte, marcados "não conferido" (a resposta fica). */
+  unverified: string[];
 };
 
 export type RunResult =
@@ -45,8 +55,8 @@ export type RunResult =
     };
 
 /**
- * Laço manual de passos (não o Tool Runner do SDK): emite `step` a cada ferramenta, corta no 6º passo,
- * cancela quando a aba fecha ou passa de 60 s, e confere cada R$ do texto antes de deixar a resposta ficar.
+ * Laço manual de passos (não o Tool Runner do SDK): emite `step` e `card` a cada ferramenta, corta no 6º passo,
+ * cancela quando a aba fecha ou passa de 60 s, grava cada passo no rastro e marca os valores sem fonte.
  *
  * @example await runner.run({ user, messages, today, signal, emit }) // { status: 'COMPLETED', answer, trace }
  */
@@ -101,7 +111,9 @@ export class AssistantRunner {
     signal.throwIfAborted();
     state.startStep();
     const onText = (delta: string) => state.write(delta);
+    const started = performance.now();
     const step = await turn.step({ allowTools, signal, onText });
+    state.recordModelStep(step.usage, elapsedSince(started));
     state.usages.push(step.usage);
     if (step.stop === 'refusal') state.refused = true;
     // Entrada cortada no limite de tokens pode parecer válida: não roda. Recusa nunca roda.
@@ -113,54 +125,73 @@ export class AssistantRunner {
     const { emit } = state.request;
     const results = [];
     for (const call of calls) {
-      const context = toolContext(state);
+      const context = { user: state.request.user, evidence: evidenceOf(state) };
+      const started = performance.now();
       const outcome = await this.toolkit.run(call.name, call.input, context);
+      results.push(state.record(call, outcome, elapsedSince(started)));
       emit({ type: 'step', tool: outcome.name, label: outcome.label });
       if (outcome.ok && outcome.card) {
-        emit({ type: 'card', kind: outcome.card, data: outcome.output });
+        emit({ type: 'card', card: state.addCard(outcome.card) });
       }
-      results.push(state.record(call, outcome));
     }
     return results;
   }
 }
 
-/** Evidência das ferramentas: saídas desta execução e perguntas do dono da janela, nunca respostas do modelo. */
-function toolContext(state: RunState): ToolRunContext {
-  const { user, messages } = state.request;
-  const questions = messages
-    .filter((message) => message.role === 'USER')
-    .map((message) => message.content);
-  const evidence = { toolOutputs: state.toolOutputs, cardTexts: [], questions };
-  return { user, evidence };
+const elapsedSince = (started: number): number =>
+  Math.round(performance.now() - started);
+
+/**
+ * Evidência desta execução: saídas das ferramentas, cartões da janela e os novos, perguntas do dono. Nunca o
+ * texto do modelo (risco 2 da Etapa 1.5). Vale para `calcular` e para a conferência do texto final.
+ */
+function evidenceOf(state: RunState): AnswerEvidence {
+  const { questions, cardTexts } = state.request;
+  const shown = state.cards.map(cardText);
+  return {
+    toolOutputs: state.toolOutputs,
+    cardTexts: [...cardTexts, ...shown],
+    questions,
+  };
 }
 
 function trace(state: RunState): RunTrace {
-  return { usages: state.usages, toolCalls: state.toolCalls };
+  return {
+    usages: state.usages,
+    toolCalls: state.toolCalls,
+    steps: state.steps,
+  };
 }
 
-/** Texto final: fica, ou vira o aviso fixo (recusa, sem texto, R$ sem fonte). */
+/** Texto final: fica (com os valores sem fonte marcados) ou, em recusa e resposta vazia, vira o aviso fixo. */
 function finish(state: RunState): RunResult {
   const written = state.text.trim();
   const notice = noticeFor(state, written);
-  const sources = state.sources;
+  const { sources, cards } = state;
   if (notice === null) {
-    const answer = { text: written, originalText: null, sources };
+    const unverified = unverifiedValues(
+      written,
+      evidenceOf(state),
+      cards.length > 0,
+    );
+    const answer = {
+      text: written,
+      originalText: null,
+      sources,
+      cards,
+      unverified,
+    };
     return { status: 'COMPLETED', answer, trace: trace(state) };
   }
   state.request.emit({ type: 'replace', text: notice });
-  const answer = { text: notice, originalText: written || null, sources };
+  const originalText = written || null;
+  const answer = { text: notice, originalText, sources, cards, unverified: [] };
   return { status: 'REPLACED', answer, trace: trace(state) };
 }
 
 function noticeFor(state: RunState, written: string): string | null {
   if (state.refused) return REFUSAL_NOTICE;
-  if (!written) return INCOMPLETE_NOTICE;
-  const texts = state.request.messages.map((message) => message.content);
-  const evidence = { toolOutputs: state.toolOutputs, texts };
-  return ungroundedAmounts(written, evidence).length > 0
-    ? UNGROUNDED_NOTICE
-    : null;
+  return written ? null : INCOMPLETE_NOTICE;
 }
 
 function failure(

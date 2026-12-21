@@ -14,7 +14,16 @@ import {
   type ScriptedStep,
 } from './runtime/fake-assistant-model.fixture.js';
 import { fakeToolkit } from './toolkit/toolkit-fakes.fixture.js';
-import { OWNER } from './tools/tool-fakes.fixture.js';
+import { OWNER, PAO } from './tools/tool-fakes.fixture.js';
+import type { AnswerCard } from './contracts/answer-parts.js';
+import { PRODUCT_SALES_CARD } from './domain/answer-cards.fixture.js';
+
+const SALES_CARD: AnswerCard = {
+  ...PRODUCT_SALES_CARD,
+  v: 1,
+  options: [],
+  source: null,
+};
 
 // Quarta 16/12/2026, 19h em Brasília.
 const NOW = new Date('2026-12-16T22:00:00.000Z');
@@ -77,6 +86,14 @@ async function ask(
   const emit = (event: AssistantStreamEvent) => events.push(event);
   await asker.answer(prepared, { signal: abort.signal, emit });
   return { prepared, events };
+}
+
+async function lastMessage(setupResult: ReturnType<typeof setup>) {
+  const conversation = await setupResult.repository.findConversation(
+    OWNER.id,
+    setupResult.conversationId,
+  );
+  return conversation?.messages.at(-1);
 }
 
 async function rejectionOf(promise: Promise<unknown>) {
@@ -196,7 +213,9 @@ describe('AskAssistantService.answer', () => {
       type: 'done',
       messageId: answer?.id,
       sources: [{ tool: 'get_fiado_totals', label: 'Fiado em aberto' }],
+      unverified: [],
     });
+    expect(answer).toMatchObject({ runId: prepared.runId, unverified: [] });
     expect(answer?.content).toBe('São 2 clientes, R$ 200,00 no total.');
     const run = context.repository.runs.find(
       (item) => item.id === prepared.runId,
@@ -209,18 +228,93 @@ describe('AskAssistantService.answer', () => {
     });
   });
 
-  it('R$ inventado: replace com o aviso e o original guardado à parte', async () => {
-    const context = setup({ script: [{ deltas: ['Você tem R$ 999,00.'] }] });
+  it('R$ inventado: a resposta fica, o valor vai marcado no done e na mensagem', async () => {
+    const context = setup({
+      script: [{ deltas: ['Somando dá R$ 7.183,50.'] }],
+    });
 
     const { events } = await ask(context);
 
-    const types = events.map((event) => event.type);
-    expect(types.slice(-2)).toEqual(['replace', 'done']);
-    const done = events.at(-1) as { messageId: number };
-    expect(context.repository.originals.get(done.messageId)).toBe(
+    expect(events.map((event) => event.type)).not.toContain('replace');
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      unverified: ['R$ 7.183,50'],
+    });
+    const answer = await lastMessage(context);
+    expect(answer).toMatchObject({
+      content: 'Somando dá R$ 7.183,50.',
+      unverified: ['R$ 7.183,50'],
+    });
+    expect(context.repository.runs[0].finished).toMatchObject({
+      status: 'COMPLETED',
+      unverifiedCount: 1,
+    });
+  });
+
+  it('valor que só existe numa resposta anterior do modelo continua marcado', async () => {
+    const context = setup({ script: [{ deltas: ['Como disse, R$ 999,00.'] }] });
+    context.repository.addMessage(context.conversationId, 'USER', 'oi');
+    context.repository.addMessage(
+      context.conversationId,
+      'ASSISTANT',
       'Você tem R$ 999,00.',
     );
-    expect(context.repository.runs[0].finished?.status).toBe('REPLACED');
+
+    const { events } = await ask(context);
+
+    expect(events.at(-1)).toMatchObject({ unverified: ['R$ 999,00'] });
+  });
+
+  it('valor de um cartão gravado na conversa vale como fonte', async () => {
+    const context = setup({ script: [{ deltas: ['Foram R$ 282,00.'] }] });
+    context.repository.addMessage(context.conversationId, 'USER', 'cocas?');
+    context.repository.addMessage(
+      context.conversationId,
+      'ASSISTANT',
+      'Aqui.',
+      {
+        cards: [SALES_CARD],
+      },
+    );
+
+    const { events } = await ask(context);
+
+    expect(events.at(-1)).toMatchObject({ unverified: [] });
+  });
+
+  it('cartão da ferramenta: evento, mensagem gravada com ele e passos antes do done', async () => {
+    const context = setup({
+      script: [
+        {
+          calls: [
+            {
+              name: 'forecast_supply_order',
+              input: { insumoId: PAO, dias: ['sexta'] },
+            },
+          ],
+        },
+        { deltas: ['Peça 16.'] },
+      ],
+    });
+
+    const { prepared, events } = await ask(context);
+
+    const card = events.find((event) => event.type === 'card');
+    expect(card).toMatchObject({
+      card: {
+        kind: 'forecast',
+        v: 1,
+        source: { runId: prepared.runId, stepIndex: 1 },
+      },
+    });
+    const answer = await lastMessage(context);
+    expect(answer?.cards).toMatchObject([{ kind: 'forecast', v: 1 }]);
+    const steps = context.repository.steps.get(prepared.runId) ?? [];
+    expect(steps.map((step) => step.kind)).toEqual(['MODEL', 'TOOL', 'MODEL']);
+    expect(steps[1]).toMatchObject({
+      tool: 'forecast_supply_order',
+      output: { toOrder: expect.any(Number) },
+    });
   });
 
   it('provedor sem crédito: error com o código, registro FAILED e nenhuma resposta gravada', async () => {

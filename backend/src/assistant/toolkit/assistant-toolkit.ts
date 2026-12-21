@@ -4,10 +4,16 @@ import type {
   ToolRunContext,
 } from '../contracts/assistant-tool.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
-import type { BoundTool, ToolCard } from './bound-tool.js';
+import type { BoundTool, CardDraft } from './bound-tool.js';
 
 export type ToolOutcome =
-  | { ok: true; name: string; label: string; output: unknown; card?: ToolCard }
+  | {
+      ok: true;
+      name: string;
+      label: string;
+      output: unknown;
+      card: CardDraft | null;
+    }
   | { ok: false; name: string; label: string; error: string };
 
 const GENERIC_FAILURE =
@@ -54,8 +60,8 @@ export class AssistantToolkit {
       return { ok: false, name, label: name, error };
     }
     try {
-      const output = await tool.run(rawInput, context);
-      return { ok: true, name, label: tool.label, output, card: tool.card };
+      const { output, card } = await tool.run(rawInput, context);
+      return { ok: true, name, label: tool.label, output, card };
     } catch (error) {
       return { ok: false, name, label: tool.label, error: messageFor(error) };
     }

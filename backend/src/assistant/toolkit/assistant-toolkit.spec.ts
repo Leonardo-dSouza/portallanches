@@ -158,7 +158,11 @@ describe('AssistantToolkit', () => {
     );
 
     expect(found).toMatchObject({ ok: true, label: 'Busca de insumo' });
-    expect(forecast).toMatchObject({ ok: true, card: 'forecast' });
+    expect(forecast).toMatchObject({
+      ok: true,
+      card: { body: { kind: 'forecast' }, options: [] },
+    });
+    expect(found).toMatchObject({ card: null });
   });
 
   it('userId na entrada é recusado: o usuário só vem da sessão', async () => {

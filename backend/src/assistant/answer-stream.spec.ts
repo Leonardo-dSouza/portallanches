@@ -8,13 +8,13 @@ describe('streamAnswer', () => {
 
     await streamAnswer(response, async ({ emit }) => {
       emit({ type: 'delta', text: 'Oi' });
-      emit({ type: 'done', messageId: 4, sources: [] });
+      emit({ type: 'done', messageId: 4, sources: [], unverified: [] });
     });
 
     expect(response.headers['Content-Type']).toContain('text/event-stream');
     expect(response.chunks).toEqual([
       'event: delta\ndata: {"text":"Oi"}\n\n',
-      'event: done\ndata: {"messageId":4,"sources":[]}\n\n',
+      'event: done\ndata: {"messageId":4,"sources":[],"unverified":[]}\n\n',
     ]);
     expect(response.writableEnded).toBe(true);
   });

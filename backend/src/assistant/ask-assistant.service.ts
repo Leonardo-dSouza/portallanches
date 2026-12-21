@@ -24,7 +24,10 @@ import type {
 } from './contracts/stream-events.js';
 import { quotaRejection } from './domain/assistant-quota.js';
 import { conversationTitle } from './domain/conversation-title.js';
-import { conversationWindow } from './domain/conversation-window.js';
+import {
+  conversationWindow,
+  type ConversationWindow,
+} from './domain/conversation-window.js';
 import {
   ASSISTANT_REPOSITORY,
   type AssistantRepository,
@@ -43,7 +46,7 @@ function windowWith(
   conversation: ConversationDetail,
   question: string,
   at: Date,
-): ChatMessage[] {
+): ConversationWindow {
   const asked = {
     id: 0,
     role: 'USER' as const,
@@ -64,6 +67,9 @@ export type PreparedQuestion = {
   conversationId: number;
   runId: number;
   messages: ChatMessage[];
+  /** Evidências da janela para a conferência e o `calcular`. */
+  questions: string[];
+  cardTexts: string[];
   startedAt: Date;
 };
 
@@ -113,10 +119,11 @@ export class AskAssistantService {
     channel: AnswerChannel,
   ): Promise<void> {
     const runner = this.requireRunner();
-    const { user, messages } = prepared;
+    const { user, messages, runId, questions, cardTexts } = prepared;
     const today = toBusinessDate(this.clock(), this.timeZone);
+    const request = { user, messages, runId, questions, cardTexts, today };
     try {
-      const result = await runner.run({ user, messages, today, ...channel });
+      const result = await runner.run({ ...request, ...channel });
       await this.close(prepared, result, channel.emit);
     } catch (error) {
       // O runner não lança; o que chega aqui é o banco. A aba recebe o aviso genérico, sem detalhe.
@@ -152,8 +159,8 @@ export class AskAssistantService {
     const { provider, model } = runner.model;
     const run = { userId: user.id, conversationId, provider, model };
     const runId = await this.repository.startRun({ ...run, startedAt: at });
-    const messages = windowWith(conversation, question, at);
-    return { user, conversationId, runId, messages, startedAt: at };
+    const window = windowWith(conversation, question, at);
+    return { user, conversationId, runId, ...window, startedAt: at };
   }
 
   /** Grava a resposta e o fecho antes do evento final: `done` só sai com tudo no banco. */
@@ -164,6 +171,7 @@ export class AskAssistantService {
   ): Promise<void> {
     const finished = this.finishedOf(prepared, result);
     const final = await this.finalEvent(prepared, result);
+    await this.repository.addSteps(prepared.runId, result.trace.steps);
     await this.repository.finishRun(prepared.runId, finished);
     if (final) emit(final);
     const detail = result.status === 'FAILED' ? result.detail : null;
@@ -188,17 +196,17 @@ export class AskAssistantService {
     if (result.status === 'FAILED') {
       return result.code ? errorEvent(result.code) : null;
     }
-    const { text, originalText, sources } = result.answer;
+    const { text, originalText, sources, cards, unverified } = result.answer;
     const messageId = await this.repository.addAnswer(prepared.conversationId, {
       content: text,
       originalContent: originalText,
       sources,
-      cards: [],
-      unverified: [],
-      runId: null,
+      cards,
+      unverified,
+      runId: prepared.runId,
       refineOf: null,
       at: this.clock(),
     });
-    return { type: 'done', messageId, sources };
+    return { type: 'done', messageId, sources, unverified };
   }
 }

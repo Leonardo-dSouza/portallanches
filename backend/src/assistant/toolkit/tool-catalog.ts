@@ -128,7 +128,10 @@ const forecastOrder: ToolFactory = (deps) =>
     ),
     input: supply.forecastOrderInput,
     output: supply.forecastOrderOutput,
-    card: 'forecast',
+    card: (output) => ({
+      body: { kind: 'forecast', rows: [output] },
+      options: [],
+    }),
   });
 
 const stockStatus: ToolFactory = (deps) =>

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { AnswerOption, CardBody } from '../contracts/answer-parts.js';
 import type {
   AssistantTool,
   ToolRunContext,
@@ -6,8 +7,11 @@ import type {
 import { ToolInputError } from '../contracts/tool-input-error.js';
 import { strictInputSchema } from './json-schema.js';
 
-/** Cartão que a aba monta com o resultado (só a previsão de pedido, na Etapa 1). */
-export type ToolCard = 'forecast';
+/** Cartão montado pelo backend a partir da saída (o runner põe versão e passo de origem). */
+export type CardDraft = { body: CardBody; options: AnswerOption[] };
+
+/** Saída validada e, quando a ferramenta tem tabela, o cartão. */
+export type ToolRun = { output: unknown; card: CardDraft | null };
 
 export type ToolBinding<Input, Output> = {
   tool: AssistantTool<Input, Output>;
@@ -15,7 +19,7 @@ export type ToolBinding<Input, Output> = {
   label: string;
   input: z.ZodType<Input>;
   output: z.ZodType<Output>;
-  card?: ToolCard;
+  card?: (output: Output, input: Input) => CardDraft | null;
 };
 
 /** Ferramenta com os tipos apagados: entra `unknown`, sai validado. */
@@ -24,8 +28,7 @@ export type BoundTool = {
   description: string;
   label: string;
   inputSchema: Record<string, unknown>;
-  card?: ToolCard;
-  run(rawInput: unknown, context: ToolRunContext): Promise<unknown>;
+  run(rawInput: unknown, context: ToolRunContext): Promise<ToolRun>;
 };
 
 function describeIssues(error: z.ZodError): string {
@@ -45,12 +48,14 @@ function validatedRun<Input, Output>(
       const issues = describeIssues(parsed.error);
       throw new ToolInputError(`Entrada inválida para ${tool.name}: ${issues}`);
     }
-    const output = await tool.handle({
-      input: () => parsed.data,
-      user: () => context.user,
-      evidence: () => context.evidence,
-    });
-    return binding.output.parse(output);
+    const output = binding.output.parse(
+      await tool.handle({
+        input: () => parsed.data,
+        user: () => context.user,
+        evidence: () => context.evidence,
+      }),
+    );
+    return { output, card: binding.card?.(output, parsed.data) ?? null };
   };
 }
 
@@ -67,7 +72,6 @@ export function bindTool<Input, Output>(
     description: binding.description,
     label: binding.label,
     inputSchema: strictInputSchema(binding.input),
-    card: binding.card,
     run: validatedRun(binding),
   };
 }

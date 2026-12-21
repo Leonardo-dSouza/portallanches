@@ -85,7 +85,11 @@ async function askOnce(
   const started = Date.now();
   const result = await session.runner.run({
     user: session.user,
+    // Sem registro no banco: o número só marca a origem dos cartões.
+    runId: 0,
     messages: [{ role: 'USER', content: question }],
+    questions: [question],
+    cardTexts: [],
     today: session.today,
     signal: new AbortController().signal,
     emit,

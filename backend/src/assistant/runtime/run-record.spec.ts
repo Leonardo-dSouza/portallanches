@@ -15,13 +15,20 @@ const timing = {
 const trace = {
   usages: [usage, usage],
   toolCalls: [{ name: 'get_fiado_totals', input: {}, outcome: 'ok' as const }],
+  steps: [],
 };
 
 describe('finishedRunOf', () => {
   it('soma os tokens por tipo e calcula o custo pelo preço do modelo', () => {
     const result: RunResult = {
       status: 'COMPLETED',
-      answer: { text: 'ok', originalText: null, sources: [] },
+      answer: {
+        text: 'ok',
+        originalText: null,
+        sources: [],
+        cards: [],
+        unverified: [],
+      },
       trace,
     };
 
@@ -40,6 +47,22 @@ describe('finishedRunOf', () => {
       unverifiedCount: 0,
       ...timing,
     });
+  });
+
+  it('conta os valores marcados como não conferidos', () => {
+    const result: RunResult = {
+      status: 'COMPLETED',
+      answer: {
+        text: 'R$ 1,00 e R$ 2,00',
+        originalText: null,
+        sources: [],
+        cards: [],
+        unverified: ['R$ 1,00', 'R$ 2,00'],
+      },
+      trace,
+    };
+
+    expect(finishedRunOf(result, undefined, timing).unverifiedCount).toBe(2);
   });
 
   it('falha guarda o código; modelo fora da tabela custa 0', () => {

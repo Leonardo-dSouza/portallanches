@@ -24,11 +24,18 @@ const TRACE = {
     { name: 'find_supply', input: { busca: 'pão' }, outcome: 'ok' as const },
     { name: 'forecast_supply_order', input: {}, outcome: 'ok' as const },
   ],
+  steps: [],
 };
 
 const COMPLETED: RunResult = {
   status: 'COMPLETED',
-  answer: { text: 'Peça 40 pães.', originalText: null, sources: [] },
+  answer: {
+    text: 'Peça 40 pães.',
+    originalText: null,
+    sources: [],
+    cards: [],
+    unverified: [],
+  },
   trace: TRACE,
 };
 
@@ -104,7 +111,7 @@ describe('toOutcome', () => {
       status: 'FAILED',
       code: 'PROVIDER_LIMIT',
       detail: 'status=429',
-      trace: { usages: [STEP], toolCalls: [] },
+      trace: { usages: [STEP], toolCalls: [], steps: [] },
     };
     const outcome = toOutcome(failed, HAIKU, { cards: 0, durationMs: 900 });
     expect(outcome).toMatchObject({
@@ -156,7 +163,7 @@ describe('outcomeLines', () => {
         status: 'FAILED',
         code: 'ASSISTANT_TIMEOUT',
         detail: 'x',
-        trace: { usages: [], toolCalls: [] },
+        trace: { usages: [], toolCalls: [], steps: [] },
       },
       HAIKU,
       { cards: 0, durationMs: 60_000 },

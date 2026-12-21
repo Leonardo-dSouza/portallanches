@@ -3,7 +3,6 @@ import type { AssistantStreamEvent } from '../contracts/stream-events.js';
 import {
   INCOMPLETE_NOTICE,
   REFUSAL_NOTICE,
-  UNGROUNDED_NOTICE,
 } from '../constants/assistant-instructions.js';
 import { OWNER, PAO, TODAY } from '../tools/tool-fakes.fixture.js';
 import { fakeToolkit } from '../toolkit/toolkit-fakes.fixture.js';
@@ -14,6 +13,7 @@ import {
 } from './fake-assistant-model.fixture.js';
 
 const QUESTION = [{ role: 'USER' as const, content: 'quanto tenho de fiado?' }];
+const RUN_ID = 77;
 
 async function runScript(
   script: ScriptedStep[],
@@ -21,6 +21,7 @@ async function runScript(
     timeoutMs?: number;
     abort?: AbortController;
     question?: string;
+    cardTexts?: string[];
   } = {},
 ) {
   const model = new FakeAssistantModel(script);
@@ -28,11 +29,15 @@ async function runScript(
   const runner = new AssistantRunner(model, fakeToolkit(), limits);
   const events: AssistantStreamEvent[] = [];
   const signal = (options.abort ?? new AbortController()).signal;
+  const messages = options.question
+    ? [{ role: 'USER' as const, content: options.question }]
+    : QUESTION;
   const result = await runner.run({
     user: OWNER,
-    messages: options.question
-      ? [{ role: 'USER' as const, content: options.question }]
-      : QUESTION,
+    runId: RUN_ID,
+    questions: messages.map((message) => message.content),
+    cardTexts: options.cardTexts ?? [],
+    messages,
     today: TODAY,
     signal,
     emit: (event) => events.push(event),
@@ -69,6 +74,8 @@ describe('AssistantRunner', () => {
       text: 'Vou ver.\n\nSão 2 clientes, R$ 200,00 no total.',
       originalText: null,
       sources: [{ tool: 'get_fiado_totals', label: 'Fiado em aberto' }],
+      cards: [],
+      unverified: [],
     });
     expect(model.answers[0]).toEqual([
       {
@@ -126,20 +133,96 @@ describe('AssistantRunner', () => {
     ]);
     expect(events[1]).toMatchObject({
       type: 'card',
-      kind: 'forecast',
-      data: { toOrder: expect.any(Number) },
+      card: {
+        kind: 'forecast',
+        v: 1,
+        options: [],
+        source: { runId: RUN_ID, stepIndex: 1 },
+        rows: [{ toOrder: expect.any(Number) }],
+      },
     });
   });
 
-  it('R$ que nenhuma ferramenta sustenta: replace com o aviso, original guardado', async () => {
+  it('o cartão vai na resposta, com versão e passo de origem', async () => {
+    const { result } = await runScript([
+      {
+        calls: [
+          {
+            name: 'forecast_supply_order',
+            input: { insumoId: PAO, dias: ['sexta'] },
+          },
+        ],
+      },
+      { deltas: ['Peça 16.'] },
+    ]);
+
+    expect(answerOf(result)?.cards).toMatchObject([
+      { kind: 'forecast', v: 1, source: { runId: RUN_ID, stepIndex: 1 } },
+    ]);
+  });
+
+  it('cada chamada ao modelo e cada ferramenta vira um passo do rastro', async () => {
+    const { result } = await runScript([
+      { calls: [{ name: 'get_fiado_totals', input: {} }] },
+      { deltas: ['São 2 clientes, R$ 200,00.'] },
+    ]);
+
+    expect(result.trace.steps).toMatchObject([
+      {
+        index: 0,
+        kind: 'MODEL',
+        tool: null,
+        inputTokens: 1000,
+        outputTokens: 100,
+      },
+      {
+        index: 1,
+        kind: 'TOOL',
+        tool: 'get_fiado_totals',
+        input: {},
+        output: { customers: 2, openTotal: '200.00' },
+        outcome: 'ok',
+        inputTokens: 0,
+      },
+      { index: 2, kind: 'MODEL', tool: null, outputTokens: 100 },
+    ]);
+    expect(result.trace.steps[1].durationMs).toEqual(expect.any(Number));
+  });
+
+  it('ferramenta com erro: passo com a mensagem do erro', async () => {
+    const { result } = await runScript([
+      { calls: [{ name: 'get_fiado_totals', input: { userId: 99 } }] },
+      { deltas: ['Não consegui.'] },
+    ]);
+
+    expect(result.trace.steps[1]).toMatchObject({
+      kind: 'TOOL',
+      outcome: 'error',
+      output: { error: expect.stringContaining('Entrada inválida') },
+    });
+  });
+
+  it('R$ que nenhuma ferramenta sustenta: fica, marcado como não conferido', async () => {
     const { events, result } = await runScript([
       { calls: [{ name: 'get_fiado_totals', input: {} }] },
       { deltas: ['Você tem R$ 950,00 de fiado.'] },
     ]);
 
-    expect(events.at(-1)).toEqual({ type: 'replace', text: UNGROUNDED_NOTICE });
-    expect(result.status).toBe('REPLACED');
-    expect(answerOf(result)?.originalText).toBe('Você tem R$ 950,00 de fiado.');
+    expect(events.map((event) => event.type)).not.toContain('replace');
+    expect(result.status).toBe('COMPLETED');
+    expect(answerOf(result)).toMatchObject({
+      text: 'Você tem R$ 950,00 de fiado.',
+      originalText: null,
+      unverified: ['R$ 950,00'],
+    });
+  });
+
+  it('valor do texto de um cartão da janela vale como fonte', async () => {
+    const { result } = await runScript([{ deltas: ['Foram R$ 282,00.'] }], {
+      cardTexts: ['Total — 20 un — R$ 282,00'],
+    });
+
+    expect(answerOf(result)?.unverified).toEqual([]);
   });
 
   it('6º passo vai sem ferramentas; chamadas nele não rodam; sem texto vira aviso', async () => {
