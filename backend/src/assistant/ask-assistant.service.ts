@@ -49,6 +49,10 @@ function windowWith(
     role: 'USER' as const,
     content: question,
     sources: [],
+    cards: [],
+    unverified: [],
+    runId: null,
+    refineOf: null,
     createdAt: at,
   };
   return conversationWindow([...conversation.messages, asked]);
@@ -189,6 +193,10 @@ export class AskAssistantService {
       content: text,
       originalContent: originalText,
       sources,
+      cards: [],
+      unverified: [],
+      runId: null,
+      refineOf: null,
       at: this.clock(),
     });
     return { type: 'done', messageId, sources };

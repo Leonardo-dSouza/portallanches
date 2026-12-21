@@ -89,6 +89,8 @@ model User {
   stockEnteredInvoices PurchaseInvoice[]       @relation("InvoiceStockEnteredBy")
   assistantChats       AssistantConversation[]
   assistantRuns        AssistantRun[]
+  assistantAliases     AssistantItemAlias[]
+  assistantShortcuts   AssistantShortcut[]
 
   @@map("users")
 }
@@ -1094,6 +1096,18 @@ enum AssistantRunStatus {
   FAILED
 }
 
+/// Passo do rastro (Etapa 1.5): uma chamada ao modelo ou uma ferramenta.
+enum AssistantRunStepKind {
+  MODEL
+  TOOL
+}
+
+/// Lista onde o apelido procura: cardápio ou insumos.
+enum AssistantItemKind {
+  PRODUCT
+  SUPPLY
+}
+
 /// Conversa do dono com o assistente; só quem criou lê ou apaga.
 model AssistantConversation {
   id            Int      @id @default(autoincrement())
@@ -1122,9 +1136,18 @@ model AssistantMessage {
   originalContent String?              @map("original_content")
   // "De onde veio": [{ tool, label }] das ferramentas usadas na resposta.
   sources         Json                 @default("[]")
+  // Etapa 1.5: cartões tipados (cada um com suas opções e o passo de origem) e valores R$ não conferidos.
+  cards           Json                 @default("[]")
+  unverified      Json                 @default("[]")
+  // Execução que gerou a resposta (liga ao rastro e ao refino) e, quando nasceu de um clique, a de origem.
+  runId           Int?                 @map("run_id")
+  refineOf        Int?                 @map("refine_of")
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
 
   conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  run          AssistantRun?         @relation(fields: [runId], references: [id], onDelete: SetNull)
+  origin       AssistantMessage?     @relation("AssistantMessageRefine", fields: [refineOf], references: [id], onDelete: SetNull)
+  refinements  AssistantMessage[]    @relation("AssistantMessageRefine")
 
   @@index([conversationId, id])
   @@map("assistant_messages")
@@ -1133,28 +1156,86 @@ model AssistantMessage {
 /// Execução de uma resposta (modelo do `crew.agent_runs` do Stardust): cota do dia, custo e auditoria.
 /// Sobrevive à conversa apagada (conversation_id vira nulo), senão apagar conversa zeraria a cota do dia.
 model AssistantRun {
-  id             Int                @id @default(autoincrement())
-  conversationId Int?               @map("conversation_id")
-  userId         Int                @map("user_id")
-  provider       String
-  model          String
-  status         AssistantRunStatus @default(RUNNING)
-  stepCount      Int                @default(0) @map("step_count")
+  id              Int                @id @default(autoincrement())
+  conversationId  Int?               @map("conversation_id")
+  userId          Int                @map("user_id")
+  provider        String
+  model           String
+  status          AssistantRunStatus @default(RUNNING)
+  stepCount       Int                @default(0) @map("step_count")
   // [{ name, input, outcome }]: a entrada de cada ferramenta, nunca o resultado.
-  toolCalls      Json               @default("[]") @map("tool_calls")
-  inputTokens    Int                @default(0) @map("input_tokens")
-  outputTokens   Int                @default(0) @map("output_tokens")
-  cachedTokens   Int                @default(0) @map("cached_tokens")
-  costMicroUsd   Int                @default(0) @map("cost_micro_usd")
-  durationMs     Int?               @map("duration_ms")
-  errorCode      String?            @map("error_code")
-  startedAt      DateTime           @default(now()) @map("started_at") @db.Timestamptz
-  finishedAt     DateTime?          @map("finished_at") @db.Timestamptz
+  toolCalls       Json               @default("[]") @map("tool_calls")
+  inputTokens     Int                @default(0) @map("input_tokens")
+  outputTokens    Int                @default(0) @map("output_tokens")
+  cachedTokens    Int                @default(0) @map("cached_tokens")
+  costMicroUsd    Int                @default(0) @map("cost_micro_usd")
+  durationMs      Int?               @map("duration_ms")
+  errorCode       String?            @map("error_code")
+  // Valores R$ marcados "não conferido" na resposta (medir se o aviso aparece demais).
+  unverifiedCount Int                @default(0) @map("unverified_count")
+  startedAt       DateTime           @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt      DateTime?          @map("finished_at") @db.Timestamptz
 
   conversation AssistantConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   user         User                   @relation(fields: [userId], references: [id])
+  steps        AssistantRunStep[]
+  messages     AssistantMessage[]
 
   @@index([userId, startedAt])
   @@index([conversationId])
   @@map("assistant_runs")
+}
+
+/// Rastro de uma execução, passo a passo (Etapa 1.5): entrada e saída inteira de cada ferramenta, tokens de
+/// cada chamada ao modelo. Só o admin dono da conversa lê; some em 90 dias com a limpeza das conversas.
+model AssistantRunStep {
+  id           Int                  @id @default(autoincrement())
+  runId        Int                  @map("run_id")
+  index        Int
+  kind         AssistantRunStepKind
+  tool         String?
+  input        Json?
+  output       Json?
+  outcome      String?
+  durationMs   Int                  @default(0) @map("duration_ms")
+  inputTokens  Int                  @default(0) @map("input_tokens")
+  outputTokens Int                  @default(0) @map("output_tokens")
+  cachedTokens Int                  @default(0) @map("cached_tokens")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  run AssistantRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, index])
+  @@map("assistant_run_steps")
+}
+
+/// Apelido ensinado pelo dono num clique ("leite ninho" = Leite em Pó). O modelo nunca cria apelido.
+model AssistantItemAlias {
+  id        Int               @id @default(autoincrement())
+  kind      AssistantItemKind
+  // Busca normalizada (`normalizeSearch`): sem acento, singular, sem palavras vazias.
+  alias     String
+  itemIds   Int[]             @map("item_ids")
+  createdBy Int               @map("created_by")
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  creator User @relation(fields: [createdBy], references: [id])
+
+  @@unique([kind, alias])
+  @@map("assistant_item_aliases")
+}
+
+/// Pergunta salva ("Fixar"): ferramenta e entrada com período relativo; roda sem modelo. Até 8 por usuário.
+model AssistantShortcut {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  label     String   @db.VarChar(40)
+  tool      String
+  input     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("assistant_shortcuts")
 }

@@ -9,6 +9,7 @@ const minutesAgo = (minutes: number) =>
 const finished = (startedAt: Date): RecentRun => ({
   status: 'COMPLETED',
   startedAt,
+  provider: 'anthropic',
 });
 const today = (count: number): RecentRun[] =>
   Array.from({ length: count }, () => finished(minutesAgo(30)));
@@ -19,13 +20,21 @@ describe('quotaRejection', () => {
   });
 
   it('resposta em andamento há menos de 2 min: ASSISTANT_BUSY', () => {
-    const running: RecentRun = { status: 'RUNNING', startedAt: minutesAgo(1) };
+    const running: RecentRun = {
+      status: 'RUNNING',
+      startedAt: minutesAgo(1),
+      provider: 'anthropic',
+    };
 
     expect(quotaRejection([running], NOW, ZONE)).toBe('ASSISTANT_BUSY');
   });
 
   it('RUNNING há mais de 2 min conta como morta e não trava', () => {
-    const dead: RecentRun = { status: 'RUNNING', startedAt: minutesAgo(3) };
+    const dead: RecentRun = {
+      status: 'RUNNING',
+      startedAt: minutesAgo(3),
+      provider: 'anthropic',
+    };
 
     expect(quotaRejection([dead], NOW, ZONE)).toBeNull();
   });

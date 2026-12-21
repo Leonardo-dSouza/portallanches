@@ -1,4 +1,5 @@
 // Formatos das conversas do assistente que atravessam camadas (persistência, serviço, rotas, janela do modelo).
+import type { AnswerCard } from './answer-parts.js';
 
 export type MessageRole = 'USER' | 'ASSISTANT';
 
@@ -10,6 +11,13 @@ export type ConversationMessage = {
   role: MessageRole;
   content: string;
   sources: MessageSource[];
+  /** Cartões gravados com a resposta: voltam iguais ao reabrir a conversa. */
+  cards: AnswerCard[];
+  /** Valores R$ marcados "não conferido". */
+  unverified: string[];
+  runId: number | null;
+  /** Mensagem de origem, quando a resposta nasceu de um clique (refino, pergunta salva). */
+  refineOf: number | null;
   createdAt: Date;
 };
 
@@ -29,4 +37,16 @@ export type SavedAnswer = {
   content: string;
   originalContent: string | null;
   sources: MessageSource[];
+  cards: AnswerCard[];
+  unverified: string[];
+  runId: number | null;
+  refineOf: number | null;
+};
+
+/** O que o refino precisa de uma resposta gravada (só do dono da conversa). */
+export type StoredAnswer = {
+  id: number;
+  conversationId: number;
+  cards: AnswerCard[];
+  runId: number | null;
 };

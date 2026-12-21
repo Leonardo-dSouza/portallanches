@@ -3,6 +3,8 @@ import type {
   NewRun,
   RecentRun,
   RunStatus,
+  RunStepRecord,
+  TraceView,
 } from '../contracts/assistant-run.js';
 import type {
   ConversationDetail,
@@ -10,6 +12,7 @@ import type {
   ConversationSummary,
   MessageRole,
   SavedAnswer,
+  StoredAnswer,
 } from '../contracts/conversation.js';
 import type { AssistantRepository } from './assistant-repository.js';
 
@@ -30,6 +33,31 @@ type SeedConversation = Partial<Omit<StoredConversation, 'id' | 'messages'>> & {
   userId: number;
 };
 
+const NOT_FINISHED = {
+  durationMs: null,
+  inputTokens: 0,
+  outputTokens: 0,
+  cachedTokens: 0,
+  costMicroUsd: 0,
+  unverifiedCount: 0,
+};
+
+function traceRunOf(run: StoredRun): NonNullable<TraceView['run']> {
+  const { model, provider, status } = run;
+  const totals = run.finished ?? NOT_FINISHED;
+  return {
+    model,
+    provider,
+    status,
+    durationMs: totals.durationMs,
+    inputTokens: totals.inputTokens,
+    outputTokens: totals.outputTokens,
+    cachedTokens: totals.cachedTokens,
+    costMicroUsd: totals.costMicroUsd,
+    unverifiedCount: totals.unverifiedCount,
+  };
+}
+
 /** Repositório em memória das tabelas `assistant_*`, com os mesmos filtros por dono do Prisma. */
 export class FakeAssistantRepository implements AssistantRepository {
   private conversations: StoredConversation[] = [];
@@ -37,6 +65,8 @@ export class FakeAssistantRepository implements AssistantRepository {
   readonly runs: StoredRun[] = [];
   /** Original do modelo por id de mensagem, quando a resposta foi trocada. */
   readonly originals = new Map<number, string | null>();
+  /** Passos do rastro por id de execução. */
+  readonly steps = new Map<number, RunStepRecord[]>();
 
   constructor(private readonly clock: () => Date) {}
 
@@ -56,7 +86,7 @@ export class FakeAssistantRepository implements AssistantRepository {
     conversationId: number,
     role: MessageRole,
     content: string,
-    sources: ConversationMessage['sources'] = [],
+    extra: Partial<Omit<ConversationMessage, 'id' | 'role' | 'content'>> = {},
   ): number {
     const id = this.nextId++;
     const conversation = this.byId(conversationId);
@@ -64,8 +94,13 @@ export class FakeAssistantRepository implements AssistantRepository {
       id,
       role,
       content,
-      sources,
+      sources: [],
+      cards: [],
+      unverified: [],
+      runId: null,
+      refineOf: null,
       createdAt: this.clock(),
+      ...extra,
     });
     if (conversation) conversation.lastMessageAt = this.clock();
     return id;
@@ -138,7 +173,11 @@ export class FakeAssistantRepository implements AssistantRepository {
   async listRunsSince(userId: number, since: Date): Promise<RecentRun[]> {
     return this.runs
       .filter((run) => run.userId === userId && run.startedAt >= since)
-      .map(({ status, startedAt }) => ({ status, startedAt }));
+      .map(({ status, startedAt, provider }) => ({
+        status,
+        startedAt,
+        provider,
+      }));
   }
 
   async addQuestion(
@@ -156,8 +195,9 @@ export class FakeAssistantRepository implements AssistantRepository {
     conversationId: number,
     answer: SavedAnswer & { at: Date },
   ): Promise<number> {
-    const { content, sources, originalContent } = answer;
-    const id = this.addMessage(conversationId, 'ASSISTANT', content, sources);
+    const { content, originalContent, at, ...saved } = answer;
+    const extra = { ...saved, createdAt: at };
+    const id = this.addMessage(conversationId, 'ASSISTANT', content, extra);
     this.originals.set(id, originalContent);
     return id;
   }
@@ -166,11 +206,88 @@ export class FakeAssistantRepository implements AssistantRepository {
     return this.seedRun({ ...run, status: 'RUNNING' }).id;
   }
 
+  /** Como a trava do banco: em JS o trecho síncrono entre ler e gravar não intercala com outra pergunta. */
+  async startRunExclusive(
+    run: NewRun & { startedAt: Date },
+    since: Date,
+    guard: (runs: RecentRun[]) => void,
+  ): Promise<number> {
+    const runs = this.runs.filter(
+      (item) => item.userId === run.userId && item.startedAt >= since,
+    );
+    guard(
+      runs.map(({ status, startedAt, provider }) => ({
+        status,
+        startedAt,
+        provider,
+      })),
+    );
+    return this.seedRun({ ...run, status: 'RUNNING' }).id;
+  }
+
   async finishRun(runId: number, finished: FinishedRun): Promise<void> {
     const run = this.runs.find((item) => item.id === runId);
     if (!run) return;
     run.status = finished.status;
     run.finished = finished;
+  }
+
+  async addSteps(runId: number, steps: RunStepRecord[]): Promise<void> {
+    this.steps.set(runId, [...(this.steps.get(runId) ?? []), ...steps]);
+  }
+
+  private ownedMessage(userId: number, messageId: number) {
+    const conversation = this.conversations.find(
+      (item) =>
+        item.userId === userId &&
+        item.messages.some((message) => message.id === messageId),
+    );
+    const message = conversation?.messages.find(
+      (item) => item.id === messageId,
+    );
+    return conversation && message ? { conversation, message } : null;
+  }
+
+  async findAnswerMessage(
+    userId: number,
+    messageId: number,
+  ): Promise<StoredAnswer | null> {
+    const owned = this.ownedMessage(userId, messageId);
+    if (!owned || owned.message.role !== 'ASSISTANT') return null;
+    const { id, cards, runId } = owned.message;
+    return { id, conversationId: owned.conversation.id, cards, runId };
+  }
+
+  async findStep(
+    runId: number,
+    stepIndex: number,
+  ): Promise<RunStepRecord | null> {
+    const steps = this.steps.get(runId) ?? [];
+    return steps.find((step) => step.index === stepIndex) ?? null;
+  }
+
+  async listTrace(
+    userId: number,
+    messageId: number,
+  ): Promise<TraceView | null> {
+    const owned = this.ownedMessage(userId, messageId);
+    if (!owned) return null;
+    const run = this.runs.find((item) => item.id === owned.message.runId);
+    if (!run) return { run: null, steps: [] };
+    const steps = [...(this.steps.get(run.id) ?? [])].sort(
+      (a, b) => a.index - b.index,
+    );
+    return { run: traceRunOf(run), steps };
+  }
+
+  async deleteStepsBefore(before: Date): Promise<number> {
+    const old = this.runs.filter((run) => run.startedAt < before);
+    const removed = old.reduce(
+      (sum, run) => sum + (this.steps.get(run.id)?.length ?? 0),
+      0,
+    );
+    for (const run of old) this.steps.delete(run.id);
+    return removed;
   }
 
   private async removeWhere(

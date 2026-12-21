@@ -12,6 +12,10 @@ const message = (id: number, role: MessageRole): ConversationMessage => ({
   role,
   content: `m${id}`,
   sources: [{ tool: 'GetSalesSummaryTool', label: 'Vendas' }],
+  cards: [],
+  unverified: [],
+  runId: null,
+  refineOf: null,
   createdAt: new Date('2026-12-11T22:00:00.000Z'),
 });
 

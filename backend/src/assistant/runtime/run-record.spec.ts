@@ -37,6 +37,7 @@ describe('finishedRunOf', () => {
       cachedTokens: 6000,
       costMicroUsd: 585,
       errorCode: null,
+      unverifiedCount: 0,
       ...timing,
     });
   });

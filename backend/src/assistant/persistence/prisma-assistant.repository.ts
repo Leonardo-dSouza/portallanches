@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
+import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../../prisma/prisma.service.js';
+import type { AnswerCard } from '../contracts/answer-parts.js';
 import type {
   FinishedRun,
   NewRun,
   RecentRun,
+  RunStepRecord,
+  TraceView,
 } from '../contracts/assistant-run.js';
 import type {
   ConversationDetail,
@@ -13,16 +16,26 @@ import type {
   MessageRole,
   MessageSource,
   SavedAnswer,
+  StoredAnswer,
 } from '../contracts/conversation.js';
 import type { AssistantRepository } from './assistant-repository.js';
+
+/** Espaço da trava por usuário (forma de duas chaves: não cruza com a trava de uma chave dos custos). */
+export const ASSISTANT_RUN_LOCK = 20261220;
 
 type MessageRow = {
   id: number;
   role: MessageRole;
   content: string;
   sources: unknown;
+  cards: unknown;
+  unverified: unknown;
+  runId: number | null;
+  refineOf: number | null;
   createdAt: Date;
 };
+
+type StepRow = Omit<RunStepRecord, 'outcome'> & { outcome: string | null };
 
 const SUMMARY_FIELDS = { id: true, title: true, lastMessageAt: true } as const;
 const MESSAGE_FIELDS = {
@@ -30,8 +43,36 @@ const MESSAGE_FIELDS = {
   role: true,
   content: true,
   sources: true,
+  cards: true,
+  unverified: true,
+  runId: true,
+  refineOf: true,
   createdAt: true,
 } as const;
+const STEP_FIELDS = {
+  index: true,
+  kind: true,
+  tool: true,
+  input: true,
+  output: true,
+  outcome: true,
+  durationMs: true,
+  inputTokens: true,
+  outputTokens: true,
+  cachedTokens: true,
+} as const;
+const TRACE_RUN_FIELDS = {
+  model: true,
+  provider: true,
+  status: true,
+  durationMs: true,
+  inputTokens: true,
+  outputTokens: true,
+  cachedTokens: true,
+  costMicroUsd: true,
+  unverifiedCount: true,
+} as const;
+const QUOTA_FIELDS = { status: true, startedAt: true, provider: true } as const;
 
 const isSource = (value: unknown): value is MessageSource =>
   typeof value === 'object' &&
@@ -45,16 +86,45 @@ const toSources = (raw: unknown): MessageSource[] =>
     ? raw.filter(isSource).map(({ tool, label }) => ({ tool, label }))
     : [];
 
+const isCard = (value: unknown): value is AnswerCard =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as AnswerCard).kind === 'string' &&
+  typeof (value as AnswerCard).v === 'number' &&
+  Array.isArray((value as AnswerCard).options);
+
+/** Cartões do jsonb: o que não tem `kind`, `v` e `options` fica de fora (o front cai no texto pela versão). */
+const toCards = (raw: unknown): AnswerCard[] =>
+  Array.isArray(raw) ? raw.filter(isCard) : [];
+
+const toStrings = (raw: unknown): string[] =>
+  Array.isArray(raw)
+    ? raw.filter((value): value is string => typeof value === 'string')
+    : [];
+
 /**
- * Linha de `assistant_messages` → mensagem da conversa, com as fontes conferidas.
+ * Linha de `assistant_messages` → mensagem da conversa, com fontes, cartões e marcas conferidos.
  *
  * @example toConversationMessage(row).sources // [{ tool: 'GetSalesSummaryTool', label: 'Vendas' }]
  */
 export function toConversationMessage(row: MessageRow): ConversationMessage {
-  return { ...row, sources: toSources(row.sources) };
+  return {
+    ...row,
+    sources: toSources(row.sources),
+    cards: toCards(row.cards),
+    unverified: toStrings(row.unverified),
+  };
 }
 
-/** Linha da resposta: texto mostrado, original quando trocado e as fontes. */
+const toStep = ({ outcome, ...step }: StepRow): RunStepRecord => ({
+  ...step,
+  outcome: outcome === 'ok' || outcome === 'error' ? outcome : null,
+});
+
+const json = (value: unknown): Prisma.InputJsonValue =>
+  value as Prisma.InputJsonValue;
+
+/** Linha da resposta: texto mostrado, original quando trocado, fontes, cartões e a execução. */
 const answerRow = (
   conversationId: number,
   answer: SavedAnswer & { at: Date },
@@ -64,7 +134,19 @@ const answerRow = (
   content: answer.content,
   originalContent: answer.originalContent,
   sources: answer.sources,
+  cards: json(answer.cards),
+  unverified: answer.unverified,
+  runId: answer.runId,
+  refineOf: answer.refineOf,
   createdAt: answer.at,
+});
+
+/** Saída e entrada nulas viram `Prisma.DbNull` (coluna nula), não o JSON `null`. */
+const stepRow = (runId: number, step: RunStepRecord) => ({
+  ...step,
+  runId,
+  input: step.input === null ? Prisma.DbNull : json(step.input),
+  output: step.output === null ? Prisma.DbNull : json(step.output),
 });
 
 @Injectable()
@@ -124,7 +206,7 @@ export class PrismaAssistantRepository implements AssistantRepository {
   listRunsSince(userId: number, since: Date): Promise<RecentRun[]> {
     return this.prisma.assistantRun.findMany({
       where: { userId, startedAt: { gte: since } },
-      select: { status: true, startedAt: true },
+      select: QUOTA_FIELDS,
     });
   }
 
@@ -173,10 +255,84 @@ export class PrismaAssistantRepository implements AssistantRepository {
     return created.id;
   }
 
+  async startRunExclusive(
+    run: NewRun & { startedAt: Date },
+    since: Date,
+    guard: (runs: RecentRun[]) => void,
+  ): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ASSISTANT_RUN_LOCK}, ${run.userId})`;
+      const runs = await tx.assistantRun.findMany({
+        where: { userId: run.userId, startedAt: { gte: since } },
+        select: QUOTA_FIELDS,
+      });
+      guard(runs);
+      const created = await tx.assistantRun.create({
+        data: run,
+        select: { id: true },
+      });
+      return created.id;
+    });
+  }
+
   async finishRun(runId: number, run: FinishedRun): Promise<void> {
     await this.prisma.assistantRun.update({
       where: { id: runId },
       data: { ...run, toolCalls: run.toolCalls as Prisma.InputJsonValue },
     });
+  }
+
+  async addSteps(runId: number, steps: RunStepRecord[]): Promise<void> {
+    if (steps.length === 0) return;
+    await this.prisma.assistantRunStep.createMany({
+      data: steps.map((step) => stepRow(runId, step)),
+    });
+  }
+
+  async findAnswerMessage(
+    userId: number,
+    messageId: number,
+  ): Promise<StoredAnswer | null> {
+    const row = await this.prisma.assistantMessage.findFirst({
+      where: { id: messageId, role: 'ASSISTANT', conversation: { userId } },
+      select: { id: true, conversationId: true, runId: true, cards: true },
+    });
+    return row && { ...row, cards: toCards(row.cards) };
+  }
+
+  async findStep(
+    runId: number,
+    stepIndex: number,
+  ): Promise<RunStepRecord | null> {
+    const row = await this.prisma.assistantRunStep.findUnique({
+      where: { runId_index: { runId, index: stepIndex } },
+      select: STEP_FIELDS,
+    });
+    return row && toStep(row);
+  }
+
+  async listTrace(
+    userId: number,
+    messageId: number,
+  ): Promise<TraceView | null> {
+    const message = await this.prisma.assistantMessage.findFirst({
+      where: { id: messageId, conversation: { userId } },
+      select: { runId: true, run: { select: TRACE_RUN_FIELDS } },
+    });
+    if (!message) return null;
+    if (message.runId === null) return { run: null, steps: [] };
+    const steps = await this.prisma.assistantRunStep.findMany({
+      where: { runId: message.runId },
+      select: STEP_FIELDS,
+      orderBy: { index: 'asc' },
+    });
+    return { run: message.run, steps: steps.map(toStep) };
+  }
+
+  async deleteStepsBefore(before: Date): Promise<number> {
+    const deleted = await this.prisma.assistantRunStep.deleteMany({
+      where: { run: { startedAt: { lt: before } } },
+    });
+    return deleted.count;
   }
 }

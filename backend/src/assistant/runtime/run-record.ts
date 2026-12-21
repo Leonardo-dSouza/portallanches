@@ -28,6 +28,7 @@ export function finishedRunOf(
     cachedTokens: sum((usage) => usage.cacheReadTokens),
     costMicroUsd: pricing ? runCostMicroUsd(pricing, usages) : 0,
     errorCode: result.status === 'FAILED' ? result.code : null,
+    unverifiedCount: 0,
     ...timing,
   };
 }
