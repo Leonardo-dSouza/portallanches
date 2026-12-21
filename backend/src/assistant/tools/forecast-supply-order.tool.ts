@@ -1,11 +1,15 @@
 import { shiftBusinessDate } from '../../closing/business-date.js';
 import { toMilli } from '../../common/quantity.js';
+import type { ItemRef, SupplyForecastRow } from '../contracts/answer-parts.js';
 import type {
   AssistantTool,
   BusinessToday,
   ToolCall,
 } from '../contracts/assistant-tool.js';
-import type { ConsumptionSource } from '../contracts/consumption-source.js';
+import type {
+  ConsumptionHistory,
+  ConsumptionSource,
+} from '../contracts/consumption-source.js';
 import {
   FORECAST_WEEKS,
   forecastSupplyOrder,
@@ -14,7 +18,7 @@ import {
 import { recipeBookOf } from '../domain/recipe-book.js';
 import {
   dailySupplyConsumption,
-  type DailyConsumption,
+  type RecipeBook,
 } from '../domain/supply-consumption.js';
 import {
   nextDateOf,
@@ -22,36 +26,30 @@ import {
   type WeekdayName,
 } from '../domain/weekdays.js';
 import {
-  requireSupply,
+  notFound,
+  requirePick,
+  type SupplyNotFound,
+  type SupplyTarget,
+} from './supply-pick.js';
+import {
   toUnits,
-  type MenuReader,
   type StockReader,
-  type SupplyName,
+  type StockRow,
+  type SupplyCatalogReader,
+  type SupplyItem,
 } from './tool-reads.js';
 
-export type ForecastOrderInput = { insumoId: number; dias: WeekdayName[] };
+export type ForecastOrderInput = SupplyTarget & { dias: WeekdayName[] };
 
-export type ForecastOrderOutput = {
-  supplyId: number;
-  supplyName: string;
-  countUnit: string;
-  days: {
-    businessDate: string;
-    weekday: WeekdayName;
-    samples: { businessDate: string; quantity: number }[];
-    /** Nulo: nenhuma noite aberta desse dia nas 4 semanas. */
-    average: number | null;
-  }[];
-  expected: number;
-  marginPercent: number;
-  withMargin: number;
-  balance: number;
-  /** Falso: o insumo não tem controle de estoque; a conta usou saldo 0. */
-  balanceKnown: boolean;
-  toOrder: number;
-};
+/**
+ * Uma linha por insumo achado. Em cada dia, `average` nulo = nenhuma noite aberta desse dia nas 4 semanas;
+ * `balanceKnown` falso = insumo sem controle de estoque (a conta usou saldo 0).
+ */
+export type ForecastOrderOutput =
+  | { found: true; rows: SupplyForecastRow[]; leftOut: ItemRef[] }
+  | SupplyNotFound;
 
-function daysView(forecast: SupplyOrderForecast): ForecastOrderOutput['days'] {
+function daysView(forecast: SupplyOrderForecast): SupplyForecastRow['days'] {
   return forecast.days.map((day) => ({
     businessDate: day.businessDate,
     weekday: weekdayName(day.weekday),
@@ -64,10 +62,10 @@ function daysView(forecast: SupplyOrderForecast): ForecastOrderOutput['days'] {
 }
 
 function forecastView(
-  supply: SupplyName,
+  supply: SupplyItem,
   forecast: SupplyOrderForecast,
   balanceKnown: boolean,
-): ForecastOrderOutput {
+): SupplyForecastRow {
   return {
     supplyId: supply.id,
     supplyName: supply.name,
@@ -86,11 +84,48 @@ function forecastView(
 const targetDatesOf = (days: readonly WeekdayName[], today: string): string[] =>
   [...new Set(days.map((day) => nextDateOf(day, today)))].sort();
 
+/** Saldo do estoque; insumo sem controle de estoque conta 0 e a resposta avisa. */
+function balanceOf(
+  stock: readonly StockRow[],
+  supplyId: number,
+): { milli: number; known: boolean } {
+  const row = stock.find((item) => item.supplyId === supplyId);
+  return row
+    ? { milli: toMilli(row.quantity), known: true }
+    : { milli: 0, known: false };
+}
+
+type ForecastBasis = {
+  today: string;
+  targetDates: string[];
+  history: ConsumptionHistory;
+  recipes: RecipeBook;
+  stock: StockRow[];
+};
+
+function forecastRow(supply: SupplyItem, basis: ForecastBasis) {
+  const { history } = basis;
+  const nights = dailySupplyConsumption(
+    history.lines,
+    basis.recipes,
+    supply.id,
+    history.openNights,
+  );
+  const balance = balanceOf(basis.stock, supply.id);
+  const forecast = forecastSupplyOrder({
+    today: basis.today,
+    targetDates: basis.targetDates,
+    history: nights,
+    balanceMilli: balance.milli,
+  });
+  return forecastView(supply, forecast, balance.known);
+}
+
 /**
- * "Quanto pedir" de um insumo para os próximos dias pedidos: média das 4 semanas do mesmo dia + 10% − saldo.
- * O resultado vira o cartão com a conta na aba.
+ * "Quanto pedir" dos insumos da pergunta ("pão" = os 5 pães) para os próximos dias pedidos: média das 4 semanas
+ * do mesmo dia + 10% − saldo, a conta de cada um igual à de um insumo só. Vira o cartão com a conta na aba.
  *
- * @example await tool.handle(call) // { supplyName: 'Pão', toOrder: 139, days: [...] }
+ * @example await tool.handle(call) // { found: true, rows: [{ supplyName: 'Pão de hambúrguer', toOrder: 139, days: [...] }] }
  */
 export class ForecastSupplyOrderTool implements AssistantTool<
   ForecastOrderInput,
@@ -100,7 +135,7 @@ export class ForecastSupplyOrderTool implements AssistantTool<
 
   constructor(
     private readonly sales: ConsumptionSource,
-    private readonly menu: MenuReader,
+    private readonly catalog: SupplyCatalogReader,
     private readonly stock: StockReader,
     private readonly today: BusinessToday,
   ) {}
@@ -108,46 +143,25 @@ export class ForecastSupplyOrderTool implements AssistantTool<
   async handle(
     call: ToolCall<ForecastOrderInput>,
   ): Promise<ForecastOrderOutput> {
-    const { insumoId, dias } = call.input();
+    const { dias, ...target } = call.input();
+    const picked = requirePick(target, await this.catalog.supplies());
+    if (picked.found.length === 0) return notFound(target, picked);
+    const basis = await this.basisFor(dias);
+    const rows = picked.found.map((supply) => forecastRow(supply, basis));
+    return { found: true, rows, leftOut: picked.leftOut };
+  }
+
+  /** Um histórico só (4 semanas antes de hoje) e um saldo só para todos os insumos achados. */
+  private async basisFor(dias: readonly WeekdayName[]): Promise<ForecastBasis> {
     const today = this.today();
-    const { snapshot } = await this.menu.sheet();
-    const supply = requireSupply(snapshot.supplies, insumoId);
-    const history = await this.nightsBefore(today, supply.id);
-    const balance = await this.balanceOf(supply.id);
-    const forecast = forecastSupplyOrder({
-      today,
-      targetDates: targetDatesOf(dias, today),
-      history,
-      balanceMilli: balance.milli,
-    });
-    return forecastView(supply, forecast, balance.known);
-  }
-
-  /** Saldo do estoque; insumo sem controle de estoque conta 0 e a resposta avisa. */
-  private async balanceOf(
-    supplyId: number,
-  ): Promise<{ milli: number; known: boolean }> {
-    const rows = await this.stock.list();
-    const row = rows.find((item) => item.supplyId === supplyId);
-    return row
-      ? { milli: toMilli(row.quantity), known: true }
-      : { milli: 0, known: false };
-  }
-
-  /** Consumo das noites abertas nas 4 semanas antes de hoje. */
-  private async nightsBefore(
-    today: string,
-    supplyId: number,
-  ): Promise<DailyConsumption[]> {
     const since = shiftBusinessDate(today, -7 * FORECAST_WEEKS);
     const until = shiftBusinessDate(today, -1);
-    const history = await this.sales.history(since, until);
+    const [history, stock] = await Promise.all([
+      this.sales.history(since, until),
+      this.stock.list(),
+    ]);
     const recipes = recipeBookOf(history.recipes);
-    return dailySupplyConsumption(
-      history.lines,
-      recipes,
-      supplyId,
-      history.openNights,
-    );
+    const targetDates = targetDatesOf(dias, today);
+    return { today, targetDates, history, recipes, stock };
   }
 }

@@ -39,10 +39,6 @@ export const optionalPeriodSchema = periodSchema
   .describe('Só se o dono disser o período; sem ele, últimas 4 semanas');
 
 export const weekdaySchema = z.enum(WEEKDAY_NAMES);
-export const supplyIdSchema = z
-  .int()
-  .positive()
-  .describe('supplyId devolvido por find_supply');
 /** Dinheiro como texto com 2 casas ("1234.50"), igual aos relatórios. */
 export const moneySchema = z.string();
 export const percentSchema = z.string().nullable();

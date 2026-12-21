@@ -9,6 +9,7 @@ import { PeriodReportService } from '../report/period-report.service.js';
 import { StockService } from '../stock/stock.service.js';
 import { PrismaConsumptionSource } from './persistence/prisma-consumption.source.js';
 import { PrismaProductLinesSource } from './persistence/prisma-product-lines.source.js';
+import { PrismaSupplyCatalogSource } from './persistence/prisma-supply-catalog.source.js';
 import { AssistantToolkit } from './toolkit/assistant-toolkit.js';
 import {
   buildAssistantToolkit,
@@ -32,6 +33,7 @@ export class AssistantToolSources implements ToolDependencies {
     readonly fiado: FiadoQueryService,
     readonly consumption: PrismaConsumptionSource,
     readonly products: PrismaProductLinesSource,
+    readonly supplies: PrismaSupplyCatalogSource,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(BUSINESS_TIMEZONE) private readonly timeZone: string,
   ) {}

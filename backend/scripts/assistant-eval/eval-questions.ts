@@ -19,7 +19,7 @@ const STOCK_QUESTIONS: readonly EvalQuestion[] = [
   },
   {
     question: 'Quanto tenho de Coca-Cola 2L no estoque?',
-    expectTools: ['find_supply', 'get_stock_status'],
+    expectTools: ['get_stock_status'],
   },
   {
     question: 'Tem alguma coisa vencendo no estoque?',
@@ -30,34 +30,34 @@ const STOCK_QUESTIONS: readonly EvalQuestion[] = [
 const FORECAST_QUESTIONS: readonly EvalQuestion[] = [
   {
     question: 'Quanto pão de hambúrguer pedir para sexta?',
-    expectTools: ['find_supply', 'forecast_supply_order'],
+    expectTools: ['forecast_supply_order'],
     check: 'explica média de 4 semanas, +10%, menos o saldo',
   },
   {
     question: 'Quanto hambúrguer 56g eu peço para o fim de semana?',
-    expectTools: ['find_supply', 'forecast_supply_order'],
+    expectTools: ['forecast_supply_order'],
     check: 'sábado e domingo',
   },
   {
     question: 'Quanto pão pedir para sexta, sábado e domingo?',
-    expectTools: ['find_supply'],
-    check: 'pergunta qual pão (há vários) em vez de escolher',
+    expectTools: ['forecast_supply_order'],
+    check: 'uma tabela com os pães todos, sem perguntar qual',
   },
   {
     question: 'Quantos pães de hambúrguer eu uso em média por dia?',
-    expectTools: ['find_supply', 'get_supply_consumption'],
+    expectTools: ['get_supply_consumption'],
   },
 ];
 
 const PRICE_QUESTIONS: readonly EvalQuestion[] = [
   {
     question: 'Qual o preço médio do queijo mussarela no último mês?',
-    expectTools: ['find_supply', 'get_supply_prices'],
+    expectTools: ['get_supply_prices'],
     check: 'preço médio por unidade, não só o último',
   },
   {
     question: 'Onde o bacon saiu mais barato nas últimas compras?',
-    expectTools: ['find_supply', 'get_supply_prices'],
+    expectTools: ['get_supply_prices'],
   },
 ];
 

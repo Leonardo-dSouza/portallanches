@@ -22,11 +22,10 @@ const VALID_INPUTS: Record<string, unknown> = {
   get_product_sales: { busca: 'coca' },
   get_sales_by_month: { deMes: '2026-10', ateMes: '2026-11' },
   get_expenses_summary: period,
-  find_supply: { busca: 'pão' },
   get_supply_consumption: { insumoId: PAO, ...period },
   forecast_supply_order: { insumoId: PAO, dias: ['sexta', 'sabado'] },
-  get_stock_status: { filtro: 'todos', insumoId: null },
-  get_supply_prices: { insumoId: null, ...period },
+  get_stock_status: { filtro: 'todos' },
+  get_supply_prices: { busca: 'queijo', ...period },
   get_product_costs: { filtro: 'todos', busca: null },
   get_fiado_totals: {},
   calcular: {
@@ -149,8 +148,8 @@ describe('AssistantToolkit', () => {
     const toolkit = realToolkit();
 
     const found = await toolkit.run(
-      'find_supply',
-      { busca: 'pão' },
+      'get_fiado_totals',
+      VALID_INPUTS.get_fiado_totals,
       OWNER_CONTEXT,
     );
     const forecast = await toolkit.run(
@@ -159,7 +158,7 @@ describe('AssistantToolkit', () => {
       OWNER_CONTEXT,
     );
 
-    expect(found).toMatchObject({ ok: true, label: 'Busca de insumo' });
+    expect(found).toMatchObject({ ok: true, label: 'Fiado em aberto' });
     expect(forecast).toMatchObject({
       ok: true,
       card: { body: { kind: 'forecast' }, options: [] },

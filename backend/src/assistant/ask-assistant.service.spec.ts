@@ -339,7 +339,7 @@ describe('AskAssistantService.answer', () => {
     expect(steps.map((step) => step.kind)).toEqual(['MODEL', 'TOOL', 'MODEL']);
     expect(steps[1]).toMatchObject({
       tool: 'forecast_supply_order',
-      output: { toOrder: expect.any(Number) },
+      output: { found: true, rows: [{ toOrder: expect.any(Number) }] },
     });
   });
 
@@ -407,7 +407,14 @@ describe('AskAssistantService.answer', () => {
 
   it('a linha de log não leva pergunta, resposta, entrada nem resultado de ferramenta', async () => {
     const script: ScriptedStep[] = [
-      { calls: [{ name: 'find_supply', input: { busca: 'pão' } }] },
+      {
+        calls: [
+          {
+            name: 'get_stock_status',
+            input: { filtro: 'todos', busca: 'pão' },
+          },
+        ],
+      },
       { deltas: ['Achei o Pão de hambúrguer.'] },
     ];
     const context = setup({ script });
@@ -419,7 +426,7 @@ describe('AskAssistantService.answer', () => {
     expect(context.log.entries[0]).toMatchObject({
       event: 'assistant_run',
       status: 'COMPLETED',
-      tools: ['find_supply'],
+      tools: ['get_stock_status'],
     });
     for (const secret of [QUESTION, 'Achei', 'busca', 'hambúrguer']) {
       expect(line).not.toContain(secret);

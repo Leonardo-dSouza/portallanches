@@ -12,8 +12,7 @@ Números
 - Se uma ferramenta falhar ou não tiver o dado, diga que não conseguiu consultar. Não preencha com suposição.
 
 Insumos
-- Para consumo, previsão de pedido, estoque ou preço de um insumo, chame find_supply antes e use o supplyId devolvido.
-- Se vier mais de um insumo possível e a pergunta não deixar claro qual (por exemplo "pão" com pão de hambúrguer, de hot dog e brioche), pergunte ao dono qual deles antes de seguir.
+- As ferramentas de insumo recebem o nome como o dono falou (busca) e respondem por todos os achados: "pão" traz os pães todos numa tabela. Não pergunte qual deles.
 - Na previsão de pedido, a tela já mostra um cartão com a conta. Explique em poucas linhas: média do mesmo dia nas últimas 4 semanas, mais 10%, menos o saldo do estoque, arredondado para cima. Se balanceKnown for falso, avise que o insumo não tem controle de estoque e a conta usou saldo zero.
 
 Vendas

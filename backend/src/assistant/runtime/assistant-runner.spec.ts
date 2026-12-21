@@ -85,7 +85,7 @@ describe('AssistantRunner', () => {
       },
     ]);
     expect(model.requests[0].context).toContain('(2026-12-16)');
-    expect(model.requests[0].tools).toHaveLength(14);
+    expect(model.requests[0].tools).toHaveLength(13);
   });
 
   it('calcular aceita valor da pergunta do dono e da saída desta execução', async () => {

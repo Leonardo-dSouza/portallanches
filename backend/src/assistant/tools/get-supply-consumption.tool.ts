@@ -1,14 +1,16 @@
+import { weekdayOf } from '../../closing/business-date.js';
+import type {
+  ItemRef,
+  PeriodLabel,
+  SupplyConsumptionRow,
+} from '../contracts/answer-parts.js';
 import type {
   AssistantTool,
   BusinessToday,
   ToolCall,
 } from '../contracts/assistant-tool.js';
 import type { ConsumptionSource } from '../contracts/consumption-source.js';
-import {
-  resolvePeriod,
-  type DateRange,
-  type PeriodInput,
-} from '../domain/periods.js';
+import type { PeriodInput } from '../domain/periods.js';
 import { recipeBookOf } from '../domain/recipe-book.js';
 import {
   averageByWeekday,
@@ -16,28 +18,37 @@ import {
   type DailyConsumption,
 } from '../domain/supply-consumption.js';
 import { weekdayName, type WeekdayName } from '../domain/weekdays.js';
+import { answerPeriodOf } from './answer-period.js';
 import {
-  requireSupply,
+  notFound,
+  requirePick,
+  type SupplyNotFound,
+  type SupplyTarget,
+} from './supply-pick.js';
+import {
   toUnits,
-  type MenuReader,
-  type SupplyName,
+  type FirstSaleReader,
+  type SupplyCatalogReader,
+  type SupplyItem,
 } from './tool-reads.js';
-import { weekdayOf } from '../../closing/business-date.js';
 
-export type SupplyConsumptionInput = { insumoId: number; periodo: PeriodInput };
+export type SupplyConsumptionInput = SupplyTarget & { periodo: PeriodInput };
 
-export type SupplyConsumptionOutput = {
-  supplyId: number;
-  supplyName: string;
-  countUnit: string;
-  from: string;
-  to: string;
-  /** Noites com expediente no período (as sem expediente ficam fora das médias). */
-  openNights: number;
-  total: number;
+/** `openNights`: noites com expediente no período (as sem expediente ficam fora das médias). */
+export type SupplyConsumptionDetail = SupplyConsumptionRow & {
+  /** Noite a noite só quando a busca achou um insumo (com vários, a saída ficaria grande demais). */
   perNight: { businessDate: string; weekday: WeekdayName; quantity: number }[];
   averageByWeekday: { weekday: WeekdayName; nights: number; average: number }[];
 };
+
+export type SupplyConsumptionOutput =
+  | {
+      found: true;
+      period: PeriodLabel;
+      rows: SupplyConsumptionDetail[];
+      leftOut: ItemRef[];
+    }
+  | SupplyNotFound;
 
 const perNightView = (daily: DailyConsumption[]) =>
   daily.map((night) => ({
@@ -54,28 +65,26 @@ const averagesView = (daily: DailyConsumption[]) =>
   }));
 
 function consumptionView(
-  supply: SupplyName,
-  range: DateRange,
+  supply: SupplyItem,
   daily: DailyConsumption[],
-): SupplyConsumptionOutput {
+  withNights: boolean,
+): SupplyConsumptionDetail {
   return {
     supplyId: supply.id,
     supplyName: supply.name,
     countUnit: supply.countUnit,
-    from: range.from,
-    to: range.to,
-    openNights: daily.length,
     total: toUnits(daily.reduce((sum, night) => sum + night.milli, 0)),
-    perNight: perNightView(daily),
+    openNights: daily.length,
+    perNight: withNights ? perNightView(daily) : [],
     averageByWeekday: averagesView(daily),
   };
 }
 
 /**
- * Quanto saiu de um insumo por noite (vendas com iFood + consumo interno, pela composição de hoje) e a média
- * por dia da semana.
+ * Quanto saiu dos insumos da pergunta por noite (vendas com iFood + consumo interno, pela composição de hoje)
+ * e a média por dia da semana; "pão" = uma linha por pão.
  *
- * @example await tool.handle(call) // { supplyName: 'Pão', total: 820, averageByWeekday: [...] }
+ * @example await tool.handle(call) // { found: true, rows: [{ supplyName: 'Pão de hambúrguer', total: 820, ... }] }
  */
 export class GetSupplyConsumptionTool implements AssistantTool<
   SupplyConsumptionInput,
@@ -85,25 +94,31 @@ export class GetSupplyConsumptionTool implements AssistantTool<
 
   constructor(
     private readonly sales: ConsumptionSource,
-    private readonly menu: MenuReader,
+    private readonly catalog: SupplyCatalogReader,
+    private readonly firstSale: FirstSaleReader,
     private readonly today: BusinessToday,
   ) {}
 
   async handle(
     call: ToolCall<SupplyConsumptionInput>,
   ): Promise<SupplyConsumptionOutput> {
-    const { insumoId, periodo } = call.input();
-    const range = resolvePeriod(periodo, this.today());
-    const { snapshot } = await this.menu.sheet();
-    const supply = requireSupply(snapshot.supplies, insumoId);
-    const history = await this.sales.history(range.from, range.to);
+    const { periodo, ...target } = call.input();
+    const picked = requirePick(target, await this.catalog.supplies());
+    if (picked.found.length === 0) return notFound(target, picked);
+    const period = await answerPeriodOf(periodo, this.today(), this.firstSale);
+    const history = await this.sales.history(period.from, period.to);
     const recipes = recipeBookOf(history.recipes);
-    const daily = dailySupplyConsumption(
-      history.lines,
-      recipes,
-      supply.id,
-      history.openNights,
-    );
-    return consumptionView(supply, range, daily);
+    const single = picked.found.length === 1;
+    const rows = picked.found.map((supply) => {
+      const { lines, openNights } = history;
+      const daily = dailySupplyConsumption(
+        lines,
+        recipes,
+        supply.id,
+        openNights,
+      );
+      return consumptionView(supply, daily, single);
+    });
+    return { found: true, period, rows, leftOut: picked.leftOut };
   }
 }

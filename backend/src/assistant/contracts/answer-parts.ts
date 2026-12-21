@@ -182,10 +182,10 @@ export type CardBody =
       expression: string;
     };
 
-/** Cartão gravado: `v` permite ao front cair no texto quando não conhece a versão (risco 11). */
 /** Cartão montado pelo backend a partir da saída da ferramenta (o runner põe versão e passo de origem). */
 export type CardDraft = { body: CardBody; options: AnswerOption[] };
 
+/** Cartão gravado: `v` permite ao front cair no texto quando não conhece a versão (risco 11). */
 export type AnswerCard = CardBody & {
   v: 1;
   options: AnswerOption[];

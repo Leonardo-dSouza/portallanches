@@ -13,7 +13,7 @@ import type {
 import type { ProductLinesSource } from '../contracts/product-lines-source.js';
 import { ToolInputError } from '../contracts/tool-input-error.js';
 import { searchItems, type SearchableItem } from '../domain/item-search.js';
-import { resolveAnswerPeriod, type PeriodInput } from '../domain/periods.js';
+import type { PeriodInput } from '../domain/periods.js';
 import {
   productSales,
   type ProductSalesTables,
@@ -24,6 +24,7 @@ import {
   rememberAliasOption,
   suggestionOptions,
 } from '../domain/refine-options.js';
+import { answerPeriodOf } from './answer-period.js';
 import type {
   AnalyticsReader,
   CatalogReader,
@@ -88,11 +89,6 @@ function pickProducts(
   return { matches, similarCount, leftOut, suggestions };
 }
 
-const isSinceStart = (periodo: PeriodInput | undefined): boolean =>
-  periodo !== undefined &&
-  'preset' in periodo &&
-  periodo.preset === 'desde_o_inicio';
-
 /**
  * Quantidade e faturamento de cada produto que casa com a busca (todos, não só os 10 do ranking), como na
  * Análise; iFood e combos à parte. Uma chamada responde "quantas cocas vendi?".
@@ -114,7 +110,7 @@ export class GetProductSalesTool implements AssistantTool<
   async handle(call: ToolCall<ProductSalesInput>): Promise<ProductSalesOutput> {
     const input = call.input();
     const [period, catalog] = await Promise.all([
-      this.periodOf(input.periodo),
+      answerPeriodOf(input.periodo, this.today(), this.records),
       this.records.products(),
     ]);
     const { matches, ...picked } = pickProducts(input, catalog);
@@ -124,14 +120,6 @@ export class GetProductSalesTool implements AssistantTool<
     }
     const tables = await this.tablesFor(matches, period);
     return { found: true, period, ...picked, ...tables };
-  }
-
-  /** A primeira venda só é lida quando o período é "desde o início". */
-  private async periodOf(periodo: PeriodInput | undefined) {
-    const firstSale = isSinceStart(periodo)
-      ? await this.records.firstSaleDate()
-      : null;
-    return resolveAnswerPeriod(periodo, this.today(), firstSale);
   }
 
   private async tablesFor(matches: ItemRef[], period: PeriodLabel) {

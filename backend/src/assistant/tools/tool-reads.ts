@@ -1,14 +1,11 @@
 // Portas estreitas que as ferramentas recebem por construtor: só os campos lidos (o serviço real cabe nelas
 // pela forma). Lista de clientes e outros campos com dados pessoais nem chegam ao tipo.
 import type { AnalyticsReport } from '../../analytics/analytics-report.js';
-import type { CostSupply, ProductCostView } from '../../costs/cost-types.js';
+import type { ProductCostView } from '../../costs/cost-types.js';
 import type { SupplyPriceBoardRow } from '../../purchases/purchase-records.js';
 import type { PeriodTotals } from '../../report/period-report.js';
 import type { StockItem } from '../../stock/stock-status.js';
-import { ToolInputError } from '../contracts/tool-input-error.js';
 import type { SearchableItem } from '../domain/item-search.js';
-
-export type SupplyName = Pick<CostSupply, 'id' | 'name' | 'countUnit'>;
 
 /** `AnalyticsService.forRange` (o iFood fica fora da Análise, decisão de 23/11). */
 export interface AnalyticsReader<Fields extends keyof AnalyticsReport> {
@@ -21,14 +18,6 @@ export interface PeriodTotalsReader<Fields extends keyof PeriodTotals> {
     from: string,
     to: string,
   ): Promise<{ from: string; to: string; totals: Pick<PeriodTotals, Fields> }>;
-}
-
-/**
- * `CostService.sheet`: os insumos. A composição dos produtos não vem daqui: a planilha só tem os produtos
- * ativos (12/12); o consumo lê a de todos em `ConsumptionSource.history`.
- */
-export interface MenuReader {
-  sheet(): Promise<{ snapshot: { supplies: SupplyName[] } }>;
 }
 
 export type ProductCostRow = Pick<
@@ -84,6 +73,14 @@ export interface PriceBoardReader {
   priceBoard(from: string, to: string): Promise<PriceBoardRow[]>;
 }
 
+/** Insumo do cadastro com a seção do estoque como categoria (a análise de nomes também acha pela seção). */
+export type SupplyItem = SearchableItem & { countUnit: string };
+
+/** Todos os insumos do cadastro, para a análise de nomes das ferramentas de insumo. */
+export interface SupplyCatalogReader {
+  supplies(): Promise<SupplyItem[]>;
+}
+
 /** Todos os produtos do cadastro (ativos e desativados), para a análise de nomes. */
 export interface CatalogReader {
   products(): Promise<SearchableItem[]>;
@@ -97,22 +94,6 @@ export interface FirstSaleReader {
 /** `FiadoQueryService.listOpen`: só o total em aberto de cada cliente é lido. */
 export interface OpenFiadoReader {
   listOpen(): Promise<{ openTotal: string }[]>;
-}
-
-/**
- * Insumo pelo id, ou erro que diz ao modelo como achar o certo.
- *
- * @example requireSupply(snapshot.supplies, 10).name // 'Pão de hambúrguer'
- */
-export function requireSupply(
-  supplies: readonly SupplyName[],
-  supplyId: number,
-): SupplyName {
-  const supply = supplies.find((item) => item.id === supplyId);
-  if (supply) return supply;
-  throw new ToolInputError(
-    `Insumo ${supplyId} não existe: esperado o supplyId devolvido por find_supply`,
-  );
 }
 
 /** Milésimos → unidades de contagem, para a resposta ler "46 un" e não "46000". */

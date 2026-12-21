@@ -32,7 +32,7 @@ function messageFor(error: unknown): string {
 /**
  * A lista fechada de ferramentas do assistente: definições para o modelo e execução validada.
  *
- * @example await toolkit.run('find_supply', { busca: 'pão' }, { user: admin, evidence }) // { ok: true, output: { matches: [...] }, ... }
+ * @example await toolkit.run('get_stock_status', { filtro: 'todos', busca: 'pão' }, { user: admin, evidence }) // { ok: true, output: { found: true, rows: [...] }, ... }
  */
 export class AssistantToolkit {
   private readonly byName: Map<string, BoundTool>;

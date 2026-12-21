@@ -3,7 +3,6 @@ import { TOOL_TEXTS } from '../constants/tool-descriptions.js';
 import type { BusinessToday } from '../contracts/assistant-tool.js';
 import type { ConsumptionSource } from '../contracts/consumption-source.js';
 import { CalculateTool } from '../tools/calculate.tool.js';
-import { FindSupplyTool } from '../tools/find-supply.tool.js';
 import { ForecastSupplyOrderTool } from '../tools/forecast-supply-order.tool.js';
 import { GetExpensesSummaryTool } from '../tools/get-expenses-summary.tool.js';
 import { GetFiadoTotalsTool } from '../tools/get-fiado-totals.tool.js';
@@ -23,14 +22,20 @@ import { GetStockStatusTool } from '../tools/get-stock-status.tool.js';
 import { GetSupplyConsumptionTool } from '../tools/get-supply-consumption.tool.js';
 import { GetSupplyPricesTool } from '../tools/get-supply-prices.tool.js';
 import { GetTopProductsTool } from '../tools/get-top-products.tool.js';
+import {
+  consumptionCard,
+  forecastCard,
+  pricesCard,
+  stockCard,
+} from '../tools/supply-cards.js';
 import type {
   AnalyticsReader,
-  MenuReader,
   OpenFiadoReader,
   PeriodTotalsReader,
   PriceBoardReader,
   ProductCostsReader,
   StockReader,
+  SupplyCatalogReader,
 } from '../tools/tool-reads.js';
 import { AssistantToolkit } from './assistant-toolkit.js';
 import { bindTool, type BoundTool, type ToolBinding } from './bound-tool.js';
@@ -59,12 +64,13 @@ export type ToolDependencies = {
     | 'expenses'
     | 'motoboy'
   >;
-  costs: MenuReader & ProductCostsReader;
+  costs: ProductCostsReader;
   stock: StockReader;
   purchases: PriceBoardReader;
   fiado: OpenFiadoReader;
   consumption: ConsumptionSource;
   products: ProductRecords;
+  supplies: SupplyCatalogReader;
   today: BusinessToday;
 };
 
@@ -137,52 +143,51 @@ const expensesSummary: ToolFactory = (deps) =>
     output: sales.expensesSummaryOutput,
   });
 
-const findSupply: ToolFactory = (deps) =>
-  bound({
-    tool: new FindSupplyTool(deps.costs),
-    input: supply.findSupplyInput,
-    output: supply.findSupplyOutput,
-  });
-
 const supplyConsumption: ToolFactory = (deps) =>
   bound({
     tool: new GetSupplyConsumptionTool(
       deps.consumption,
-      deps.costs,
+      deps.supplies,
+      deps.products,
       deps.today,
     ),
     input: supply.supplyConsumptionInput,
     output: supply.supplyConsumptionOutput,
+    card: (output) => consumptionCard(output, deps.today()),
   });
 
 const forecastOrder: ToolFactory = (deps) =>
   bound({
     tool: new ForecastSupplyOrderTool(
       deps.consumption,
-      deps.costs,
+      deps.supplies,
       deps.stock,
       deps.today,
     ),
     input: supply.forecastOrderInput,
     output: supply.forecastOrderOutput,
-    card: (output) => ({
-      body: { kind: 'forecast', rows: [output] },
-      options: [],
-    }),
+    card: forecastCard,
   });
 
 const stockStatus: ToolFactory = (deps) =>
   bound({
-    tool: new GetStockStatusTool(deps.stock),
+    tool: new GetStockStatusTool(deps.stock, deps.supplies),
     input: supply.stockStatusInput,
     output: supply.stockStatusOutput,
+    card: stockCard,
   });
 
 const supplyPrices: ToolFactory = (deps) =>
   bound({
-    tool: new GetSupplyPricesTool(deps.purchases, deps.today),
+    tool: new GetSupplyPricesTool(
+      deps.purchases,
+      deps.supplies,
+      deps.products,
+      deps.today,
+    ),
     input: supply.supplyPricesInput,
     output: supply.supplyPricesOutput,
+    card: (output) => pricesCard(output, deps.today()),
   });
 
 const productCosts: ToolFactory = (deps) =>
@@ -212,7 +217,6 @@ const FACTORIES: readonly ToolFactory[] = [
   topProducts,
   productSalesTool,
   salesByMonth,
-  findSupply,
   supplyConsumption,
   forecastOrder,
   stockStatus,
@@ -226,7 +230,7 @@ const FACTORIES: readonly ToolFactory[] = [
 /**
  * Monta o toolkit com as ferramentas de leitura e a de contas.
  *
- * @example buildAssistantToolkit(deps).definitions().length // 14
+ * @example buildAssistantToolkit(deps).definitions().length // 13
  */
 export function buildAssistantToolkit(
   deps: ToolDependencies,

@@ -10,6 +10,7 @@ import {
   TODAY,
 } from '../tools/tool-fakes.fixture.js';
 import { FakeProductRecords } from '../tools/product-fakes.fixture.js';
+import { FakeSupplyCatalog } from '../tools/supply-fakes.fixture.js';
 import type { AssistantToolkit } from './assistant-toolkit.js';
 import { buildAssistantToolkit } from './tool-catalog.js';
 
@@ -28,7 +29,7 @@ const HISTORY = {
 /**
  * As ferramentas de verdade, lendo dos `Fake*`.
  *
- * @example await fakeToolkit().run('find_supply', { busca: 'pão' }, OWNER_CONTEXT)
+ * @example await fakeToolkit().run('get_stock_status', { filtro: 'todos', busca: 'pão' }, OWNER_CONTEXT)
  */
 export function fakeToolkit(): AssistantToolkit {
   return buildAssistantToolkit({
@@ -40,6 +41,7 @@ export function fakeToolkit(): AssistantToolkit {
     fiado: new FakeOpenFiado(),
     consumption: new FakeConsumptionSource(HISTORY),
     products: new FakeProductRecords({ firstSaleDate: '2026-09-12' }),
+    supplies: new FakeSupplyCatalog(),
     today: () => TODAY,
   });
 }

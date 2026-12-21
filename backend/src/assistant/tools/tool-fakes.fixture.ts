@@ -9,7 +9,6 @@ import type {
 } from '../contracts/consumption-source.js';
 import type {
   AnalyticsReader,
-  MenuReader,
   OpenFiadoReader,
   PeriodTotalsReader,
   PriceBoardReader,
@@ -18,7 +17,6 @@ import type {
   ProductCostsReader,
   StockReader,
   StockRow,
-  SupplyName,
 } from './tool-reads.js';
 import type { MenuRecipe } from '../domain/recipe-book.js';
 
@@ -166,11 +164,6 @@ export class FakePeriodReports implements PeriodTotalsReader<
 }
 
 export const PAO = 10;
-export const SUPPLIES: SupplyName[] = [
-  { id: PAO, name: 'Pão de hambúrguer', countUnit: 'un' },
-  { id: 11, name: 'Pão de hot dog', countUnit: 'un' },
-  { id: 12, name: 'Queijo mussarela', countUnit: 'kg' },
-];
 const PRODUCTS: MenuRecipe[] = [
   {
     id: 1,
@@ -207,12 +200,10 @@ export const COST_ROWS: ProductCostRow[] = [
   },
 ];
 
-/** `CostService.sheet`: insumos, composição do cardápio e CMV dos lanches. */
-export class FakeCostSheet implements MenuReader, ProductCostsReader {
-  constructor(private readonly supplies: SupplyName[] = SUPPLIES) {}
-
+/** `CostService.sheet`: CMV dos lanches (a planilha traz mais coisa, que a porta não pede). */
+export class FakeCostSheet implements ProductCostsReader {
   async sheet() {
-    return { snapshot: { supplies: this.supplies }, products: COST_ROWS };
+    return { products: COST_ROWS };
   }
 }
 
@@ -315,9 +306,11 @@ export const PRICE_ROWS: PriceBoardRow[] = [
 export class FakePriceBoard implements PriceBoardReader {
   readonly ranges: { from: string; to: string }[] = [];
 
+  constructor(private readonly rows: PriceBoardRow[] = PRICE_ROWS) {}
+
   async priceBoard(from: string, to: string) {
     this.ranges.push({ from, to });
-    return PRICE_ROWS.map((row) => ({ ...row, offers: [] }));
+    return this.rows.map((row) => ({ ...row, offers: [] }));
   }
 }
 

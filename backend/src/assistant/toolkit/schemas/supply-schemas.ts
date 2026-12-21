@@ -1,12 +1,6 @@
 import { z } from 'zod';
-import type {
-  FindSupplyInput,
-  FindSupplyOutput,
-} from '../../tools/find-supply.tool.js';
-import type {
-  ForecastOrderInput,
-  ForecastOrderOutput,
-} from '../../tools/forecast-supply-order.tool.js';
+import type { ForecastOrderInput } from '../../tools/forecast-supply-order.tool.js';
+import type { ForecastOrderOutput } from '../../tools/forecast-supply-order.tool.js';
 import {
   STOCK_FILTERS,
   type StockStatusInput,
@@ -20,97 +14,144 @@ import type {
   SupplyPricesInput,
   SupplyPricesOutput,
 } from '../../tools/get-supply-prices.tool.js';
+import type { SupplyTarget } from '../../tools/supply-pick.js';
 import {
+  itemRefSchema,
   moneySchema,
+  periodLabelSchema,
   periodSchema,
-  supplyIdSchema,
   weekdaySchema,
 } from './shared-schemas.js';
 
-export const findSupplyInput: z.ZodType<FindSupplyInput> = z.strictObject({
-  busca: z.string().trim().min(2).max(60).describe('Nome ou parte do nome'),
+/** Como o dono falou ou o id devolvido: a análise de nomes roda dentro da ferramenta. */
+const supplyTarget = {
+  busca: z
+    .string()
+    .min(1)
+    .max(60)
+    .optional()
+    .describe(
+      'Como o dono falou ("pão", "queijo"); responde por todos os achados, até 10',
+    ),
+  insumoId: z
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'insumoId devolvido por uma ferramenta de insumo (sugestão ou linha)',
+    ),
+};
+
+function targetIssue(input: SupplyTarget, required: boolean): string | null {
+  const shown = JSON.stringify(input);
+  if (input.busca !== undefined && input.insumoId !== undefined) {
+    return `Entrada ${shown} com busca e insumoId: esperado só um dos dois`;
+  }
+  if (required && input.busca === undefined && input.insumoId === undefined) {
+    return `Entrada ${shown} sem busca nem insumoId: esperado { busca } ou { insumoId }`;
+  }
+  return null;
+}
+
+/** Previsão e consumo precisam de um alvo (`required`); estoque e preços sem alvo listam tudo. */
+const checkTarget =
+  (required: boolean) =>
+  (input: SupplyTarget, context: z.RefinementCtx): void => {
+    const message = targetIssue(input, required);
+    if (message) context.addIssue({ code: 'custom', message, input });
+  };
+
+const notFoundSchema = z.strictObject({
+  found: z.literal(false),
+  busca: z.string(),
+  suggestions: z.array(itemRefSchema),
 });
 
-export const findSupplyOutput: z.ZodType<FindSupplyOutput> = z.strictObject({
-  matches: z.array(
+const foundOf = <Shape extends z.ZodRawShape>(shape: Shape) =>
+  z.discriminatedUnion('found', [
     z.strictObject({
-      supplyId: z.int(),
-      name: z.string(),
-      countUnit: z.string(),
+      found: z.literal(true),
+      leftOut: z.array(itemRefSchema),
+      ...shape,
     }),
-  ),
-  truncated: z.boolean(),
-});
+    notFoundSchema,
+  ]);
 
-export const supplyConsumptionInput: z.ZodType<SupplyConsumptionInput> =
-  z.strictObject({ insumoId: supplyIdSchema, periodo: periodSchema });
+export const supplyConsumptionInput: z.ZodType<SupplyConsumptionInput> = z
+  .strictObject({ ...supplyTarget, periodo: periodSchema })
+  .superRefine(checkTarget(true));
 
 export const supplyConsumptionOutput: z.ZodType<SupplyConsumptionOutput> =
-  z.strictObject({
-    supplyId: z.int(),
-    supplyName: z.string(),
-    countUnit: z.string(),
-    from: z.string(),
-    to: z.string(),
-    openNights: z.int(),
-    total: z.number(),
-    perNight: z.array(
+  foundOf({
+    period: periodLabelSchema,
+    rows: z.array(
       z.strictObject({
-        businessDate: z.string(),
-        weekday: weekdaySchema,
-        quantity: z.number(),
-      }),
-    ),
-    averageByWeekday: z.array(
-      z.strictObject({
-        weekday: weekdaySchema,
-        nights: z.int(),
-        average: z.number(),
+        supplyId: z.int(),
+        supplyName: z.string(),
+        countUnit: z.string(),
+        total: z.number(),
+        openNights: z.int(),
+        perNight: z.array(
+          z.strictObject({
+            businessDate: z.string(),
+            weekday: weekdaySchema,
+            quantity: z.number(),
+          }),
+        ),
+        averageByWeekday: z.array(
+          z.strictObject({
+            weekday: weekdaySchema,
+            nights: z.int(),
+            average: z.number(),
+          }),
+        ),
       }),
     ),
   });
 
-export const forecastOrderInput: z.ZodType<ForecastOrderInput> = z.strictObject(
-  {
-    insumoId: supplyIdSchema,
+export const forecastOrderInput: z.ZodType<ForecastOrderInput> = z
+  .strictObject({
+    ...supplyTarget,
     dias: z
       .array(weekdaySchema)
       .min(1)
       .max(7)
       .describe('Dias da semana a cobrir (próximas datas, hoje incluso)'),
-  },
-);
+  })
+  .superRefine(checkTarget(true));
 
 const sampleSchema = z.strictObject({
   businessDate: z.string(),
   quantity: z.number(),
 });
 
-export const forecastOrderOutput: z.ZodType<ForecastOrderOutput> =
-  z.strictObject({
-    supplyId: z.int(),
-    supplyName: z.string(),
-    countUnit: z.string(),
-    days: z.array(
-      z.strictObject({
-        businessDate: z.string(),
-        weekday: weekdaySchema,
-        samples: z.array(sampleSchema),
-        average: z.number().nullable(),
-      }),
-    ),
-    expected: z.number(),
-    marginPercent: z.number(),
-    withMargin: z.number(),
-    balance: z.number(),
-    balanceKnown: z.boolean(),
-    toOrder: z.int(),
-  });
-
-export const stockStatusInput: z.ZodType<StockStatusInput> = z.strictObject({
-  filtro: z.enum(STOCK_FILTERS),
-  insumoId: supplyIdSchema.nullable(),
+export const forecastOrderOutput: z.ZodType<ForecastOrderOutput> = foundOf({
+  rows: z.array(
+    z.strictObject({
+      supplyId: z.int(),
+      supplyName: z.string(),
+      countUnit: z.string(),
+      days: z.array(
+        z.strictObject({
+          businessDate: z.string(),
+          weekday: z.string(),
+          samples: z.array(sampleSchema),
+          average: z.number().nullable(),
+        }),
+      ),
+      expected: z.number(),
+      marginPercent: z.number(),
+      withMargin: z.number(),
+      balance: z.number(),
+      balanceKnown: z.boolean(),
+      toOrder: z.int(),
+    }),
+  ),
 });
+
+export const stockStatusInput: z.ZodType<StockStatusInput> = z
+  .strictObject({ ...supplyTarget, filtro: z.enum(STOCK_FILTERS) })
+  .superRefine(checkTarget(false));
 
 const flagsSchema = z.strictObject({
   expired: z.boolean(),
@@ -120,13 +161,14 @@ const flagsSchema = z.strictObject({
   oversold: z.boolean(),
 });
 
-export const stockStatusOutput: z.ZodType<StockStatusOutput> = z.strictObject({
-  items: z.array(
+export const stockStatusOutput: z.ZodType<StockStatusOutput> = foundOf({
+  rows: z.array(
     z.strictObject({
       supplyId: z.int(),
       name: z.string(),
       countUnit: z.string(),
-      quantity: z.string(),
+      tracked: z.boolean(),
+      quantity: z.string().nullable(),
       minStock: z.string().nullable(),
       nextExpiry: z.string().nullable(),
       flags: flagsSchema,
@@ -136,36 +178,34 @@ export const stockStatusOutput: z.ZodType<StockStatusOutput> = z.strictObject({
   truncated: z.boolean(),
 });
 
-export const supplyPricesInput: z.ZodType<SupplyPricesInput> = z.strictObject({
-  insumoId: supplyIdSchema.nullable(),
-  periodo: periodSchema,
-});
+export const supplyPricesInput: z.ZodType<SupplyPricesInput> = z
+  .strictObject({ ...supplyTarget, periodo: periodSchema })
+  .superRefine(checkTarget(false));
 
 const paidSchema = z.strictObject({
-  productName: z.string(),
-  vendorName: z.string(),
   paidPerUnit: moneySchema,
   issuedAt: z.string(),
+  textoDeTerceiro: z.strictObject({
+    produto: z.string(),
+    fornecedor: z.string(),
+  }),
 });
 
-export const supplyPricesOutput: z.ZodType<SupplyPricesOutput> = z.strictObject(
-  {
-    from: z.string(),
-    to: z.string(),
-    supplies: z.array(
-      z.strictObject({
-        supplyId: z.int(),
-        supplyName: z.string(),
-        countUnit: z.string(),
-        last: paidSchema,
-        cheapest: paidSchema,
-        spent: moneySchema,
-        boughtQuantity: z.string(),
-        averagePerUnit: moneySchema.nullable(),
-        purchaseCount: z.int(),
-      }),
-    ),
-    total: z.int(),
-    truncated: z.boolean(),
-  },
-);
+export const supplyPricesOutput: z.ZodType<SupplyPricesOutput> = foundOf({
+  period: periodLabelSchema,
+  rows: z.array(
+    z.strictObject({
+      supplyId: z.int(),
+      supplyName: z.string(),
+      countUnit: z.string(),
+      last: paidSchema,
+      cheapest: paidSchema,
+      spent: moneySchema,
+      boughtQuantity: z.string(),
+      averagePerUnit: moneySchema.nullable(),
+      purchaseCount: z.int(),
+    }),
+  ),
+  total: z.int(),
+  truncated: z.boolean(),
+});
