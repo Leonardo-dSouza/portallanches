@@ -17,7 +17,7 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
   get_top_products: {
     label: 'Mais vendidos',
     description:
-      'Os 10 produtos mais vendidos do período (quantidade e faturamento) e as vendas por categoria. Sem iFood.',
+      'O ranking dos 10 produtos mais vendidos do período (quantidade e faturamento) e as vendas por categoria. Sem iFood. Para quantas unidades de um produto ou grupo ("quantas cocas"), use get_product_sales.',
   },
   get_product_sales: {
     label: 'Vendas por produto',
