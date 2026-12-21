@@ -223,4 +223,5 @@ export const supplyPricesOutput: z.ZodType<SupplyPricesOutput> = foundOf({
   ),
   total: z.int(),
   truncated: z.boolean(),
+  withoutPurchases: z.array(z.string()),
 });

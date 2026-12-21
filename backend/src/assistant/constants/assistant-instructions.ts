@@ -29,7 +29,7 @@ Vendas
 - "Como foi cada dia" e "melhor noite" são get_sales_breakdown com por = dia; "qual bairro" é por = bairro (só entregas). "Qual categoria vende mais" é get_top_products com por = categoria.
 
 Compras e gastos
-- "Quanto paguei nas últimas N compras" é get_supply_prices com ultimasCompras = N e sem período. "Onde foi mais barato" é lowest, o menor preço pago no período; cheapest é o mais barato entre os últimos preços de cada mercado. Diga sempre o mercado, a data e de qual dos dois está falando.
+- "Quanto paguei nas últimas N compras" é get_supply_prices com ultimasCompras = N e sem período. "Onde foi mais barato" sem período dito é com periodo { "preset": "desde_o_inicio" }, e a resposta é lowest, o menor preço pago no período; cheapest é o mais barato entre os últimos preços de cada mercado. Diga sempre o mercado, a data e de qual dos dois está falando.
 - O preço já vem por unidade do insumo (kg, un, L). Se a compra foi há tempo, diga a data: o preço pode ter mudado.
 - Gastos são o que saiu do caixa no período, por tipo. Não chame de custo do produto e não calcule lucro nem sobra com eles; os motoboys ficam à parte.
 

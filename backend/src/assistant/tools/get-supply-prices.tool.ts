@@ -24,6 +24,7 @@ import type {
   PriceHistoryReader,
   PriceHistoryRow,
   SupplyCatalogReader,
+  SupplyItem,
 } from './tool-reads.js';
 
 /**
@@ -49,6 +50,8 @@ export type SupplyPricesOutput =
       total: number;
       truncated: boolean;
       leftOut: ItemRef[];
+      /** Existem no cadastro, mas não têm compra no período; vazio quando a pergunta é sobre todos. */
+      withoutPurchases: string[];
     }
   | SupplyNotFound;
 
@@ -89,6 +92,14 @@ const rowView = (row: PriceHistoryRow, count?: number): PricedSupply => ({
   ...(count ? { purchases: latestPurchases(row.lines, count) } : {}),
 });
 
+const namesWithout = (
+  supplies: readonly SupplyItem[],
+  rows: readonly PricedSupply[],
+): string[] =>
+  supplies
+    .filter((supply) => !rows.some((row) => row.supplyId === supply.id))
+    .map((supply) => supply.name);
+
 /**
  * Preço pago por insumo nas compras do período: o último, o mais barato hoje, o menor já pago (com o mercado), o
  * gasto, quanto comprou e o preço médio por unidade; de todos ou dos da busca, com as últimas compras se pedidas.
@@ -125,6 +136,7 @@ export class GetSupplyPricesTool implements AssistantTool<
       total: rows.length,
       truncated: rows.length > MAX_SUPPLIES,
       leftOut: picked?.leftOut ?? [],
+      withoutPurchases: namesWithout(picked?.found ?? [], rows),
     };
   }
 }

@@ -333,6 +333,17 @@ describe('get_supply_prices', () => {
     expect(Object.keys(output.rows[0])).not.toContain('purchases');
   });
 
+  // Avaliação de 21/12: sem compra em novembro, o modelo respondeu "não há insumo chamado pão de hambúrguer".
+  it('insumo achado sem compra no período vem pelo nome, para não parecer que não existe', async () => {
+    const some = await pricesTool().handle(callWith({ busca: 'pão' }));
+    const all = await pricesTool().handle(callWith({}));
+
+    if (!some.found || !all.found) throw new Error('esperado found: true');
+    expect(some.rows).toEqual([]);
+    expect(some.withoutPurchases).toContain('Pão de hambúrguer');
+    expect(all.withoutPurchases).toEqual([]);
+  });
+
   it('sem busca: todos os insumos comprados no período', async () => {
     const output = await pricesTool().handle(
       callWith({ periodo: { preset: 'este_mes' } }),
