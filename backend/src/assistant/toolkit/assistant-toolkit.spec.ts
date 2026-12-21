@@ -20,6 +20,7 @@ const VALID_INPUTS: Record<string, unknown> = {
   get_sales_by_weekday: period,
   get_top_products: period,
   get_product_sales: { busca: 'coca' },
+  get_sales_by_month: { deMes: '2026-10', ateMes: '2026-11' },
   get_expenses_summary: period,
   find_supply: { busca: 'pão' },
   get_supply_consumption: { insumoId: PAO, ...period },
@@ -164,6 +165,25 @@ describe('AssistantToolkit', () => {
       card: { body: { kind: 'forecast' }, options: [] },
     });
     expect(found).toMatchObject({ card: null });
+  });
+
+  it('série por mês: cartão com os botões de intervalo, que leem a primeira venda', async () => {
+    const monthly = await realToolkit().run(
+      'get_sales_by_month',
+      VALID_INPUTS.get_sales_by_month,
+      OWNER_CONTEXT,
+    );
+
+    expect(monthly).toMatchObject({
+      ok: true,
+      card: { body: { kind: 'monthly_sales' } },
+    });
+    const card = monthly.ok ? monthly.card : null;
+    expect(card?.options.map((option) => option.id)).toEqual([
+      'ultimos_3_meses',
+      'ultimos_6_meses',
+      'desde_o_inicio',
+    ]);
   });
 
   it('userId na entrada é recusado: o usuário só vem da sessão', async () => {

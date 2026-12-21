@@ -24,6 +24,11 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
     description:
       'Quantas unidades e quanto faturou cada produto (itens pedidos), achando os produtos pelo nome como o dono falou ("cocas", "x salada"); responde todos os que casam, não só os 10 do ranking. Sem período, últimas 4 semanas. iFood e unidades dentro de combos vêm à parte, fora do total. Se não achar, devolve sugestões; para refazer com uma delas, mande produtoIds.',
   },
+  get_sales_by_month: {
+    label: 'Vendas por mês',
+    description:
+      'Série de vendas mês a mês (faturamento e pedidos sem iFood, o que entrou por forma de pagamento, iFood bruto), com o total e a média dos meses fechados. Meses AAAA-MM; sem nada, os últimos 6; no máximo 13. Use para comparar meses ou ver a evolução; para um período só, get_sales_summary.',
+  },
   find_supply: {
     label: 'Busca de insumo',
     description:

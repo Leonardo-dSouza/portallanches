@@ -16,7 +16,11 @@ export type ToolBinding<Input, Output> = {
   label: string;
   input: z.ZodType<Input>;
   output: z.ZodType<Output>;
-  card?: (output: Output, input: Input) => CardDraft | null;
+  /** Pode ler o banco (a série por mês lê a primeira venda para o botão "Desde o início"). */
+  card?: (
+    output: Output,
+    input: Input,
+  ) => CardDraft | null | Promise<CardDraft | null>;
 };
 
 /** Ferramenta com os tipos apagados: entra `unknown`, sai validado. */
@@ -52,7 +56,8 @@ function validatedRun<Input, Output>(
         evidence: () => context.evidence,
       }),
     );
-    return { output, card: binding.card?.(output, parsed.data) ?? null };
+    const card = (await binding.card?.(output, parsed.data)) ?? null;
+    return { output, card };
   };
 }
 

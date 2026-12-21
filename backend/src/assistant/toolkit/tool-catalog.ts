@@ -14,6 +14,10 @@ import {
   type ProductRecords,
 } from '../tools/get-product-sales.tool.js';
 import { GetSalesByWeekdayTool } from '../tools/get-sales-by-weekday.tool.js';
+import {
+  GetSalesByMonthTool,
+  salesByMonthCard,
+} from '../tools/get-sales-by-month.tool.js';
 import { GetSalesSummaryTool } from '../tools/get-sales-summary.tool.js';
 import { GetStockStatusTool } from '../tools/get-stock-status.tool.js';
 import { GetSupplyConsumptionTool } from '../tools/get-supply-consumption.tool.js';
@@ -108,6 +112,24 @@ const productSalesTool: ToolFactory = (deps) =>
     card: (output, input) => productSalesCard(output, input, deps.today()),
   });
 
+const salesByMonth: ToolFactory = (deps) =>
+  bound({
+    tool: new GetSalesByMonthTool(
+      deps.analytics,
+      deps.reports,
+      deps.products,
+      deps.today,
+    ),
+    input: sales.salesByMonthInput,
+    output: sales.salesByMonthOutput,
+    card: async (output) =>
+      salesByMonthCard(
+        output,
+        deps.today(),
+        await deps.products.firstSaleDate(),
+      ),
+  });
+
 const expensesSummary: ToolFactory = (deps) =>
   bound({
     tool: new GetExpensesSummaryTool(deps.reports, deps.today),
@@ -189,6 +211,7 @@ const FACTORIES: readonly ToolFactory[] = [
   salesByWeekday,
   topProducts,
   productSalesTool,
+  salesByMonth,
   findSupply,
   supplyConsumption,
   forecastOrder,
@@ -203,7 +226,7 @@ const FACTORIES: readonly ToolFactory[] = [
 /**
  * Monta o toolkit com as ferramentas de leitura e a de contas.
  *
- * @example buildAssistantToolkit(deps).definitions().length // 13
+ * @example buildAssistantToolkit(deps).definitions().length // 14
  */
 export function buildAssistantToolkit(
   deps: ToolDependencies,

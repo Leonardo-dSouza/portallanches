@@ -39,7 +39,7 @@ export function fakeToolkit(): AssistantToolkit {
     purchases: new FakePriceBoard(),
     fiado: new FakeOpenFiado(),
     consumption: new FakeConsumptionSource(HISTORY),
-    products: new FakeProductRecords(),
+    products: new FakeProductRecords({ firstSaleDate: '2026-09-12' }),
     today: () => TODAY,
   });
 }

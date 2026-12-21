@@ -13,6 +13,10 @@ import type {
   SalesSummaryOutput,
 } from '../../tools/get-sales-summary.tool.js';
 import type {
+  SalesByMonthInput,
+  SalesByMonthOutput,
+} from '../../tools/get-sales-by-month.tool.js';
+import type {
   TopProductsInput,
   TopProductsOutput,
 } from '../../tools/get-top-products.tool.js';
@@ -126,3 +130,48 @@ export const expensesSummaryOutput: z.ZodType<ExpensesSummaryOutput> =
       totalCost: moneySchema,
     }),
   });
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const monthSchema = (description: string) =>
+  z
+    .string()
+    .regex(MONTH, {
+      error: (issue) =>
+        `Mês ${String(issue.input)} fora do formato: esperado AAAA-MM`,
+    })
+    .optional()
+    .describe(description);
+
+export const salesByMonthInput: z.ZodType<SalesByMonthInput> = z.strictObject({
+  deMes: monthSchema('Primeiro mês, AAAA-MM; sem ele, 6 meses antes de ateMes'),
+  ateMes: monthSchema('Último mês, AAAA-MM; sem ele, o mês atual'),
+  desdeOInicio: z
+    .boolean()
+    .optional()
+    .describe('true = do mês da primeira venda até ateMes (ignora deMes)'),
+});
+
+const monthTotalSchema = z.strictObject({
+  revenue: moneySchema,
+  orders: z.int(),
+});
+
+export const salesByMonthOutput: z.ZodType<SalesByMonthOutput> = z.strictObject(
+  {
+    rows: z.array(
+      z.strictObject({
+        month: z.string(),
+        revenue: moneySchema,
+        orders: z.int(),
+        byPayment: z.array(
+          z.strictObject({ method: z.string(), total: moneySchema }),
+        ),
+        ifoodGross: moneySchema,
+      }),
+    ),
+    total: monthTotalSchema,
+    closedMonthsAverage: monthTotalSchema.nullable(),
+    averagedMonths: z.array(z.string()),
+    clamped: z.boolean(),
+  },
+);
