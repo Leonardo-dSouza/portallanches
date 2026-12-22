@@ -120,11 +120,12 @@ describe('rotas /assistant', () => {
     );
 
     expect(list.body).toEqual([
-      { id, title: null, lastMessageAt: NOW.toISOString() },
+      { id, title: null, channel: 'TAB', lastMessageAt: NOW.toISOString() },
     ]);
     expect(detail.body).toEqual({
       id,
       title: null,
+      channel: 'TAB',
       lastMessageAt: NOW.toISOString(),
       messages: [],
     });

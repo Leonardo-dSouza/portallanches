@@ -1,4 +1,8 @@
-import { toConversationMessage } from './prisma-assistant.repository.js';
+import { FakeAssistantPrisma } from './fake-assistant-prisma.fixture.js';
+import {
+  PrismaAssistantRepository,
+  toConversationMessage,
+} from './prisma-assistant.repository.js';
 
 const createdAt = new Date('2026-12-11T22:00:00.000Z');
 const EMPTY = { cards: [], unverified: [], runId: null, refineOf: null };
@@ -70,5 +74,41 @@ describe('toConversationMessage', () => {
     expect(message.cards).toEqual([card]);
     expect(message.unverified).toEqual(['R$ 5,00']);
     expect(message.runId).toBe(9);
+  });
+});
+
+describe('PrismaAssistantRepository: canal da conversa', () => {
+  it('grava o canal ao criar', async () => {
+    const prisma = new FakeAssistantPrisma();
+    const repository = new PrismaAssistantRepository(prisma.asClient());
+
+    await repository.createConversation(1, 'WHATSAPP');
+
+    expect(prisma.argsOf('assistantConversation', 'create')).toMatchObject([
+      { data: { userId: 1, channel: 'WHATSAPP' } },
+    ]);
+  });
+
+  it('procura a mais recente do usuário e do canal desde a hora dada', async () => {
+    const prisma = new FakeAssistantPrisma();
+    const repository = new PrismaAssistantRepository(prisma.asClient());
+
+    const found = await repository.findRecentConversation(
+      1,
+      'WHATSAPP',
+      createdAt,
+    );
+
+    expect(found).toBeNull();
+    expect(prisma.argsOf('assistantConversation', 'findFirst')).toMatchObject([
+      {
+        where: {
+          userId: 1,
+          channel: 'WHATSAPP',
+          lastMessageAt: { gte: createdAt },
+        },
+        orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+      },
+    ]);
   });
 });

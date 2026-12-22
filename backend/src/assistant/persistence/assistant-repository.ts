@@ -6,6 +6,7 @@ import type {
   TraceView,
 } from '../contracts/assistant-run.js';
 import type {
+  ConversationChannel,
   ConversationDetail,
   ConversationSummary,
   SavedAnswer,
@@ -19,7 +20,16 @@ export interface AssistantRepository {
   /** Mais recente primeiro. */
   listConversations(userId: number): Promise<ConversationSummary[]>;
   /** Devolve o id da conversa nova, sem título. */
-  createConversation(userId: number): Promise<number>;
+  createConversation(
+    userId: number,
+    channel: ConversationChannel,
+  ): Promise<number>;
+  /** Conversa mais recente do usuário no canal com mensagem desde `since`; `null` sem nenhuma. */
+  findRecentConversation(
+    userId: number,
+    channel: ConversationChannel,
+    since: Date,
+  ): Promise<number | null>;
   /** Apaga as conversas do usuário com a última mensagem antes de `idleBefore`; devolve quantas. */
   deleteIdleConversations(userId: number, idleBefore: Date): Promise<number>;
   findConversation(

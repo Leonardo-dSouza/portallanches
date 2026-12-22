@@ -91,6 +91,7 @@ model User {
   assistantRuns        AssistantRun[]
   assistantAliases     AssistantItemAlias[]
   assistantShortcuts   AssistantShortcut[]
+  whatsappMessages     WhatsappMessage[]
 
   @@map("users")
 }
@@ -1109,13 +1110,20 @@ enum AssistantItemKind {
 }
 
 /// Conversa do dono com o assistente; só quem criou lê ou apaga.
+// Por onde a conversa entrou (2026-12-22): a aba Assistente ou o bot do WhatsApp.
+enum AssistantChannel {
+  TAB
+  WHATSAPP
+}
+
 model AssistantConversation {
-  id            Int      @id @default(autoincrement())
-  userId        Int      @map("user_id")
+  id            Int              @id @default(autoincrement())
+  userId        Int              @map("user_id")
   // Primeira pergunta, até 60 caracteres; nulo até a primeira pergunta.
   title         String?
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
-  lastMessageAt DateTime @default(now()) @map("last_message_at") @db.Timestamptz
+  channel       AssistantChannel @default(TAB)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  lastMessageAt DateTime         @default(now()) @map("last_message_at") @db.Timestamptz
 
   user     User               @relation(fields: [userId], references: [id])
   messages AssistantMessage[]
@@ -1241,4 +1249,34 @@ model AssistantShortcut {
 
   @@index([userId])
   @@map("assistant_shortcuts")
+}
+
+enum WhatsappMessageStatus {
+  RECEIVED
+  ANSWERED
+  FAILED
+}
+
+// Mensagem recebida pelo bot (2026-12-22). O texto não fica aqui: ele já está na conversa do assistente.
+model WhatsappMessage {
+  id              Int                   @id @default(autoincrement())
+  // Id da Meta: único, impede a segunda resposta à mesma mensagem. Traz o telefone em base64: nunca vai ao log.
+  metaId          String                @unique @map("meta_id")
+  userId          Int                   @map("user_id")
+  phone           String
+  status          WhatsappMessageStatus @default(RECEIVED)
+  // Mensagens que a Meta aceitou em resposta a esta (a cota grátis do mês conta por aqui).
+  sentCount       Int                   @default(0) @map("sent_count")
+  // Resposta cujo menu apareceu no celular. Sem chave estrangeira de propósito: se a conversa for apagada, o id fica
+  // e o bot diz "consulta antiga" em vez de usar um menu mais velho.
+  answerMessageId Int?                  @map("answer_message_id")
+  sentAt          DateTime              @map("sent_at") @db.Timestamptz
+  receivedAt      DateTime              @default(now()) @map("received_at") @db.Timestamptz
+  finishedAt      DateTime?             @map("finished_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, phone, id])
+  @@index([receivedAt])
+  @@map("whatsapp_messages")
 }

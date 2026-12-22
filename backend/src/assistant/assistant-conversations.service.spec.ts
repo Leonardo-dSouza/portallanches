@@ -10,6 +10,9 @@ const NOW = new Date('2026-12-11T22:00:00.000Z');
 const daysAgo = (days: number) =>
   new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
 
+const minutesAgo = (minutes: number) =>
+  new Date(NOW.getTime() - minutes * 60 * 1000);
+
 function build() {
   const repository = new FakeAssistantRepository(() => NOW);
   const service = new AssistantConversationsService(repository, () => NOW);
@@ -50,6 +53,49 @@ describe('AssistantConversationsService', () => {
     expect(ids).toContain(othersStale.id);
     expect(ids).not.toContain(stale.id);
     expect((await service.read(OWNER, created.id)).title).toBeNull();
+  });
+
+  it('criar sem canal grava TAB', async () => {
+    const { service } = build();
+
+    const created = await service.create(OWNER);
+
+    expect((await service.read(OWNER, created.id)).channel).toBe('TAB');
+  });
+
+  it('currentFor reusa a conversa do canal com mensagem há 5h59', async () => {
+    const { repository, service } = build();
+    const recent = repository.seed({
+      userId: OWNER.id,
+      channel: 'WHATSAPP',
+      lastMessageAt: minutesAgo(359),
+    });
+
+    expect(await service.currentFor(OWNER, 'WHATSAPP')).toBe(recent.id);
+  });
+
+  it('currentFor abre outra depois de 6 h, no mesmo canal', async () => {
+    const { repository, service } = build();
+    const old = repository.seed({
+      userId: OWNER.id,
+      channel: 'WHATSAPP',
+      lastMessageAt: minutesAgo(361),
+    });
+
+    const id = await service.currentFor(OWNER, 'WHATSAPP');
+
+    expect(id).not.toBe(old.id);
+    expect((await service.read(OWNER, id)).channel).toBe('WHATSAPP');
+  });
+
+  it('currentFor ignora a conversa da aba e a de outro usuário, mesmo recentes', async () => {
+    const { repository, service } = build();
+    const tab = repository.seed({ userId: OWNER.id, channel: 'TAB' });
+    const others = repository.seed({ userId: OTHER.id, channel: 'WHATSAPP' });
+
+    const id = await service.currentFor(OWNER, 'WHATSAPP');
+
+    expect([tab.id, others.id]).not.toContain(id);
   });
 
   it('ler devolve as mensagens em ordem', async () => {

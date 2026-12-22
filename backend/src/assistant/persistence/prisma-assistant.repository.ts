@@ -10,6 +10,7 @@ import type {
   TraceView,
 } from '../contracts/assistant-run.js';
 import type {
+  ConversationChannel,
   ConversationDetail,
   ConversationMessage,
   ConversationSummary,
@@ -37,7 +38,12 @@ type MessageRow = {
 
 type StepRow = Omit<RunStepRecord, 'outcome'> & { outcome: string | null };
 
-const SUMMARY_FIELDS = { id: true, title: true, lastMessageAt: true } as const;
+const SUMMARY_FIELDS = {
+  id: true,
+  title: true,
+  channel: true,
+  lastMessageAt: true,
+} as const;
 const MESSAGE_FIELDS = {
   id: true,
   role: true,
@@ -161,12 +167,28 @@ export class PrismaAssistantRepository implements AssistantRepository {
     });
   }
 
-  async createConversation(userId: number): Promise<number> {
+  async createConversation(
+    userId: number,
+    channel: ConversationChannel,
+  ): Promise<number> {
     const created = await this.prisma.assistantConversation.create({
-      data: { userId },
+      data: { userId, channel },
       select: { id: true },
     });
     return created.id;
+  }
+
+  async findRecentConversation(
+    userId: number,
+    channel: ConversationChannel,
+    since: Date,
+  ): Promise<number | null> {
+    const row = await this.prisma.assistantConversation.findFirst({
+      where: { userId, channel, lastMessageAt: { gte: since } },
+      select: { id: true },
+      orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+    });
+    return row?.id ?? null;
   }
 
   async deleteIdleConversations(

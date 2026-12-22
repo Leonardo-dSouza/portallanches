@@ -3,11 +3,15 @@ import type { SessionUser } from '../auth/session-user.js';
 import { CLOCK, type Clock } from '../common/clock.js';
 import type { TraceView } from './contracts/assistant-run.js';
 import type {
+  ConversationChannel,
   ConversationDetail,
   ConversationSummary,
 } from './contracts/conversation.js';
 import { answerNotFound, conversationNotFound } from './assistant-errors.js';
-import { idleCutoff } from './domain/conversation-retention.js';
+import {
+  CONVERSATION_IDLE_MS,
+  idleCutoff,
+} from './domain/conversation-retention.js';
 import {
   ASSISTANT_REPOSITORY,
   type AssistantRepository,
@@ -34,11 +38,33 @@ export class AssistantConversationsService {
    *
    * @example await service.create(admin) // { id: 12 }
    */
-  async create(user: SessionUser): Promise<{ id: number }> {
+  async create(
+    user: SessionUser,
+    channel: ConversationChannel = 'TAB',
+  ): Promise<{ id: number }> {
     const idleBefore = idleCutoff(this.clock());
     await this.repository.deleteIdleConversations(user.id, idleBefore);
     await this.repository.deleteStepsBefore(idleBefore);
-    return { id: await this.repository.createConversation(user.id) };
+    return { id: await this.repository.createConversation(user.id, channel) };
+  }
+
+  /**
+   * Conversa em andamento do usuário num canal sem botão "Nova conversa": a que teve mensagem nas últimas 6 h, ou
+   * uma nova, para um assunto velho não confundir a resposta.
+   *
+   * @example await service.currentFor(admin, 'WHATSAPP') // 12
+   */
+  async currentFor(
+    user: SessionUser,
+    channel: ConversationChannel,
+  ): Promise<number> {
+    const since = new Date(this.clock().getTime() - CONVERSATION_IDLE_MS);
+    const recent = await this.repository.findRecentConversation(
+      user.id,
+      channel,
+      since,
+    );
+    return recent ?? (await this.create(user, channel)).id;
   }
 
   /**

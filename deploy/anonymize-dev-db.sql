@@ -73,6 +73,12 @@ update fiado_payments set cancel_reason = 'Motivo de teste' where cancel_reason 
 update order_events set details = jsonb_set(details, '{reason}', '"Motivo de teste"') where details ? 'reason';
 update daily_closings set notes = 'Nota de teste' where notes is not null;
 
+-- Bot do WhatsApp (2026-12-22): a linha tem o telefone do dono, e o meta_id o repete em base64.
+-- O backup pode ser de antes da tabela.
+do $$ begin
+  if to_regclass('public.whatsapp_messages') is not null then delete from whatsapp_messages; end if;
+end $$;
+
 -- Usuários: nome falso e a senha do dev (os hashes da produção não ficam no PC de dev).
 update users set
   name = case role when 'ADMIN' then 'Admin ' else 'Caixa ' end || id,

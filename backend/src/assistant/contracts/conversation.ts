@@ -21,10 +21,14 @@ export type ConversationMessage = {
   createdAt: Date;
 };
 
+/** Por onde a conversa entrou: a aba Assistente ou o bot do WhatsApp. */
+export type ConversationChannel = 'TAB' | 'WHATSAPP';
+
 export type ConversationSummary = {
   id: number;
   /** Primeira pergunta (até 60 caracteres); nulo até a primeira pergunta. */
   title: string | null;
+  channel: ConversationChannel;
   lastMessageAt: Date;
 };
 

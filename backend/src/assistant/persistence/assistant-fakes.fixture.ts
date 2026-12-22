@@ -7,6 +7,7 @@ import type {
   TraceView,
 } from '../contracts/assistant-run.js';
 import type {
+  ConversationChannel,
   ConversationDetail,
   ConversationMessage,
   ConversationSummary,
@@ -74,6 +75,7 @@ export class FakeAssistantRepository implements AssistantRepository {
     const stored: StoredConversation = {
       id: this.nextId++,
       title: null,
+      channel: 'TAB',
       lastMessageAt: this.clock(),
       messages: [],
       ...conversation,
@@ -133,11 +135,30 @@ export class FakeAssistantRepository implements AssistantRepository {
     return this.conversations
       .filter((item) => item.userId === userId)
       .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
-      .map(({ id, title, lastMessageAt }) => ({ id, title, lastMessageAt }));
+      .map(({ id, title, channel, lastMessageAt }) => ({
+        id,
+        title,
+        channel,
+        lastMessageAt,
+      }));
   }
 
-  async createConversation(userId: number): Promise<number> {
-    return this.seed({ userId }).id;
+  async createConversation(
+    userId: number,
+    channel: ConversationChannel,
+  ): Promise<number> {
+    return this.seed({ userId, channel }).id;
+  }
+
+  async findRecentConversation(
+    userId: number,
+    channel: ConversationChannel,
+    since: Date,
+  ): Promise<number | null> {
+    const own = (await this.listConversations(userId)).find(
+      (item) => item.channel === channel && item.lastMessageAt >= since,
+    );
+    return own?.id ?? null;
   }
 
   async deleteIdleConversations(
@@ -157,8 +178,8 @@ export class FakeAssistantRepository implements AssistantRepository {
       (item) => item.id === conversationId && item.userId === userId,
     );
     if (!found) return null;
-    const { id, title, lastMessageAt, messages } = found;
-    return { id, title, lastMessageAt, messages: [...messages] };
+    const { userId: _owner, messages, ...summary } = found;
+    return { ...summary, messages: [...messages] };
   }
 
   async deleteConversation(
