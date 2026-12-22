@@ -13,5 +13,8 @@ COPY nginx-snippets/ /etc/nginx/snippets/
 # HTTPS só com certificado no volume (nginx-entrypoint/40-tls.sh liga o tls-server.conf; 2026-12-14).
 COPY nginx-tls.conf /etc/nginx/tls-server.conf
 COPY --chmod=755 nginx-entrypoint/40-tls.sh /docker-entrypoint.d/40-tls.sh
+# Porta pública do bot do WhatsApp: fora do conf.d e da raiz do app, só o contêiner bot-web usa (2026-12-22).
+COPY nginx-bot.conf /etc/nginx/bot-nginx.conf
+COPY bot/ /usr/share/nginx/bot/
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80 443

@@ -88,6 +88,8 @@ jobs:
       - run: deploy/tests/host-common.test.sh
       # Sobe o nginx da imagem web com a config do repositório e confere cabeçalhos e limites.
       - run: deploy/tests/web-headers.test.sh
+      # O mesmo nginx com a configuração da porta pública do bot: 2 rotas, limites e nada do token no log.
+      - run: deploy/tests/bot-nginx.test.sh
 
   images:
     name: imagem ${{ matrix.image }}
