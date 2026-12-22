@@ -114,6 +114,16 @@ test_token_never_logged() {
     "$(docker logs "$BOT" 2>&1 | grep -c 'segredo-teste')"
 }
 
+# O registro é o que alimenta o deploy/bot-report.sh: resposta e país, sem o endereço de quem chamou.
+test_access_log() {
+  curl -s -o /dev/null -H 'CF-IPCountry: NL' -H 'CF-Connecting-IP: 203.0.113.9' -X PUT "$WEBHOOK?$SECRET_QUERY"
+  check "o webhook recusado fica no log com resposta e país" 1 \
+    "$(docker logs "$BOT" 2>/dev/null | grep -cE '^[^ ]+ PUT 403 [0-9]+ [0-9.]+ NL /webhook/whatsapp$')"
+  check "a rajada (429) fica no log" sim \
+    "$(grep -qE '^[^ ]+ POST 429 .* /webhook/whatsapp$' <<<"$(docker logs "$BOT" 2>/dev/null)" && echo sim)"
+  check "o log não tem o IP de quem chamou" 0 "$(docker logs "$BOT" 2>&1 | grep -c '203\.0\.113\.')"
+}
+
 port_answers() {
   docker exec "$DEFAULT_WEB" wget -q -O /dev/null "http://127.0.0.1:$1/" 2>/dev/null
 }
@@ -142,6 +152,7 @@ test_routes
 test_privacy_page
 test_body_limit
 test_rate_limit
+test_access_log
 test_token_never_logged
 test_default_command_ignores_bot
 exit "$FAILED"

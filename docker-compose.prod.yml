@@ -15,6 +15,15 @@ x-hardening: &hardening
   security_opt:
     - no-new-privileges:true
 
+# Só os dois contêineres do Tunnel: quem está de fora escolhe quanto eles escrevem no log, e sem limite o spam
+# encheria o disco do note.
+x-public-logging: &public-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
 services:
   db:
     image: postgres:17
@@ -133,7 +142,7 @@ services:
     profiles: [tunnel]
     command: ["nginx", "-c", "/etc/nginx/bot-nginx.conf", "-g", "daemon off;"]
     networks: [tunel, web]
-    <<: *hardening
+    <<: [*hardening, *public-logging]
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
     mem_limit: 64m
@@ -154,7 +163,7 @@ services:
     networks: [tunel]
     # O DNS do roteador fica atrás do bloqueio do firewall.
     dns: [1.1.1.1, 1.0.0.1]
-    <<: *hardening
+    <<: [*hardening, *public-logging]
     cap_drop: [ALL]
     mem_limit: 128m
     cpus: 0.5

@@ -93,6 +93,7 @@ jobs:
       # Rotas do Cloudflare Tunnel, isolamento dos contêineres dele e regras do firewall do note.
       - run: deploy/tests/tunnel-config.test.sh
       - run: deploy/tests/firewall.test.sh
+      - run: python3 -I deploy/tests/bot_report_test.py
 
   images:
     name: imagem ${{ matrix.image }}
