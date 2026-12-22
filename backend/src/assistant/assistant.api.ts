@@ -2,7 +2,13 @@
 // resposta (cota, conferência, refino) continuam todas neste módulo; o canal só entrega texto e devolve a escolha.
 import type { SessionUser } from '../auth/session-user.js';
 
+// O registro de mensagens do canal vence junto com as conversas.
+export { idleCutoff } from './domain/conversation-retention.js';
+
 export const ASSISTANT_CHAT = Symbol('ASSISTANT_CHAT');
+
+/** A resposta de onde veio o menu não existe mais. */
+export const STALE_QUERY_TEXT = 'Consulta antiga: pergunte de novo.';
 
 /** Opção de refino que o canal mostra numerada. */
 export type ChatMenuEntry = {

@@ -1,3 +1,9 @@
+import type {
+  AssistantChat,
+  ChatAnswer,
+  ChatMenuEntry,
+  ChatNotice,
+} from '../assistant/assistant.api.js';
 import type { ActiveAdminReader } from '../auth/auth.api.js';
 import type { SessionUser } from '../auth/session-user.js';
 import type {
@@ -10,7 +16,18 @@ import type {
   ReceivedMessage,
 } from './receive-webhook.service.js';
 import type { MessageSender } from './message-sender.js';
+import { OWNER_PHONE, PHONE_NUMBER_ID } from './webhook-payloads.fixture.js';
 import type { WhatsappLogEntry } from './whatsapp-log.js';
+import type { WhatsappSettings } from './whatsapp-settings.js';
+
+/** Configuração completa, com segredos de mentira. */
+export const WHATSAPP_TEST_SETTINGS: WhatsappSettings = {
+  accessToken: 'segredo-x',
+  appSecret: 'segredo-app',
+  verifyToken: 'segredo-verificacao',
+  phoneNumberId: PHONE_NUMBER_ID,
+  usernameByPhone: new Map([[OWNER_PHONE, 'dono']]),
+};
 
 export const DONO: SessionUser = { id: 1, name: 'dono', role: 'ADMIN' };
 
@@ -146,5 +163,47 @@ export class FakeMessageSender implements MessageSender {
   async showTyping(metaId: string): Promise<void> {
     if (this.typingFailure) throw this.typingFailure;
     this.typing.push(metaId);
+  }
+}
+
+/** Assistente de mentira: devolve as respostas combinadas (ou uma padrão, sem menu) e guarda o que foi pedido. */
+export class FakeAssistantChat implements AssistantChat {
+  readonly asked: string[] = [];
+  readonly chosen: { answerId: number; entry: ChatMenuEntry }[] = [];
+  readonly menus = new Map<number, ChatMenuEntry[]>();
+  replies: (ChatAnswer | ChatNotice)[] = [];
+  failure: Error | null = null;
+  recovered = 0;
+
+  async ask(_user: SessionUser, question: string) {
+    this.asked.push(question);
+    return this.nextReply();
+  }
+
+  async menuOf(_user: SessionUser, answerId: number) {
+    return this.menus.get(answerId) ?? null;
+  }
+
+  async choose(_user: SessionUser, answerId: number, entry: ChatMenuEntry) {
+    this.chosen.push({ answerId, entry });
+    return this.nextReply();
+  }
+
+  async recover(): Promise<void> {
+    this.recovered += 1;
+  }
+
+  private nextReply(): ChatAnswer | ChatNotice {
+    if (this.failure) throw this.failure;
+    const reply = this.replies.shift() ?? {
+      kind: 'answer',
+      messageId: 1000 + this.asked.length + this.chosen.length,
+      sentence: 'Certo.',
+      cardTexts: [],
+      unverified: [],
+      menu: [],
+    };
+    if (reply.kind === 'answer') this.menus.set(reply.messageId, reply.menu);
+    return reply;
   }
 }

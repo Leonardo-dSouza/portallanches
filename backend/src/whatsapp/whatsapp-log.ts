@@ -16,7 +16,10 @@ export type WhatsappLogEntry =
     }
   | { event: 'whatsapp_receive_failed'; error: string }
   /** Token vencido ou revogado: gerar outro no painel da Meta. */
-  | { event: 'whatsapp_token_rejected'; messageId: number };
+  | { event: 'whatsapp_token_rejected'; messageId: number }
+  | { event: 'whatsapp_answer_failed'; messageId: number; error: string }
+  | { event: 'whatsapp_startup_failed'; error: string }
+  | { event: 'whatsapp_disabled'; problem: string };
 
 export type WhatsappLog = (entry: WhatsappLogEntry) => void;
 

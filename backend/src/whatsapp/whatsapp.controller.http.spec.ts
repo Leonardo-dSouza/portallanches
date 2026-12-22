@@ -15,7 +15,6 @@ import {
 } from './receive-webhook.service.js';
 import {
   OWNER_PHONE,
-  PHONE_NUMBER_ID,
   SENT_AT,
   messagesEvent,
   textMessage,
@@ -27,6 +26,7 @@ import {
   FakeMessageIntake,
   FakeWhatsappLog,
   FakeWhatsappMessages,
+  WHATSAPP_TEST_SETTINGS,
 } from './whatsapp-fakes.fixture.js';
 import { WHATSAPP_LOG } from './whatsapp-log.js';
 import {
@@ -39,10 +39,7 @@ const ROUTE = '/webhook/whatsapp';
 const NOW = new Date(SENT_AT.getTime() + 2000);
 const DEMOTED_PHONE = '5511900000002';
 const SETTINGS: WhatsappSettings = {
-  accessToken: 'token',
-  appSecret: 'segredo-app',
-  verifyToken: 'segredo-verificacao',
-  phoneNumberId: PHONE_NUMBER_ID,
+  ...WHATSAPP_TEST_SETTINGS,
   usernameByPhone: new Map([
     [OWNER_PHONE, 'dono'],
     [DEMOTED_PHONE, 'caixa'],

@@ -76,6 +76,12 @@ services:
       # Assistente do dono (aba só do admin): sem a chave no .env.prod ele fica desligado. A chave só no note.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ASSISTANT_MODEL: ${ASSISTANT_MODEL:-claude-haiku-5-5}
+      # Bot de consultas pelo WhatsApp: faltando qualquer uma no .env.prod, ele fica desligado e a rota responde 404.
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_USERS: ${WHATSAPP_USERS:-}
     # Nas duas redes: fala com o banco e recebe do nginx. Sai para a internet (consulta da NFC-e).
     networks: [dados, web]
     <<: *hardening

@@ -1,3 +1,5 @@
+import { errorName } from './whatsapp-log.js';
+
 export const MESSAGE_SENDER = Symbol('MESSAGE_SENDER');
 
 /** Envio de mensagens, sem o resto do módulo saber que é a API da Meta. Lança `SendFailure`. */
@@ -24,3 +26,11 @@ export class SendFailure extends Error {
     super(`envio pelo WhatsApp falhou: ${cause} (${code})`);
   }
 }
+
+/**
+ * O que vai ao log de uma falha: o código do envio, ou o nome do erro.
+ *
+ * @example failureLabel(new SendFailure('final', 'meta_131047', true)) // 'meta_131047'
+ */
+export const failureLabel = (error: unknown): string =>
+  error instanceof SendFailure ? error.code : errorName(error);

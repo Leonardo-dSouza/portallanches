@@ -1,10 +1,9 @@
 import { HttpException } from '@nestjs/common';
-import type { ChatNotice } from './assistant.api.js';
+import { STALE_QUERY_TEXT, type ChatNotice } from './assistant.api.js';
 import { QUESTION_MAX_LENGTH } from './ask-input.js';
 
 const TOO_LONG = `Pergunta longa demais: mande em até ${QUESTION_MAX_LENGTH} caracteres.`;
 const UNREADABLE = 'Não entendi a mensagem. Escreva a pergunta em texto.';
-const STALE = 'Consulta antiga: pergunte de novo.';
 const TRY_AGAIN = 'Não consegui consultar agora. Tente de novo em instantes.';
 
 export const noticeOf = (text: string): ChatNotice => ({
@@ -42,6 +41,6 @@ export function askNotice(error: unknown, question: string): ChatNotice {
  */
 export function choiceNotice(error: unknown): ChatNotice {
   if (!(error instanceof HttpException)) throw error;
-  const fallback = error.getStatus() === 404 ? STALE : TRY_AGAIN;
+  const fallback = error.getStatus() === 404 ? STALE_QUERY_TEXT : TRY_AGAIN;
   return noticeOf(codedMessage(error) ?? fallback);
 }

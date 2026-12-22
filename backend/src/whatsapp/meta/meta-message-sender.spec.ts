@@ -1,6 +1,8 @@
 import { SendFailure } from '../message-sender.js';
-import { PHONE_NUMBER_ID } from '../webhook-payloads.fixture.js';
-import { FakeWhatsappLog } from '../whatsapp-fakes.fixture.js';
+import {
+  FakeWhatsappLog,
+  WHATSAPP_TEST_SETTINGS,
+} from '../whatsapp-fakes.fixture.js';
 import type { WhatsappSettings } from '../whatsapp-settings.js';
 import {
   MetaMessageSender,
@@ -10,13 +12,6 @@ import {
 
 const PHONE = '5511900000001';
 const TEXT = 'Você vendeu R$ 100,00.';
-const SETTINGS: WhatsappSettings = {
-  accessToken: 'segredo-x',
-  appSecret: 'segredo-app',
-  verifyToken: 'segredo-verificacao',
-  phoneNumberId: PHONE_NUMBER_ID,
-  usernameByPhone: new Map(),
-};
 
 type FakeReply = { status: number; body: string } | { error: Error };
 
@@ -44,7 +39,10 @@ const networkError = (code: string): FakeReply => ({
   error: new TypeError('fetch failed', { cause: { code } }),
 });
 
-function setup(reply: FakeReply, settings: WhatsappSettings | null = SETTINGS) {
+function setup(
+  reply: FakeReply,
+  settings: WhatsappSettings | null = WHATSAPP_TEST_SETTINGS,
+) {
   const http = new FakeMetaHttp(reply);
   const log = new FakeWhatsappLog();
   return {

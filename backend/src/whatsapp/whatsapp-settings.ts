@@ -3,6 +3,9 @@ import { phoneKey } from './domain/phone.js';
 /** Nulo quando faltam variáveis: o bot está desligado e o resto do sistema segue igual. */
 export const WHATSAPP_SETTINGS = Symbol('WHATSAPP_SETTINGS');
 
+/** O que está errado nas variáveis, para o log da subida; nulo quando está tudo certo ou tudo vazio. */
+export const WHATSAPP_PROBLEM = Symbol('WHATSAPP_PROBLEM');
+
 export type WhatsappSettings = {
   accessToken: string;
   appSecret: string;

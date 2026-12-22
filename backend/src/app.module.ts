@@ -19,6 +19,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { LiveModule } from './live/live.module.js';
 import { AssistantModule } from './assistant/assistant.module.js';
+import { WhatsappModule } from './whatsapp/whatsapp.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 
@@ -44,6 +45,7 @@ import { AppService } from './app.service.js';
     SettingsModule,
     LiveModule,
     AssistantModule,
+    WhatsappModule,
   ],
   controllers: [AppController],
   providers: [AppService],
