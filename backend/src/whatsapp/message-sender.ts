@@ -1,0 +1,26 @@
+export const MESSAGE_SENDER = Symbol('MESSAGE_SENDER');
+
+/** Envio de mensagens, sem o resto do módulo saber que é a API da Meta. Lança `SendFailure`. */
+export interface MessageSender {
+  sendText(to: string, body: string): Promise<void>;
+  /** Mostra "digitando" e marca a mensagem recebida como lida. */
+  showTyping(metaId: string): Promise<void>;
+}
+
+/**
+ * Envio que falhou. `temporary` vale repetir; `token` pede token novo; `final` não adianta ou não é seguro repetir.
+ * `undelivered` diz se é certo que a mensagem não saiu. Só leva o código: nunca texto, telefone ou token.
+ *
+ * @example throw new SendFailure('temporary', 'meta_131056', true)
+ */
+export class SendFailure extends Error {
+  override readonly name = 'SendFailure';
+
+  constructor(
+    override readonly cause: 'temporary' | 'token' | 'final',
+    readonly code: string,
+    readonly undelivered: boolean,
+  ) {
+    super(`envio pelo WhatsApp falhou: ${cause} (${code})`);
+  }
+}

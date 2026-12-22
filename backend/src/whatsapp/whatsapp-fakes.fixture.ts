@@ -9,6 +9,7 @@ import type {
   MessageIntake,
   ReceivedMessage,
 } from './receive-webhook.service.js';
+import type { MessageSender } from './message-sender.js';
 import type { WhatsappLogEntry } from './whatsapp-log.js';
 
 export const DONO: SessionUser = { id: 1, name: 'dono', role: 'ADMIN' };
@@ -121,5 +122,29 @@ export class FakeWhatsappMessages implements WhatsappMessageRepository {
     const removed = this.rows.length - kept.length;
     this.rows = kept;
     return Promise.resolve(removed);
+  }
+}
+
+/** Envio de mentira: cada tentativa consome um desfecho (falha ou nulo = aceito); acabou a lista, aceita. */
+export class FakeMessageSender implements MessageSender {
+  readonly sent: { to: string; body: string }[] = [];
+  readonly typing: string[] = [];
+  attempts = 0;
+  typingFailure: Error | null = null;
+  onSend: () => void = () => undefined;
+
+  constructor(private readonly outcomes: (Error | null)[] = []) {}
+
+  async sendText(to: string, body: string): Promise<void> {
+    this.attempts += 1;
+    this.onSend();
+    const failure = this.outcomes.shift();
+    if (failure) throw failure;
+    this.sent.push({ to, body });
+  }
+
+  async showTyping(metaId: string): Promise<void> {
+    if (this.typingFailure) throw this.typingFailure;
+    this.typing.push(metaId);
   }
 }

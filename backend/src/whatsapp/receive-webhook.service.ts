@@ -12,6 +12,7 @@ import {
 } from '../auth/auth.api.js';
 import type { SessionUser } from '../auth/session-user.js';
 import { CLOCK, type Clock } from '../common/clock.js';
+import { isAccountProblem } from './domain/account-problem.js';
 import {
   inboundEvents,
   type InboundMessage,
@@ -44,9 +45,6 @@ export const MESSAGE_INTAKE = Symbol('MESSAGE_INTAKE');
 export interface MessageIntake {
   accept(message: ReceivedMessage): void;
 }
-
-// Conta bloqueada (131031), pagamento (131042) e restrição por política (368): ninguém resolve pelo código.
-const ACCOUNT_PROBLEMS = new Set([131031, 131042, 368]);
 
 function parsedJson(rawBody: Buffer): unknown {
   try {
@@ -113,7 +111,7 @@ export class ReceiveWebhookService {
       this.log({ event: 'whatsapp_sender_without_phone', count: withoutPhone });
     }
     for (const code of failedCodes) {
-      const event = ACCOUNT_PROBLEMS.has(code)
+      const event = isAccountProblem(code)
         ? 'whatsapp_account_problem'
         : 'whatsapp_delivery_failed';
       this.log({ event, code });
