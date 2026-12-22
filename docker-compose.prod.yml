@@ -15,9 +15,9 @@ x-hardening: &hardening
   security_opt:
     - no-new-privileges:true
 
-# Só os dois contêineres do Tunnel: quem está de fora escolhe quanto eles escrevem no log, e sem limite o spam
-# encheria o disco do note.
-x-public-logging: &public-logging
+# Todos os que ficam no ar: sem limite o log cresce até encher o disco do note. Nos dois contêineres do Tunnel,
+# quem está de fora escolhe quanto eles escrevem. O `migrate` termina logo e fica sem.
+x-log-rotation: &log-rotation
   logging:
     driver: json-file
     options:
@@ -35,7 +35,7 @@ services:
     volumes:
       - pgdata_prod:/var/lib/postgresql/data
     networks: [dados]
-    <<: *hardening
+    <<: [*hardening, *log-rotation]
     mem_limit: 768m
     # Só na própria máquina (backup, psql); a rede não enxerga o banco.
     ports:
@@ -93,7 +93,7 @@ services:
       WHATSAPP_USERS: ${WHATSAPP_USERS:-}
     # Nas duas redes: fala com o banco e recebe do nginx. Sai para a internet (consulta da NFC-e).
     networks: [dados, web]
-    <<: *hardening
+    <<: [*hardening, *log-rotation]
     cap_drop: [ALL]
     mem_limit: 512m
     cpus: 1.5
@@ -122,7 +122,7 @@ services:
     volumes:
       - web_tls:/etc/nginx/tls:ro
     networks: [web]
-    <<: *hardening
+    <<: [*hardening, *log-rotation]
     # O mestre do nginx é root: precisa abrir a porta 80 e trocar para o usuário nginx; o resto sai.
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
@@ -142,7 +142,7 @@ services:
     profiles: [tunnel]
     command: ["nginx", "-c", "/etc/nginx/bot-nginx.conf", "-g", "daemon off;"]
     networks: [tunel, web]
-    <<: [*hardening, *public-logging]
+    <<: [*hardening, *log-rotation]
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
     mem_limit: 64m
@@ -163,7 +163,7 @@ services:
     networks: [tunel]
     # O DNS do roteador fica atrás do bloqueio do firewall.
     dns: [1.1.1.1, 1.0.0.1]
-    <<: [*hardening, *public-logging]
+    <<: [*hardening, *log-rotation]
     cap_drop: [ALL]
     mem_limit: 128m
     cpus: 0.5

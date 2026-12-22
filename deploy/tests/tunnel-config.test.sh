@@ -61,8 +61,8 @@ test_isolation() {
     "$(query com.json '["web","backend","db","migrate"].filter((s) => /bot-web|cloudflared/.test(JSON.stringify(c.services[s].depends_on ?? {}))).join(" ")')"
   check "sub-rede fixa, a mesma do firewall" "172.31.250.0/24" \
     "$(query com.json 'c.networks.tunel.ipam.config[0].subnet')"
-  check "log dos dois com rotação" "10m x 3, 10m x 3" \
-    "$(query com.json '["bot-web","cloudflared"].map((s) => c.services[s].logging?.options ?? {}).map((o) => o["max-size"] + " x " + o["max-file"]).join(", ")')"
+  check "log com rotação em todos os que ficam no ar" "" \
+    "$(query com.json 'Object.entries(c.services).filter(([s, v]) => s !== "migrate" && (v.logging?.options?.["max-size"] !== "10m" || v.logging.options["max-file"] !== "3")).map(([s]) => s).sort().join(" ")')"
   check "os dois sem privilégio" "ALL ALL" \
     "$(query com.json '["bot-web","cloudflared"].map((s) => c.services[s].cap_drop.join()).join(" ")')"
 }
