@@ -46,21 +46,26 @@ describe('answerMenu', () => {
     const week = salesCard(periodOptions(TODAY));
     const cocas = salesCard([includeOption([DOCE_COCADA], [COCA_LATA.id])]);
 
-    expect(answerMenu([week, cocas]).at(-1)).toEqual({
+    expect(answerMenu([cocas, week])).toMatchObject([
+      { cardIndex: 0, optionId: 'include' },
+      { cardIndex: 1 },
+      { cardIndex: 1 },
+    ]);
+    expect(answerMenu([salesCard([]), cocas]).at(-1)).toEqual({
       label: 'Incluir Doce Cocada',
       cardIndex: 1,
       optionId: 'include',
     });
   });
 
-  it('para em 9 opções', () => {
+  it('para em 3 opções', () => {
     const items = Array.from({ length: 12 }, (_, index) => ({
       ...COCA_LATA,
       id: index + 1,
     }));
 
-    expect(MENU_LIMIT).toBe(9);
-    expect(answerMenu([salesCard(suggestionOptions(items))])).toHaveLength(9);
+    expect(MENU_LIMIT).toBe(3);
+    expect(answerMenu([salesCard(suggestionOptions(items))])).toHaveLength(3);
   });
 
   it('"Lembrar que …" não entra', () => {

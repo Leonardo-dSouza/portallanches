@@ -1,4 +1,5 @@
 import type { ChatAnswer } from '../../assistant/assistant.api.js';
+import { phoneCard } from './card-layout.js';
 import {
   MESSAGE_MAX_LENGTH,
   choiceRangeText,
@@ -27,14 +28,14 @@ const tableOf = (length: number): string => {
 describe('replyMessages', () => {
   it('frase, cartão e menu numerado numa mensagem só', () => {
     expect(replyMessages(SALES, null)).toEqual([
-      'Você vendeu R$ 100,00.\n\nVendas · esta semana (14/12 a 20/12)\nTotal — R$ 100,00\n\nResponda com o número:\n1. Últimas 4 semanas\n2. Dezembro\n3. Novembro',
+      'Você vendeu R$ 100,00.\n\n*Vendas · esta semana (14/12 a 20/12)*\n\n• *Total:* R$ 100,00\n\nResponda com o número:\n1. Últimas 4 semanas\n2. Dezembro\n3. Novembro',
     ]);
   });
 
   it('refino não tem frase: começa pelo cartão', () => {
     const [text] = replyMessages({ ...SALES, sentence: null }, null);
 
-    expect(text.startsWith('Vendas · esta semana')).toBe(true);
+    expect(text.startsWith('*Vendas · esta semana')).toBe(true);
   });
 
   it('valor sem fonte sai marcado, antes do menu', () => {
@@ -73,7 +74,7 @@ describe('replyMessages', () => {
     );
 
     expect(messages).toHaveLength(2);
-    expect(messages.join('\n')).toBe(table);
+    expect(messages.join('\n')).toBe(phoneCard(table));
   });
 
   it('menu que não cabe junto vai inteiro na mensagem seguinte', () => {
@@ -86,7 +87,7 @@ describe('replyMessages', () => {
 
   it('linha única maior que o limite é cortada no limite, sem partir emoji', () => {
     const long = `${'x'.repeat(4095)}🍔${'y'.repeat(900)}`;
-    const answer = { ...SALES, sentence: null, cardTexts: [long], menu: [] };
+    const answer = { ...SALES, sentence: long, cardTexts: [], menu: [] };
     const messages = replyMessages(answer, null);
 
     expect(messages).toHaveLength(2);

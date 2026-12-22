@@ -36,7 +36,7 @@ export type ConversationDetail = ConversationSummary & {
   messages: ConversationMessage[];
 };
 
-/** Resposta a gravar: o texto mostrado e, quando trocado pelo aviso, o original do modelo. */
+/** Resposta a gravar: o texto mostrado e, quando trocado pelo aviso ou limpo da marca do cartão, o original do modelo. */
 export type SavedAnswer = {
   content: string;
   originalContent: string | null;

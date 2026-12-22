@@ -16,7 +16,10 @@ import {
 } from './assistant-errors.js';
 import { MODEL_PRICES } from './constants/model-prices.js';
 import type { ChatMessage } from './contracts/assistant-model.js';
-import type { ConversationDetail } from './contracts/conversation.js';
+import type {
+  ConversationChannel,
+  ConversationDetail,
+} from './contracts/conversation.js';
 import type { FinishedRun, RecentRun } from './contracts/assistant-run.js';
 import type {
   AssistantStreamEvent,
@@ -65,6 +68,7 @@ function windowWith(
 export type PreparedQuestion = {
   user: SessionUser;
   conversationId: number;
+  channel: ConversationChannel;
   runId: number;
   messages: ChatMessage[];
   /** Evidências da janela para a conferência e o `calcular`. */
@@ -78,6 +82,23 @@ export type AnswerChannel = { signal: AbortSignal; emit: EmitEvent };
 const idsOf = (prepared: PreparedQuestion) => ({
   runId: prepared.runId,
   userId: prepared.user.id,
+});
+
+/** O que o runner precisa da pergunta; o resto do preparo é só do registro. */
+const questionOf = ({
+  user,
+  messages,
+  runId,
+  questions,
+  cardTexts,
+  channel,
+}: PreparedQuestion) => ({
+  user,
+  messages,
+  runId,
+  questions,
+  cardTexts,
+  channel,
 });
 
 /**
@@ -118,11 +139,10 @@ export class AskAssistantService {
     channel: AnswerChannel,
   ): Promise<void> {
     const runner = this.requireRunner();
-    const { user, messages, runId, questions, cardTexts } = prepared;
     const today = toBusinessDate(this.clock(), this.timeZone);
-    const request = { user, messages, runId, questions, cardTexts, today };
+    const request = { ...questionOf(prepared), today, ...channel };
     try {
-      const result = await runner.run({ ...request, ...channel });
+      const result = await runner.run(request);
       await this.close(prepared, result, channel.emit);
     } catch (error) {
       // O runner não lança; o que chega aqui é o banco. A aba recebe o aviso genérico, sem detalhe.
@@ -170,7 +190,8 @@ export class AskAssistantService {
     const content = question;
     await this.repository.addQuestion(conversationId, { content, title, at });
     const window = windowWith(conversation, question, at);
-    return { user, conversationId, runId, ...window, startedAt: at };
+    const { channel } = conversation;
+    return { user, conversationId, channel, runId, ...window, startedAt: at };
   }
 
   /** Grava a resposta e o fecho antes do evento final: `done` só sai com tudo no banco. */

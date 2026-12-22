@@ -250,6 +250,19 @@ describe('AssistantRunner', () => {
     expect(result.trace.toolCalls).toEqual([]);
   });
 
+  // Regressão 2026-12-22: o dono viu "[Cartão na tela]" no fim da resposta do WhatsApp.
+  it('marca do cartão copiada pelo modelo não chega ao dono; o original fica guardado', async () => {
+    const copied = 'Tudo certo.\n\n[Cartão na tela]\nResumo das vendas';
+    const { events, result } = await runScript([{ deltas: [copied] }]);
+
+    expect(result.status).toBe('COMPLETED');
+    expect(answerOf(result)).toMatchObject({
+      text: 'Tudo certo.',
+      originalText: copied,
+    });
+    expect(events.at(-1)).toEqual({ type: 'replace', text: 'Tudo certo.' });
+  });
+
   it('recusa do provedor: aviso fixo', async () => {
     const { result } = await runScript([{ deltas: ['Não'], stop: 'refusal' }]);
 

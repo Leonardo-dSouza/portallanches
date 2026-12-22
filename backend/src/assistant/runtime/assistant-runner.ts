@@ -19,6 +19,7 @@ import type { TokenUsage } from '../contracts/token-usage.js';
 import { unverifiedValues } from '../domain/answer-check.js';
 import { assistantContext } from '../domain/assistant-context.js';
 import { cardText } from '../domain/card-text.js';
+import { withoutCardMark } from '../domain/conversation-window.js';
 import type { AssistantToolkit } from '../toolkit/assistant-toolkit.js';
 import { RunState, type RunRequest, type ToolCallRecord } from './run-state.js';
 
@@ -92,9 +93,10 @@ export class AssistantRunner {
   }
 
   private open(state: RunState): ModelTurn {
+    const { today, channel } = state.request;
     return this.model.open({
       instructions: ASSISTANT_INSTRUCTIONS,
-      context: assistantContext(state.request.today),
+      context: assistantContext(today, channel),
       messages: state.request.messages,
       tools: this.toolkit.definitions(),
     });
@@ -165,29 +167,26 @@ function trace(state: RunState): RunTrace {
 
 /** Texto final: fica (com os valores sem fonte marcados) ou, em recusa e resposta vazia, vira o aviso fixo. */
 function finish(state: RunState): RunResult {
-  const written = state.text.trim();
+  const original = state.text.trim();
+  const written = withoutCardMark(original);
   const notice = noticeFor(state, written);
+  const text = notice ?? written;
+  const replaced = text !== original;
+  if (replaced) state.request.emit({ type: 'replace', text });
   const { sources, cards } = state;
-  if (notice === null) {
-    const unverified = unverifiedValues(
-      written,
-      evidenceOf(state),
-      cards.length > 0,
-    );
-    const answer = {
-      text: written,
-      originalText: null,
-      sources,
-      cards,
-      unverified,
-    };
-    return { status: 'COMPLETED', answer, trace: trace(state) };
-  }
-  state.request.emit({ type: 'replace', text: notice });
-  const originalText = written || null;
-  const answer = { text: notice, originalText, sources, cards, unverified: [] };
-  return { status: 'REPLACED', answer, trace: trace(state) };
+  const answer = {
+    text,
+    originalText: replaced ? original || null : null,
+    sources,
+    cards,
+    unverified: notice === null ? unverifiedIn(state, written) : [],
+  };
+  const status = notice === null ? 'COMPLETED' : 'REPLACED';
+  return { status, answer, trace: trace(state) };
 }
+
+const unverifiedIn = (state: RunState, written: string): string[] =>
+  unverifiedValues(written, evidenceOf(state), state.cards.length > 0);
 
 function noticeFor(state: RunState, written: string): string | null {
   if (state.refused) return REFUSAL_NOTICE;

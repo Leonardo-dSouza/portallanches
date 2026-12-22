@@ -2,8 +2,15 @@
 import type { ChatMenuEntry } from '../assistant.api.js';
 import type { AnswerCard, AnswerOption } from '../contracts/answer-parts.js';
 
-/** Um dígito só por opção. */
-export const MENU_LIMIT = 9;
+/** Pedido do dono (2026-12-22): no máximo 3 opções de refino por resposta. */
+export const MENU_LIMIT = 3;
+
+/** Mostra a tabela que a resposta não trouxe. O id não existe entre as opções dos cartões. */
+export const DETAILS_ENTRY: ChatMenuEntry = {
+  label: 'Ver detalhes',
+  cardIndex: 0,
+  optionId: 'details',
+};
 
 type PeriodOption = Extract<AnswerOption, { kind: 'period' }>;
 
@@ -24,7 +31,7 @@ const isChoice = (option: AnswerOption, card: AnswerCard): boolean =>
   (option.kind === 'period' && !coversCard(option, card));
 
 /**
- * Opções da resposta na ordem dos números, seguindo de um cartão para o outro, até 9. O período que o cartão já
+ * Opções da resposta na ordem dos números, seguindo de um cartão para o outro, até 3. O período que o cartão já
  * mostra sai.
  *
  * @example answerMenu([cartaoDaSemana])[0] // { label: 'Últimas 4 semanas', cardIndex: 0, optionId: 'ultimas_4_semanas' }

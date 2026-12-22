@@ -25,12 +25,26 @@ export type ConversationWindow = {
  */
 export const CARD_ON_SCREEN = '[Cartão na tela]';
 
+/**
+ * Tira a marca que o modelo às vezes copia, com o pedaço de tabela que vem depois dela (visto pelo dono em
+ * 2026-12-22, apesar da instrução). Marca no começo: só ela sai, porque o resto é a resposta.
+ *
+ * @example withoutCardMark('Foram 7 pedidos.\n\n[Cartão na tela]\nResumo das vendas') // 'Foram 7 pedidos.'
+ */
+export function withoutCardMark(text: string): string {
+  const [answer, ...copied] = text.split(CARD_ON_SCREEN);
+  if (copied.length === 0) return text;
+  return answer.trim() || copied.join('').trim();
+}
+
 const onScreen = (text: string): string => `${CARD_ON_SCREEN}\n${text}`;
 
 /** Resposta com cartão leva o texto dele junto ("e a 2L?" entende a tabela); a nascida de clique só tem o cartão. */
 function windowContent(message: ConversationMessage): string {
   const texts = message.cards.map(cardText);
-  const spoken = texts.includes(message.content) ? [] : [message.content];
+  const spoken = texts.includes(message.content)
+    ? []
+    : [withoutCardMark(message.content)];
   return [...spoken, ...texts.map(onScreen)].join('\n\n');
 }
 

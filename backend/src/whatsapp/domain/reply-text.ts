@@ -1,8 +1,9 @@
-// Texto da resposta no WhatsApp: a mesma frase e o mesmo cartão da aba, em texto, com as opções numeradas.
+// Texto da resposta no WhatsApp: a frase da resposta ou a tabela pedida, com as opções numeradas.
 import type {
   ChatAnswer,
   ChatMenuEntry,
 } from '../../assistant/assistant.api.js';
+import { phoneCard } from './card-layout.js';
 
 /** Limite da Meta para o corpo de um texto. */
 export const MESSAGE_MAX_LENGTH = 4096;
@@ -54,7 +55,11 @@ export function replyMessages(
   const { sentence, cardTexts, unverified, menu } = answer;
   const ending = joinBlocks([menuText(menu), warning]);
   const messages: string[] = [];
-  let rest = joinBlocks([sentence, ...cardTexts, unverifiedText(unverified)]);
+  let rest = joinBlocks([
+    sentence,
+    ...cardTexts.map(phoneCard),
+    unverifiedText(unverified),
+  ]);
   while (joinBlocks([rest, ending]).length > MESSAGE_MAX_LENGTH) {
     if (messages.length === REPLY_MAX_MESSAGES - 1) {
       return [...messages, lastWithCut(rest, ending)];

@@ -7,6 +7,7 @@ import { PRODUCT_SALES_CARD } from './answer-cards.fixture.js';
 import { cardText } from './card-text.js';
 import {
   CARD_ON_SCREEN,
+  withoutCardMark,
   CONVERSATION_WINDOW,
   conversationWindow,
 } from './conversation-window.js';
@@ -99,5 +100,34 @@ describe('conversationWindow', () => {
     const content = window.messages[1].content;
     expect(content.split(CARD_ON_SCREEN)).toHaveLength(3);
     expect(content.startsWith('m2\n\n')).toBe(true);
+  });
+
+  it('marca que o modelo escreveu numa resposta antiga não volta para ele', () => {
+    const copied = {
+      ...message(2, 'ASSISTANT'),
+      content: `Vendeu bem.\n\n${CARD_ON_SCREEN}\nResumo das vendas`,
+    };
+    const window = conversationWindow([message(1, 'USER'), copied]);
+
+    expect(window.messages[1].content).toBe('Vendeu bem.');
+  });
+});
+
+// Regressão 2026-12-22 (primeiro uso no WhatsApp): o modelo copiou a marca e o dono viu "[Cartão na tela]".
+describe('withoutCardMark', () => {
+  it('corta a marca e o que o modelo copiou depois dela', () => {
+    const text = `Hoje: R$ 0,00.\n\n${CARD_ON_SCREEN}\nResumo das vendas · hoje`;
+
+    expect(withoutCardMark(text)).toBe('Hoje: R$ 0,00.');
+  });
+
+  it('marca no começo: tira só a marca, a resposta fica', () => {
+    expect(withoutCardMark(`${CARD_ON_SCREEN}\nHoje: R$ 0,00.`)).toBe(
+      'Hoje: R$ 0,00.',
+    );
+  });
+
+  it('texto sem marca fica igual', () => {
+    expect(withoutCardMark('Hoje: R$ 0,00.')).toBe('Hoje: R$ 0,00.');
   });
 });

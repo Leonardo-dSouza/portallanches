@@ -9,7 +9,10 @@ import type {
   RunStepRecord,
   ToolCallRecord,
 } from '../contracts/assistant-run.js';
-import type { MessageSource } from '../contracts/conversation.js';
+import type {
+  ConversationChannel,
+  MessageSource,
+} from '../contracts/conversation.js';
 import type { EmitEvent } from '../contracts/stream-events.js';
 import type { TokenUsage } from '../contracts/token-usage.js';
 import { answerCardOf } from '../domain/answer-card.js';
@@ -27,6 +30,8 @@ export type RunRequest = {
   questions: readonly string[];
   cardTexts: readonly string[];
   today: string;
+  /** Por onde a pergunta veio: no WhatsApp a tabela não aparece junto. Ausente = aba. */
+  channel?: ConversationChannel;
   /** Aborta quando a aba fecha a conexão. */
   signal: AbortSignal;
   emit: EmitEvent;

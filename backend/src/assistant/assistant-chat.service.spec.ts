@@ -99,15 +99,15 @@ function answerOf(reply: ChatAnswer | ChatNotice): ChatAnswer {
 const notice = (text: string) => ({ kind: 'notice', text });
 
 describe('AssistantChatService.ask', () => {
-  it('responde com a frase sem negrito, o texto do cartão e o menu, na conversa do WhatsApp', async () => {
+  it('responde só com a frase, sem negrito; o cartão fica atrás de "Ver detalhes"', async () => {
     const { chat, repository } = setup();
 
     const answer = answerOf(await chat.ask(OWNER, ask));
 
     expect(answer.sentence).toBe('O consumo de pão está na tabela.');
-    expect(answer.cardTexts).toHaveLength(1);
-    expect(answer.cardTexts[0]).toContain('Consumo · últimas 4 semanas');
+    expect(answer.cardTexts).toEqual([]);
     expect(answer.menu.map((entry) => entry.label)).toEqual([
+      'Ver detalhes',
       'Esta semana',
       'Dezembro',
       'Novembro',
@@ -174,11 +174,36 @@ describe('AssistantChatService.choose', () => {
     return { ...context, answer };
   }
 
-  it('refaz a consulta sem o modelo: só o cartão, com menu novo', async () => {
+  it('"Ver detalhes" mostra o cartão gravado: sem modelo, sem consulta e com o mesmo menu valendo', async () => {
+    const { chat, repository, answer } = await asked();
+
+    const details = answerOf(
+      await chat.choose(OWNER, answer.messageId, answer.menu[0]),
+    );
+
+    expect(details).toMatchObject({
+      messageId: answer.messageId,
+      sentence: null,
+      menu: [],
+    });
+    expect(details.cardTexts[0]).toContain('Consumo · últimas 4 semanas');
+    expect(repository.runs).toHaveLength(1);
+    expect(await chat.menuOf(OWNER, answer.messageId)).toEqual(answer.menu);
+  });
+
+  it('"Ver detalhes" de resposta apagada: consulta antiga', async () => {
+    const { chat, answer } = await asked();
+
+    expect(await chat.choose(OWNER, 999, answer.menu[0])).toEqual(
+      notice('Consulta antiga: pergunte de novo.'),
+    );
+  });
+
+  it('refaz a consulta sem o modelo: só o cartão, com menu novo e sem "Ver detalhes"', async () => {
     const { chat, repository, answer } = await asked();
 
     const redone = answerOf(
-      await chat.choose(OWNER, answer.messageId, answer.menu[0]),
+      await chat.choose(OWNER, answer.messageId, answer.menu[1]),
     );
 
     expect(redone.sentence).toBeNull();
@@ -194,7 +219,7 @@ describe('AssistantChatService.choose', () => {
     const { chat, repository, answer } = await asked();
     repository.steps.clear();
 
-    expect(await chat.choose(OWNER, answer.messageId, answer.menu[0])).toEqual(
+    expect(await chat.choose(OWNER, answer.messageId, answer.menu[1])).toEqual(
       notice('Consulta antiga: pergunte de novo.'),
     );
   });
@@ -202,12 +227,12 @@ describe('AssistantChatService.choose', () => {
   it('leitura caída ou opção recusada: tente de novo', async () => {
     const broken = await asked({ refineToolkit: brokenToolkit() });
     const { chat, answer } = broken;
-    const unknown = { ...answer.menu[0], optionId: 'nao-existe' };
+    const unknown = { ...answer.menu[1], optionId: 'nao-existe' };
     const expected = notice(
       'Não consegui consultar agora. Tente de novo em instantes.',
     );
 
-    expect(await chat.choose(OWNER, answer.messageId, answer.menu[0])).toEqual(
+    expect(await chat.choose(OWNER, answer.messageId, answer.menu[1])).toEqual(
       expected,
     );
     expect(await chat.choose(OWNER, answer.messageId, unknown)).toEqual(
@@ -219,7 +244,7 @@ describe('AssistantChatService.choose', () => {
     const { chat, repository, answer } = await asked();
     repository.seedRun({ userId: OWNER.id, status: 'RUNNING' });
 
-    expect(await chat.choose(OWNER, answer.messageId, answer.menu[0])).toEqual(
+    expect(await chat.choose(OWNER, answer.messageId, answer.menu[1])).toEqual(
       notice(ERROR_MESSAGES.ASSISTANT_BUSY),
     );
   });
