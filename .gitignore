@@ -45,6 +45,8 @@ lerna-debug.log*
 /MEMORY.md
 # Endereço ssh do servidor de produção (usuario@ip), lido pelo deploy/backup-prod.sh
 /deploy/prod-host
+# Configuração e credencial do Cloudflare Tunnel (TUNNEL_CONFIG_DIR do docker-compose.prod.yml).
+/.tunnel/
 
 # Guias copiados para leitura local (deploy, impressora): não versionar.
 /docs_para_ler/

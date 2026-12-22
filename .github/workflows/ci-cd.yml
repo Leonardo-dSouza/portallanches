@@ -90,6 +90,9 @@ jobs:
       - run: deploy/tests/web-headers.test.sh
       # O mesmo nginx com a configuração da porta pública do bot: 2 rotas, limites e nada do token no log.
       - run: deploy/tests/bot-nginx.test.sh
+      # Rotas do Cloudflare Tunnel, isolamento dos contêineres dele e regras do firewall do note.
+      - run: deploy/tests/tunnel-config.test.sh
+      - run: deploy/tests/firewall.test.sh
 
   images:
     name: imagem ${{ matrix.image }}

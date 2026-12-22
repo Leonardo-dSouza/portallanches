@@ -123,9 +123,50 @@ services:
       backend:
         condition: service_healthy
 
+  # Porta pública do bot do WhatsApp (2026-12-22), só com o profile `tunnel` (COMPOSE_PROFILES no .env.prod). A mesma
+  # imagem do `web` com outra configuração: 2 rotas, sem a tela nem a API da loja. É o único elo entre o Tunnel e o
+  # backend. Sem `depends_on`: o nginx procura o backend a cada pedido, e a loja não depende dele nem ele da loja.
+  bot-web:
+    image: ghcr.io/leonardo-dsouza/portallanches-web:deployed
+    pull_policy: never
+    restart: unless-stopped
+    profiles: [tunnel]
+    command: ["nginx", "-c", "/etc/nginx/bot-nginx.conf", "-g", "daemon off;"]
+    networks: [tunel, web]
+    <<: *hardening
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    mem_limit: 64m
+    cpus: 0.5
+
+  # Saída para a Cloudflare: nenhuma porta aberta no roteador. Só enxerga o bot-web; o firewall do note
+  # (deploy/host/portallanches-firewall.sh) barra a rede da loja, os outros contêineres e o próprio note.
+  cloudflared:
+    # Versão e digest juntos (S-13). Sem atualização sozinha: conferir uma vez por mês.
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    restart: unless-stopped
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.yml", "run"]
+    # O usuário do note, dono da credencial em modo 600.
+    user: "${TUNNEL_UID:-1000}"
+    volumes:
+      - ${TUNNEL_CONFIG_DIR:-./.tunnel}:/etc/cloudflared:ro
+    networks: [tunel]
+    # O DNS do roteador fica atrás do bloqueio do firewall.
+    dns: [1.1.1.1, 1.0.0.1]
+    <<: *hardening
+    cap_drop: [ALL]
+    mem_limit: 128m
+    cpus: 0.5
+
 networks:
   dados:
   web:
+  # Sub-rede fixa porque o firewall do note a conhece pelo endereço (TUNNEL_CIDR em /etc/default/portallanches-firewall).
+  tunel:
+    ipam:
+      config:
+        - subnet: ${TUNNEL_CIDR:-172.31.250.0/24}
 
 volumes:
   pgdata_prod:

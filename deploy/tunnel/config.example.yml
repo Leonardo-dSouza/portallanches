@@ -1,0 +1,11 @@
+# Cloudflare Tunnel do bot do WhatsApp (2026-12-22). No note, copie para a pasta de TUNNEL_CONFIG_DIR como config.yml,
+# troque o UUID e o nome, e ponha ao lado a credencial do Tunnel como credentials.json (modo 600). Nenhum dos dois vai
+# para o git. As rotas ficam neste arquivo, e não no painel, para passarem por teste (deploy/tests/tunnel-config.test.sh).
+tunnel: <UUID do tunnel>
+credentials-file: /etc/cloudflared/credentials.json
+ingress:
+  - hostname: bot.exemplo.com.br
+    path: ^/(webhook/whatsapp|privacidade)$
+    service: http://bot-web:8081
+  # Qualquer outro caminho ou nome morre aqui, antes de entrar no note.
+  - service: http_status:404

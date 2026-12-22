@@ -20,6 +20,7 @@ source "$REPO_DIR/deploy/lib/host-common.sh"
 readonly SSHD_DROPIN="/etc/ssh/sshd_config.d/10-portallanches.conf"
 readonly FIREWALL_BIN="/usr/local/sbin/portallanches-firewall"
 readonly FIREWALL_UNIT="portallanches-firewall.service"
+readonly FIREWALL_DEFAULTS="/etc/default/portallanches-firewall"
 
 main() {
   [[ "$(id -u)" == 0 ]] || fail "rode com sudo (esperado: root; veio uid $(id -u))"
@@ -60,12 +61,14 @@ enable_security_updates() {
 }
 
 install_firewall() {
-  local cidr="${1:-}" iface
+  local cidr="${1:-}" iface tunnel_line
   require_lan_cidr "$cidr"
   iface="$(ip -4 -o route show "$cidr" | awk '{ print $3; exit }')"
   [[ -n "$iface" ]] || fail "nenhuma placa de rede do note está em $cidr (esperado: a rede da loja)"
   install -m 755 "$REPO_DIR/deploy/host/portallanches-firewall.sh" "$FIREWALL_BIN"
-  printf 'LAN_CIDR=%s\nLAN_IFACE=%s\n' "$cidr" "$iface" >/etc/default/portallanches-firewall
+  # Reinstalar o firewall não pode soltar a rede do Tunnel: a linha dela, posta à mão, continua.
+  tunnel_line="$(grep -E '^TUNNEL_CIDR=' "$FIREWALL_DEFAULTS" 2>/dev/null || true)"
+  printf 'LAN_CIDR=%s\nLAN_IFACE=%s\n%s\n' "$cidr" "$iface" "$tunnel_line" >"$FIREWALL_DEFAULTS"
   install -m 644 "$REPO_DIR/deploy/host/$FIREWALL_UNIT" "/etc/systemd/system/$FIREWALL_UNIT"
   systemctl daemon-reload
   systemctl enable --quiet "$FIREWALL_UNIT"
