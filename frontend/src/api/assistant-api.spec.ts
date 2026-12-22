@@ -17,6 +17,7 @@ function clientWithAnswer(): FakeApiClient {
     {
       id: 3,
       title: 'quantas cocas vendi?',
+      channel: 'TAB',
       lastMessageAt: '2026-12-16T22:00:00.000Z',
       messages: [
         savedMessage({
@@ -44,7 +45,12 @@ describe('createAssistantApi', () => {
 
     expect(status).toEqual({ enabled: true, model: 'claude-haiku-5-5' });
     expect(list).toEqual([
-      { id, title: null, lastMessageAt: '2026-12-16T22:00:00.000Z' },
+      {
+        id,
+        title: null,
+        channel: 'TAB',
+        lastMessageAt: '2026-12-16T22:00:00.000Z',
+      },
     ]);
     expect(detail.messages).toEqual([]);
     expect(client.lines).toEqual([

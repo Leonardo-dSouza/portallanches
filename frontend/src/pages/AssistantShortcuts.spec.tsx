@@ -24,6 +24,7 @@ function salesClient(): FakeApiClient {
     {
       id: 7,
       title: 'quantas cocas vendi?',
+      channel: 'TAB',
       lastMessageAt: '2026-12-16T22:00:00.000Z',
       messages: [
         savedMessage({ id: 1, role: 'USER', content: 'quantas cocas vendi?' }),

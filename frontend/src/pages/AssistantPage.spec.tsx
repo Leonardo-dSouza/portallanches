@@ -216,6 +216,7 @@ describe('AssistantPage', () => {
       {
         id: 7,
         title: 'quanto tenho de fiado?',
+        channel: 'TAB',
         lastMessageAt: '2026-12-15T22:00:00.000Z',
         messages: [
           savedMessage({
@@ -247,12 +248,31 @@ describe('AssistantPage', () => {
     expect(screen.getByText('De onde veio')).toBeInTheDocument();
   });
 
+  it('na lista, só a conversa do WhatsApp diz de onde veio', async () => {
+    const client = new FakeApiClient();
+    const talk = { lastMessageAt: '2026-12-15T22:00:00.000Z', messages: [] };
+    client.assistant.conversations = [
+      { ...talk, id: 5, title: 'estoque de queijo', channel: 'TAB' },
+      { ...talk, id: 6, title: 'vendas de ontem', channel: 'WHATSAPP' },
+    ];
+    renderPage(client);
+
+    const fromTab = await screen.findByRole('button', {
+      name: /^estoque de queijo/,
+    });
+    const fromPhone = screen.getByRole('button', { name: /^vendas de ontem/ });
+
+    expect(fromTab).toHaveTextContent(/15\/12$/);
+    expect(fromPhone).toHaveTextContent(/15\/12 · WhatsApp$/);
+  });
+
   it('apaga uma conversa depois de confirmar', async () => {
     const client = new FakeApiClient();
     client.assistant.conversations = [
       {
         id: 5,
         title: 'estoque de queijo',
+        channel: 'TAB',
         lastMessageAt: '2026-12-15T22:00:00.000Z',
         messages: [],
       },

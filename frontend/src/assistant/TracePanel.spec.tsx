@@ -53,6 +53,7 @@ function show(trace: TraceView | null) {
     {
       id: 3,
       title: 'fiado',
+      channel: 'TAB',
       lastMessageAt: '2026-12-16T22:00:00.000Z',
       messages: [savedMessage({ id: 2, role: 'ASSISTANT', content: 'ok' })],
     },

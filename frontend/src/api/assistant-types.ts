@@ -29,10 +29,14 @@ export interface AssistantMessage {
   createdAt: string;
 }
 
+/** De onde a conversa veio: esta aba ou o bot do WhatsApp. */
+export type ConversationChannel = 'TAB' | 'WHATSAPP';
+
 export interface ConversationSummary {
   id: number;
   /** Primeira pergunta (até 60 caracteres); nulo até a primeira pergunta. */
   title: string | null;
+  channel: ConversationChannel;
   lastMessageAt: string;
 }
 

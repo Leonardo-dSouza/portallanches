@@ -21,6 +21,12 @@ const dayMonthOf = (iso: string): string =>
     month: '2-digit',
   });
 
+/** A data e, na conversa do celular, de onde ela veio: as da aba são o normal e não precisam de marca. */
+const subtitleOf = ({ channel, lastMessageAt }: ConversationSummary): string =>
+  channel === 'WHATSAPP'
+    ? `${dayMonthOf(lastMessageAt)} · WhatsApp`
+    : dayMonthOf(lastMessageAt);
+
 function OpenButton({ conversation, activeId, onSelect }: ItemProps) {
   const active = conversation.id === activeId;
   return (
@@ -33,7 +39,7 @@ function OpenButton({ conversation, activeId, onSelect }: ItemProps) {
       <span className="assistant-conversation-title">
         {titleOf(conversation)}
       </span>
-      <span className="hint">{dayMonthOf(conversation.lastMessageAt)}</span>
+      <span className="hint">{subtitleOf(conversation)}</span>
     </button>
   );
 }

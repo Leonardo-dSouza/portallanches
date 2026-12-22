@@ -1,5 +1,6 @@
 import type { Dispatch } from 'react';
 import type { AssistantApi } from '../api/assistant-api';
+import type { ConversationDetail } from '../api/assistant-types';
 import type { ChatAction } from './chat-state';
 
 interface ConversationDeps {
@@ -18,7 +19,13 @@ export async function ensureConversation(
 ): Promise<number> {
   if (current !== null) return current;
   const { id } = await deps.api.createConversation();
-  const conversation = { id, title: null, lastMessageAt: '', messages: [] };
+  const conversation: ConversationDetail = {
+    id,
+    title: null,
+    channel: 'TAB',
+    lastMessageAt: '',
+    messages: [],
+  };
   deps.dispatch({ type: 'loaded', conversation });
   return id;
 }

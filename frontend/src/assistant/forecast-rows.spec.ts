@@ -44,7 +44,12 @@ describe('formatCount', () => {
 
 describe('titleOf', () => {
   it('conversa sem pergunta ainda tem um nome na lista', () => {
-    const summary = { id: 1, title: null, lastMessageAt: '' };
+    const summary = {
+      id: 1,
+      title: null,
+      channel: 'TAB' as const,
+      lastMessageAt: '',
+    };
 
     expect(titleOf(summary)).toBe('Conversa sem pergunta');
     expect(titleOf({ ...summary, title: 'quanto pão?' })).toBe('quanto pão?');

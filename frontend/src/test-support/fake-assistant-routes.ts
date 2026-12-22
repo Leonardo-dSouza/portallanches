@@ -24,15 +24,20 @@ export class FakeAssistantData {
 
   create(): { id: number } {
     const id = this.nextId++;
-    const conversation = { id, title: null, lastMessageAt: this.now };
-    this.conversations.push({ ...conversation, messages: [] });
+    this.conversations.push({
+      id,
+      title: null,
+      channel: 'TAB',
+      lastMessageAt: this.now,
+      messages: [],
+    });
     return { id };
   }
 
   summaries(): ConversationSummary[] {
     return [...this.conversations]
       .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt))
-      .map(({ id, title, lastMessageAt }) => ({ id, title, lastMessageAt }));
+      .map(({ messages: _messages, ...summary }) => summary);
   }
 
   find(id: number): ConversationDetail {
