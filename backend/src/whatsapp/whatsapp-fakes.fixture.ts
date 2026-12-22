@@ -1,0 +1,125 @@
+import type { ActiveAdminReader } from '../auth/auth.api.js';
+import type { SessionUser } from '../auth/session-user.js';
+import type {
+  NewWhatsappMessage,
+  PendingMessage,
+  WhatsappMessageRepository,
+} from './persistence/whatsapp-message-repository.js';
+import type {
+  MessageIntake,
+  ReceivedMessage,
+} from './receive-webhook.service.js';
+import type { WhatsappLogEntry } from './whatsapp-log.js';
+
+export const DONO: SessionUser = { id: 1, name: 'dono', role: 'ADMIN' };
+
+/** Admins ativos por login; CAIXA e inativo simplesmente não estão aqui, como na consulta real. */
+export class FakeActiveAdmins implements ActiveAdminReader {
+  constructor(private readonly admins: Record<string, SessionUser>) {}
+
+  findActiveAdmin(username: string): Promise<SessionUser | null> {
+    return Promise.resolve(this.admins[username] ?? null);
+  }
+}
+
+/** Guarda o que chegou em vez de responder. */
+export class FakeMessageIntake implements MessageIntake {
+  readonly accepted: ReceivedMessage[] = [];
+
+  accept(message: ReceivedMessage): void {
+    this.accepted.push(message);
+  }
+}
+
+/** Guarda as linhas em vez de escrever no log. */
+export class FakeWhatsappLog {
+  readonly entries: WhatsappLogEntry[] = [];
+  readonly write = (entry: WhatsappLogEntry): void => {
+    this.entries.push(entry);
+  };
+}
+
+export type StoredWhatsappMessage = NewWhatsappMessage & {
+  id: number;
+  status: 'RECEIVED' | 'ANSWERED' | 'FAILED';
+  sentCount: number;
+  answerMessageId: number | null;
+  finishedAt: Date | null;
+};
+
+/** Tabela `whatsapp_messages` em memória, com o id da Meta único. */
+export class FakeWhatsappMessages implements WhatsappMessageRepository {
+  rows: StoredWhatsappMessage[] = [];
+
+  seed(row: Partial<StoredWhatsappMessage> & NewWhatsappMessage) {
+    const stored: StoredWhatsappMessage = {
+      id: this.rows.length + 1,
+      status: 'RECEIVED',
+      sentCount: 0,
+      answerMessageId: null,
+      finishedAt: null,
+      ...row,
+    };
+    this.rows.push(stored);
+    return stored;
+  }
+
+  private byId(id: number): StoredWhatsappMessage {
+    const row = this.rows.find((item) => item.id === id);
+    if (!row) throw new Error(`linha ${id} não existe`);
+    return row;
+  }
+
+  record(message: NewWhatsappMessage): Promise<number | null> {
+    const known = this.rows.some((row) => row.metaId === message.metaId);
+    return Promise.resolve(known ? null : this.seed(message).id);
+  }
+
+  async addSent(id: number): Promise<void> {
+    this.byId(id).sentCount += 1;
+  }
+
+  async attachAnswer(id: number, answerId: number | null): Promise<void> {
+    this.byId(id).answerMessageId = answerId;
+  }
+
+  async finish(
+    id: number,
+    result: { status: 'ANSWERED' | 'FAILED'; at: Date },
+  ): Promise<void> {
+    const row = this.byId(id);
+    row.status = result.status;
+    row.finishedAt = result.at;
+  }
+
+  lastAnswerId(userId: number, phone: string): Promise<number | null> {
+    const last = this.rows.findLast(
+      (row) =>
+        row.userId === userId &&
+        row.phone === phone &&
+        row.answerMessageId !== null,
+    );
+    return Promise.resolve(last?.answerMessageId ?? null);
+  }
+
+  sentSince(since: Date): Promise<number> {
+    const recent = this.rows.filter((row) => row.receivedAt >= since);
+    return Promise.resolve(recent.reduce((sum, row) => sum + row.sentCount, 0));
+  }
+
+  failPending(at: Date): Promise<PendingMessage[]> {
+    const pending = this.rows.filter((row) => row.status === 'RECEIVED');
+    for (const row of pending) {
+      row.status = 'FAILED';
+      row.finishedAt = at;
+    }
+    return Promise.resolve(pending.map((row) => ({ ...row })));
+  }
+
+  deleteBefore(before: Date): Promise<number> {
+    const kept = this.rows.filter((row) => row.receivedAt >= before);
+    const removed = this.rows.length - kept.length;
+    this.rows = kept;
+    return Promise.resolve(removed);
+  }
+}

@@ -3,6 +3,7 @@ import { PrismaClient } from '../generated/prisma/client.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
 import type { StoredUser, UserRepository } from './user-repository.js';
 import type { AdminPin } from './auth.api.js';
+import type { SessionUser } from './session-user.js';
 
 @Injectable()
 export class PrismaUserRepository implements UserRepository {
@@ -12,6 +13,13 @@ export class PrismaUserRepository implements UserRepository {
     return this.prisma.user.findFirst({
       where: { username, active: true },
       select: { id: true, name: true, role: true, passwordHash: true },
+    });
+  }
+
+  findActiveAdmin(username: string): Promise<SessionUser | null> {
+    return this.prisma.user.findFirst({
+      where: { username, active: true, role: 'ADMIN' },
+      select: { id: true, name: true, role: true },
     });
   }
 

@@ -8,6 +8,7 @@ import { hashPassword } from './password-hasher.js';
 import type { SecurityEvent } from './security-log.js';
 import type { StoredUser, UserRepository } from './user-repository.js';
 import type { AdminPin } from './auth.api.js';
+import type { SessionUser } from './session-user.js';
 
 /** Usuários em memória, procurados pelo nome (como o `username` da tabela), e os códigos do gerente. */
 export class FakeUserRepository implements UserRepository {
@@ -18,6 +19,12 @@ export class FakeUserRepository implements UserRepository {
 
   async findActiveByUsername(username: string): Promise<StoredUser | null> {
     return this.users.find((user) => user.name === username) ?? null;
+  }
+
+  async findActiveAdmin(username: string): Promise<SessionUser | null> {
+    const user = await this.findActiveByUsername(username);
+    if (user?.role !== 'ADMIN') return null;
+    return { id: user.id, name: user.name, role: user.role };
   }
 
   async listActiveAdminPins(): Promise<AdminPin[]> {

@@ -1,4 +1,5 @@
 import { Body, Controller, Module, Post, Put } from '@nestjs/common';
+import { gzipSync } from 'node:zlib';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
@@ -19,6 +20,12 @@ class EchoController {
   @Post('expense-invoices/preview')
   preview(@Body() body: unknown) {
     return { size: JSON.stringify(body).length };
+  }
+
+  @Post('webhook/whatsapp')
+  webhook(@Body() body: unknown) {
+    const raw = Buffer.isBuffer(body);
+    return { raw, text: raw && body.length < 100 ? body.toString() : null };
   }
 
   @Put('expenses/:id')
@@ -81,6 +88,36 @@ describe('setupHttpServer', () => {
       .set('X-Forwarded-For', '6.6.6.6, 10.0.0.2')
       .send({});
     expect(response.body.origin).toBe('10.0.0.2');
+  });
+
+  const webhook = () =>
+    request(app.getHttpServer())
+      .post('/webhook/whatsapp')
+      .set('Content-Type', 'application/json');
+
+  it('o webhook do WhatsApp recebe os bytes exatos: a assinatura é sobre eles', async () => {
+    const response = await webhook().send('{"a": 1}').expect(201);
+
+    expect(response.body).toEqual({ raw: true, text: '{"a": 1}' });
+  });
+
+  it('o webhook aceita 2 MB (a Meta manda até 3 MB); 4 MB não', async () => {
+    await webhook()
+      .send(JSON.stringify(padded(2_000_000)))
+      .expect(201);
+    await webhook()
+      .send(JSON.stringify(padded(4_000_000)))
+      .expect(413);
+  });
+
+  it('webhook comprimido é recusado: descomprimir mudaria os bytes assinados', async () => {
+    const zipped = gzipSync('{"a": 1}');
+
+    await webhook()
+      .set('Content-Encoding', 'gzip')
+      .serialize((body: unknown) => body as string)
+      .send(zipped)
+      .expect(415);
   });
 
   it('não anuncia o Express', async () => {
