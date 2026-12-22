@@ -73,13 +73,17 @@ describe('PrismaAssistantRepository (Etapa 1.5)', () => {
       id: 5,
       conversationId: 3,
       runId: 9,
+      content: 'Coca vendeu bem.',
       cards: [CARD, { lixo: true }, 'x'],
+      unverified: ['R$ 5,00', 3],
     };
     expect(await repository.findAnswerMessage(1, 5)).toEqual({
       id: 5,
       conversationId: 3,
       runId: 9,
+      content: 'Coca vendeu bem.',
       cards: [CARD],
+      unverified: ['R$ 5,00'],
     });
   });
 

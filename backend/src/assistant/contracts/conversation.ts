@@ -47,10 +47,12 @@ export type SavedAnswer = {
   refineOf: number | null;
 };
 
-/** O que o refino precisa de uma resposta gravada (só do dono da conversa). */
+/** O que o refino e os canais sem tela precisam de uma resposta gravada (só do dono da conversa). */
 export type StoredAnswer = {
   id: number;
   conversationId: number;
+  content: string;
   cards: AnswerCard[];
+  unverified: string[];
   runId: number | null;
 };

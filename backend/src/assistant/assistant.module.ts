@@ -9,6 +9,8 @@ import { StockModule } from '../stock/stock.module.js';
 import { AskAssistantService } from './ask-assistant.service.js';
 import { ASSISTANT_LOG, jsonAssistantLog } from './assistant-log.js';
 import { ASSISTANT_RUNNER_PROVIDER } from './assistant-runner.provider.js';
+import { ASSISTANT_CHAT } from './assistant.api.js';
+import { AssistantChatService } from './assistant-chat.service.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
 import {
   ASSISTANT_TOOLKIT_PROVIDER,
@@ -67,6 +69,9 @@ import {
     RefineAnswerService,
     ItemAliasesService,
     ShortcutsService,
+    { provide: ASSISTANT_CHAT, useClass: AssistantChatService },
   ],
+  // Outros canais (WhatsApp) só enxergam a porta pública de assistant.api.ts.
+  exports: [ASSISTANT_CHAT],
 })
 export class AssistantModule {}

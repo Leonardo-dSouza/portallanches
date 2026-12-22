@@ -170,6 +170,10 @@ export class FakeAssistantRepository implements AssistantRepository {
     return this.removeWhere(idle);
   }
 
+  async deleteAllIdleConversations(idleBefore: Date): Promise<number> {
+    return this.removeWhere((item) => item.lastMessageAt < idleBefore);
+  }
+
   async findConversation(
     userId: number,
     conversationId: number,
@@ -239,6 +243,12 @@ export class FakeAssistantRepository implements AssistantRepository {
     run.finished = finished;
   }
 
+  async failRunning(_at: Date): Promise<number> {
+    const open = this.runs.filter((run) => run.status === 'RUNNING');
+    for (const run of open) run.status = 'FAILED';
+    return open.length;
+  }
+
   async addSteps(runId: number, steps: RunStepRecord[]): Promise<void> {
     this.steps.set(runId, [...(this.steps.get(runId) ?? []), ...steps]);
   }
@@ -261,8 +271,9 @@ export class FakeAssistantRepository implements AssistantRepository {
   ): Promise<StoredAnswer | null> {
     const owned = this.ownedMessage(userId, messageId);
     if (!owned || owned.message.role !== 'ASSISTANT') return null;
-    const { id, cards, runId } = owned.message;
-    return { id, conversationId: owned.conversation.id, cards, runId };
+    const { id, content, cards, unverified, runId } = owned.message;
+    const conversationId = owned.conversation.id;
+    return { id, conversationId, content, cards, unverified, runId };
   }
 
   async findStep(

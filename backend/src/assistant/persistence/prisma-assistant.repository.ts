@@ -55,6 +55,14 @@ const MESSAGE_FIELDS = {
   refineOf: true,
   createdAt: true,
 } as const;
+const ANSWER_FIELDS = {
+  id: true,
+  conversationId: true,
+  content: true,
+  runId: true,
+  cards: true,
+  unverified: true,
+} as const;
 const STEP_FIELDS = {
   index: true,
   kind: true,
@@ -201,6 +209,13 @@ export class PrismaAssistantRepository implements AssistantRepository {
     return deleted.count;
   }
 
+  async deleteAllIdleConversations(idleBefore: Date): Promise<number> {
+    const deleted = await this.prisma.assistantConversation.deleteMany({
+      where: { lastMessageAt: { lt: idleBefore } },
+    });
+    return deleted.count;
+  }
+
   async findConversation(
     userId: number,
     conversationId: number,
@@ -289,6 +304,14 @@ export class PrismaAssistantRepository implements AssistantRepository {
     });
   }
 
+  async failRunning(at: Date): Promise<number> {
+    const failed = await this.prisma.assistantRun.updateMany({
+      where: { status: 'RUNNING' },
+      data: { status: 'FAILED', finishedAt: at },
+    });
+    return failed.count;
+  }
+
   async addSteps(runId: number, steps: RunStepRecord[]): Promise<void> {
     if (steps.length === 0) return;
     await this.prisma.assistantRunStep.createMany({
@@ -302,9 +325,11 @@ export class PrismaAssistantRepository implements AssistantRepository {
   ): Promise<StoredAnswer | null> {
     const row = await this.prisma.assistantMessage.findFirst({
       where: { id: messageId, role: 'ASSISTANT', conversation: { userId } },
-      select: { id: true, conversationId: true, runId: true, cards: true },
+      select: ANSWER_FIELDS,
     });
-    return row && { ...row, cards: toCards(row.cards) };
+    if (!row) return null;
+    const unverified = toStrings(row.unverified);
+    return { ...row, cards: toCards(row.cards), unverified };
   }
 
   async findStep(

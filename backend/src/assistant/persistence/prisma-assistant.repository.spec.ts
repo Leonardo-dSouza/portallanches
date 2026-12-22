@@ -112,3 +112,24 @@ describe('PrismaAssistantRepository: canal da conversa', () => {
     ]);
   });
 });
+
+describe('PrismaAssistantRepository: subida do servidor', () => {
+  it('fecha só as execuções abertas e apaga as conversas paradas de todos', async () => {
+    const prisma = new FakeAssistantPrisma();
+    prisma.deletedCount = 2;
+    const repository = new PrismaAssistantRepository(prisma.asClient());
+
+    expect(await repository.failRunning(createdAt)).toBe(2);
+    expect(await repository.deleteAllIdleConversations(createdAt)).toBe(2);
+
+    expect(prisma.argsOf('assistantRun', 'updateMany')).toEqual([
+      {
+        where: { status: 'RUNNING' },
+        data: { status: 'FAILED', finishedAt: createdAt },
+      },
+    ]);
+    expect(prisma.argsOf('assistantConversation', 'deleteMany')).toEqual([
+      { where: { lastMessageAt: { lt: createdAt } } },
+    ]);
+  });
+});

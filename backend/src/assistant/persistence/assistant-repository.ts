@@ -32,6 +32,8 @@ export interface AssistantRepository {
   ): Promise<number | null>;
   /** Apaga as conversas do usuário com a última mensagem antes de `idleBefore`; devolve quantas. */
   deleteIdleConversations(userId: number, idleBefore: Date): Promise<number>;
+  /** O mesmo para todos os usuários (limpeza na subida). */
+  deleteAllIdleConversations(idleBefore: Date): Promise<number>;
   findConversation(
     userId: number,
     conversationId: number,
@@ -58,6 +60,8 @@ export interface AssistantRepository {
     guard: (runs: RecentRun[]) => void,
   ): Promise<number>;
   finishRun(runId: number, run: FinishedRun): Promise<void>;
+  /** Fecha como FAILED as execuções que um reinício deixou abertas; devolve quantas. Só na subida. */
+  failRunning(at: Date): Promise<number>;
   addSteps(runId: number, steps: RunStepRecord[]): Promise<void>;
   /** Resposta do assistente numa conversa do usuário; `null` se não existe ou é de outro. */
   findAnswerMessage(

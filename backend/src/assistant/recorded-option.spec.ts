@@ -14,7 +14,9 @@ const CARD: AnswerCard = {
 const ANSWER: StoredAnswer = {
   id: 42,
   conversationId: 3,
+  content: 'Estoque',
   cards: [CARD],
+  unverified: [],
   runId: 7,
 };
 
