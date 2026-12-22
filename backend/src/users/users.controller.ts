@@ -62,8 +62,11 @@ export class UsersController {
 
   @Roles('ADMIN')
   @Post()
-  create(@Body() body: unknown): Promise<UserRecord> {
-    return this.users.create(body);
+  create(
+    @CurrentUser() actor: SessionUser,
+    @Body() body: unknown,
+  ): Promise<UserRecord> {
+    return this.users.create(actor, body);
   }
 
   @Roles('ADMIN')

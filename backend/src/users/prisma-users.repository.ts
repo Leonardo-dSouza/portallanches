@@ -12,6 +12,7 @@ const PUBLIC_FIELDS = {
   name: true,
   username: true,
   role: true,
+  superAdmin: true,
   active: true,
 } as const;
 

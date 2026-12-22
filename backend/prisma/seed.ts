@@ -30,6 +30,7 @@ async function seedUser(
       name: username,
       username,
       role,
+      superAdmin: role === Role.ADMIN,
       passwordHash: hashPassword(plainPassword),
     },
   });

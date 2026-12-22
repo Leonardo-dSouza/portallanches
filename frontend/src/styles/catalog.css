@@ -174,3 +174,12 @@
 .field textarea.delivery-code-message:focus-visible {
   @apply border-brand outline-2 outline-offset-1 outline-brand;
 }
+
+/* Usuários (2026-12-22): com o painel aberto em 1024 px as ações ficavam cortadas. Login e Senha voltam ao fechar. */
+@media (min-width: 64rem) {
+  .catalog-layout[data-panel='true']
+    .user-table
+    :is(th, td):is(:nth-child(2), :nth-child(4)) {
+    @apply hidden;
+  }
+}

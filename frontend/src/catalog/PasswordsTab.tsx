@@ -5,39 +5,9 @@ import type { PasswordApi, UserSummary } from '../api/password-api';
 import { useAuth } from '../auth/auth-context';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
-import { usePasswordForm, type PasswordFormState } from './use-password-form';
+import { FormMessage, NewPasswordFields } from './NewPasswordFields';
+import { usePasswordForm } from './use-password-form';
 import { useManagerPinForm } from './use-manager-pin-form';
-
-/** Nova e repetir, as duas como senha (nunca aparecem na tela). */
-function NewPasswordFields({ form }: { form: PasswordFormState }) {
-  return (
-    <>
-      <TextField
-        label={`Senha nova (${form.minLength} ou mais caracteres)`}
-        type="password"
-        autoComplete="new-password"
-        value={form.typed}
-        onChange={form.setTyped}
-      />
-      <TextField
-        label="Repita a senha nova"
-        type="password"
-        autoComplete="new-password"
-        value={form.repeated}
-        onChange={form.setRepeated}
-      />
-    </>
-  );
-}
-
-function FormMessage({ form }: { form: PasswordFormState }) {
-  if (!form.message) return null;
-  return (
-    <p className="hint" role="status">
-      {form.message}
-    </p>
-  );
-}
 
 /** A do admin logado: pede a atual; trocar encerra as sessões e é preciso entrar de novo. */
 function AdminPasswordForm({ passwords }: { passwords: PasswordApi }) {

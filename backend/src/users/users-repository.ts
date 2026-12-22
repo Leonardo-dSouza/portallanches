@@ -8,6 +8,8 @@ export interface UserRecord {
   name: string;
   username: string;
   role: UserRole;
+  /** O único que cria, desativa e troca a senha de outros admins (2026-12-22). */
+  superAdmin: boolean;
   active: boolean;
 }
 

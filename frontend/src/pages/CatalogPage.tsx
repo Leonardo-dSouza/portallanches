@@ -18,7 +18,9 @@ import { ProductsTab } from '../catalog/ProductsTab';
 import { StockWarningSetting } from '../catalog/StockWarningSetting';
 import { CashierSettingsTab } from '../catalog/CashierSettingsTab';
 import { PasswordsTab } from '../catalog/PasswordsTab';
+import { UsersTab } from '../catalog/UsersTab';
 import { createPasswordApi, type PasswordApi } from '../api/password-api';
+import { createUserApi, type UserApi } from '../api/user-api';
 import { SubSections } from '../components/SubSections';
 import { SuppliesTab } from '../catalog/SuppliesTab';
 import { TicketTab } from '../catalog/TicketTab';
@@ -54,6 +56,7 @@ interface CatalogApis {
   products: ProductApi;
   settings: SettingsApi;
   passwords: PasswordApi;
+  users: UserApi;
 }
 
 function useCatalogApis(): CatalogApis {
@@ -66,6 +69,7 @@ function useCatalogApis(): CatalogApis {
       products: createProductApi(api),
       settings: createSettingsApi(api),
       passwords: createPasswordApi(api),
+      users: createUserApi(api),
     }),
     [api],
   );
@@ -149,7 +153,8 @@ function PaymentsSections({ cash, admin, settings }: CatalogApis) {
   );
 }
 
-function TicketSections({ settings, products, passwords }: CatalogApis) {
+function TicketSections(apis: CatalogApis) {
+  const { settings, products, passwords, users } = apis;
   return (
     <SubSections
       sections={[
@@ -172,6 +177,11 @@ function TicketSections({ settings, products, passwords }: CatalogApis) {
           id: 'passwords',
           label: 'Senhas',
           render: () => <PasswordsTab passwords={passwords} />,
+        },
+        {
+          id: 'users',
+          label: 'Usuários',
+          render: () => <UsersTab passwords={passwords} users={users} />,
         },
       ]}
     />

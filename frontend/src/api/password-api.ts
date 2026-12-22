@@ -7,6 +7,8 @@ export interface UserSummary {
   name: string;
   username: string;
   role: UserRole;
+  /** O único que mexe nos admins (2026-12-22). */
+  superAdmin: boolean;
   active: boolean;
 }
 

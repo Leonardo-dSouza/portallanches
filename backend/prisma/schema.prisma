@@ -63,6 +63,8 @@ model User {
   // no lugar da senha de login. Nulo = não cadastrado.
   managerPinHash String?  @map("manager_pin_hash")
   role           Role
+  // Marca, não perfil: em tudo o mais ele é um ADMIN. No máximo um, sempre ADMIN ativo (CHECK e índice na migration).
+  superAdmin     Boolean  @default(false) @map("super_admin")
   active         Boolean  @default(true)
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")

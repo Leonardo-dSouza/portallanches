@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -10,7 +11,7 @@ import {
   SESSION_REVOKER,
   type SessionRevoker,
 } from '../auth/session-revoker.js';
-import type { SessionUser } from '../auth/session-user.js';
+import type { SessionUser, UserRole } from '../auth/session-user.js';
 import { parseObject } from '../common/input-parsers.js';
 import { assertCurrentPassword } from './current-password.js';
 import { parseNewUserInput, parseUserChangesInput } from './users-input.js';
@@ -31,9 +32,10 @@ export class UsersService {
     return this.users.list();
   }
 
-  /** @example await service.create({ name: 'Ana', username: 'ana', password: 'segredo1', role: 'CAIXA' }) */
-  create(body: unknown): Promise<UserRecord> {
+  /** @example await service.create(actor, { name: 'Ana', username: 'ana', password: 'segredo1', role: 'CAIXA' }) */
+  async create(actor: SessionUser, body: unknown): Promise<UserRecord> {
     const { password, ...rest } = parseNewUserInput(body);
+    if (rest.role === 'ADMIN') await this.requireSuperAdmin(actor);
     return this.users.create({ ...rest, passwordHash: hashPassword(password) });
   }
 
@@ -54,6 +56,7 @@ export class UsersService {
       );
     }
     const before = await this.findExisting(id);
+    await this.requireManagerOf(actor, before, changes.role);
     const updated = await this.users.update(id, changes);
     if (!updated.active || updated.role !== before.role)
       this.sessions.revokeSessions(id);
@@ -74,6 +77,7 @@ export class UsersService {
         `O admin ${actor.id} troca a própria senha em POST /users/me/password: esperado a senha atual em "currentPassword"`,
       );
     const user = await this.findExisting(id);
+    await this.requireManagerOf(actor, user);
     const newPassword = parseNewPassword(
       parseObject(body, 'senha').newPassword,
       'newPassword',
@@ -82,6 +86,26 @@ export class UsersService {
     );
     await this.users.updatePasswordHash(id, hashPassword(newPassword));
     this.sessions.revokeSessions(id);
+  }
+
+  /** Mexer em outro admin, ou promover alguém a admin, é só do super admin. */
+  private async requireManagerOf(
+    actor: SessionUser,
+    target: UserRecord,
+    newRole: UserRole = target.role,
+  ): Promise<void> {
+    if (actor.id === target.id) return;
+    if (target.role === 'ADMIN' || newRole === 'ADMIN')
+      await this.requireSuperAdmin(actor);
+  }
+
+  /** Lê do banco, não da sessão: a marca vale no pedido, não desde o login. */
+  private async requireSuperAdmin(actor: SessionUser): Promise<void> {
+    const current = await this.users.findById(actor.id);
+    if (current?.superAdmin) return;
+    throw new ForbiddenException(
+      `O admin ${actor.id} não gerencia outros admins: esperado o login do super admin`,
+    );
   }
 
   private async findExisting(id: number): Promise<UserRecord> {
