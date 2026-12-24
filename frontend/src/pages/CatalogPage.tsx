@@ -13,6 +13,7 @@ import { DrawerSettingsTab } from '../catalog/DrawerSettingsTab';
 import { ExpenseTypesTab } from '../catalog/ExpenseTypesTab';
 import { IfoodSettingsTab } from '../catalog/IfoodSettingsTab';
 import { MotoboyRatesTab } from '../catalog/MotoboyRatesTab';
+import { OrderWaitLimitsSetting } from '../catalog/OrderWaitLimitsSetting';
 import { PaymentMethodsTab } from '../catalog/PaymentMethodsTab';
 import { ProductsTab } from '../catalog/ProductsTab';
 import { StockWarningSetting } from '../catalog/StockWarningSetting';
@@ -171,7 +172,12 @@ function TicketSections(apis: CatalogApis) {
         {
           id: 'cashier',
           label: 'Caixa',
-          render: () => <CashierSettingsTab settings={settings} />,
+          render: () => (
+            <>
+              <CashierSettingsTab settings={settings} />
+              <OrderWaitLimitsSetting settings={settings} />
+            </>
+          ),
         },
         {
           id: 'passwords',
