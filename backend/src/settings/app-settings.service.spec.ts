@@ -6,6 +6,7 @@ import {
   DEFAULT_DELIVERY_CODE_CONFIRM_MESSAGE,
   DEFAULT_DELIVERY_CODE_ROUTE_MESSAGE,
 } from './delivery-code-messages.js';
+import { DEFAULT_ORDER_WAIT_LIMITS } from './order-wait-limits.js';
 import { DEFAULT_PAYMENT_KEY_LAYOUT } from './payment-key-layout.js';
 
 /** O que não muda nos testes de cada campo. */
@@ -19,6 +20,7 @@ const UNTOUCHED = {
   ifoodCommissionPercent: '28',
   deliveryCodeConfirmMessage: DEFAULT_DELIVERY_CODE_CONFIRM_MESSAGE,
   deliveryCodeRouteMessage: DEFAULT_DELIVERY_CODE_ROUTE_MESSAGE,
+  orderWaitLimits: DEFAULT_ORDER_WAIT_LIMITS,
 };
 
 /** Chave → valor em memória, como a tabela app_settings. */
@@ -40,6 +42,28 @@ function build() {
 }
 
 describe('AppSettingsService', () => {
+  it('grava e lê os limites de demorando e atrasado do quadro (2026-12-23)', async () => {
+    const { service, repository } = build();
+    const orderWaitLimits = { slowMinutes: 25, lateMinutes: 45 };
+    const saved = await service.update({ orderWaitLimits });
+    expect(saved.orderWaitLimits).toEqual(orderWaitLimits);
+    expect(JSON.parse(repository.values.get('order_wait_limits')!)).toEqual(
+      orderWaitLimits,
+    );
+    expect(await service.read()).toEqual(saved);
+  });
+
+  it('limite inválido não grava nenhum campo do PUT', async () => {
+    const { service, repository } = build();
+    await expect(
+      service.update({
+        cashierFixMinutes: 10,
+        orderWaitLimits: { slowMinutes: 50, lateMinutes: 50 },
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(repository.values.size).toBe(0);
+  });
+
   it('grava e lê o lugar do A pagar e do Dividir nas teclas (2026-11-10)', async () => {
     const { service, repository } = build();
     const paymentKeyLayout = {

@@ -15,6 +15,12 @@ import {
   type PaymentKeyLayout,
 } from './payment-key-layout.js';
 import {
+  ORDER_WAIT_LIMITS_KEY,
+  parseOrderWaitLimits,
+  readStoredOrderWaitLimits,
+  type OrderWaitLimits,
+} from './order-wait-limits.js';
+import {
   DRAWER_CASH_TOLERANCE_KEY,
   DRAWER_OPENING_DEFAULT_KEY,
   parseDrawerCashTolerance,
@@ -93,6 +99,8 @@ export interface AppSettings {
   deliveryCodeConfirmMessage: string;
   /** Mensagem do código de entrega quando o pedido sai (2026-11-21). */
   deliveryCodeRouteMessage: string;
+  /** Minutos em preparo até o pedido ficar demorando e atrasado no quadro (2026-12-23). */
+  orderWaitLimits: OrderWaitLimits;
 }
 
 /** Inteiro de 0 a `max`; `zero` diz o que o 0 quer dizer, para a mensagem. */
@@ -181,6 +189,10 @@ const WRITERS: Record<
     key: DELIVERY_CODE_ROUTE_MESSAGE_KEY,
     serialize: parseDeliveryCodeRouteMessage,
   },
+  orderWaitLimits: {
+    key: ORDER_WAIT_LIMITS_KEY,
+    serialize: (raw) => JSON.stringify(parseOrderWaitLimits(raw)),
+  },
 };
 
 /** Como cada campo volta da tabela; ausente ou inválido cai no padrão de cada um. */
@@ -200,6 +212,7 @@ const READERS: {
   ifoodCommissionPercent: readStoredIfoodCommissionPercent,
   deliveryCodeConfirmMessage: readStoredDeliveryCodeConfirmMessage,
   deliveryCodeRouteMessage: readStoredDeliveryCodeRouteMessage,
+  orderWaitLimits: readStoredOrderWaitLimits,
 };
 
 function storedChanges(body: unknown): [string, string][] {
