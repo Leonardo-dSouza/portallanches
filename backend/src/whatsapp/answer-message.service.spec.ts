@@ -1,13 +1,19 @@
 import type { ChatAnswer, ChatMenuEntry } from '../assistant/assistant.api.js';
+import type { InvoiceReply } from '../invoice-chat/invoice-chat.api.js';
 import { AnswerMessageService } from './answer-message.service.js';
+import { InvoiceMessageService } from './invoice-message.service.js';
+import { MediaFailure } from './media-source.js';
 import { SendFailure } from './message-sender.js';
 import { OutageNoticeService } from './outage-notice.service.js';
+import type { ReceivedMessage } from './receive-webhook.service.js';
 import { SendReplyService } from './send-reply.service.js';
 import { UserQueue } from './user-queue.js';
 import { OWNER_PHONE, SENT_AT } from './webhook-payloads.fixture.js';
 import {
   DONO,
   FakeAssistantChat,
+  FakeInvoiceChat,
+  FakeMediaSource,
   FakeMessageSender,
   FakeWhatsappLog,
   FakeWhatsappMessages,
@@ -17,7 +23,12 @@ import {
 const HOUR = 60 * 60 * 1000;
 const NOW = new Date(SENT_AT.getTime() + 2000);
 const OTHER_PHONE = '5511900000002';
-const ONLY_TEXT = 'Por enquanto só respondo perguntas em texto.';
+const ONLY_TEXT = 'Respondo perguntas em texto e leio fotos de cupom fiscal.';
+const JPEG = new Uint8Array([0xff, 0xd8]);
+const SUMMARY: InvoiceReply = {
+  text: 'Resumo da nota',
+  buttons: [{ id: 'nota:confirmar:1:1', title: 'Confirmar' }],
+};
 const OUTAGE = 'Fiquei fora do ar. Pergunte de novo, por favor.';
 const FAILED_TEXT =
   'Não consegui responder agora. Tente de novo daqui a pouco.';
@@ -73,8 +84,11 @@ function setup(outcomes: (Error | null)[] = []) {
     now,
     log.write,
   );
+  const invoiceChat = new FakeInvoiceChat();
+  const media = new FakeMediaSource(JPEG);
   const service = new AnswerMessageService(
     chat,
+    new InvoiceMessageService(invoiceChat, media, replies, log.write),
     messages,
     sender,
     replies,
@@ -85,19 +99,20 @@ function setup(outcomes: (Error | null)[] = []) {
   );
   const receive = async (
     text: string | null,
-    fields: { phone?: string; sentAt?: Date } = {},
+    fields: Partial<ReceivedMessage> = {},
   ) => {
     const { phone = OWNER_PHONE, sentAt = SENT_AT } = fields;
     const metaId = `wamid.${messages.rows.length + 1}`;
     const { id: userId } = DONO;
     const receivedAt = NOW;
     const row = messages.seed({ metaId, userId, phone, sentAt, receivedAt });
-    service.accept({ id: row.id, user: DONO, phone, metaId, sentAt, text });
+    const message = { id: row.id, user: DONO, phone, metaId, sentAt, text };
+    service.accept({ ...message, imageId: null, buttonId: null, ...fields });
     await Promise.all(queue.jobs);
     return row;
   };
   const texts = () => sender.sent.map((message) => message.body);
-  return { chat, messages, sender, log, receive, texts };
+  return { chat, invoiceChat, media, messages, sender, log, receive, texts };
 }
 
 describe('AnswerMessageService: pergunta', () => {
@@ -128,7 +143,7 @@ describe('AnswerMessageService: pergunta', () => {
     expect(row.status).toBe('ANSWERED');
   });
 
-  it('foto ou áudio: diz que só lê texto, sem chamar a IA', async () => {
+  it('áudio: diz o que lê, sem chamar a IA', async () => {
     const { chat, receive, texts } = setup();
 
     const row = await receive(null);
@@ -308,4 +323,81 @@ describe('AnswerMessageService: atraso e falha', () => {
     expect(row.status).toBe('ANSWERED');
     expect(log.entries).toMatchObject([{ error: 'TypeError' }]);
   });
+});
+
+describe('AnswerMessageService: nota', () => {
+  it('foto: baixa, manda o resumo com botões e não chama o assistente', async () => {
+    const { chat, invoiceChat, media, sender, receive } = setup();
+    invoiceChat.replies = [SUMMARY];
+
+    const row = await receive(null, { imageId: '100300' });
+
+    expect(media.asked).toEqual(['100300']);
+    expect(invoiceChat.photos).toEqual([JPEG]);
+    expect(sender.sent).toMatchObject([
+      { body: SUMMARY.text, buttons: SUMMARY.buttons },
+    ]);
+    expect(chat.asked).toEqual([]);
+    expect(row).toMatchObject({ status: 'ANSWERED', answerMessageId: null });
+  });
+
+  it('botão e texto de nota: a resposta é da nota', async () => {
+    const { chat, invoiceChat, receive, texts } = setup();
+    invoiceChat.replies = [SUMMARY, SUMMARY];
+
+    await receive(null, { buttonId: 'nota:confirmar:1:1' });
+    await receive('fora 4');
+
+    expect(invoiceChat.pressed).toEqual(['nota:confirmar:1:1']);
+    expect(invoiceChat.texts).toEqual(['fora 4']);
+    expect(texts()).toEqual([SUMMARY.text, SUMMARY.text]);
+    expect(chat.asked).toEqual([]);
+  });
+
+  it('a nota no meio não troca o menu do assistente', async () => {
+    const { chat, invoiceChat, receive } = setup();
+    chat.replies = [answer(42, MENU)];
+    await receive('quanto vendi?');
+    invoiceChat.replies = [SUMMARY];
+    await receive(null, { imageId: '100300' });
+
+    await receive('2');
+
+    expect(chat.chosen).toEqual([{ answerId: 42, entry: MENU[1] }]);
+  });
+
+  it('SEFAZ demorando: avisa antes do resumo', async () => {
+    const { invoiceChat, receive, texts } = setup();
+    invoiceChat.replies = [SUMMARY];
+    invoiceChat.waits = true;
+
+    await receive(null, { imageId: '100300' });
+
+    expect(texts()).toEqual([
+      'A SEFAZ está demorando. Vou tentar de novo por até 30 segundos.',
+      SUMMARY.text,
+    ]);
+  });
+
+  it.each([
+    ['unsupported', /foto comum/],
+    ['tooLarge', /grande demais/],
+    ['unavailable', /Mande de novo/],
+  ] as const)(
+    'foto que não veio (%s): diz o que fazer',
+    async (cause, said) => {
+      const { chat, invoiceChat, media, log, receive, texts } = setup();
+      media.failure = new MediaFailure(cause, 'http_404');
+
+      const row = await receive(null, { imageId: '100300' });
+
+      expect(texts()[0]).toMatch(said);
+      expect(row.status).toBe('ANSWERED');
+      expect(invoiceChat.photos).toEqual([]);
+      expect(chat.asked).toEqual([]);
+      expect(log.entries).toEqual([
+        { event: 'whatsapp_media_failed', messageId: 1, error: 'http_404' },
+      ]);
+    },
+  );
 });

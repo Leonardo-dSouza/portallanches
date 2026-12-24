@@ -2,8 +2,16 @@ import { Module } from '@nestjs/common';
 import { AssistantModule } from '../assistant/assistant.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { BUSINESS_CLOCK_PROVIDERS } from '../common/clock-providers.js';
+import { InvoiceChatModule } from '../invoice-chat/invoice-chat.module.js';
 import { AnswerMessageService } from './answer-message.service.js';
+import { InvoiceMessageService } from './invoice-message.service.js';
+import { MEDIA_SOURCE } from './media-source.js';
 import { MESSAGE_SENDER } from './message-sender.js';
+import {
+  MEDIA_FETCH,
+  MetaMediaSource,
+  type MediaFetch,
+} from './meta/meta-media-source.js';
 import {
   META_FETCH,
   MetaMessageSender,
@@ -27,11 +35,12 @@ import {
 import { WhatsappController } from './whatsapp.controller.js';
 
 const nodeFetch: MetaFetch = (url, init) => fetch(url, init);
+const nodeMediaFetch: MediaFetch = (url, init) => fetch(url, init);
 const wait: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Bot de consultas pelo WhatsApp: recebe da Meta e responde pela porta pública do assistente. */
+/** Bot do WhatsApp: recebe da Meta e responde pelas portas públicas do assistente e da conversa da nota. */
 @Module({
-  imports: [AssistantModule, AuthModule],
+  imports: [AssistantModule, AuthModule, InvoiceChatModule],
   controllers: [WhatsappController],
   providers: [
     {
@@ -47,8 +56,11 @@ const wait: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     { provide: WHATSAPP_LOG, useValue: jsonWhatsappLog },
     { provide: META_FETCH, useValue: nodeFetch },
     { provide: MESSAGE_SENDER, useClass: MetaMessageSender },
+    { provide: MEDIA_FETCH, useValue: nodeMediaFetch },
+    { provide: MEDIA_SOURCE, useClass: MetaMediaSource },
     { provide: WAIT, useValue: wait },
     { provide: MESSAGE_INTAKE, useClass: AnswerMessageService },
+    InvoiceMessageService,
     UserQueue,
     SendReplyService,
     OutageNoticeService,

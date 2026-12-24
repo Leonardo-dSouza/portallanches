@@ -85,6 +85,33 @@ describe('MetaMessageSender', () => {
     });
   });
 
+  it('manda os botões no formato da API', async () => {
+    const { http, sender } = setup(OK);
+
+    await sender.sendButtons(PHONE, TEXT, [
+      { id: 'nota:confirmar:1:1', title: 'Confirmar' },
+    ]);
+
+    expect(JSON.parse(http.calls[0].init.body)).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: PHONE,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: TEXT },
+        action: {
+          buttons: [
+            {
+              type: 'reply',
+              reply: { id: 'nota:confirmar:1:1', title: 'Confirmar' },
+            },
+          ],
+        },
+      },
+    });
+  });
+
   it('mostra "digitando" e marca como lida', async () => {
     const { http, sender } = setup(OK);
 

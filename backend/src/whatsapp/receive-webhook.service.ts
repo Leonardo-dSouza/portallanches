@@ -37,6 +37,8 @@ export type ReceivedMessage = {
   metaId: string;
   sentAt: Date;
   text: string | null;
+  imageId: string | null;
+  buttonId: string | null;
 };
 
 export const MESSAGE_INTAKE = Symbol('MESSAGE_INTAKE');
@@ -132,7 +134,7 @@ export class ReceiveWebhookService {
     message: InboundMessage,
     settings: WhatsappSettings,
   ): Promise<void> {
-    const { from: phone, metaId, sentAt, text } = message;
+    const { from: phone, metaId, sentAt, ...content } = message;
     const username = settings.usernameByPhone.get(phoneKey(phone));
     if (!username) return this.ignore(phone, 'unknown_phone');
     const user = await this.admins.findActiveAdmin(username);
@@ -141,7 +143,7 @@ export class ReceiveWebhookService {
     const row = { metaId, userId: user.id, phone, sentAt, receivedAt };
     const id = await this.messages.record(row);
     if (id !== null) {
-      this.intake.accept({ id, user, phone, metaId, sentAt, text });
+      this.intake.accept({ id, user, phone, metaId, sentAt, ...content });
     }
   }
 

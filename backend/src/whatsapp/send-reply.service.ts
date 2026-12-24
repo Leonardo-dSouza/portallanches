@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ChatAnswer } from '../assistant/assistant.api.js';
+import type { InvoiceReply } from '../invoice-chat/invoice-chat.api.js';
 import { BUSINESS_TIMEZONE, CLOCK, type Clock } from '../common/clock.js';
 import { allowanceWarning, freeMonthStart } from './domain/free-allowance.js';
-import { replyMessages } from './domain/reply-text.js';
+import { replyMessages, textParts } from './domain/reply-text.js';
 import {
   MESSAGE_SENDER,
   SendFailure,
+  type MessageButton,
   type MessageSender,
 } from './message-sender.js';
 import {
@@ -22,6 +24,9 @@ export type Wait = (ms: number) => Promise<void>;
 export const WAIT = Symbol('WAIT');
 
 const RETRY_AFTER_MS = 5000;
+/** Limite da Meta para o corpo de uma mensagem com botões. */
+const BUTTONS_BODY_MAX_LENGTH = 1024;
+const BUTTONS_AFTER_TEXT = 'Confirma a nota?';
 
 /** Envia a resposta em até 3 mensagens, conta cada uma e guarda de qual resposta é o menu mostrado. */
 @Injectable()
@@ -59,11 +64,33 @@ export class SendReplyService {
   /**
    * Texto fixo, sem menu: o menu anterior continua valendo.
    *
-   * @example await replies.sendNotice(target, 'Por enquanto só respondo perguntas em texto.')
+   * @example await replies.sendNotice(target, 'Ocupado com a pergunta anterior.')
    */
   async sendNotice(target: ReplyTarget, text: string): Promise<void> {
     const warning = await this.warningFor(1);
     await this.deliver(target, warning ? `${text}\n\n${warning}` : text);
+  }
+
+  /**
+   * Resposta da nota: com os botões numa mensagem só, ou o texto antes e os botões numa curta. O menu do
+   * assistente continua valendo.
+   *
+   * @example await replies.sendInvoice(target, { text: 'Exemplo · 18/10 · …', buttons })
+   */
+  async sendInvoice(
+    target: ReplyTarget,
+    { text, buttons }: InvoiceReply,
+  ): Promise<void> {
+    const count = textParts(text).length;
+    const warning = await this.warningFor(count);
+    const body = warning ? `${text}\n\n${warning}` : text;
+    const oneMessage =
+      buttons.length > 0 && body.length <= BUTTONS_BODY_MAX_LENGTH;
+    if (!oneMessage)
+      for (const part of textParts(body)) await this.deliver(target, part);
+    if (buttons.length === 0) return;
+    const asked = oneMessage ? body : BUTTONS_AFTER_TEXT;
+    await this.deliver(target, asked, buttons);
   }
 
   private async warningFor(sending: number): Promise<string | null> {
@@ -80,9 +107,17 @@ export class SendReplyService {
     await this.messages.attachAnswer(target.id, null);
   }
 
-  private async deliver(target: ReplyTarget, body: string): Promise<void> {
+  private async deliver(
+    target: ReplyTarget,
+    body: string,
+    buttons: MessageButton[] = [],
+  ): Promise<void> {
+    const send = () =>
+      buttons.length > 0
+        ? this.sender.sendButtons(target.phone, body, buttons)
+        : this.sender.sendText(target.phone, body);
     try {
-      await this.sendWithRetry(target.phone, body);
+      await this.sendWithRetry(send);
     } catch (error) {
       if (error instanceof SendFailure && error.cause === 'token') {
         this.log({ event: 'whatsapp_token_rejected', messageId: target.id });
@@ -92,15 +127,15 @@ export class SendReplyService {
     await this.messages.addSent(target.id);
   }
 
-  private async sendWithRetry(phone: string, body: string): Promise<void> {
+  private async sendWithRetry(send: () => Promise<void>): Promise<void> {
     try {
-      await this.sender.sendText(phone, body);
+      await send();
     } catch (error) {
       const temporary =
         error instanceof SendFailure && error.cause === 'temporary';
       if (!temporary) throw error;
       await this.wait(RETRY_AFTER_MS);
-      await this.sender.sendText(phone, body);
+      await send();
     }
   }
 }

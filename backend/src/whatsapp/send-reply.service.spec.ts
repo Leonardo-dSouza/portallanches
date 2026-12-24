@@ -141,3 +141,50 @@ describe('SendReplyService', () => {
     expect(sender.sent[0].body).toMatch(/^Só texto\.\n\nAviso: /);
   });
 });
+
+describe('SendReplyService: nota', () => {
+  const BUTTONS = [{ id: 'nota:confirmar:1:1', title: 'Confirmar' }];
+
+  it('resumo curto: uma mensagem com os botões, sem mexer no menu', async () => {
+    const { replies, sender, target } = setup();
+
+    await replies.sendInvoice(target, { text: 'Nota', buttons: BUTTONS });
+
+    expect(sender.sent).toEqual([
+      { to: OWNER_PHONE, body: 'Nota', buttons: BUTTONS },
+    ]);
+    expect(target).toMatchObject({ sentCount: 1, answerMessageId: null });
+  });
+
+  it('resumo longo: texto antes, botões numa mensagem curta', async () => {
+    const { replies, sender, target } = setup();
+    const text = 'item da nota\n'.repeat(100).trimEnd();
+
+    await replies.sendInvoice(target, { text, buttons: BUTTONS });
+
+    expect(sender.sent).toEqual([
+      { to: OWNER_PHONE, body: text },
+      { to: OWNER_PHONE, body: 'Confirma a nota?', buttons: BUTTONS },
+    ]);
+    expect(target.sentCount).toBe(2);
+  });
+
+  it('sem botões: só texto', async () => {
+    const { replies, sender, target } = setup();
+    await replies.sendInvoice(target, { text: 'Gravado.', buttons: [] });
+    expect(sender.sent).toEqual([{ to: OWNER_PHONE, body: 'Gravado.' }]);
+  });
+
+  it('erro passageiro nos botões também repete', async () => {
+    const { replies, sender, target, waits } = setup([TEMPORARY]);
+    await replies.sendInvoice(target, { text: 'Nota', buttons: BUTTONS });
+    expect(waits).toEqual([5000]);
+    expect(sender.sent).toHaveLength(1);
+  });
+
+  it('o aviso das 800 vai junto', async () => {
+    const { replies, sender, target } = setup([], 800);
+    await replies.sendInvoice(target, { text: 'Nota', buttons: BUTTONS });
+    expect(sender.sent[0].body).toMatch(/^Nota\n\nAviso: /);
+  });
+});

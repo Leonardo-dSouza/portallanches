@@ -2,6 +2,8 @@ import {
   OWNER_PHONE,
   PHONE_NUMBER_ID,
   SENT_AT,
+  buttonMessage,
+  imageMessage,
   messagesEvent,
   textMessage,
   valueEvent,
@@ -19,6 +21,8 @@ describe('inboundEvents', () => {
         from: OWNER_PHONE,
         sentAt: SENT_AT,
         text: 'quanto vendi?',
+        imageId: null,
+        buttonId: null,
       },
     ]);
   });
@@ -40,6 +44,29 @@ describe('inboundEvents', () => {
       expect(messages).toMatchObject([{ metaId: 'wamid.UM', text: null }]);
     },
   );
+
+  it('foto: só o id, sem a legenda', () => {
+    expect(read(messagesEvent(imageMessage())).messages).toMatchObject([
+      { text: null, imageId: '100300', buttonId: null },
+    ]);
+  });
+
+  it('toque no botão: o id dele', () => {
+    const { messages } = read(messagesEvent(buttonMessage('nota:x:1:2')));
+    expect(messages).toMatchObject([
+      { text: null, imageId: null, buttonId: 'nota:x:1:2' },
+    ]);
+  });
+
+  it.each([
+    imageMessage({ image: { id: '../me' } }),
+    imageMessage({ image: 'x' }),
+    textMessage('', { type: 'interactive', interactive: { type: 'nfm' } }),
+  ])('foto ou botão fora do formato ainda ganha resposta (%#)', (raw) => {
+    expect(read(messagesEvent(raw)).messages).toMatchObject([
+      { text: null, imageId: null, buttonId: null },
+    ]);
+  });
 
   it('reação e aviso do sistema são ignorados', () => {
     const reaction = textMessage('', { type: 'reaction' });

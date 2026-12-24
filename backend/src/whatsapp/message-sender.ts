@@ -2,9 +2,18 @@ import { errorName } from './whatsapp-log.js';
 
 export const MESSAGE_SENDER = Symbol('MESSAGE_SENDER');
 
+/** Botão de resposta: até 3 por mensagem, título de até 20 caracteres. */
+export type MessageButton = { id: string; title: string };
+
 /** Envio de mensagens, sem o resto do módulo saber que é a API da Meta. Lança `SendFailure`. */
 export interface MessageSender {
   sendText(to: string, body: string): Promise<void>;
+  /** O corpo de uma mensagem com botões vai até 1.024 caracteres. */
+  sendButtons(
+    to: string,
+    body: string,
+    buttons: MessageButton[],
+  ): Promise<void>;
   /** Mostra "digitando" e marca a mensagem recebida como lida. */
   showTyping(metaId: string): Promise<void>;
 }

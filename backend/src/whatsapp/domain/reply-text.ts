@@ -43,6 +43,22 @@ function cutAtLine(text: string, limit: number): Cut {
 }
 
 /**
+ * O texto inteiro em partes que cabem numa mensagem, cortadas no fim de uma linha.
+ *
+ * @example textParts('Resumo da nota') // ['Resumo da nota']
+ */
+export function textParts(text: string): string[] {
+  const parts: string[] = [];
+  let rest = text;
+  while (rest) {
+    const cut = cutAtLine(rest, MESSAGE_MAX_LENGTH);
+    parts.push(cut.head);
+    rest = cut.rest;
+  }
+  return parts;
+}
+
+/**
  * Mensagens da resposta, de 1 a 3: frase, cartões, valores sem fonte, menu e aviso. O menu e o aviso nunca são
  * cortados: se a tabela não couber, ela é que perde linhas.
  *

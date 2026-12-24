@@ -1,12 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { isAccountProblem } from '../domain/account-problem.js';
-import { SendFailure, type MessageSender } from '../message-sender.js';
+import {
+  SendFailure,
+  type MessageButton,
+  type MessageSender,
+} from '../message-sender.js';
 import { WHATSAPP_LOG, errorName, type WhatsappLog } from '../whatsapp-log.js';
 import {
   WHATSAPP_SETTINGS,
   type WhatsappSettings,
 } from '../whatsapp-settings.js';
+import { GRAPH_URL } from './graph-url.js';
 
 export type MetaFetchInit = {
   method: 'POST';
@@ -31,8 +36,6 @@ export type MetaFetch = (
 
 export const META_FETCH = Symbol('META_FETCH');
 
-// A v25.0 vale até 29/07/2028.
-const GRAPH_URL = 'https://graph.facebook.com/v25.0';
 const TIMEOUT_MS = 10_000;
 const INVALID_TOKEN = 190;
 // Ritmo da API (130429), serviço da Meta fora (131016) e ritmo com o mesmo celular (131056).
@@ -96,6 +99,25 @@ export class MetaMessageSender implements MessageSender {
       to,
       type: 'text',
       text: { preview_url: false, body },
+    });
+  }
+
+  sendButtons(
+    to: string,
+    body: string,
+    buttons: MessageButton[],
+  ): Promise<void> {
+    const replies = buttons.map((reply) => ({ type: 'reply', reply }));
+    return this.post({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: body },
+        action: { buttons: replies },
+      },
     });
   }
 

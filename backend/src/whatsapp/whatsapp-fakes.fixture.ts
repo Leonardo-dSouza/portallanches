@@ -15,7 +15,12 @@ import type {
   MessageIntake,
   ReceivedMessage,
 } from './receive-webhook.service.js';
-import type { MessageSender } from './message-sender.js';
+import type {
+  InvoiceChat,
+  InvoiceReply,
+} from '../invoice-chat/invoice-chat.api.js';
+import type { MediaSource } from './media-source.js';
+import type { MessageButton, MessageSender } from './message-sender.js';
 import { OWNER_PHONE, PHONE_NUMBER_ID } from './webhook-payloads.fixture.js';
 import type { WhatsappLogEntry } from './whatsapp-log.js';
 import type { WhatsappSettings } from './whatsapp-settings.js';
@@ -144,7 +149,7 @@ export class FakeWhatsappMessages implements WhatsappMessageRepository {
 
 /** Envio de mentira: cada tentativa consome um desfecho (falha ou nulo = aceito); acabou a lista, aceita. */
 export class FakeMessageSender implements MessageSender {
-  readonly sent: { to: string; body: string }[] = [];
+  readonly sent: { to: string; body: string; buttons?: MessageButton[] }[] = [];
   readonly typing: string[] = [];
   attempts = 0;
   typingFailure: Error | null = null;
@@ -153,11 +158,24 @@ export class FakeMessageSender implements MessageSender {
   constructor(private readonly outcomes: (Error | null)[] = []) {}
 
   async sendText(to: string, body: string): Promise<void> {
+    this.attempt();
+    this.sent.push({ to, body });
+  }
+
+  async sendButtons(
+    to: string,
+    body: string,
+    buttons: MessageButton[],
+  ): Promise<void> {
+    this.attempt();
+    this.sent.push({ to, body, buttons });
+  }
+
+  private attempt(): void {
     this.attempts += 1;
     this.onSend();
     const failure = this.outcomes.shift();
     if (failure) throw failure;
-    this.sent.push({ to, body });
   }
 
   async showTyping(metaId: string): Promise<void> {
@@ -205,5 +223,56 @@ export class FakeAssistantChat implements AssistantChat {
     };
     if (reply.kind === 'answer') this.menus.set(reply.messageId, reply.menu);
     return reply;
+  }
+}
+
+/** Conversa da nota de mentira: devolve as respostas combinadas; sem nenhuma, o texto não é de nota. */
+export class FakeInvoiceChat implements InvoiceChat {
+  readonly photos: Uint8Array[] = [];
+  readonly texts: string[] = [];
+  readonly pressed: string[] = [];
+  replies: InvoiceReply[] = [];
+  /** A SEFAZ caiu na primeira tentativa. */
+  waits = false;
+
+  async photo(
+    _user: SessionUser,
+    jpeg: Uint8Array,
+    onWaiting: () => Promise<void>,
+  ): Promise<InvoiceReply> {
+    this.photos.push(jpeg);
+    if (this.waits) await onWaiting();
+    return this.nextReply();
+  }
+
+  async text(_user: SessionUser, text: string): Promise<InvoiceReply | null> {
+    if (this.replies.length === 0) return null;
+    this.texts.push(text);
+    return this.nextReply();
+  }
+
+  async button(_user: SessionUser, id: string): Promise<InvoiceReply> {
+    this.pressed.push(id);
+    return this.nextReply();
+  }
+
+  private nextReply(): InvoiceReply {
+    const reply = this.replies.shift();
+    if (!reply) throw new Error('resposta da nota não combinada no teste');
+    return reply;
+  }
+}
+
+/** Mídia de mentira: sempre a mesma foto, ou a falha combinada. */
+export class FakeMediaSource implements MediaSource {
+  readonly asked: string[] = [];
+  failure: Error | null = null;
+
+  constructor(private readonly photo: Uint8Array) {}
+
+  async download(imageId: string): Promise<Uint8Array> {
+    this.asked.push(imageId);
+    if (this.failure) throw this.failure;
+    return this.photo;
   }
 }

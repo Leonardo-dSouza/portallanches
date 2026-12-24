@@ -16,6 +16,7 @@ import {
 import {
   OWNER_PHONE,
   SENT_AT,
+  imageMessage,
   messagesEvent,
   textMessage,
   valueEvent,
@@ -145,6 +146,8 @@ describe('rota /webhook/whatsapp', () => {
         metaId: 'wamid.UM',
         sentAt: SENT_AT,
         text: 'quanto vendi?',
+        imageId: null,
+        buttonId: null,
       },
     ]);
     expect(messages.rows).toMatchObject([
@@ -162,6 +165,15 @@ describe('rota /webhook/whatsapp', () => {
     await post(body, signatureOf(body), `${ROUTE}/`).expect(401);
 
     expect(messages.rows).toEqual([]);
+  });
+
+  it('a mesma foto duas vezes: a nota é lida uma vez só', async () => {
+    const { deliver, intake } = await start();
+
+    await deliver(messagesEvent(imageMessage()));
+    await deliver(messagesEvent(imageMessage()));
+
+    expect(intake.accepted).toMatchObject([{ imageId: '100300' }]);
   });
 
   it('a mesma mensagem duas vezes: 200 nas duas e uma resposta só', async () => {

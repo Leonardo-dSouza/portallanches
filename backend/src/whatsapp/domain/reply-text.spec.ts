@@ -4,6 +4,7 @@ import {
   MESSAGE_MAX_LENGTH,
   choiceRangeText,
   replyMessages,
+  textParts,
 } from './reply-text.js';
 
 const SALES: ChatAnswer = {
@@ -24,6 +25,19 @@ const tableOf = (length: number): string => {
   const line = 'Coca-Cola Lata — 12 un — R$ 72,00\n';
   return line.repeat(Math.ceil(length / line.length)).trimEnd();
 };
+
+describe('textParts', () => {
+  it('cabe: uma parte só', () => {
+    expect(textParts('oi')).toEqual(['oi']);
+  });
+
+  it('longo: corta em linha, sem perder nenhuma', () => {
+    const text = tableOf(10_000);
+    const parts = textParts(text);
+    expect(parts.every((part) => part.length <= MESSAGE_MAX_LENGTH)).toBe(true);
+    expect(parts.join('\n')).toBe(text);
+  });
+});
 
 describe('replyMessages', () => {
   it('frase, cartão e menu numerado numa mensagem só', () => {

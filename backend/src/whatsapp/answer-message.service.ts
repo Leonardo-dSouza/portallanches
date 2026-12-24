@@ -8,7 +8,9 @@ import {
   type ChatNotice,
 } from '../assistant/assistant.api.js';
 import { CLOCK, type Clock } from '../common/clock.js';
+import type { InvoiceReply } from '../invoice-chat/invoice-chat.api.js';
 import { choiceRangeText } from './domain/reply-text.js';
+import { InvoiceMessageService } from './invoice-message.service.js';
 import {
   MESSAGE_SENDER,
   failureLabel,
@@ -27,12 +29,16 @@ import { SendReplyService } from './send-reply.service.js';
 import { UserQueue } from './user-queue.js';
 import { WHATSAPP_LOG, type WhatsappLog } from './whatsapp-log.js';
 
-const ONLY_TEXT = 'Por enquanto só respondo perguntas em texto.';
+const ONLY_TEXT = 'Respondo perguntas em texto e leio fotos de cupom fiscal.';
 const FAILED_TEXT =
   'Não consegui responder agora. Tente de novo daqui a pouco.';
 /** A Meta reenvia por 7 dias: responder "vendas de hoje" horas depois daria o número errado. */
 const STALE_AFTER_MS = 60 * 60 * 1000;
 const MENU_CHOICE = /^(\d{1,3})[.)]?$/;
+
+/** O que enviar: do assistente, um aviso ou a conversa da nota. */
+type Reply =
+  ChatAnswer | ChatNotice | { kind: 'invoice'; invoice: InvoiceReply };
 
 const noticeOf = (text: string): ChatNotice => ({ kind: 'notice', text });
 
@@ -41,6 +47,8 @@ const noticeOf = (text: string): ChatNotice => ({ kind: 'notice', text });
 export class AnswerMessageService implements MessageIntake {
   constructor(
     @Inject(ASSISTANT_CHAT) private readonly chat: AssistantChat,
+    @Inject(InvoiceMessageService)
+    private readonly invoices: InvoiceMessageService,
     @Inject(WHATSAPP_MESSAGES)
     private readonly messages: WhatsappMessageRepository,
     @Inject(MESSAGE_SENDER) private readonly sender: MessageSender,
@@ -84,9 +92,7 @@ export class AnswerMessageService implements MessageIntake {
   }
 
   /** Nulo: algo quebrou antes de haver o que enviar. */
-  private async replyOrNull(
-    message: ReceivedMessage,
-  ): Promise<ChatAnswer | ChatNotice | null> {
+  private async replyOrNull(message: ReceivedMessage): Promise<Reply | null> {
     try {
       return await this.replyTo(message);
     } catch (error) {
@@ -95,9 +101,10 @@ export class AnswerMessageService implements MessageIntake {
     }
   }
 
-  private async replyTo(
-    message: ReceivedMessage,
-  ): Promise<ChatAnswer | ChatNotice> {
+  /** A nota vem primeiro: o texto dela não pode chegar à IA. */
+  private async replyTo(message: ReceivedMessage): Promise<Reply> {
+    const invoice = await this.invoices.replyTo(message);
+    if (invoice) return { kind: 'invoice', invoice };
     if (message.text === null) return noticeOf(ONLY_TEXT);
     const choice = MENU_CHOICE.exec(message.text.trim());
     const chosen = choice
@@ -122,18 +129,24 @@ export class AnswerMessageService implements MessageIntake {
   }
 
   /** Falha no envio não manda outro texto: ou a Meta recusa de novo, ou a resposta já saiu em parte. */
-  private async send(
-    message: ReceivedMessage,
-    reply: ChatAnswer | ChatNotice,
-  ): Promise<boolean> {
+  private async send(message: ReceivedMessage, reply: Reply): Promise<boolean> {
     try {
-      await (reply.kind === 'answer'
-        ? this.replies.sendAnswer(message, reply)
-        : this.replies.sendNotice(message, reply.text));
+      await this.dispatch(message, reply);
       return true;
     } catch (error) {
       this.logFailure(message, error);
       return false;
+    }
+  }
+
+  private dispatch(message: ReceivedMessage, reply: Reply): Promise<void> {
+    switch (reply.kind) {
+      case 'answer':
+        return this.replies.sendAnswer(message, reply);
+      case 'invoice':
+        return this.replies.sendInvoice(message, reply.invoice);
+      case 'notice':
+        return this.replies.sendNotice(message, reply.text);
     }
   }
 

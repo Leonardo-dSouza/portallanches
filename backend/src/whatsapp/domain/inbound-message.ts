@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
-/** Mensagem de alguém para o bot. `text` nulo: foto, áudio ou outro tipo que ele não lê. */
+/** Mensagem de alguém para o bot: texto, foto ou toque num botão. Tudo nulo: áudio ou outro tipo que ele não lê. */
 export type InboundMessage = {
   metaId: string;
   from: string;
   sentAt: Date;
   text: string | null;
+  imageId: string | null;
+  buttonId: string | null;
 };
 
 export type InboundEvents = {
@@ -33,6 +35,15 @@ const messageSchema = z.object({
   timestamp: z.string().regex(/^\d{1,12}$/),
   type: z.string(),
   text: z.object({ body: z.string() }).optional(),
+  // `catch`: fora do formato, a mensagem ainda é respondida, dizendo o que o bot lê.
+  image: z
+    .object({ id: z.string().regex(/^[\w-]+$/) })
+    .optional()
+    .catch(undefined),
+  interactive: z
+    .object({ button_reply: z.object({ id: z.string() }) })
+    .optional()
+    .catch(undefined),
 });
 const failedStatusSchema = z.object({
   status: z.literal('failed'),
@@ -51,6 +62,20 @@ function parsedItems<T>(items: unknown[], schema: z.ZodType<T>): T[] {
   });
 }
 
+function contentOf({
+  type,
+  text,
+  image,
+  interactive,
+}: RawMessage): Pick<InboundMessage, 'text' | 'imageId' | 'buttonId'> {
+  return {
+    text: type === 'text' ? (text?.body ?? null) : null,
+    imageId: type === 'image' ? (image?.id ?? null) : null,
+    buttonId:
+      type === 'interactive' ? (interactive?.button_reply.id ?? null) : null,
+  };
+}
+
 function toMessage(raw: RawMessage): InboundMessage[] {
   if (raw.from === undefined) return [];
   return [
@@ -58,7 +83,7 @@ function toMessage(raw: RawMessage): InboundMessage[] {
       metaId: raw.id,
       from: raw.from,
       sentAt: new Date(Number(raw.timestamp) * 1000),
-      text: raw.type === 'text' ? (raw.text?.body ?? null) : null,
+      ...contentOf(raw),
     },
   ];
 }

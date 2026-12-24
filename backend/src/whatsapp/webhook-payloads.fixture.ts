@@ -18,6 +18,29 @@ export const textMessage = (
   ...fields,
 });
 
+export const imageMessage = (fields: MessageFields = {}): MessageFields =>
+  textMessage('', {
+    type: 'image',
+    text: undefined,
+    image: {
+      id: '100300',
+      mime_type: 'image/jpeg',
+      sha256: 'x',
+      caption: 'oi',
+    },
+    ...fields,
+  });
+
+export const buttonMessage = (buttonId: string): MessageFields =>
+  textMessage('', {
+    type: 'interactive',
+    text: undefined,
+    interactive: {
+      type: 'button_reply',
+      button_reply: { id: buttonId, title: 'Confirmar' },
+    },
+  });
+
 export const valueEvent = (
   value: Record<string, unknown>,
   phoneNumberId = PHONE_NUMBER_ID,
