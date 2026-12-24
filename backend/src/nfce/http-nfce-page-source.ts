@@ -40,7 +40,8 @@ export type NfceFetch = (
 
 export interface NfceLogEntry {
   event: 'nfce_fetch_failed';
-  accessKey: string;
+  /** Fim da chave: basta para achar a nota, e a chave inteira não fica no log (2026-12-23). */
+  keyEnding: string;
   reason: string;
 }
 
@@ -93,8 +94,8 @@ export class HttpNfcePageSource implements NfcePageSource {
   }
 
   private fail(queryParam: string, reason: string): never {
-    const accessKey = queryParam.split('|')[0];
-    this.log({ event: 'nfce_fetch_failed', accessKey, reason });
+    const keyEnding = queryParam.split('|')[0].slice(-8);
+    this.log({ event: 'nfce_fetch_failed', keyEnding, reason });
     throw new ServiceUnavailableException(
       `A SEFAZ não respondeu (${reason}): importe o HTML da nota, lance o gasto à mão ou tente de novo`,
     );

@@ -244,3 +244,45 @@ export function nfceErrorPageHtml(message: string | null): string {
 ${script}//]]>
 </script></body></html>`;
 }
+
+export const CONSUMER_NAME = 'FULANO DE TAL INVENTADO';
+export const CONSUMER_ADDRESS = 'RUA DO CONSUMIDOR INVENTADO';
+
+function pastedItem(item: FixtureItem): string {
+  return `${item.description} (Código: ${item.code} )
+Qtde.:${item.quantity}   UN: ${item.unit}   Vl. Unit.:   ${item.unitPrice} \tVl. Total
+${item.total}
+`;
+}
+
+/**
+ * A nota de `page` como o celular copia da tela da SEFAZ ("selecionar tudo"), no formato visto na
+ * cópia real de 2026-12-21, com os dados do consumidor no fim.
+ */
+export function nfcePastedText(page: FixturePage): string {
+  const payments = page.payments.map((p) => `${p.label}${p.amount}\n`).join('');
+  return `DOCUMENTO AUXILIAR DA NOTA FISCAL DE CONSUMIDOR ELETRÔNICA
+${page.issuerName.replaceAll('&amp;', '&')}
+CNPJ: ${page.cnpj}
+RUA TAL , 10 , , CENTRO , SAO PAULO , SP
+${page.items.map(pastedItem).join('')}Qtd. total de itens:${page.items.length}
+${page.itemsTotal ? `Valor total R$:${page.itemsTotal}\n` : ''}${page.discount ? `Descontos R$:${page.discount}\n` : ''}Valor a pagar R$:${page.amountDue}
+Forma de pagamento:Valor pago R$:
+${payments}TrocoNaN
+Informação dos Tributos Totais Incidentes (Lei Federal 12.741/2012) R$31,77
+Informações gerais da Nota
+EMISSÃO NORMAL
+
+Número: ${page.number} Série: ${page.series} Emissão: ${page.issuedAt} - Via Consumidor
+
+Protocolo de Autorização: 135000000000000 ${page.issuedAt}
+Chave de acesso
+Consulte pela Chave de Acesso em www.nfce.fazenda.sp.gov.br
+Chave de acesso:
+${page.accessKey}
+Consumidor
+CPF: ${CONSUMER_CPF}
+Nome: ${CONSUMER_NAME}
+Logradouro: ${CONSUMER_ADDRESS}
+`;
+}

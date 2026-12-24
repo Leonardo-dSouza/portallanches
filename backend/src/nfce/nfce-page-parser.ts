@@ -1,15 +1,14 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { formatCents, toCents } from '../common/money.js';
 import type { NfceItem, NfcePage } from './nfce-invoice.js';
+import {
+  brDecimal,
+  brMoney,
+  generalInfoOf,
+  pageChanged,
+} from './nfce-values.js';
 import { parseNfceHtml, type NfceHtmlNode } from './nfce-html-document.js';
-import { describeReceived } from '../common/received-value.js';
 
-// Formato brasileiro da página: milhar com ponto e decimal com vírgula ("1.234,56", "3,107").
-const BR_NUMBER = /^(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
-const GENERAL_INFO =
-  /Número:\s*(\d+)\s*Série:\s*(\d+)\s*Emissão:\s*(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2}:\d{2})/;
-// SP não tem horário de verão desde 2019 (Decreto 9.772): a emissão da nota é sempre -03:00.
-const SAO_PAULO_OFFSET = '-03:00';
 const SEFAZ_ERROR = /spnErro\w*'\)\.html\('([\s\S]*?)'\)/;
 
 /**
@@ -74,19 +73,7 @@ function readGeneralInfo(
   const info = root
     .findAll('#infos li')
     .find((li) => li.text.includes('Número:'));
-  const match = GENERAL_INFO.exec(info?.text ?? '');
-  if (!match)
-    throw pageChanged(
-      'Informações gerais',
-      info?.text ?? null,
-      'Número, Série e Emissão',
-    );
-  const [, number, series, day, month, year, time] = match;
-  return {
-    number: Number(number),
-    series: Number(series),
-    issuedAt: new Date(`${year}-${month}-${day}T${time}${SAO_PAULO_OFFSET}`),
-  };
+  return generalInfoOf(info?.text ?? null);
 }
 
 /**
@@ -149,35 +136,4 @@ function requiredText(node: NfceHtmlNode, selector: string): string {
   const text = node.find(selector)?.text;
   if (!text) throw pageChanged(selector, null, 'o campo preenchido');
   return text;
-}
-
-/** "1.234,5" → "1234.5" (sem float); recusa o que não estiver no formato da página. */
-function brDecimal(raw: string | undefined, field: string): string {
-  if (raw === undefined || !BR_NUMBER.test(raw))
-    throw pageChanged(field, raw ?? null, 'número como 1.234,56');
-  const [integerPart, decimals = ''] = raw.replace(/\./g, '').split(',');
-  const trimmed = decimals.replace(/0+$/, '');
-  return `${Number(integerPart)}${trimmed ? `.${trimmed}` : ''}`;
-}
-
-/** Valor em reais com 2 casas ("1.234,5" → "1234.50"). */
-function brMoney(raw: string | undefined, field: string): string {
-  const [integerPart, decimals = ''] = brDecimal(raw, field).split('.');
-  if (decimals.length > 2)
-    throw pageChanged(
-      field,
-      raw ?? null,
-      'valor com até 2 casas, como 1.234,56',
-    );
-  return `${integerPart}.${decimals.padEnd(2, '0')}`;
-}
-
-function pageChanged(
-  field: string,
-  raw: string | null,
-  expected: string,
-): UnprocessableEntityException {
-  return new UnprocessableEntityException(
-    `A página da SEFAZ mudou: "${field}" veio ${describeReceived(raw)}, esperado ${expected}`,
-  );
 }

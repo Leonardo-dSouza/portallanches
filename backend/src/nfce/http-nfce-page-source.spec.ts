@@ -151,7 +151,7 @@ describe('HttpNfcePageSource', () => {
       ServiceUnavailableException,
     );
     expect(log.entries).toEqual([
-      { event: 'nfce_fetch_failed', accessKey: KEY, reason: 'HTTP 500' },
+      { event: 'nfce_fetch_failed', keyEnding: '23456780', reason: 'HTTP 500' },
     ]);
   });
 
