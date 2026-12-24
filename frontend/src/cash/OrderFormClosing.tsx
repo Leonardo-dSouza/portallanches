@@ -11,6 +11,8 @@ interface OrderFormClosingProps {
   adding?: Order | null;
   clear: ConfirmTwice;
   onCancelEdit(): void;
+  /** O texto do Salvar no pedido novo ("Salvar e imprimir" no layout novo). */
+  saveLabel?: string;
 }
 
 /** O fim da comanda no PC e no celular: totais, aviso, erro e os botões Salvar/Limpar. */
@@ -20,6 +22,7 @@ export function OrderFormClosing({
   adding,
   clear,
   onCancelEdit,
+  saveLabel,
 }: OrderFormClosingProps) {
   return (
     <>
@@ -36,6 +39,7 @@ export function OrderFormClosing({
         adding={adding}
         onCancelEdit={onCancelEdit}
         clear={clear}
+        saveLabel={saveLabel}
       />
     </>
   );

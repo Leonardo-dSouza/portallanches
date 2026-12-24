@@ -1,7 +1,6 @@
-import type { FormEvent, KeyboardEvent } from 'react';
 import { formatMoney } from '../api/money';
 import type { StockApi } from '../api/stock-api';
-import type { CashShortcuts, Order } from '../api/types';
+import type { Order } from '../api/types';
 import { Clock, Printer } from 'lucide-react';
 import { SwitchField } from '../components/SwitchField';
 import { ManagerAuthDialog } from '../manager/ManagerAuthDialog';
@@ -18,9 +17,7 @@ import { OrderLines } from './OrderLines';
 import { focusChoice } from './choice-keys';
 import { formatOrderTime } from './order-time';
 import { SplitAddonPayment } from './OrderSplitPayment';
-import { matchesShortcut } from './shortcut-keys';
-import type { ConfirmTwice } from './use-confirm-twice';
-import type { AddonPanelState } from './use-addon-panel';
+import { deskKeyHandlers, submitHandler } from './order-form-keys';
 import type { OrderFormState } from './use-order-form';
 import {
   useOrderFormSetup,
@@ -29,72 +26,21 @@ import {
 } from './use-order-form-setup';
 import { PhoneOrderSteps } from './PhoneOrderSteps';
 
-interface OrderFormProps extends OrderFormSetupInput {
+export interface OrderFormProps extends OrderFormSetupInput {
   onCancelEdit(): void;
 }
 
 /** As props do OrderForm mais o que o `useOrderFormSetup` montou, para as duas telas. */
-interface OrderFormViewProps extends OrderFormProps {
+export interface OrderFormViewProps extends OrderFormProps {
   setup: OrderFormSetup;
 }
 
-/** Enter num campo da entrega vai para o próximo campo (como Tab), sem salvar pela metade. */
-function focusNextField(form: HTMLFormElement, current: HTMLElement): void {
-  const fields = [
-    ...form.querySelectorAll<HTMLElement>('input:not([type=radio])'),
-  ];
-  fields[fields.indexOf(current) + 1]?.focus();
-}
-
-interface ShortcutTargets {
-  form: OrderFormState;
-  panel: AddonPanelState;
-  clear: ConfirmTwice;
-  editing: boolean;
-  adding: boolean;
-}
-
-/** O que cada atalho de Cadastros → Comanda e ajustes faz (2026-10-15: teclas escolhidas). */
-function runShortcut(action: keyof CashShortcuts, targets: ShortcutTargets) {
-  const { form, panel, clear, editing, adding } = targets;
-  if (action === 'save') void form.submit();
-  if (action === 'toggleType' && !adding) form.toggleType();
-  if (action === 'toggleDining' && !adding) form.toggleDining();
-  if (action === 'addons') panel.openLast(form.items.lines);
-  if (action === 'clearAll' && !editing) clear.press();
-}
-
 /**
- * Atalhos na captura: valem de qualquer campo, antes do Enter do Item ou do pagamento (senão
- * um Shift+Enter escolhido para salvar viraria "pôr o item").
+ * As janelas da comanda: senha do admin, homônimo e falta de estoque.
+ *
+ * @example <OrderFormDialogs form={form} stock={stock} />
  */
-function shortcutHandler(shortcuts: CashShortcuts, targets: ShortcutTargets) {
-  const actions = Object.keys(shortcuts) as (keyof CashShortcuts)[];
-  return (event: KeyboardEvent<HTMLFormElement>) => {
-    const action = actions.find((name) =>
-      matchesShortcut(event, shortcuts[name]),
-    );
-    if (!action) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (action !== 'clearAll') targets.clear.disarm();
-    runShortcut(action, targets);
-  };
-}
-
-/** Enter num campo da entrega vai ao próximo; qualquer outra tecla desarma o Limpar tudo. */
-function fieldKeyHandler(clear: ConfirmTwice) {
-  return (event: KeyboardEvent<HTMLFormElement>) => {
-    clear.disarm();
-    if (event.defaultPrevented) return;
-    if (event.key !== 'Enter' || event.ctrlKey || event.shiftKey) return;
-    if (!(event.target instanceof HTMLInputElement)) return;
-    event.preventDefault();
-    focusNextField(event.currentTarget, event.target);
-  };
-}
-
-function OrderFormDialogs({
+export function OrderFormDialogs({
   form,
   stock,
 }: {
@@ -120,13 +66,6 @@ function OrderFormDialogs({
   );
 }
 
-function submitHandler(form: OrderFormState) {
-  return (event: FormEvent) => {
-    event.preventDefault();
-    void form.submit();
-  };
-}
-
 /** Título da faixa: pedido novo, edição ou acréscimo (com o nome, se houver). */
 function orderFormTitle(editing: Order | null, adding?: Order | null): string {
   if (adding)
@@ -134,7 +73,12 @@ function orderFormTitle(editing: Order | null, adding?: Order | null): string {
   return editing ? `Editando #${editing.dayNumber}` : 'Novo pedido';
 }
 
-function OrderFormHead({ editing, adding, setup }: OrderFormViewProps) {
+/**
+ * A faixa do título, com o interruptor da impressão.
+ *
+ * @example <OrderFormHead {...props} setup={setup} />
+ */
+export function OrderFormHead({ editing, adding, setup }: OrderFormViewProps) {
   const targetOrder = adding ?? editing;
   return (
     <div
@@ -161,8 +105,12 @@ function OrderFormHead({ editing, adding, setup }: OrderFormViewProps) {
   );
 }
 
-/** Acrescentar item: os itens que o pedido já tem, só para ver. */
-function ExistingItems({ adding }: { adding?: Order | null }) {
+/**
+ * Acrescentar item: os itens que o pedido já tem, só para ver.
+ *
+ * @example <ExistingItems adding={order} />
+ */
+export function ExistingItems({ adding }: { adding?: Order | null }) {
   if (!adding) return null;
   return (
     <div className="order-form-existing-items" aria-label="Itens atuais">
@@ -171,7 +119,8 @@ function ExistingItems({ adding }: { adding?: Order | null }) {
   );
 }
 
-function OldOrderHint({ editing }: { editing: Order | null }) {
+/** @example <OldOrderHint editing={order} /> */
+export function OldOrderHint({ editing }: { editing: Order | null }) {
   if (!editing || editing.items.length > 0) return null;
   return (
     <p className="hint">
@@ -223,22 +172,6 @@ function OrderItemsEntry({
       />
     </>
   );
-}
-
-/** As teclas da comanda no PC: atalhos na captura e o Enter que anda pelos campos. */
-function deskKeyHandlers(props: OrderFormViewProps, shortcuts: CashShortcuts) {
-  const { form, panel, clear } = props.setup;
-  const targets = {
-    form,
-    panel,
-    clear,
-    editing: props.editing !== null,
-    adding: Boolean(props.adding),
-  };
-  return {
-    onKeyDownCapture: shortcutHandler(shortcuts, targets),
-    onKeyDown: fieldKeyHandler(clear),
-  };
 }
 
 function DeskOrderForm(props: OrderFormViewProps) {

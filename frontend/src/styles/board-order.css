@@ -1,0 +1,305 @@
+/* Aba Novo pedido do layout novo (2026-12-23): categorias, itens em botões e a comanda, lado a
+   lado. Tudo sob `.board-screen`, como em board.css: o layout antigo não muda. */
+
+/* ---- Contadores no canto das abas ---- */
+.board-screen .board-counter {
+  @apply inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-control border border-line-strong bg-surface px-2.5 text-[0.8125rem] font-medium whitespace-nowrap text-muted;
+  box-shadow: inset 0 -2px 0 var(--border-strong);
+}
+.board-screen .board-counter strong {
+  @apply font-display text-base text-ink tabular-nums;
+}
+.board-screen .board-counter:hover {
+  @apply border-muted text-ink;
+}
+.board-screen .board-counter[data-late] {
+  @apply border-danger bg-danger-soft text-danger;
+  box-shadow: inset 0 -2px 0 var(--danger);
+}
+.board-screen .board-counter[data-late] strong {
+  @apply text-danger;
+}
+.board-screen .board-counter:focus-visible,
+.board-screen .desk-categories button:focus-visible,
+.board-screen .menu-grid-item:focus-visible {
+  @apply outline-2 outline-offset-1 outline-focus;
+}
+
+/* ---- As três colunas ---- */
+.board-screen .desk-order {
+  @apply grid min-h-0 flex-1 grid-cols-[7.75rem_minmax(0,1fr)_21rem] gap-3;
+}
+.board-screen .desk-categories {
+  @apply flex min-h-0 flex-col gap-1.5 overflow-y-auto;
+  scrollbar-width: thin;
+}
+.board-screen .desk-categories button {
+  @apply max-h-[3.75rem] min-h-9 flex-1 cursor-pointer rounded-control border border-line-strong bg-surface px-2.5 text-left text-sm leading-tight font-semibold text-ink;
+  box-shadow: inset 0 -2px 0 var(--border-strong);
+}
+.board-screen .desk-categories button:hover {
+  @apply border-muted;
+}
+.board-screen .desk-categories button[data-artisanal] {
+  @apply bg-artisanal text-on-artisanal;
+}
+.board-screen .desk-categories button[aria-pressed='true'] {
+  @apply border-ink bg-ink text-surface;
+  box-shadow: inset 0 2px 3px oklch(0 0 0 / 0.35);
+}
+/* A Artesanal já é escura: apertada, a borda mostarda diz que é ela a aberta. */
+.board-screen .desk-categories button[data-artisanal][aria-pressed='true'] {
+  @apply border-2 border-brand bg-artisanal text-on-artisanal;
+}
+.board-screen .desk-menu {
+  @apply flex min-h-0 min-w-0 flex-col gap-2;
+}
+
+/* ---- Qtd e Item: baixos, com a lista e os avisos por cima dos botões ---- */
+.board-screen .desk-menu .order-item-field .field {
+  @apply mb-0 gap-0.5 text-xs;
+}
+.board-screen .desk-menu .order-item-field input {
+  @apply h-9 py-1;
+}
+.board-screen .desk-menu .order-item-results,
+.board-screen .desk-menu .order-item-choice {
+  @apply top-full mt-1 max-h-[24rem];
+}
+.board-screen .desk-menu .order-item-choice .order-item-results {
+  @apply mt-0;
+}
+.board-screen .desk-menu .order-item-preview {
+  @apply absolute inset-x-0 top-full z-20 mt-1 mb-0 border border-line-strong bg-surface shadow-lg;
+}
+.board-screen .desk-menu .order-item-preview[data-tone='problem'] {
+  @apply border-danger bg-danger-soft;
+}
+
+/* ---- Itens da categoria: 28 à vista no PC da lanchonete ---- */
+.board-screen .desk-items {
+  @apply grid min-h-0 flex-1 grid-cols-4 content-start gap-1.5 overflow-y-auto;
+  grid-auto-rows: clamp(3.9rem, calc((100% - 2.25rem) / 7), 5.25rem);
+  scrollbar-width: thin;
+}
+.board-screen .menu-grid-item {
+  @apply relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] gap-x-1.5 rounded-control border border-line-strong bg-surface px-2 pt-1 pb-1.5 text-left text-ink;
+  box-shadow: inset 0 -2px 0 var(--border-strong);
+}
+.board-screen .menu-grid-item:hover {
+  @apply border-muted;
+}
+.board-screen .menu-grid-item:active {
+  @apply translate-y-px;
+}
+.board-screen .menu-grid-item .menu-number-chip {
+  @apply col-start-1 row-start-1 h-5 min-w-6 self-start text-[0.78rem];
+}
+.board-screen .menu-grid-name {
+  @apply col-start-2 row-start-1 line-clamp-2 self-start text-[0.8125rem] leading-[1.15] font-semibold;
+}
+.board-screen .menu-grid-item:not(:has(.menu-number-chip)) .menu-grid-name {
+  @apply col-span-2 col-start-1;
+}
+.board-screen .menu-grid-price {
+  @apply col-start-2 row-start-2 justify-self-end text-xs leading-4 text-muted tabular-nums;
+}
+.board-screen .menu-grid-stock {
+  @apply col-span-2 col-start-1 row-start-2 justify-self-start rounded-full bg-brand-soft px-1.5 text-[0.7rem] leading-4 font-semibold text-brand-strong;
+}
+.board-screen .menu-grid-stock[data-empty='true'] {
+  @apply bg-danger-soft text-danger;
+}
+/* Já na comanda: mostarda, com a quantidade no pé do botão (como na imagem aprovada). */
+.board-screen .menu-grid-item:has(.menu-grid-qty) {
+  @apply border-brand-edge bg-brand-soft;
+  box-shadow: inset 0 -2px 0 var(--brand-edge);
+}
+.board-screen .menu-grid-qty {
+  @apply col-start-1 row-start-2 text-[0.8125rem] leading-4 font-bold text-brand-strong tabular-nums;
+}
+.board-screen .menu-grid-qty::after {
+  content: '×';
+}
+.board-screen .menu-grid-qty ~ .menu-grid-stock {
+  @apply ml-7;
+}
+
+/* ---- A comanda: só o meio rola; total e Salvar sempre à vista ---- */
+.board-screen .desk-ticket {
+  @apply static flex min-h-0 flex-col overflow-hidden rounded-panel border-b p-0;
+}
+.board-screen .desk-ticket::after {
+  content: none;
+}
+.board-screen .desk-ticket .order-form-head {
+  @apply m-0 shrink-0 px-3 py-1;
+}
+.board-screen .desk-ticket .order-form-head h2 {
+  @apply truncate text-base;
+}
+.board-screen .desk-ticket .order-form-head .switch-field {
+  @apply py-0.5 text-xs;
+}
+.board-screen .desk-ticket-scroll {
+  /* `relative`: os rádios escondidos das teclas são absolutos e, sem ele, esticavam a página. */
+  @apply relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-2;
+  scrollbar-width: thin;
+}
+.board-screen .desk-ticket-foot {
+  @apply shrink-0 border-t border-line px-3 pt-1.5 pb-2.5;
+}
+.board-screen .desk-ticket .field {
+  @apply mb-2 gap-0.5 text-xs;
+}
+.board-screen .desk-ticket .field input {
+  @apply h-9 px-2.5 py-1 text-sm;
+}
+.board-screen .desk-ticket .choice,
+.board-screen .desk-ticket .payment-keys {
+  @apply mb-2;
+}
+.board-screen .desk-ticket .choice legend,
+.board-screen .desk-ticket .payment-keys legend {
+  @apply mb-0.5 text-xs;
+}
+.board-screen .desk-ticket .choice label {
+  @apply py-1.5;
+}
+.board-screen .desk-ticket .slip-divider {
+  @apply mx-0 my-2;
+}
+.board-screen .desk-ticket .hint {
+  @apply mt-0 mb-2 px-2 py-1 text-xs;
+}
+.board-screen .desk-ticket .order-lines-empty {
+  @apply mb-2;
+}
+/* Mais justas: as quatro formas numa fileira e as especiais na outra. */
+.board-screen .desk-payment > .payment-keys > .toggle-key {
+  @apply gap-1 px-1.5 text-[0.78rem];
+}
+/* As formas encostam no pé quando sobra altura: não mudam de lugar a cada item lançado. */
+.board-screen .desk-payment {
+  @apply mt-auto bg-surface pt-1;
+}
+/* Só as teclas: grudadas no pé, continuam à vista com muitas linhas. Aberto o dividido, o fiado ou
+   o troco, o bloco é alto demais para grudar e rola com o resto; com os campos da entrega abertos,
+   cobriria o que o caixa está preenchendo. */
+.board-screen
+  .desk-ticket-scroll:not(:has(.place-trio))
+  .desk-payment:not(:has(.split-payment-panel, .fiado-slip, .field)) {
+  @apply sticky bottom-0 z-[1];
+}
+.board-screen .desk-customer {
+  @apply mb-2 flex items-center justify-between gap-2 rounded-control bg-sunken px-2.5 py-1.5 text-[0.8125rem];
+}
+.board-screen .desk-customer p {
+  @apply m-0 grid min-w-0 leading-snug wrap-anywhere;
+}
+.board-screen .desk-saved {
+  @apply m-0 text-sm font-semibold text-success;
+}
+.board-screen .desk-saved:not(:empty) {
+  @apply mb-1;
+}
+
+/* Linhas: −, quantidade, + e o nome, como na imagem; o unitário sai (o total basta aqui). Os três
+   botões entram na grade da linha pelo `contents`. */
+.board-screen .desk-ticket .order-lines-head,
+.board-screen .desk-ticket .order-line-unit {
+  @apply hidden;
+}
+.board-screen .desk-ticket .order-lines {
+  @apply mb-2 border-b;
+}
+.board-screen .desk-ticket .order-line {
+  @apply grid-cols-[1.75rem_1.5rem_1.75rem_minmax(0,1fr)_auto_1.25rem] items-start gap-x-1 py-1;
+  /* A linha nova para acima das formas de pagamento, grudadas no pé. */
+  scroll-margin-bottom: 6.5rem;
+}
+.board-screen .desk-ticket .order-line-actions {
+  @apply contents;
+}
+.board-screen .desk-ticket .order-line-actions button {
+  @apply m-0 h-7 w-7 justify-center rounded-control border border-line-strong bg-surface p-0 text-ink;
+}
+.board-screen .desk-ticket .order-line-actions button:nth-child(1) {
+  @apply order-1;
+}
+.board-screen .desk-ticket .order-line-quantity {
+  @apply order-2 text-center leading-7;
+}
+.board-screen .desk-ticket .order-line-actions button:nth-child(2) {
+  @apply order-3;
+}
+.board-screen .desk-ticket .order-line-name {
+  @apply order-4 pt-0.5 pl-1;
+}
+.board-screen .desk-ticket .order-line > .order-line-total {
+  @apply order-5 leading-7;
+}
+.board-screen .desk-ticket .order-line-actions button:nth-child(3) {
+  @apply order-6 w-5 border-0 bg-transparent text-danger;
+}
+.board-screen .desk-ticket .order-line-addon-label,
+.board-screen .desk-ticket .order-line-choice,
+.board-screen .desk-ticket .order-line-combo,
+.board-screen .desk-ticket .order-line-note,
+.board-screen .desk-ticket .order-line-addon .order-line-total {
+  @apply order-7 pl-1 leading-snug;
+}
+.board-screen .desk-ticket .order-line-addon-label {
+  @apply col-span-1 col-start-4;
+}
+.board-screen .desk-ticket .order-line-choice,
+.board-screen .desk-ticket .order-line-combo,
+.board-screen .desk-ticket .order-line-note {
+  @apply col-span-2 col-start-4;
+}
+.board-screen .desk-ticket .order-line-addon-key {
+  @apply order-8 col-span-2 col-start-4 mt-0.5 ml-1 h-6 text-xs;
+}
+
+/* Pé: itens e taxa numa linha, total grande, Salvar largo e a 2ª tecla ao lado. */
+.board-screen .desk-ticket .order-totals {
+  @apply grid-cols-[auto_1fr_auto_auto] gap-x-2 text-xs;
+}
+.board-screen .desk-ticket .order-totals dd:not(.order-total) {
+  @apply text-left;
+}
+.board-screen .desk-ticket .order-total-label,
+.board-screen .desk-ticket .order-total {
+  @apply col-span-2 mt-0;
+}
+.board-screen .desk-ticket .order-total-label {
+  @apply text-sm;
+}
+/* Sem os ícones e sem a tecla do Limpar: "Salvar e imprimir" cabe com o atalho ao lado. */
+.board-screen .desk-ticket .order-form-actions svg,
+.board-screen .desk-ticket .order-form-actions .button + .button kbd {
+  @apply hidden;
+}
+.board-screen .desk-ticket .order-form-actions {
+  @apply mt-1.5 grid-cols-[minmax(0,1fr)_6rem];
+}
+.board-screen .desk-ticket .order-form-actions .button {
+  @apply gap-1.5 px-2 py-2.5 text-sm;
+}
+.board-screen .desk-ticket .order-form-actions .button + .button {
+  @apply px-1 text-[0.8125rem];
+}
+@media (max-width: 68.75rem) {
+  .board-screen .desk-order {
+    @apply grid-cols-[6.75rem_minmax(0,1fr)_19.5rem] gap-2;
+  }
+  .board-screen .desk-categories button {
+    @apply px-2 text-[0.8125rem];
+  }
+  .board-screen .desk-ticket .order-form-head .switch-field {
+    @apply gap-1 px-2 text-[0.7rem];
+  }
+  .board-screen .desk-ticket .order-form-actions kbd {
+    @apply hidden;
+  }
+}

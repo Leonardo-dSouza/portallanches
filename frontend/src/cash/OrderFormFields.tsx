@@ -1,5 +1,5 @@
 import { KeyRound } from 'lucide-react';
-import type { KeyboardEvent, RefObject } from 'react';
+import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { SwitchField } from '../components/SwitchField';
 import { TextField } from '../components/TextField';
 import type { DeliveryZone, OrderType } from '../api/types';
@@ -16,6 +16,8 @@ interface OrderFormFieldsProps {
   customerNameRef: RefObject<HTMLInputElement | null>;
   /** Nome do balcão: a tecla 0 (conta aberta) leva o foco para ele. */
   nameRef: RefObject<HTMLInputElement | null>;
+  /** No lugar dos campos da entrega já preenchidos: o resumo do cliente (layout novo). */
+  deliverySummary?: ReactNode;
 }
 
 /**
@@ -261,6 +263,7 @@ export function OrderFormFields({
   zones,
   customerNameRef,
   nameRef,
+  deliverySummary,
 }: OrderFormFieldsProps) {
   const isDelivery = form.values.type === 'DELIVERY';
   if (form.values.type === 'IFOOD')
@@ -273,7 +276,8 @@ export function OrderFormFields({
   return (
     <>
       <TypeChoice form={form} />
-      {isDelivery && (
+      {isDelivery && deliverySummary}
+      {isDelivery && !deliverySummary && (
         <DeliveryFields
           form={form}
           zones={zones}

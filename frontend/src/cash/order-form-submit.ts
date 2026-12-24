@@ -192,7 +192,7 @@ function afterSaved(ctx: OrderFormContext, saved: SavedOrder): void {
   // Próxima comanda do monte: tudo limpo (inclusive o pagamento, para não herdar o
   // da anterior sem perceber), balcão e foco no Qtd.
   blankForm(ctx);
-  ctx.args.onSaved();
+  ctx.args.onSaved(saved);
   printAfterSave(ctx, saved);
 }
 

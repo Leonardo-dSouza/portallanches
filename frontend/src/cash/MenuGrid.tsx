@@ -59,8 +59,16 @@ interface MenuItemButtonProps {
   onPick(item: MenuItem): void;
 }
 
-/** Botão de um item da grade: número do cardápio, nome (até 2 linhas), preço e selo de qtd. */
-function MenuItemButton({ item, quantity, onPick }: MenuItemButtonProps) {
+/**
+ * Botão de um item da grade: número do cardápio, nome (até 2 linhas), preço e selo de qtd.
+ *
+ * @example <MenuItemButton item={item} quantity={2} onPick={items.pick} />
+ */
+export function MenuItemButton({
+  item,
+  quantity,
+  onPick,
+}: MenuItemButtonProps) {
   return (
     <button
       type="button"

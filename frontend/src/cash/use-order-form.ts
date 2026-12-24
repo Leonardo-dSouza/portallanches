@@ -6,6 +6,7 @@ import type {
   Order,
   OrderType,
   PaymentMethod,
+  SavedOrder,
 } from '../api/types';
 import {
   useManagerRetry,
@@ -71,7 +72,7 @@ export interface UseOrderFormArgs {
   editing: Order | null;
   /** Modo acrescentar item (card 8, 2026-11-08): junta linhas antigas no envio. */
   adding?: Order | null;
-  onSaved(): void;
+  onSaved(saved: SavedOrder): void;
   onReloadMenu?: () => Promise<MenuItem[] | null>;
   focus: OrderFocusRefs;
   printer: ReceiptPrinter;

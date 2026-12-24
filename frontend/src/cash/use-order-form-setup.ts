@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useApi } from '../api/api-context';
 import type { CashApi } from '../api/cash-api';
 import { createStockApi, type StockApi } from '../api/stock-api';
-import type { Order } from '../api/types';
+import type { Order, SavedOrder } from '../api/types';
 import {
   useChangedSinceOpen,
   useReportDraft,
@@ -27,12 +27,14 @@ export interface OrderFormSetupInput {
   editing: Order | null;
   /** Modo acrescentar item (card 8, 2026-11-08): comanda só com as linhas novas. */
   adding?: Order | null;
-  onSaved(): void;
+  onSaved(saved: SavedOrder): void;
   onReloadMenu?: () => Promise<MenuItem[] | null>;
   /** Ref para o card da OrderList: o celular rola até ele após salvar. */
   orderListRef?: RefObject<HTMLElement | null>;
   /** Fn que substitui `window.matchMedia` nos testes de celular (ver `useIsPhone`). */
   matchMediaFn?: (query: string) => MediaQueryList;
+  /** O "Imprimir ao salvar" de fora: no layout novo há duas comandas montadas e o interruptor é um só. */
+  printSwitch?: ReturnType<typeof useAutoPrint>;
 }
 
 /** Os campos que a comanda foca por tecla ou depois de escolher a forma de pagamento. */
@@ -80,9 +82,9 @@ export function useOrderFormRefs(): OrderFormRefs {
 }
 
 /** No celular (2026-11-05): após salvar vai para 'build' e rola até a lista de pedidos. */
-function afterSave(wiring: ComandaWiring): () => void {
+function afterSave(wiring: ComandaWiring): (saved: SavedOrder) => void {
   const { input, isPhone, phoneStep } = wiring;
-  return () => {
+  return (saved) => {
     if (isPhone) {
       phoneStep.goToBuild();
       requestAnimationFrame(() => {
@@ -92,7 +94,7 @@ function afterSave(wiring: ComandaWiring): () => void {
         });
       });
     }
-    input.onSaved();
+    input.onSaved(saved);
   };
 }
 
@@ -131,7 +133,8 @@ export function useOrderFormSetup(input: OrderFormSetupInput): OrderFormSetup {
   const isPhone = useIsPhone(input.matchMediaFn);
   const refs = useOrderFormRefs();
   const panel = useAddonPanel(refs.quantity);
-  const [autoPrint, setAutoPrint] = useAutoPrint();
+  const ownSwitch = useAutoPrint();
+  const [autoPrint, setAutoPrint] = input.printSwitch ?? ownSwitch;
   const phoneStep = usePhoneOrderStep(input.editing, input.adding);
   const form = useComandaForm({ input, isPhone, refs, phoneStep, autoPrint });
   const { values, items } = form;

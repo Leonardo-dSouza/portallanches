@@ -174,8 +174,7 @@ const counters = (): Order[] => [
  *
  * @example const api = boardNightApi(); await renderCashier(api, undefined, undefined, '/caixa', 'board');
  */
-export function boardNightApi(): FakeApiClient {
-  const api = new FakeApiClient();
+export function boardNightApi(api = new FakeApiClient()): FakeApiClient {
   api.paymentMethods = [...api.paymentMethods, ...EXTRA_METHODS];
   api.zones = ZONES.map((neighborhood, index) => ({
     id: index + 1,

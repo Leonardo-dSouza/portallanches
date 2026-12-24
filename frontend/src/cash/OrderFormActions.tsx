@@ -10,6 +10,8 @@ interface OrderFormActionsProps {
   adding?: Order | null;
   onCancelEdit(): void;
   clear: ConfirmTwice;
+  /** O texto do Salvar no pedido novo. */
+  saveLabel?: string;
 }
 
 /** Limpar tudo no pedido novo; Voltar no acrescentar; Cancelar edição na edição. */
@@ -81,7 +83,7 @@ export function OrderFormActions(props: OrderFormActionsProps) {
         aria-busy={form.saving}
       >
         {isModify ? <Check aria-hidden /> : <Plus aria-hidden />}
-        {isModify ? 'Salvar alterações' : 'Salvar pedido'}
+        {isModify ? 'Salvar alterações' : (props.saveLabel ?? 'Salvar pedido')}
         <kbd aria-hidden className="kbd-hint">
           {shortcut}
         </kbd>
