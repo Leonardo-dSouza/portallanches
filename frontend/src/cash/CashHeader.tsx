@@ -21,8 +21,12 @@ interface CashHeaderProps {
   onOpenDrawer?: () => void;
 }
 
-/** A tecla que traz de volta o diálogo de abertura depois do "Agora não" (ou para o admin). */
-function OpenDrawerKey({ onOpen }: { onOpen?: () => void }) {
+/**
+ * A tecla que traz de volta o diálogo de abertura depois do "Agora não" (ou para o admin).
+ *
+ * @example <OpenDrawerKey onOpen={openDrawerAction(opening)} />
+ */
+export function OpenDrawerKey({ onOpen }: { onOpen?: () => void }) {
   if (!onOpen) return null;
   return (
     <button

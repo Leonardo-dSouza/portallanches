@@ -46,7 +46,11 @@ interface CashTabPanelProps extends Pick<
   editExpenseId: number | null;
 }
 
-/** Gastos, Consumo, Fiado e Relatório: iguais nos dois layouts do Caixa. */
+/**
+ * Gastos, Consumo, Fiado e Relatório: iguais nos dois layouts do Caixa.
+ *
+ * @example <SideTab tab="expenses" shared={{ cash, day, onChanged }} … />
+ */
 export function SideTab({
   tab,
   shared,

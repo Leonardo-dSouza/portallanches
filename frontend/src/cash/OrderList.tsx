@@ -45,7 +45,7 @@ interface OrderListProps {
   onFilterChange(filter: OrderCriteria): void;
 }
 
-interface OrderTableProps {
+export interface OrderTableProps {
   orders: Order[];
   /** Fiados de outras noites a cobrar nesta (só em Todos e A pagar). */
   due: FiadoDueOrder[];
@@ -76,7 +76,12 @@ function OrderTableHead() {
   );
 }
 
-function OrderTable(props: OrderTableProps) {
+/**
+ * A tabela da lista, já filtrada; o layout novo (2026-12-23) usa a mesma.
+ *
+ * @example <OrderTable orders={newestFirst(day.orders)} due={day.fiadoDue} … />
+ */
+export function OrderTable(props: OrderTableProps) {
   const { orders, due, day, locked, fiado, dialogs } = props;
   if (orders.length === 0 && due.length === 0)
     return <p className="page-message">Nenhum pedido neste filtro.</p>;
@@ -121,7 +126,7 @@ function OrderTable(props: OrderTableProps) {
   );
 }
 
-interface OrderListDialogsProps {
+export interface OrderListDialogsProps {
   cash: CashApi;
   day: CashDay;
   locked: boolean;
@@ -162,7 +167,12 @@ function ViewingDetails(props: OrderListDialogsProps) {
   );
 }
 
-function OrderListWindows(props: OrderListDialogsProps) {
+/**
+ * As janelas do pedido e do fiado; o Quadro e a Lista do layout novo usam as mesmas.
+ *
+ * @example <OrderListWindows {...shared} onReprint={reprint} onChanged={onChanged} />
+ */
+export function OrderListWindows(props: OrderListDialogsProps) {
   const { cash, day, dialogs } = props;
   return (
     <>

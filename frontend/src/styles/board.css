@@ -3,10 +3,236 @@
 .layout-switch {
   @apply whitespace-nowrap;
 }
-/* Mesma faixa em que o Sair vira só ícone: o cabeçalho do admin tem 7 links. O nome continua no
-   leitor de tela e na dica. */
-@media (max-width: 85.3rem) {
+/* O cabeçalho do admin tem 7 links: até 1535 px a tecla é só o ícone, e o nome continua no leitor
+   de tela e na dica. */
+@media (max-width: 95.99rem) {
   .layout-switch-text {
     @apply sr-only;
+  }
+}
+/* Em 1366 px, com a marca e o Sair por extenso, nem o ícone cabia: os espaços do cabeçalho encolhem
+   só enquanto a tecla está nele. */
+@media (min-width: 85.31rem) and (max-width: 95.99rem) {
+  .shell-header:has(.layout-switch) {
+    @apply gap-3;
+  }
+}
+
+/* ---- Moldura: abas à esquerda, teclas da aba à direita ---- */
+.board-screen .board-tabs {
+  @apply mb-2.5 flex items-center gap-3;
+}
+.board-screen .board-tabs .tabs {
+  @apply mb-0 min-w-0 border-b-0;
+}
+.board-screen .board-tabs .tabs button {
+  @apply whitespace-nowrap;
+}
+.board-screen .board-tabs-side {
+  @apply ml-auto flex shrink-0 items-center gap-2.5;
+}
+.board-screen .board-undo {
+  @apply inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-muted;
+}
+.board-screen .board-link {
+  @apply w-fit cursor-pointer rounded-sm text-left text-[0.8125rem] font-bold text-brand-strong underline underline-offset-2;
+}
+.board-screen .board-link:focus-visible,
+.board-screen .board-card-number:focus-visible,
+.board-screen .board-hidden-bar:focus-visible {
+  @apply outline-2 outline-offset-2 outline-focus;
+}
+
+/* ---- Quadro: a tela inteira, sem rolar a página; cada coluna rola sozinha ---- */
+.shell:has(.board-screen[data-fill]) {
+  @apply flex h-dvh flex-col;
+}
+.shell-main:has(.board-screen[data-fill]) {
+  @apply min-h-0 w-full flex-1 pb-3;
+}
+.board-screen[data-fill] {
+  @apply flex h-full flex-col;
+}
+.board-screen[data-fill] .board-panel {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+.board-screen .board {
+  @apply grid min-h-0 flex-1 grid-cols-[2.04fr_1fr_18.75rem] gap-2.5;
+}
+.board-screen .board-column {
+  @apply flex min-h-0 min-w-0 flex-col gap-1.5 rounded-xl bg-sunken p-2;
+}
+.board-screen .board-column-head {
+  @apply flex items-center gap-2 px-0.5 text-[0.8125rem] font-semibold whitespace-nowrap text-muted;
+}
+.board-screen .board-column-head h2 {
+  @apply mr-auto flex items-center gap-2 font-display text-lg leading-6 font-bold text-ink;
+}
+.board-screen .board-column-head svg {
+  @apply size-5;
+}
+.board-screen .board-total {
+  @apply font-display text-lg font-bold text-ink;
+}
+.board-screen .board-late {
+  @apply rounded-full bg-danger px-2 py-px text-[0.78rem] text-surface;
+}
+.board-screen .board-column-scroll {
+  @apply min-h-0 flex-1 overflow-y-auto;
+  scrollbar-width: thin;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .board-screen .board-column-scroll {
+    scroll-behavior: smooth;
+  }
+}
+.board-screen .board-cards {
+  @apply grid content-start gap-[7px];
+}
+.board-screen [data-wide] .board-cards {
+  @apply grid-cols-2;
+}
+.board-screen .board-empty {
+  @apply px-1 py-3 text-sm text-muted;
+}
+.board-screen .board-hidden-bar {
+  @apply h-[1.875rem] shrink-0 cursor-pointer rounded-control border border-line-strong bg-surface text-[0.84rem] font-bold text-ink;
+}
+.board-screen .board-hidden-bar[data-late] {
+  @apply border-danger bg-danger text-surface;
+}
+
+/* ---- Cartão em preparo ---- */
+.board-screen .board-card {
+  @apply flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[9px] border border-line bg-surface text-[0.84rem];
+}
+.board-screen .board-card:hover {
+  @apply border-line-strong;
+}
+.board-screen .board-card-head {
+  @apply flex items-center gap-[7px] border-b border-line px-[9px] py-[3px] whitespace-nowrap;
+}
+.board-screen .board-card-head strong {
+  @apply min-w-0 truncate text-sm font-semibold;
+}
+.board-screen .board-card-head time {
+  @apply ml-auto font-bold tabular-nums;
+}
+.board-screen .board-card-number {
+  @apply cursor-pointer font-display text-lg leading-[1.35] font-bold;
+}
+.board-screen .board-card[data-wait='slow'] .board-card-head {
+  @apply bg-brand-soft text-brand-strong;
+}
+.board-screen .board-card[data-wait='late'] .board-card-head {
+  @apply bg-danger text-surface;
+}
+.board-screen .board-card-body {
+  @apply flex-1 px-[9px] py-[3px] leading-[1.3];
+}
+.board-screen .board-card-body p {
+  @apply m-0 wrap-anywhere;
+}
+.board-screen .board-card-body .board-card-place {
+  @apply text-[0.78rem] text-muted;
+}
+.board-screen .board-card-body .board-card-details {
+  @apply pl-3.5 text-[0.78rem] text-muted;
+}
+.board-screen .board-card-payment {
+  @apply flex min-h-7 items-center justify-between gap-1.5 px-[9px] pb-1 text-[0.78rem] font-semibold text-muted;
+}
+.board-screen .board-card-payment strong {
+  @apply font-bold whitespace-nowrap text-ink;
+}
+.board-screen .board-card-payment .button {
+  @apply h-7 px-2 text-[0.78rem];
+}
+.board-screen .board-card-keys {
+  @apply flex gap-[5px] px-[7px] pb-[7px];
+}
+.board-screen .board-card-keys .button,
+.board-screen .board-due .button {
+  @apply h-9;
+}
+.board-screen .board-step-key {
+  @apply min-w-0 flex-1 gap-1.5 px-1.5 text-[0.84rem];
+}
+/* A entrega sai na cor do carvão, a mesma do Saiu na lista; o balcão fica na mostarda. */
+.board-screen .board-step-key[data-kind='DELIVERY'] {
+  background: var(--artisanal);
+  color: var(--on-artisanal);
+  box-shadow: inset 0 -2px 0 var(--artisanal-edge);
+}
+.board-screen .board-icon-key {
+  @apply w-9 px-0;
+}
+
+/* ---- Tipo do pedido onde a coluna mistura ---- */
+.board-screen .board-kind {
+  @apply inline-flex items-center gap-[5px] rounded-md border-[1.5px] border-current px-2 pl-1.5 text-[0.8125rem] leading-5 font-bold;
+}
+.board-screen .board-kind svg {
+  @apply size-[1.05rem];
+}
+.board-screen .board-kind[data-kind='IFOOD'] {
+  @apply border-dashed;
+}
+.board-screen .board-kind[data-kind='DELIVERY'] {
+  border-color: var(--artisanal);
+  background: var(--artisanal);
+  color: var(--on-artisanal);
+}
+
+/* ---- A receber ---- */
+.board-screen .board-dues {
+  @apply flex flex-col gap-1.5;
+}
+.board-screen .board-due-title {
+  @apply flex items-center gap-1.5 px-0.5 pt-1 font-sans text-[0.8125rem] font-bold;
+}
+.board-screen .board-due-title span {
+  @apply ml-auto;
+}
+.board-screen .board-due-title svg {
+  @apply size-[1.05rem];
+}
+.board-screen .board-due {
+  @apply shrink-0 cursor-pointer rounded-[9px] border border-brand-edge bg-surface px-2.5 py-2 text-[0.8125rem];
+}
+.board-screen .board-due header {
+  @apply flex items-center gap-[7px];
+}
+.board-screen .board-due header strong {
+  @apply ml-auto font-display text-lg leading-6 font-bold whitespace-nowrap;
+}
+.board-screen .board-due p {
+  @apply mt-0.5 mb-1.5 text-muted;
+}
+.board-screen .board-due footer {
+  @apply flex flex-wrap items-center gap-2;
+}
+.board-screen .board-due footer .payment-tag {
+  @apply mr-auto;
+}
+.board-screen .board-due .button:not(.board-icon-key) {
+  @apply px-2.5;
+}
+.board-screen .board-due-note {
+  @apply px-0.5 text-[0.78rem] text-muted;
+}
+.board-screen .board-due-note b {
+  @apply text-ink;
+}
+
+/* PC da loja em 1024 px: as teclas perdem o ícone, não o nome. */
+@media (max-width: 68.75rem) {
+  .board-screen .board {
+    @apply grid-cols-[2.04fr_1fr_16.375rem];
+  }
+  .board-screen .board-step-key svg,
+  .board-screen .board-card-payment .button svg,
+  .board-screen .board-due .button:not(.board-icon-key) svg {
+    @apply hidden;
   }
 }
