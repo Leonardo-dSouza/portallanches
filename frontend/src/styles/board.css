@@ -236,3 +236,81 @@
     @apply hidden;
   }
 }
+
+/* ---- Lista na largura inteira: linhas baixas, com as teclas numa fileira só ---- */
+.board-screen .board-list .order-filters {
+  @apply items-center px-3 py-2;
+}
+.board-screen .board-search {
+  @apply relative ml-auto flex min-w-56 flex-1 items-center;
+  max-width: 20rem;
+}
+.board-screen .board-search svg {
+  @apply pointer-events-none absolute left-2.5 size-4 text-muted;
+}
+.board-screen .board-search input {
+  @apply h-8 w-full rounded-control border border-line-strong bg-surface pr-2 pl-8 text-[0.8125rem];
+}
+.board-screen .board-list .row-action-keys {
+  @apply flex flex-nowrap justify-end;
+}
+.board-screen .board-list .order-row td {
+  @apply py-1.5;
+}
+.board-screen .board-list .table th {
+  @apply py-1.5;
+}
+/* A taxa ao lado do valor e a etiqueta embaixo: duas linhas, como as outras células. O float deixa
+   o valor encostado à direita, alinhado com o das linhas sem taxa. */
+.board-screen .board-list .order-amount-cell > .cell-sub {
+  @apply float-left mr-3 mt-0.5;
+}
+.board-screen .board-list .order-amount-cell .payment-tag-line {
+  @apply clear-both mt-0.5;
+}
+/* A conta A pagar: etiqueta e Receber lado a lado, em vez de um embaixo do outro. */
+.board-screen
+  .board-list
+  .order-amount-cell:has(.row-receive)
+  .payment-tag-line {
+  @apply mr-1.5 inline-flex align-middle;
+}
+.board-screen .board-list .order-amount-cell .row-receive {
+  @apply mt-0.5 ml-0 inline-flex h-7 px-2 align-middle;
+}
+.board-screen .board-list .fiado-due-row td {
+  @apply py-1.5;
+}
+.board-screen .board-list .fiado-due-keys {
+  @apply mt-1 flex-nowrap;
+}
+.board-screen .board-list .fiado-due-keys .button {
+  @apply h-8 px-3 text-[0.8125rem];
+}
+.board-screen .board-list .fiado-due-keys .key-word-extra {
+  @apply sr-only;
+}
+@media (max-width: 68.75rem) {
+  .board-screen .board-list .row-action-keys {
+    @apply gap-0.5;
+  }
+  .board-screen .board-list .row-action-keys > .button {
+    @apply gap-1 px-2;
+  }
+  .board-screen .board-list .key-word-extra {
+    @apply sr-only;
+  }
+}
+/* Sem espaço, tag e Receber descem para baixo do valor em vez de a tabela rolar de lado. */
+.board-screen .board-list .order-amount-cell {
+  @apply whitespace-normal;
+}
+.board-screen .board-list .order-amount-cell .payment-tag,
+.board-screen .board-list .order-amount-cell .cell-sub {
+  @apply whitespace-nowrap;
+}
+@media (max-width: 68.75rem) {
+  .board-screen .board-list .table td.order-customer-cell {
+    @apply min-w-28;
+  }
+}

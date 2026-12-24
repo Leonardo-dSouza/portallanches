@@ -1,15 +1,16 @@
 import type { CashApi } from '../../api/cash-api';
 import type { Order } from '../../api/types';
 import { FormError } from '../../components/FormError';
-import { newestFirst } from '../order-filters';
 import { OrderStageContext, type OrderStage } from '../order-stage-context';
-import { OrderListWindows, OrderTable } from '../OrderList';
+import { OrderListWindows } from '../OrderList';
 import type { CashDay } from '../use-cash-day';
 import { useFiadoDialogs } from '../use-fiado-dialogs';
 import { useNow } from '../use-now';
 import { useOrderListDialogs } from '../use-order-list-dialogs';
 import { useReprint } from '../use-reprint';
+import { BoardList } from './BoardList';
 import { BoardView } from './BoardView';
+import type { BoardListCriteria } from './list-criteria';
 import { awaitsCourierCash } from './receivables';
 import type { BoardActions } from './use-board-actions';
 
@@ -20,6 +21,9 @@ interface BoardOrdersProps {
   day: CashDay;
   view: OrdersView;
   actions: BoardActions;
+  /** Os filtros da Lista moram na tela: continuam ao ir ao quadro ou a outra aba e voltar. */
+  criteria: BoardListCriteria;
+  onCriteriaChange(criteria: BoardListCriteria): void;
   /** O pedido aberto na comanda: a linha dele fica marcada na Lista. */
   editingId: number | null;
   onAdd(order: Order): void;
@@ -65,15 +69,13 @@ export function BoardOrders(props: BoardOrdersProps) {
       {view === 'board' ? (
         <BoardView {...{ day, now, keys }} onShowList={props.onShowList} />
       ) : (
-        <div className="card card-flush board-list">
-          <OrderTable
-            {...{ ...shared, onAdd, onEdit }}
-            orders={newestFirst(day.orders)}
-            due={day.fiadoDue}
-            editingId={props.editingId}
-            onReprint={reprint}
-          />
-        </div>
+        <BoardList
+          {...{ ...shared, onAdd, onEdit }}
+          criteria={props.criteria}
+          onCriteriaChange={props.onCriteriaChange}
+          editingId={props.editingId}
+          onReprint={reprint}
+        />
       )}
       <OrderListWindows {...shared} onReprint={reprint} onChanged={onChanged} />
     </OrderStageContext.Provider>

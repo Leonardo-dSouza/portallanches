@@ -15,6 +15,7 @@ import { useOrdersTabForm, type OrdersTabForm } from '../use-orders-tab-form';
 import { boardColumns } from './board-columns';
 import { BoardOrders, type OrdersView } from './BoardOrders';
 import { BoardTabs, UndoLine, ViewKey, type BoardTabId } from './BoardTabs';
+import { ALL_BOARD_ORDERS, type BoardListCriteria } from './list-criteria';
 import { useBoardActions, type BoardActions } from './use-board-actions';
 
 export interface BoardDayScreenProps {
@@ -39,6 +40,8 @@ interface BoardNav {
   setTab(tab: BoardTabId): void;
   view: OrdersView;
   setView(view: OrdersView): void;
+  criteria: BoardListCriteria;
+  setCriteria(criteria: BoardListCriteria): void;
 }
 
 /** A aba aberta e, na aba Quadro, se mostra o quadro ou a lista (a noite fechada só tem lista). */
@@ -50,7 +53,8 @@ function useBoardNav(props: BoardDayScreenProps): BoardNav {
   );
   const [chosen, setView] = useState<OrdersView>('board');
   const view = day.closing.status === 'CLOSED' ? 'list' : chosen;
-  return { tab, setTab, view, setView };
+  const [criteria, setCriteria] = useState(ALL_BOARD_ORDERS);
+  return { tab, setTab, view, setView, criteria, setCriteria };
 }
 
 /**
@@ -168,6 +172,8 @@ function TabPanel({ screen, nav, actions }: PartProps) {
       <BoardOrders
         {...{ cash, day, actions, onChanged }}
         view={nav.view}
+        criteria={nav.criteria}
+        onCriteriaChange={nav.setCriteria}
         editingId={form.editingId}
         onAdd={inForm(form.startAdd)}
         onEdit={inForm(form.startEdit)}

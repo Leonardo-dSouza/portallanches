@@ -27,7 +27,12 @@ interface QuickKeyProps {
   onPress(): void;
 }
 
-function QuickKey({ label, count, pressed, onPress }: QuickKeyProps) {
+/**
+ * Tecla de filtro com a contagem (Todos, A pagar); a lista do layout novo usa a mesma.
+ *
+ * @example <QuickKey label="Todos" count={14} pressed onPress={clear} />
+ */
+export function QuickKey({ label, count, pressed, onPress }: QuickKeyProps) {
   return (
     <button
       type="button"
@@ -52,8 +57,12 @@ interface FilterSelectProps<T extends string | number> {
 /**
  * Seletor nativo com cara de tecla: abre a lista no clique (mouse) e anda nas setas (teclado).
  * Com uma escolha fica escuro, como a tecla apertada; o 1º item volta para "todos".
+ *
+ * @example <FilterSelect label="Tipo" options={typeOptions(orders)} value={type} onChange={setType} />
  */
-function FilterSelect<T extends string | number>(props: FilterSelectProps<T>) {
+export function FilterSelect<T extends string | number>(
+  props: FilterSelectProps<T>,
+) {
   const { label, options, value, onChange } = props;
   const pick = (raw: string) =>
     onChange(
