@@ -25,6 +25,8 @@ import { orderCategories } from './new-order-menu';
 export interface NewOrderViewProps extends OrderFormViewProps {
   /** O número do último pedido salvo, até lançar o próximo item. */
   savedNumber: number | null;
+  /** O pedido em edição mudou depois de aberto: salvar por cima apagaria a mudança. */
+  outdated?: boolean;
 }
 
 /** Os itens da categoria em botões: um clique põe 1 e o foco volta ao Qtd. */
@@ -145,6 +147,12 @@ function TicketFoot(props: NewOrderViewProps) {
   const { setup, savedNumber } = props;
   return (
     <div className="desk-ticket-foot">
+      {props.outdated && (
+        <p className="form-error" role="alert">
+          O pedido mudou depois que a edição abriu. Cancele e abra de novo para
+          não apagar a mudança.
+        </p>
+      )}
       <p className="desk-saved" role="status">
         {savedNumber !== null && `Pedido #${savedNumber} salvo`}
       </p>

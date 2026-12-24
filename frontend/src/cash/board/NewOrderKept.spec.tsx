@@ -148,6 +148,29 @@ describe('Novo pedido: a comanda guardada', () => {
     isOn('Novo pedido');
   });
 
+  it('conta recebida com a edição guardada: avisa, e editar de novo abre o pedido atual', async () => {
+    const warning = /mudou depois que a edição abriu/;
+    await open();
+    await goTo('Quadro');
+    await editCard(8);
+    expect(screen.queryByText(warning)).toBeNull();
+    await goTo('Quadro');
+    await userEvent.click(
+      within(screen.getByRole('article', { name: 'Pedido #8' })).getByRole(
+        'button',
+        { name: 'Receber' },
+      ),
+    );
+    await userEvent.keyboard('1{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await goTo('Novo pedido');
+    expect(await screen.findByText(warning)).toBeInTheDocument();
+    await goTo('Quadro');
+    await editCard(8);
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(screen.getByLabelText('PIX')).toBeChecked();
+  });
+
   it('noite fechada: nenhuma comanda, só o aviso de reabrir', async () => {
     const api = boardNightApi();
     api.closedNights = ['2026-09-22'];

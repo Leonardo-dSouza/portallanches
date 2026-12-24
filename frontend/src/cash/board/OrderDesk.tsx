@@ -1,9 +1,17 @@
+import type { Order } from '../../api/types';
 import { useAutoPrint } from '../../print/use-auto-print';
 import { ClosedNotice } from '../ClosedNotice';
 import type { BoardDayScreenProps } from './BoardDayScreen';
+import { orderContent } from './order-content';
 import { OrderSlot } from './OrderSlot';
 import type { OrdersView } from './BoardOrders';
 import type { OrderSlots } from './use-order-slots';
+
+/** Recebido, editado ou cancelado depois que a edição abriu. */
+function changedSince(opened: Order, orders: Order[]): boolean {
+  const current = orders.find((order) => order.id === opened.id);
+  return !current || orderContent(current) !== orderContent(opened);
+}
 
 interface OrderDeskProps {
   screen: BoardDayScreenProps;
@@ -52,11 +60,13 @@ export function OrderDesk({ screen, slots, visible, onLeave }: OrderDeskProps) {
       />
       {target.mode !== 'new' && (
         <OrderSlot
-          key={`${night}-${target.mode}-${target.order.id}`}
+          // O conteúdo na chave: editar de novo um pedido que mudou abre o atual, não o guardado.
+          key={`${night}-${target.mode}-${orderContent(target.order)}`}
           {...shared}
           editing={target.mode === 'edit' ? target.order : null}
           adding={target.mode === 'add' ? target.order : null}
           visible={visible}
+          outdated={changedSince(target.order, day.orders)}
           onCancelEdit={leave}
         />
       )}

@@ -6,6 +6,8 @@ import { NewOrderView } from './NewOrderView';
 
 interface OrderSlotProps extends OrderFormProps {
   visible: boolean;
+  /** O pedido em edição mudou depois de aberto. */
+  outdated?: boolean;
 }
 
 /**
