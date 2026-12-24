@@ -1,0 +1,33 @@
+// Contrato público das notas em conversa (2026-12-23): o módulo do WhatsApp entrega a foto, o texto ou o
+// toque no botão e envia o que voltar. Nenhuma IA participa.
+import type { SessionUser } from '../auth/session-user.js';
+
+export const INVOICE_CHAT = Symbol('INVOICE_CHAT');
+
+export interface ChatButton {
+  /** `nota:<acao>:<rascunho>:<versao>`: o de um resumo antigo não grava. */
+  id: string;
+  title: string;
+}
+
+export interface InvoiceReply {
+  text: string;
+  /** Vazio: a resposta é só texto. */
+  buttons: ChatButton[];
+}
+
+export interface InvoiceChat {
+  /** `onWaiting` roda se a SEFAZ falhar na primeira tentativa, para avisar da demora. */
+  photo(
+    user: SessionUser,
+    jpeg: Uint8Array,
+    onWaiting: () => Promise<void>,
+  ): Promise<InvoiceReply>;
+  /** Nulo: não é da nota, é pergunta ao assistente. */
+  text(
+    user: SessionUser,
+    text: string,
+    onWaiting: () => Promise<void>,
+  ): Promise<InvoiceReply | null>;
+  button(user: SessionUser, id: string): Promise<InvoiceReply>;
+}

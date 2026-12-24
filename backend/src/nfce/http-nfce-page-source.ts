@@ -4,12 +4,11 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { NfcePageSource } from './nfce-page-source.js';
+import { SEFAZ_SP_QUERY_URL } from './nfce-query-url.js';
 
 export const NFCE_FETCH = Symbol('NFCE_FETCH');
 export const NFCE_LOG = Symbol('NFCE_LOG');
 
-const SEFAZ_SP_QUERY_URL =
-  'https://www.nfce.fazenda.sp.gov.br/NFCeConsultaPublica/Paginas/ConsultaQRCode.aspx';
 // A SEFAZ responde em ~0,1 s; 10 s cobre a internet ruim da loja sem prender o caixa.
 const TIMEOUT_MS = 10_000;
 // Recusa do firewall da SEFAZ (desde 2026-10-30): HTTP 200 com esta página de 245 bytes, no lugar

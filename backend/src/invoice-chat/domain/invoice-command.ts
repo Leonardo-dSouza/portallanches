@@ -8,7 +8,9 @@ export type InvoiceCommand =
   | { kind: 'listTypes' }
   | { kind: 'type'; choice: number }
   | { kind: 'date'; day: number; month: number }
-  | { kind: 'confirm' | 'cancel' | 'help' }
+  | { kind: 'confirm' }
+  | { kind: 'cancel' }
+  | { kind: 'help' }
   | { kind: 'incomplete'; example: string };
 
 /** Sobra só de números e sinais: a pessoa quis o comando e errou o formato. */

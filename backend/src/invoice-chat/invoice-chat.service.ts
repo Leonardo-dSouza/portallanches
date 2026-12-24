@@ -1,0 +1,377 @@
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  Inject,
+  Injectable,
+  UnprocessableEntityException,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
+import type { SessionUser } from '../auth/session-user.js';
+import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
+import { CLOCK, type Clock } from '../common/clock.js';
+import {
+  INVOICE_EXPENSE_ENTRY,
+  type InvoiceEntrySummary,
+  type InvoiceExpenseEntry,
+} from '../expenses/expenses.api.js';
+import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import {
+  ALL_OUTSIDE,
+  ALREADY_OPEN,
+  buttonsOf,
+  CLOSED_INVOICE,
+  FAILED_INVOICE,
+  NO_OPEN_INVOICE,
+  OLD_BUTTON,
+  parseButton,
+  plainReply,
+  prefixed,
+  savedText,
+  typeListText,
+} from './domain/chat-replies.js';
+import { GLOSSARY_TEXT } from './domain/command-glossary.js';
+import {
+  applyCommand,
+  stockPositionsOf,
+  type InvoiceDraft,
+} from './domain/draft-choices.js';
+import {
+  parseInvoiceCommand,
+  type InvoiceCommand,
+} from './domain/invoice-command.js';
+import { summaryText } from './domain/invoice-summary.js';
+import {
+  INVOICE_CHAT_LOG,
+  type InvoiceChatLog,
+  type InvoiceChatStep,
+} from './invoice-chat-log.js';
+import type { InvoiceChat, InvoiceReply } from './invoice-chat.api.js';
+import { InvoiceIntakeService } from './invoice-intake.service.js';
+import {
+  INVOICE_DRAFTS,
+  type InvoiceDraftRepository,
+} from './persistence/invoice-draft-repository.js';
+
+const IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
+
+const errorName = (error: unknown): string =>
+  error instanceof Error ? error.name : typeof error;
+
+/** Nota em conversa: abre pela foto ou pelo texto, aceita correções e grava o gasto só depois do Confirmar. */
+@Injectable()
+export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
+  constructor(
+    @Inject(InvoiceIntakeService) private readonly intake: InvoiceIntakeService,
+    @Inject(INVOICE_EXPENSE_ENTRY) private readonly entry: InvoiceExpenseEntry,
+    @Inject(INVOICE_DRAFTS) private readonly drafts: InvoiceDraftRepository,
+    @Inject(CLOSING_LOOKUP) private readonly closings: ClosingLookup,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(INVOICE_CHAT_LOG) private readonly log: InvoiceChatLog,
+  ) {}
+
+  /** O que caiu no meio do Confirmar volta a abrir; se o gasto já entrou, confirmar de novo diz qual é. */
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      await this.drafts.releaseAll();
+    } catch (error) {
+      const name = errorName(error);
+      this.log({ event: 'invoice_chat_startup_failed', error: name });
+    }
+  }
+
+  /**
+   * @example await chat.photo(user, jpeg, onWaiting) // o resumo da nota, com Confirmar e Cancelar
+   */
+  photo(
+    user: SessionUser,
+    jpeg: Uint8Array,
+    onWaiting: () => Promise<void>,
+  ): Promise<InvoiceReply> {
+    return this.answered(user, 'photo', async () =>
+      this.open(user, await this.intake.fromPhoto(jpeg, onWaiting)),
+    );
+  }
+
+  /**
+   * @example await chat.text(user, 'fora 4', onWaiting) // o resumo atualizado
+   * @example await chat.text(user, 'quanto vendi hoje?', onWaiting) // null: pergunta ao assistente
+   */
+  text(
+    user: SessionUser,
+    text: string,
+    onWaiting: () => Promise<void>,
+  ): Promise<InvoiceReply | null> {
+    return this.answered(user, 'text', async () => {
+      const invoice = await this.intake.fromText(text, onWaiting);
+      if (invoice) return this.open(user, invoice);
+      const command = parseInvoiceCommand(text);
+      return command && this.obey(user, command);
+    });
+  }
+
+  /**
+   * @example await chat.button(user, 'nota:confirmar:5:2') // 'Gasto #152 gravado: …'
+   */
+  button(user: SessionUser, id: string): Promise<InvoiceReply> {
+    return this.answered(user, 'button', async () => {
+      const pressed = parseButton(id);
+      const draft = await this.drafts.current(user.id);
+      if (!pressed || !draft) return plainReply(CLOSED_INVOICE);
+      const isCurrent =
+        pressed.draftId === draft.id && pressed.version === draft.version;
+      if (!isCurrent)
+        return prefixed(OLD_BUTTON, await this.summaryOf(user, draft));
+      return pressed.action === 'confirmar'
+        ? this.confirm(user, draft)
+        : this.cancel(user, draft);
+    });
+  }
+
+  /** Só o motivo de um 4xx chega à pessoa; o resto pode trazer dado do banco e vira texto fixo. */
+  private async answered<T extends InvoiceReply | null>(
+    user: SessionUser,
+    step: InvoiceChatStep,
+    reply: () => Promise<T>,
+  ): Promise<T | InvoiceReply> {
+    const startedAt = this.clock().getTime();
+    const userId = user.id;
+    try {
+      await this.drafts.deleteIdleSince(new Date(startedAt - IDLE_LIMIT_MS));
+      const answer = await reply();
+      const ms = this.clock().getTime() - startedAt;
+      if (answer)
+        this.log({ event: 'invoice_chat_answered', step, userId, ms });
+      return answer;
+    } catch (error) {
+      if (error instanceof HttpException && error.getStatus() < 500)
+        return plainReply(error.message);
+      this.logFailure(user, step, error);
+      return plainReply(FAILED_INVOICE);
+    }
+  }
+
+  private async open(
+    user: SessionUser,
+    invoice: NfceInvoice,
+  ): Promise<InvoiceReply> {
+    const start = await this.entry.start(user, invoice);
+    // Sem isto a nota nasceria com um erro que a conversa não deixa corrigir.
+    if (start.outsidePositions.length === invoice.items.length)
+      throw new UnprocessableEntityException(ALL_OUTSIDE);
+    const choices = { ...start, itemDiscounts: [], excludedStock: [] };
+    const result = await this.drafts.add(user.id, invoice, choices);
+    if (result === 'already_open')
+      return prefixed(ALREADY_OPEN, await this.currentOr(user, CLOSED_INVOICE));
+    const count = await this.drafts.openCount(user.id);
+    if (count === 1) return this.currentOr(user, CLOSED_INVOICE);
+    return plainReply(
+      `Nota de ${start.description} lida. Há ${count} na fila.`,
+    );
+  }
+
+  private async obey(
+    user: SessionUser,
+    command: InvoiceCommand,
+  ): Promise<InvoiceReply> {
+    if (command.kind === 'help') return plainReply(GLOSSARY_TEXT);
+    const draft = await this.drafts.current(user.id);
+    if (!draft) return plainReply(NO_OPEN_INVOICE);
+    switch (command.kind) {
+      case 'confirm':
+        return this.confirm(user, draft);
+      case 'cancel':
+        return this.cancel(user, draft);
+      case 'listTypes':
+        return plainReply(typeListText(await this.entry.activeTypes()));
+      case 'incomplete':
+        return plainReply(`Faltou completar. Exemplo: ${command.example}`);
+      default:
+        return this.correct(user, draft, command);
+    }
+  }
+
+  private async correct(
+    user: SessionUser,
+    draft: InvoiceDraft,
+    command: Exclude<
+      InvoiceCommand,
+      { kind: 'help' | 'confirm' | 'cancel' | 'listTypes' | 'incomplete' }
+    >,
+  ): Promise<InvoiceReply> {
+    const choices =
+      command.kind === 'type'
+        ? {
+            ...draft.choices,
+            expenseTypeId: await this.typeAt(command.choice),
+          }
+        : applyCommand(draft, command, await this.today(user));
+    return this.summaryOf(user, await this.drafts.saveChoices(draft, choices));
+  }
+
+  private async typeAt(choice: number): Promise<number> {
+    const types = await this.entry.activeTypes();
+    const type = types.at(choice - 1);
+    if (choice > 0 && type) return type.id;
+    throw new BadRequestException(
+      `Tipo de gasto que não existe: recebido ${choice}, esperado de 1 a ${types.length}. Escreva tipo para ver a lista`,
+    );
+  }
+
+  private async confirm(
+    user: SessionUser,
+    draft: InvoiceDraft,
+  ): Promise<InvoiceReply> {
+    const { expenseTypeId } = draft.choices;
+    const types = await this.entry.activeTypes();
+    if (expenseTypeId === null || !types.some(({ id }) => id === expenseTypeId))
+      return prefixed(
+        'Falta escolher o tipo antes de confirmar.',
+        plainReply(typeListText(types)),
+      );
+    const claimed = await this.drafts.claim(draft.id, draft.version);
+    if (!claimed) return this.currentOr(user, CLOSED_INVOICE);
+    const saved = await this.save(user, draft, expenseTypeId);
+    return this.withNext(user, saved);
+  }
+
+  /** Grava a nota reservada. Se falhar, ela volta a abrir, a não ser que já esteja em outro gasto. */
+  private async save(
+    user: SessionUser,
+    draft: InvoiceDraft,
+    expenseTypeId: number,
+  ): Promise<string> {
+    try {
+      const summary = await this.entry.summarize(draft.invoice, draft.choices);
+      const text = await this.record(user, draft, expenseTypeId, summary);
+      await this.discardSaved(user, draft);
+      return text;
+    } catch (error) {
+      const usedElsewhere = await this.useOf(draft.invoice.accessKey);
+      if (usedElsewhere === null) {
+        await this.drafts.release(draft.id);
+        throw error;
+      }
+      await this.drafts.remove(draft.id);
+      return usedElsewhere;
+    }
+  }
+
+  private async record(
+    user: SessionUser,
+    { invoice, choices }: InvoiceDraft,
+    expenseTypeId: number,
+    summary: InvoiceEntrySummary,
+  ): Promise<string> {
+    const { description, businessDate } = choices;
+    const stockPositions = stockPositionsOf(choices, summary.stockCandidates);
+    const expense = await this.entry.create(user, {
+      invoice,
+      expenseTypeId,
+      description,
+      amount: summary.businessAmount,
+      choices,
+      stockPositions,
+      businessDate,
+    });
+    const entered = summary.stockCandidates.filter(({ position }) =>
+      stockPositions.includes(position),
+    );
+    return savedText(
+      expense,
+      entered.map(({ supplyName }) => supplyName),
+    );
+  }
+
+  /** O gasto já entrou: se o rascunho não apagar, dizer que falhou levaria a lançar de novo. */
+  private async discardSaved(
+    user: SessionUser,
+    draft: InvoiceDraft,
+  ): Promise<void> {
+    try {
+      await this.drafts.remove(draft.id);
+    } catch (error) {
+      this.logFailure(user, 'discard', error);
+    }
+  }
+
+  /** O aviso de que a nota já está num gasto; nulo se está livre. */
+  private async useOf(accessKey: string): Promise<string | null> {
+    try {
+      await this.entry.assertUnused(accessKey);
+      return null;
+    } catch (error) {
+      return error instanceof ConflictException ? error.message : null;
+    }
+  }
+
+  private async cancel(
+    user: SessionUser,
+    draft: InvoiceDraft,
+  ): Promise<InvoiceReply> {
+    await this.drafts.remove(draft.id);
+    return this.withNext(
+      user,
+      `Nota de ${draft.choices.description} cancelada.`,
+    );
+  }
+
+  /** Terminada uma nota, a resposta já traz a próxima da fila. Se ela falhar, ainda diz o que foi feito. */
+  private async withNext(
+    user: SessionUser,
+    text: string,
+  ): Promise<InvoiceReply> {
+    try {
+      const next = await this.drafts.current(user.id);
+      if (!next) return plainReply(text);
+      return prefixed(text, await this.summaryOf(user, next));
+    } catch (error) {
+      this.logFailure(user, 'next', error);
+      return plainReply(text);
+    }
+  }
+
+  private logFailure(
+    user: SessionUser,
+    step: InvoiceChatStep,
+    error: unknown,
+  ): void {
+    const name = errorName(error);
+    this.log({
+      event: 'invoice_chat_failed',
+      step,
+      userId: user.id,
+      error: name,
+    });
+  }
+
+  private async currentOr(
+    user: SessionUser,
+    otherwise: string,
+  ): Promise<InvoiceReply> {
+    const draft = await this.drafts.current(user.id);
+    return draft ? this.summaryOf(user, draft) : plainReply(otherwise);
+  }
+
+  private async summaryOf(
+    user: SessionUser,
+    draft: InvoiceDraft,
+  ): Promise<InvoiceReply> {
+    const [summary, types, today] = await Promise.all([
+      this.entry.summarize(draft.invoice, draft.choices),
+      this.entry.activeTypes(),
+      this.today(user),
+    ]);
+    const type = types.find(({ id }) => id === draft.choices.expenseTypeId);
+    const context = { typeName: type?.name ?? null, today };
+    return {
+      text: summaryText(draft, summary, context),
+      buttons: buttonsOf(draft),
+    };
+  }
+
+  /** A noite de hoje pela regra do sistema, sem criar o fechamento. */
+  private async today(user: SessionUser): Promise<string> {
+    return (await this.closings.getFor(user)).businessDate;
+  }
+}
