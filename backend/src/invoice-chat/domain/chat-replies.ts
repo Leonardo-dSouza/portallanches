@@ -8,6 +8,8 @@ export const FAILED_INVOICE =
   'Não consegui tratar a nota agora. Tente de novo daqui a pouco.';
 export const OLD_BUTTON = 'Esse botão era de um resumo antigo. O atual é este:';
 export const ALREADY_OPEN = 'Essa nota já está aberta:';
+export const NEXT_UNSEEN =
+  'Esta é a próxima nota. Confira antes de confirmar ou cancelar:';
 export const ALL_OUTSIDE =
   'Da última vez, todos os itens desta nota ficaram fora da lanchonete. Se algum for da lanchonete, lance pelo Caixa.';
 

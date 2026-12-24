@@ -22,6 +22,7 @@ import {
   buttonsOf,
   CLOSED_INVOICE,
   FAILED_INVOICE,
+  NEXT_UNSEEN,
   NO_OPEN_INVOICE,
   OLD_BUTTON,
   parseButton,
@@ -53,6 +54,8 @@ import {
   type InvoiceDraftRepository,
 } from './persistence/invoice-draft-repository.js';
 
+/** "confirmar" escrito duas vezes seguidas: o segundo chega antes de a pessoa ler a próxima nota. */
+const READING_MS = 5000;
 const IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
 
 const errorName = (error: unknown): string =>
@@ -61,6 +64,9 @@ const errorName = (error: unknown): string =>
 /** Nota em conversa: abre pela foto ou pelo texto, aceita correções e grava o gasto só depois do Confirmar. */
 @Injectable()
 export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
+  /** Quando a próxima da fila foi mostrada, por usuário. */
+  private readonly nextShownAt = new Map<number, number>();
+
   constructor(
     @Inject(InvoiceIntakeService) private readonly intake: InvoiceIntakeService,
     @Inject(INVOICE_EXPENSE_ENTRY) private readonly entry: InvoiceExpenseEntry,
@@ -179,9 +185,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     if (!draft) return plainReply(NO_OPEN_INVOICE);
     switch (command.kind) {
       case 'confirm':
-        return this.confirm(user, draft);
       case 'cancel':
-        return this.cancel(user, draft);
+        return this.finish(user, draft, command.kind);
       case 'listTypes':
         return plainReply(typeListText(await this.entry.activeTypes()));
       case 'incomplete':
@@ -189,6 +194,20 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       default:
         return this.correct(user, draft, command);
     }
+  }
+
+  /** Pelo texto não dá para saber de qual nota a pessoa falava; o botão diz. */
+  private async finish(
+    user: SessionUser,
+    draft: InvoiceDraft,
+    action: 'confirm' | 'cancel',
+  ): Promise<InvoiceReply> {
+    const shownAt = this.nextShownAt.get(user.id) ?? 0;
+    if (this.clock().getTime() - shownAt <= READING_MS)
+      return prefixed(NEXT_UNSEEN, await this.summaryOf(user, draft));
+    return action === 'confirm'
+      ? this.confirm(user, draft)
+      : this.cancel(user, draft);
   }
 
   private async correct(
@@ -324,7 +343,9 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     try {
       const next = await this.drafts.current(user.id);
       if (!next) return plainReply(text);
-      return prefixed(text, await this.summaryOf(user, next));
+      const reply = prefixed(text, await this.summaryOf(user, next));
+      this.nextShownAt.set(user.id, this.clock().getTime());
+      return reply;
     } catch (error) {
       this.logFailure(user, 'next', error);
       return plainReply(text);

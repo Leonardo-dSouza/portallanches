@@ -153,6 +153,35 @@ describe('InvoiceChatService: fila', () => {
   );
 });
 
+describe('InvoiceChatService: comando repetido com fila', () => {
+  it.each(['cancelar', 'confirmar'])(
+    '"%s" escrito duas vezes seguidas não alcança a próxima nota, ainda não vista',
+    async (command) => {
+      const { secondPhoto, say, drafts, repo } = await readyToConfirm();
+      await secondPhoto();
+      drafts.rows[1].choices = { ...drafts.rows[1].choices, expenseTypeId: 3 };
+      await say(command);
+      const saved = repo.records.length;
+
+      const reply = await say(command);
+
+      expect(reply.text).toMatch(/^Esta é a próxima nota/);
+      expect(reply.buttons[0].id).toBe('nota:confirmar:2:1');
+      expect(repo.records).toHaveLength(saved);
+      expect(drafts.rows).toHaveLength(1);
+    },
+  );
+
+  it('depois de um tempo para ler, o comando vale', async () => {
+    const { secondPhoto, say, drafts, time } = await readyToConfirm();
+    await secondPhoto();
+    await say('cancelar');
+    time.now = new Date(time.now.getTime() + 5001);
+    await say('cancelar');
+    expect(drafts.rows).toEqual([]);
+  });
+});
+
 describe('InvoiceChatService: correções', () => {
   it('cada correção devolve o resumo inteiro, com botões da versão nova', async () => {
     const { say } = await readyToConfirm();
