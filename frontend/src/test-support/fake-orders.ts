@@ -80,6 +80,7 @@ function fakePreviousStatus(
 const STATUS_ROUTE = /^\/orders\/(\d+)\/status\/(next|previous)$/;
 const CANCEL_ROUTE = /^\/orders\/(\d+)\/(cancel|restore|events)$/;
 const ONE_ORDER_ROUTE = /^\/orders\/(\d+)$/;
+const SETTLEMENT_ROUTE = /^\/orders\/(\d+)\/cash-settlement$/;
 const PAYMENT_ROUTE = /^\/orders\/(\d+)\/payment$/;
 
 /** `GET /orders/:id`: o pedido da noite ou de outra noite; 404 como o backend. */
@@ -283,6 +284,33 @@ function stepStatus(
   return changed;
 }
 
+/** Entrega em Saiu, com alguma forma em Dinheiro e sem a marca Pago (como o backend). */
+function owesFakeCash(store: FakeOrderStore, order: Order): boolean {
+  if (order.type !== 'DELIVERY' || order.prepaid) return false;
+  const used =
+    order.paymentParts.length >= 2
+      ? order.paymentParts.map((part) => part.paymentMethodId)
+      : [order.paymentMethodId];
+  return store.paymentMethods.some((m) => m.isCash && used.includes(m.id));
+}
+
+/** `POST /orders/:id/cash-settlement`: de Saiu para Entregue, com as recusas (409) do backend. */
+function settleFakeCash(store: FakeOrderStore, id: number, body: Body): Order {
+  const order = findOrder(store, id);
+  const refuse = (why: string) =>
+    new ApiError(409, `Pedido #${order.dayNumber} ${why}`);
+  if (order.canceledAt) throw refuse('está cancelado');
+  if (body.from !== order.status)
+    throw refuse(`já está em ${order.status}, não em ${String(body.from)}`);
+  if (order.status !== 'OUT_FOR_DELIVERY' || !owesFakeCash(store, order))
+    throw refuse(
+      'não tem dinheiro a acertar com o motoboy: esperado entrega em Saiu, com Dinheiro e sem a marca Pago',
+    );
+  const settled: Order = { ...order, status: 'DELIVERED' };
+  store.orders = savedInto(store.orders, settled, 'PUT');
+  return settled;
+}
+
 /**
  * Recebe uma conta A pagar: grava a forma e retorna o pedido atualizado.
  * 409 se o pedido não for mais A pagar (já tem forma de pagamento).
@@ -331,6 +359,8 @@ export function fakeOrderRoute(
   if (status) return stepStatus(store, Number(status[1]), status[2], body);
   const cancel = CANCEL_ROUTE.exec(path);
   if (cancel) return fakeCancelRoute(store, Number(cancel[1]), cancel[2], body);
+  const settlement = SETTLEMENT_ROUTE.exec(path);
+  if (settlement) return settleFakeCash(store, Number(settlement[1]), body);
   const payment = PAYMENT_ROUTE.exec(path);
   if (method === 'POST' && payment)
     return payFakeOrder(store, Number(payment[1]), body);

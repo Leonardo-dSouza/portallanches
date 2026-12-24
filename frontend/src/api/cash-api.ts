@@ -73,6 +73,11 @@ export interface CashApi extends FiadoCalls {
   advanceOrderStatus(id: number, from: OrderStatus): Promise<Order>;
   /** Volta um passo (clique errado). */
   revertOrderStatus(id: number, from: OrderStatus): Promise<Order>;
+  /**
+   * "Motoboy acertou" (2026-12-23): a entrega em Dinheiro que saiu vai para Entregue; 409 nas
+   * outras formas ou se outra tela mudou antes.
+   */
+  settleOrderCash(id: number, from: OrderStatus): Promise<Order>;
   listExpenses(): Promise<Expense[]>;
   saveExpense(id: number | null, input: ExpenseInput): Promise<Expense>;
   cancelExpense(id: number): Promise<Expense>;
@@ -153,6 +158,7 @@ type OrderCalls = Pick<
   | 'getOrder'
   | 'advanceOrderStatus'
   | 'revertOrderStatus'
+  | 'settleOrderCash'
 >;
 
 function orderCalls(api: ApiClient, date: string | null): OrderCalls {
@@ -174,6 +180,8 @@ function orderCalls(api: ApiClient, date: string | null): OrderCalls {
       api.request('POST', `/orders/${id}/status/next`, { from }),
     revertOrderStatus: (id, from) =>
       api.request('POST', `/orders/${id}/status/previous`, { from }),
+    settleOrderCash: (id, from) =>
+      api.request('POST', `/orders/${id}/cash-settlement`, { from }),
   };
 }
 

@@ -1,13 +1,28 @@
 import type { Order, OrderStatus, OrderType } from '../api/types';
 
+/**
+ * O nome da etapa em cada layout do Caixa: o novo diz Despachado onde o antigo (e a Análise) diz
+ * Saiu (2026-12-23). O valor gravado é o mesmo.
+ */
+export type StageWording = 'classic' | 'board';
+
+const OUT_LABEL: Record<StageWording, string> = {
+  classic: 'Saiu',
+  board: 'Despachado',
+};
+
 const STATUS_LABEL: Record<OrderStatus, string> = {
   PREPARING: 'Em preparo',
-  OUT_FOR_DELIVERY: 'Saiu',
+  OUT_FOR_DELIVERY: OUT_LABEL.classic,
   DELIVERED: 'Entregue',
 };
 
-/** @example statusLabel('OUT_FOR_DELIVERY') // 'Saiu' */
-export function statusLabel(status: OrderStatus): string {
+/** @example statusLabel('OUT_FOR_DELIVERY') // 'Saiu' ('Despachado' com 'board') */
+export function statusLabel(
+  status: OrderStatus,
+  wording: StageWording = 'classic',
+): string {
+  if (status === 'OUT_FOR_DELIVERY') return OUT_LABEL[wording];
   return STATUS_LABEL[status];
 }
 
@@ -37,12 +52,16 @@ const DELIVERED_DELIVERY_STEPS: readonly OrderStatus[] = [
 /** Nome curto da etapa na trilha da lista (o "Em preparo" inteiro não cabe com as outras). */
 const STEP_LABEL: Record<OrderStatus, string> = {
   PREPARING: 'Preparo',
-  OUT_FOR_DELIVERY: 'Saiu',
+  OUT_FOR_DELIVERY: OUT_LABEL.classic,
   DELIVERED: 'Entregue',
 };
 
 /** @example stepLabel('PREPARING') // 'Preparo' */
-export function stepLabel(status: OrderStatus): string {
+export function stepLabel(
+  status: OrderStatus,
+  wording: StageWording = 'classic',
+): string {
+  if (status === 'OUT_FOR_DELIVERY') return OUT_LABEL[wording];
   return STEP_LABEL[status];
 }
 

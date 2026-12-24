@@ -4,6 +4,7 @@ import { errorMessage } from '../api/error-message';
 import type { OrderEvent } from '../api/order-event-types';
 import type { PaymentMethod } from '../api/types';
 import { eventText } from './order-event-text';
+import { useOrderStage } from './order-stage-context';
 import { formatOrderTime } from './order-time';
 
 interface OrderHistoryProps {
@@ -35,6 +36,7 @@ function useOrderEvents(cash: CashApi, orderId: number) {
  */
 export function OrderHistory({ cash, orderId, methods }: OrderHistoryProps) {
   const { events, error } = useOrderEvents(cash, orderId);
+  const { wording } = useOrderStage();
   if (error) return <p className="form-error">{error}</p>;
   if (!events) return null;
   return (
@@ -47,7 +49,7 @@ export function OrderHistory({ cash, orderId, methods }: OrderHistoryProps) {
           {events.map((event) => (
             <li key={event.id}>
               <time dateTime={event.at}>{formatOrderTime(event.at)}</time>
-              {eventText(event, methods)}
+              {eventText(event, methods, wording)}
             </li>
           ))}
         </ol>

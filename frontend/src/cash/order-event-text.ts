@@ -8,7 +8,7 @@ import type { PaymentMethod } from '../api/types';
 import { formatDayMonth } from '../history/date-keys';
 import { fiadoPaidText } from './fiado-labels';
 import { itemsChangeText } from './order-items-diff';
-import { statusLabel } from './order-status-view';
+import { statusLabel, type StageWording } from './order-status-view';
 import { describePayment } from './payment-choice';
 import { describePaymentPart, isSplitOrder } from './split-payment';
 
@@ -77,7 +77,11 @@ function fiadoText(
   return null;
 }
 
-function detailsText(event: OrderEvent, methods: PaymentMethod[]): string {
+function detailsText(
+  event: OrderEvent,
+  methods: PaymentMethod[],
+  wording: StageWording,
+): string {
   const { details } = event;
   if (details.kind === 'CREATED') {
     const { order } = details;
@@ -86,7 +90,7 @@ function detailsText(event: OrderEvent, methods: PaymentMethod[]): string {
   if (details.kind === 'EDITED')
     return `Alterado: ${changes(details.before, details.after, methods)}`;
   if (details.kind === 'STATUS')
-    return `${statusLabel(details.from)} → ${statusLabel(details.to)}`;
+    return `${statusLabel(details.from, wording)} → ${statusLabel(details.to, wording)}`;
   if (details.kind === 'CANCELED') return `Cancelado: ${details.reason}`;
   return fiadoText(details, methods) ?? 'Cancelamento desfeito';
 }
@@ -102,8 +106,12 @@ function authorizationSuffix(event: OrderEvent, who: string): string {
  *
  * @example eventText(evento, methods) // 'Alterado: entrou 1× Coca Cola 600ml · valor R$ 86,90 → R$ 94,90 (caixa, liberado por Carlos)'
  */
-export function eventText(event: OrderEvent, methods: PaymentMethod[]): string {
+export function eventText(
+  event: OrderEvent,
+  methods: PaymentMethod[],
+  wording: StageWording = 'classic',
+): string {
   const who = ROLE_LABEL[event.userRole];
   const by = authorizationSuffix(event, who);
-  return `${detailsText(event, methods)} (${by})`;
+  return `${detailsText(event, methods, wording)} (${by})`;
 }

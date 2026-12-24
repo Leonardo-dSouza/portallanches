@@ -1,5 +1,6 @@
 import { Check, Circle } from 'lucide-react';
 import type { Order, OrderStatus, OrderType } from '../api/types';
+import { useOrderStage } from './order-stage-context';
 import { statusLabel, statusSteps, stepLabel } from './order-status-view';
 
 type StepState = 'done' | 'current' | 'todo';
@@ -29,11 +30,12 @@ export function StatusTrack({
   order: Order;
   type: OrderType;
 }) {
+  const { wording } = useOrderStage();
   const steps = statusSteps(type, order.status);
   return (
     <ol
       className="status-track"
-      aria-label={`Andamento do #${order.dayNumber}: ${statusLabel(order.status)}`}
+      aria-label={`Andamento do #${order.dayNumber}: ${statusLabel(order.status, wording)}`}
     >
       {steps.map((step) => {
         const state = stateOf(steps, step, order.status);
@@ -43,13 +45,15 @@ export function StatusTrack({
             data-state={state}
             data-status={step}
             aria-current={state === 'current' ? 'step' : undefined}
-            title={stepLabel(step)}
+            title={stepLabel(step, wording)}
           >
             {state === 'done' && <Check aria-hidden />}
             {state === 'todo' && (
               <Circle aria-hidden className="status-todo-mark" />
             )}
-            <span className="status-step-label">{stepLabel(step)}</span>
+            <span className="status-step-label">
+              {stepLabel(step, wording)}
+            </span>
           </li>
         );
       })}

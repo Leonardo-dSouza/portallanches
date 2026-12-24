@@ -31,14 +31,18 @@ function toggled(
   return next;
 }
 
-interface GuardedRun {
+export interface GuardedRun {
   error: string | null;
   isBusy(order: Order): boolean;
   run(order: Order, action: () => Promise<unknown>): void;
 }
 
-/** Uma ação por pedido de cada vez; sucesso ou 409 (lista velha) recarregam o dia. */
-function useGuardedRun(onChanged: () => void): GuardedRun {
+/**
+ * Uma ação por pedido de cada vez; sucesso ou 409 (lista velha) recarregam o dia.
+ *
+ * @example const { run } = useGuardedRun(onChanged); run(order, () => cash.restoreOrder(order.id));
+ */
+export function useGuardedRun(onChanged: () => void): GuardedRun {
   const [error, setError] = useState<string | null>(null);
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
   const mark = (id: number, on: boolean) =>
