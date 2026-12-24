@@ -14,6 +14,7 @@ import { Roles } from '../auth/auth-decorators.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { SessionUser } from '../auth/session-user.js';
 import { OrderCancelService } from './order-cancel.service.js';
+import { OrderCashSettlementService } from './order-cash-settlement.service.js';
 import type { OrderEventRecord } from './order-events.js';
 import { OrderPaymentService } from './order-payment.service.js';
 import type { OrderRecord } from './order-repository.js';
@@ -33,6 +34,8 @@ export class OrdersController {
     @Inject(OrderCancelService) private readonly cancels: OrderCancelService,
     @Inject(OrderPaymentService)
     private readonly payments: OrderPaymentService,
+    @Inject(OrderCashSettlementService)
+    private readonly settlements: OrderCashSettlementService,
   ) {}
 
   @Get('orders/today')
@@ -82,6 +85,17 @@ export class OrdersController {
     @Body() body: unknown,
   ): Promise<OrderView> {
     return this.viewOf(await this.statuses.revert(user, id, body));
+  }
+
+  /** "Motoboy acertou" (2026-12-23): a entrega em Dinheiro vai de Saiu para Entregue; `{ from }`. */
+  @Post('orders/:id/cash-settlement')
+  @HttpCode(200)
+  async settleCash(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: unknown,
+  ): Promise<OrderView> {
+    return this.viewOf(await this.settlements.settle(user, id, body));
   }
 
   /** Cancelar no lugar do antigo DELETE (2026-10-15): `{ reason, managerPassword? }`. */

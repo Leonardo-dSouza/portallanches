@@ -15,6 +15,7 @@ import { FixedSettings } from '../settings/settings-fakes.fixture.js';
 import { CashierLockGuard } from './cashier-lock.guard.js';
 import type { DeliveryCodeSource } from './delivery-code.js';
 import { OrderCancelService } from './order-cancel.service.js';
+import { OrderCashSettlementService } from './order-cash-settlement.service.js';
 import { OrderPaymentService } from './order-payment.service.js';
 import { OrderStatusService } from './order-status.service.js';
 import { OrderService } from './order.service.js';
@@ -293,6 +294,12 @@ export function build(now: Date | (() => Date) = EVENING) {
       'America/Sao_Paulo',
     ),
     payments: new OrderPaymentService(orders, catalog, closings),
+    settlements: new OrderCashSettlementService(
+      orders,
+      catalog,
+      closings,
+      clock,
+    ),
     orders,
     closings,
     catalog,

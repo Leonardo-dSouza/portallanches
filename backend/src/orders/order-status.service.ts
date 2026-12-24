@@ -35,7 +35,12 @@ export function parseFromStatus(body: unknown): OrderStatus {
   return parseChoice(fields.from, 'from', STATUSES);
 }
 
-function staleStatus(order: OrderRecord, from: OrderStatus): never {
+/**
+ * 409 da tela desatualizada: outro clique ou outro aparelho já mudou a etapa.
+ *
+ * @example staleStatus(order, 'PREPARING') // "Pedido #7 já está em OUT_FOR_DELIVERY, …"
+ */
+export function staleStatus(order: OrderRecord, from: OrderStatus): never {
   throw new ConflictException(
     `Pedido #${order.dayNumber} já está em ${order.status}, não em ${from}: esperado o status que a tela mostrava (outro clique ou outra tela já mudou)`,
   );

@@ -10,6 +10,7 @@ import {
   DELIVERY_CODE_SOURCE,
 } from './delivery-code.js';
 import { OrderCancelService } from './order-cancel.service.js';
+import { OrderCashSettlementService } from './order-cash-settlement.service.js';
 import { OrderPaymentService } from './order-payment.service.js';
 import { ORDER_REPOSITORY } from './order-repository.js';
 import { ORDER_CATALOG, ORDER_EVENT_WRITER } from './orders.api.js';
@@ -29,6 +30,7 @@ import { PrismaOrderRepository } from './prisma-order.repository.js';
     OrderStatusService,
     OrderCancelService,
     OrderPaymentService,
+    OrderCashSettlementService,
     CashierLockGuard,
     { provide: ORDER_REPOSITORY, useClass: PrismaOrderRepository },
     { provide: ORDER_CATALOG, useClass: PrismaOrderCatalog },

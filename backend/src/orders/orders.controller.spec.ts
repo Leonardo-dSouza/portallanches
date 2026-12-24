@@ -15,6 +15,7 @@ function buildController() {
     fakes.statuses,
     fakes.cancels,
     fakes.payments,
+    fakes.settlements,
   );
   return { controller, ...fakes };
 }
@@ -86,5 +87,24 @@ describe('OrdersController receber o A pagar', () => {
     });
     expect(paid).toMatchObject({ paymentMethodId: 1, fiado: null });
     expect(costKeysIn([paid])).toEqual([]);
+  });
+});
+
+// "Motoboy acertou" (2026-12-23): responde como as outras rotas do pedido, sem custo.
+describe('OrdersController acerto com o motoboy', () => {
+  it('passa a entrega em Dinheiro para Entregue e responde com o bloco fiado, sem CMV', async () => {
+    const { controller } = buildController();
+    const saved = await controller.create(CAIXA, {
+      items: TWO_X_SALADA,
+      type: 'DELIVERY',
+      paymentMethodId: 2,
+      customerId: 5,
+    });
+    await controller.advanceStatus(CAIXA, saved.id, { from: 'PREPARING' });
+    const settled = await controller.settleCash(CAIXA, saved.id, {
+      from: 'OUT_FOR_DELIVERY',
+    });
+    expect(settled).toMatchObject({ status: 'DELIVERED', fiado: null });
+    expect(costKeysIn([settled])).toEqual([]);
   });
 });
