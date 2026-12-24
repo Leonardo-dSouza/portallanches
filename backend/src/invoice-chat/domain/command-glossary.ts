@@ -1,0 +1,160 @@
+import type { InvoiceCommand } from './invoice-command.js';
+
+// Uma lista só para o leitor de comandos e para a resposta de "ajuda": um não fica diferente do outro.
+
+const POSITIONS = /^\d{1,3}(?:(?:\s*[,;]\s*|\s+e\s+|\s+)\d{1,3})*$/;
+const DISCOUNT =
+  /^(\d{1,3})\s+(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{1,8}(?:[.,]\d{1,2})?)$/;
+const DAY_MONTH = /^(\d{1,2})\/(\d{1,2})$/;
+
+interface GlossaryLine {
+  example: string;
+  meaning: string;
+}
+
+export interface CommandEntry {
+  /** Palavra que abre a mensagem, em minúsculas. */
+  word: string;
+  /** Linhas dele na ajuda; confirmar e ajuda não têm. */
+  lines: readonly GlossaryLine[];
+  /** Formato certo, para quem mandou incompleto. */
+  example: string;
+  /** Lê o que vem depois da palavra; nulo se não servir. */
+  read: (rest: string) => InvoiceCommand | null;
+}
+
+const positionsIn = (rest: string): number[] | null =>
+  POSITIONS.test(rest)
+    ? [...new Set((rest.match(/\d+/g) ?? []).map(Number))]
+    : null;
+
+const marksItems =
+  (kind: 'outside' | 'inside') =>
+  (rest: string): InvoiceCommand | null => {
+    const positions = positionsIn(rest);
+    return positions && { kind, positions };
+  };
+
+const marksStock =
+  (kind: 'withoutStock' | 'withStock') =>
+  (rest: string): InvoiceCommand | null => {
+    const positions = rest === '' ? ('all' as const) : positionsIn(rest);
+    return positions && { kind, positions };
+  };
+
+const wordOnly =
+  (kind: 'confirm' | 'cancel' | 'help') =>
+  (rest: string): InvoiceCommand | null =>
+    rest === '' ? { kind } : null;
+
+/** "1.234,50", "5,5" ou "5.25" com 2 casas, sem float. */
+function typedMoney(text: string): string {
+  const plain = /,|\.\d{3}/.test(text)
+    ? text.replaceAll('.', '').replace(',', '.')
+    : text;
+  const [reais, cents = ''] = plain.split('.');
+  return `${Number(reais)}.${cents.padEnd(2, '0')}`;
+}
+
+function readDiscount(rest: string): InvoiceCommand | null {
+  const match = DISCOUNT.exec(rest);
+  if (!match) return null;
+  const amount = typedMoney(match[2]);
+  return { kind: 'discount', position: Number(match[1]), amount };
+}
+
+function readType(rest: string): InvoiceCommand | null {
+  if (rest === '') return { kind: 'listTypes' };
+  return /^\d{1,3}$/.test(rest) ? { kind: 'type', choice: Number(rest) } : null;
+}
+
+function readDate(rest: string): InvoiceCommand | null {
+  const match = DAY_MONTH.exec(rest);
+  if (!match) return null;
+  return { kind: 'date', day: Number(match[1]), month: Number(match[2]) };
+}
+
+/** Os comandos da nota, na ordem da ajuda. */
+export const COMMANDS: readonly CommandEntry[] = [
+  {
+    word: 'fora',
+    lines: [{ example: 'fora 4', meaning: 'o item 4 não é da lanchonete' }],
+    example: 'fora 4',
+    read: marksItems('outside'),
+  },
+  {
+    word: 'dentro',
+    lines: [{ example: 'dentro 4', meaning: 'o item 4 é da lanchonete' }],
+    example: 'dentro 4',
+    read: marksItems('inside'),
+  },
+  {
+    word: 'desconto',
+    lines: [
+      {
+        example: 'desconto 2 5,00',
+        meaning: 'o item 2 teve R$ 5,00 de desconto',
+      },
+      { example: 'desconto 2 0', meaning: 'tira o desconto do item 2' },
+    ],
+    example: 'desconto 2 5,00',
+    read: readDiscount,
+  },
+  {
+    word: 'sem estoque',
+    lines: [
+      { example: 'sem estoque 2', meaning: 'o item 2 não entra no estoque' },
+    ],
+    example: 'sem estoque 2',
+    read: marksStock('withoutStock'),
+  },
+  {
+    word: 'com estoque',
+    lines: [{ example: 'com estoque 2', meaning: 'o item 2 volta a entrar' }],
+    example: 'com estoque 2',
+    read: marksStock('withStock'),
+  },
+  {
+    word: 'tipo',
+    lines: [
+      {
+        example: 'tipo',
+        meaning: 'mostra os tipos de gasto; tipo 2 escolhe',
+      },
+    ],
+    example: 'tipo 2',
+    read: readType,
+  },
+  {
+    word: 'dia',
+    lines: [{ example: 'dia 22/12', meaning: 'lança na noite de 22/12' }],
+    example: 'dia 22/12',
+    read: readDate,
+  },
+  {
+    word: 'confirmar',
+    lines: [],
+    example: 'confirmar',
+    read: wordOnly('confirm'),
+  },
+  {
+    word: 'cancelar',
+    lines: [{ example: 'cancelar', meaning: 'desiste da nota' }],
+    example: 'cancelar',
+    read: wordOnly('cancel'),
+  },
+  { word: 'ajuda', lines: [], example: 'ajuda', read: wordOnly('help') },
+];
+
+/** Resposta fixa de "ajuda" (texto aprovado pelo usuário em 2026-12-23). */
+export const GLOSSARY_TEXT = [
+  'Como lançar uma nota',
+  'Mande a foto do QR Code do cupom. Confira o resumo e toque em Confirmar.',
+  '',
+  'Para corrigir, use o número do item no resumo:',
+  ...COMMANDS.flatMap(({ lines }) =>
+    lines.map(({ example, meaning }) => `• ${example}: ${meaning}`),
+  ),
+  '',
+  'Qualquer outra mensagem é uma pergunta: "quanto vendi hoje?"',
+].join('\n');
