@@ -9,6 +9,10 @@ import type {
 import { createSupplyApi } from '../api/supply-api';
 import type { Expense, Supply } from '../api/types';
 import { useAuth } from '../auth/auth-context';
+import {
+  useChangedSinceOpen,
+  useReportDraft,
+} from '../cash-layout/cash-layout-context';
 import type { OutsideMarks } from '../purchases/outside-items';
 import {
   invoiceCardOf,
@@ -164,6 +168,14 @@ function useExpenseInvoice(wiring: ExpenseInvoiceWiring): InvoiceReaderState {
   return useInvoiceReader({ invoices, editing: wiring.editing, onRead });
 }
 
+/** O link colado e a nota lida também se perdem: contam como lançamento pela metade. */
+function useExpenseDraftReport(
+  { values, items }: ExpenseFormState,
+  { draft, code }: InvoiceReaderState,
+): void {
+  useReportDraft(useChangedSinceOpen({ values, items, draft, code }));
+}
+
 function expenseActions(ctx: ExpenseFormContext, keptStock: KeptInvoiceStock) {
   return {
     submit: () => submitExpense(ctx),
@@ -193,6 +205,7 @@ export function useExpenseFormSetup(
     choices,
     amountRef: core.amountRef,
   });
+  useExpenseDraftReport(core.form, reader);
   const keptStock = useKeptInvoiceStock(input.cash, input.editing);
   const [pendingConfirm, setPendingConfirm] =
     useState<PendingStockConfirm | null>(null);

@@ -1,11 +1,15 @@
 /** Apoio dos specs da página do Caixa (pedidos e o resto), divididos por tamanho. */
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { ApiContext } from '../api/api-context';
 import type { Product } from '../api/types';
 import { CashierPage } from '../pages/CashierPage';
+import type { CashLayout } from '../cash-layout/cash-layout-choice';
+import { CashLayoutContext } from '../cash-layout/cash-layout-context';
 import { FakeAuth } from './FakeAuth';
+import { FakeCashLayout } from './fake-cash-layout';
 import { FakeApiClient } from './fake-api-client';
 import { FakeReceiptPrinter } from './fake-receipt-printer';
 import { createSettingsApi } from '../api/settings-api';
@@ -50,6 +54,15 @@ export const MENU: Product[] = [
   product(6, 'Coca Cola 2l', 'Refrigerantes', null, '12.00'),
 ];
 
+function withCashLayout(layout: CashLayout, page: ReactNode): ReactNode {
+  if (layout === 'classic') return page;
+  return (
+    <CashLayoutContext.Provider value={new FakeCashLayout(layout)}>
+      {page}
+    </CashLayoutContext.Provider>
+  );
+}
+
 /**
  * O caixa com a API, a impressora e a área de transferência fakes (a impressora guarda as
  * comandas "impressas"; a área de transferência, as mensagens copiadas).
@@ -60,6 +73,8 @@ export async function renderCashier(
   textExport: TextExport = new FakeTextExport(),
   /** Rota inicial, ex. o link do "Preço a conferir" (`/caixa?data=…&gasto=…`). */
   route = '/caixa',
+  /** Sem ele, o Caixa abre como sempre foi (o contexto nem é montado). */
+  layout: CashLayout = 'classic',
 ) {
   if (api.products.length === 0) api.products = MENU;
   const fakeStream = new FakeEventStream();
@@ -72,7 +87,7 @@ export async function renderCashier(
               <FakeAuth role={api.role}>
                 {/* Como no AppShell: a marca e as abreviações vêm do `/settings` do fake. */}
                 <AppSettingsProvider settings={createSettingsApi(api)}>
-                  <CashierPage today="2026-09-22" />
+                  {withCashLayout(layout, <CashierPage today="2026-09-22" />)}
                 </AppSettingsProvider>
               </FakeAuth>
             </TextExportContext.Provider>

@@ -1,0 +1,12 @@
+/* Layout novo do Caixa (2026-12-23). Tudo sob `.board-screen`, menos a tecla do cabeçalho: o
+   layout antigo não pode mudar por causa deste arquivo. */
+.layout-switch {
+  @apply whitespace-nowrap;
+}
+/* Mesma faixa em que o Sair vira só ícone: o cabeçalho do admin tem 7 links. O nome continua no
+   leitor de tela e na dica. */
+@media (max-width: 85.3rem) {
+  .layout-switch-text {
+    @apply sr-only;
+  }
+}

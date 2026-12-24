@@ -3,6 +3,10 @@ import { useApi } from '../api/api-context';
 import type { CashApi } from '../api/cash-api';
 import { createStockApi, type StockApi } from '../api/stock-api';
 import type { Order } from '../api/types';
+import {
+  useChangedSinceOpen,
+  useReportDraft,
+} from '../cash-layout/cash-layout-context';
 import { usePrinter } from '../print/printer-context';
 import { useAutoPrint } from '../print/use-auto-print';
 import type { MenuItem } from './menu-lookup';
@@ -130,6 +134,9 @@ export function useOrderFormSetup(input: OrderFormSetupInput): OrderFormSetup {
   const [autoPrint, setAutoPrint] = useAutoPrint();
   const phoneStep = usePhoneOrderStep(input.editing, input.adding);
   const form = useComandaForm({ input, isPhone, refs, phoneStep, autoPrint });
+  const { values, items } = form;
+  const changed = useChangedSinceOpen({ values, lines: items.lines });
+  useReportDraft(changed || items.text !== '');
   const clear = useConfirmTwice(form.clearAll);
   // A comanda abre (e reabre na edição, que remonta pelo `key`) pronta para digitar: no Qtd.
   // No celular (2026-11-05): não foca automaticamente para não abrir o teclado virtual.

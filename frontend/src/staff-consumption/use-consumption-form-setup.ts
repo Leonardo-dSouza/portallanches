@@ -4,6 +4,10 @@ import type { StaffConsumption } from '../api/staff-consumption-types';
 import { useAddonPanel, type AddonPanelState } from '../cash/use-addon-panel';
 import type { CashDay } from '../cash/use-cash-day';
 import { useIsPhone } from '../cash/use-phone-layout';
+import {
+  useChangedSinceOpen,
+  useReportDraft,
+} from '../cash-layout/cash-layout-context';
 import { usePrinter } from '../print/printer-context';
 import { useAutoPrint } from '../print/use-auto-print';
 import {
@@ -69,5 +73,8 @@ export function useConsumptionFormSetup(
     printer: usePrinter(),
     autoPrint,
   });
+  const { consumerName, items } = form;
+  const changed = useChangedSinceOpen({ consumerName, lines: items.lines });
+  useReportDraft(changed || items.text !== '');
   return { form, panel, refs, autoPrint, setAutoPrint };
 }
