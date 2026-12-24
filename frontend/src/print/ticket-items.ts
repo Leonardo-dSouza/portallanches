@@ -9,7 +9,7 @@ import { comboPartsOf } from '../cash/combo-contents';
 import { abbreviate } from './abbreviate';
 import type { TicketSettings } from './ticket-settings';
 
-/** Adicional na comanda impressa: "+1 LC", unitário e total. */
+/** Adicional na comanda impressa: "+2 LC" (o total do item), unitário e total. */
 export interface TicketAddonLine {
   key: string;
   label: string;
@@ -62,19 +62,23 @@ function titleOf(row: ItemTreeRow, ticket: TicketSettings): string {
 
 /**
  * O adicional com o total de todos os itens da linha (2026-12-17; antes, no lanche, valia por 1
- * lanche). O rótulo segue com a quantidade por lanche: "+2 ovo" em cada um.
+ * lanche). Desde 2026-12-23 o rótulo também leva a quantidade de todos: 3 lanches com 2 ovos cada
+ * saem "+6 ovo" (pedido do usuário; antes, "+2 ovo", a quantidade por lanche).
  */
 function addonLines(
   row: ItemTreeRow,
   ticket: TicketSettings,
 ): TicketAddonLine[] {
-  return row.addons.map((addon) => ({
-    key: addon.key,
-    label: `+${addon.perUnit} ${abbreviate(addon.name, ticket.ticketAbbreviations)}`,
-    quantity: addon.perUnit * row.quantity,
-    unitPrice: addon.unitPrice,
-    total: addon.total,
-  }));
+  return row.addons.map((addon) => {
+    const quantity = addon.perUnit * row.quantity;
+    return {
+      key: addon.key,
+      label: `+${quantity} ${abbreviate(addon.name, ticket.ticketAbbreviations)}`,
+      quantity,
+      unitPrice: addon.unitPrice,
+      total: addon.total,
+    };
+  });
 }
 
 /** O lanche com o pão: o pão não tem linha de preço no papel, então soma no unitário. */
@@ -83,12 +87,20 @@ function lancheWithBreadPrice(row: ItemTreeRow): string {
   return centsToMoney(moneyToCents(row.unitPrice) + choiceCents);
 }
 
-/** Item do combo como sai embaixo do nome: quantidade por combo, abreviado. */
-function bundleLineText(item: SaleBundleItem, ticket: TicketSettings): string {
+/**
+ * Item do combo como sai embaixo do nome, abreviado e com a quantidade de todos os combos da linha
+ * (2026-12-23): "5 Combo 2" com a quantidade por combo ("2 X Salada") escondia os 10 X Salada.
+ */
+function bundleLineText(
+  item: SaleBundleItem,
+  combos: number,
+  ticket: TicketSettings,
+): string {
+  const quantity = item.quantity * combos;
   const rules = ticket.ticketAbbreviations;
   return item.addon
-    ? `+${item.quantity} ${abbreviate(withoutAddPrefix(item.name), rules)}`
-    : `${item.quantity} ${abbreviate(item.name, rules)}`;
+    ? `+${quantity} ${abbreviate(withoutAddPrefix(item.name), rules)}`
+    : `${quantity} ${abbreviate(item.name, rules)}`;
 }
 
 /** Os itens do combo em duas partes: o lanche com os adicionais dele e o resto. */
@@ -98,10 +110,9 @@ function bundleTextOf(
   menu: SaleMenuItem[],
 ): TicketBundle {
   const parts = comboPartsOf(menu, row.productId);
-  return {
-    main: parts.main.map((item) => bundleLineText(item, ticket)),
-    rest: parts.rest.map((item) => bundleLineText(item, ticket)),
-  };
+  const textOf = (item: SaleBundleItem) =>
+    bundleLineText(item, row.quantity, ticket);
+  return { main: parts.main.map(textOf), rest: parts.rest.map(textOf) };
 }
 
 type TicketItemPrice = Pick<TicketItem, 'layout' | 'unitPrice' | 'total'>;

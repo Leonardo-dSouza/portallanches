@@ -52,7 +52,7 @@ function BundleRows({ lines }: { lines: string[] }) {
 }
 
 /**
- * O lanche do combo aberto (sem valor), o pão, os adicionais ("+1 LC", unit., total), as
+ * O lanche do combo aberto (sem valor), o pão, os adicionais ("+2 LC", unit., total), as
  * retiradas, o resto do combo (a bebida, 2026-12-10) e a observação, embaixo do nome.
  */
 function ItemDetails({ item, prices }: ItemRowsProps) {

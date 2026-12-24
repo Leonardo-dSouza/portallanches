@@ -114,7 +114,7 @@ describe('Ticket', () => {
     expect(ticket).toHaveTextContent('20:41');
     expect(ticket).toHaveTextContent('Balcão');
     expect(ticket).toHaveTextContent('Maria');
-    expect(screen.getByText('+1 bacon')).toBeInTheDocument();
+    expect(screen.getByText('+2 bacon')).toBeInTheDocument();
     expect(screen.getByText('sem tomate')).toBeInTheDocument();
     expect(screen.getByText('R$ 47,60')).toBeInTheDocument();
     expect(screen.getByText('A PAGAR: paga no fim')).toBeInTheDocument();
@@ -151,7 +151,7 @@ describe('Ticket', () => {
       .getAllByRole('row')
       .map((row) => row.textContent ?? '');
     const removal = lines.indexOf('s/ Ovo');
-    expect(lines[removal - 1]).toContain('+1 bacon');
+    expect(lines[removal - 1]).toContain('+2 bacon');
     expect(lines[removal + 1]).toBe('sem tomate');
   });
 
@@ -174,7 +174,7 @@ describe('Ticket', () => {
     // Com 1, só o total (o unitário é igual) (2026-12-17).
     expect(rowTexts).toEqual([
       ['2 X Salada', '17,80', '35,60'],
-      ['+1 bacon', '6,00', '12,00'],
+      ['+2 bacon', '6,00', '12,00'],
       ['sem tomate'],
       ['1 Coca Cola 600ml', '7,00'],
     ]);
@@ -373,7 +373,7 @@ describe('Ticket', () => {
     });
     expect(ticket).toHaveTextContent('CONSUMO INTERNO');
     expect(ticket).toHaveTextContent('Bianca');
-    expect(within(ticket).getByText('+1 bacon')).toBeInTheDocument();
+    expect(within(ticket).getByText('+2 bacon')).toBeInTheDocument();
     expect(within(ticket).getByText('sem tomate')).toBeInTheDocument();
     expect(ticket).not.toHaveTextContent(/\d,\d\d/);
     expect(ticket).not.toHaveTextContent('COMER');

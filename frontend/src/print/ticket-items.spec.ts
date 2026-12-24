@@ -16,6 +16,7 @@ describe('ticketItemsOf', () => {
     // O exemplo do usuário (2026-10-11): 3 lanches, +1 cheddar e +2 ovo em cada um. Até
     // 2026-12-17 o adicional saía pelo preço de 1 lanche e o lanche completo numa linha embaixo;
     // agora as linhas somam o item, como no pop-up do pedido: 41,70 + 9,00 + 15,00 = 65,70.
+    // Desde 2026-12-23 a quantidade do adicional também é a de todos: 3 cheddar e 6 ovos.
     const [item] = ticketItemsOf(
       treeOfOrderItems([
         storedItem(
@@ -39,14 +40,14 @@ describe('ticketItemsOf', () => {
       addons: [
         {
           key: expect.any(String),
-          label: '+1 cheddar',
+          label: '+3 cheddar',
           quantity: 3,
           unitPrice: '3.00',
           total: '9.00',
         },
         {
           key: expect.any(String),
-          label: '+2 ovo',
+          label: '+6 ovo',
           quantity: 6,
           unitPrice: '2.50',
           total: '15.00',
@@ -92,8 +93,8 @@ describe('ticketItemsOf', () => {
       layout: 'inline',
       title: '2 Açaí 300ml',
       addons: [
-        { label: '+1 LC', unitPrice: '3.50', total: '7.00' },
-        { label: '+2 LP', unitPrice: '3.50', total: '14.00' },
+        { label: '+2 LC', unitPrice: '3.50', total: '7.00' },
+        { label: '+4 LP', unitPrice: '3.50', total: '14.00' },
       ],
       unitPrice: '8.50',
       total: '17.00',
@@ -192,7 +193,7 @@ describe('ticketItemsOf: pão (2026-11-08)', () => {
     expect(item).toMatchObject({
       layout: 'lanche',
       title: '2 Combo X Salada',
-      bundle: { main: ['1 X Salada', '+1 Ched Fatia'], rest: ['1 Guaraná Lt'] },
+      bundle: { main: ['2 X Salada', '+2 Ched Fatia'], rest: ['2 Guaraná Lt'] },
       unitPrice: '22.90',
       total: '45.80',
     });
@@ -209,4 +210,43 @@ describe('ticketItemsOf: pão (2026-11-08)', () => {
       bundle: { main: [], rest: [] },
     });
   });
+});
+
+describe('ticketItemsOf: quantidade total do combo (2026-12-23)', () => {
+  const combo2 = {
+    ...X_SALADA,
+    id: 1,
+    name: 'Combo 2',
+    menuNumber: null,
+    bundleItems: [
+      { name: 'X Salada', quantity: 2, addon: false },
+      { name: 'Guaraná 600', quantity: 1, addon: false },
+    ],
+  };
+
+  it.each([
+    { combos: 1, main: '2 X Salada', rest: '1 Guaraná 600', egg: '+2 ovo' },
+    { combos: 5, main: '10 X Salada', rest: '5 Guaraná 600', egg: '+10 ovo' },
+  ])(
+    '$combos Combo 2 com 2 ovos cada: $main, $rest e $egg, sem mudar os valores',
+    ({ combos, main, rest, egg }) => {
+      const [item] = ticketItemsOf(
+        treeOfOrderItems([
+          storedItem(storedLine('Combo 2', 'Combos', combos, '40.00'), [
+            storedLine('Add ovo', 'Adicionais', 2 * combos, '2.50'),
+          ]),
+        ]),
+        DEFAULT_TICKET_SETTINGS,
+        [combo2],
+      );
+      expect(item.bundle).toEqual({ main: [main], rest: [rest] });
+      expect(item.addons).toMatchObject([
+        { label: egg, unitPrice: '2.50', total: `${5 * combos}.00` },
+      ]);
+      expect([item.unitPrice, item.total]).toEqual([
+        '40.00',
+        `${40 * combos}.00`,
+      ]);
+    },
+  );
 });
