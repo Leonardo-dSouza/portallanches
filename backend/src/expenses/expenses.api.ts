@@ -7,6 +7,8 @@ import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import type { InvoiceStockCandidate } from '../purchases/invoice-stock-entry.js';
 import type { ItemDiscount } from './outside-items.js';
 
+export type { ItemDiscount } from './outside-items.js';
+
 export const OUTSIDE_MARKS_WRITER = Symbol('OUTSIDE_MARKS_WRITER');
 
 /** Marcas dos itens de uma nota: tudo da lanchonete, menos as posições de fora. */

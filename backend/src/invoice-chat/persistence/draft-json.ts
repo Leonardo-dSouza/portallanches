@@ -1,0 +1,56 @@
+import { z } from 'zod';
+import type { NfceInvoice } from '../../nfce/nfce-invoice.js';
+import type { DraftChoices } from '../domain/draft-choices.js';
+
+// O formato do que fica em JSON no rascunho. A nota pode ter sido gravada por uma versão anterior do
+// bot: fora do formato, vale como rascunho inexistente.
+
+const MONEY = z.string().regex(/^\d+\.\d{2}$/);
+const POSITION = z.number().int().positive();
+
+const ITEM = z.object({
+  position: POSITION,
+  code: z.string(),
+  description: z.string(),
+  quantity: z.string(),
+  unit: z.string(),
+  unitPrice: z.string(),
+  total: MONEY,
+});
+
+const INVOICE = z.object({
+  accessKey: z.string().regex(/^\d{44}$/),
+  issuerName: z.string(),
+  issuerCnpj: z.string().regex(/^\d{14}$/),
+  number: z.number().int(),
+  series: z.number().int(),
+  issuedAt: z.iso.datetime().transform((text) => new Date(text)),
+  itemsTotal: MONEY,
+  discount: MONEY,
+  amountDue: MONEY,
+  paymentLabel: z.string().nullable(),
+  items: z.array(ITEM).min(1),
+});
+
+const CHOICES = z.object({
+  outsidePositions: z.array(POSITION),
+  itemDiscounts: z.array(z.object({ position: POSITION, discount: MONEY })),
+  excludedStock: z.array(POSITION),
+  expenseTypeId: z.number().int().nullable(),
+  description: z.string(),
+  businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+const DRAFT = z.object({ invoice: INVOICE, choices: CHOICES });
+
+/**
+ * A nota e as escolhas guardadas no rascunho; nulo se não estiverem no formato.
+ *
+ * @example readDraftJson(row.invoice, row.choices)?.invoice.issuedAt // Date
+ */
+export function readDraftJson(
+  invoice: unknown,
+  choices: unknown,
+): { invoice: NfceInvoice; choices: DraftChoices } | null {
+  return DRAFT.safeParse({ invoice, choices }).data ?? null;
+}

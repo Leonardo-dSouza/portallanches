@@ -94,6 +94,7 @@ model User {
   assistantAliases     AssistantItemAlias[]
   assistantShortcuts   AssistantShortcut[]
   whatsappMessages     WhatsappMessage[]
+  invoiceDrafts        InvoiceDraft[]
 
   @@map("users")
 }
@@ -1281,4 +1282,30 @@ model WhatsappMessage {
   @@index([userId, phone, id])
   @@index([receivedAt])
   @@map("whatsapp_messages")
+}
+
+enum InvoiceDraftStatus {
+  OPEN
+  SAVING
+}
+
+/// Nota lida pelo bot do WhatsApp à espera da confirmação. Some ao confirmar, cancelar ou em 24 h parada.
+model InvoiceDraft {
+  id        Int                @id @default(autoincrement())
+  userId    Int                @map("user_id")
+  accessKey String             @map("access_key") @db.Char(44)
+  // A nota como foi lida (NfceInvoice): sem CPF, nome nem endereço do consumidor.
+  invoice   Json
+  choices   Json
+  // Sobe a cada correção: o botão de um resumo antigo não grava.
+  version   Int                @default(1)
+  status    InvoiceDraftStatus @default(OPEN)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, accessKey])
+  @@index([userId, id])
+  @@map("invoice_drafts")
 }
