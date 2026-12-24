@@ -41,6 +41,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     '',
     'Em poucos minutos é só aproveitar. Muito obrigado pela preferência e bom apetite! 😋',
   ].join('\n'),
+  orderWaitLimits: { slowMinutes: 30, lateMinutes: 50 },
 };
 
 export interface AppSettingsState {

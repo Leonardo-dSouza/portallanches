@@ -430,6 +430,14 @@ export interface AppSettings {
   deliveryCodeConfirmMessage: string;
   /** Mensagem que o caixa copia quando a entrega com código sai (2026-11-21). */
   deliveryCodeRouteMessage: string;
+  /** Quando o pedido em preparo fica amarelo e vermelho no Quadro (2026-12-23). */
+  orderWaitLimits: OrderWaitLimits;
+}
+
+/** Minutos em preparo até demorando e atrasado; demorando é sempre menor. */
+export interface OrderWaitLimits {
+  slowMinutes: number;
+  lateMinutes: number;
 }
 
 /** Lugar de uma tecla especial na fileira das formas (0 = primeira) e se ela aparece no caixa. */
