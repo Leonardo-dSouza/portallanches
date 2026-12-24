@@ -16,7 +16,8 @@ import { PrismaExpenseTypeRepository } from './prisma-expense-type.repository.js
 import { ExpenseService } from './expense.service.js';
 import { ExpensesController } from './expenses.controller.js';
 import { PrismaExpenseRepository } from './prisma-expense.repository.js';
-import { OUTSIDE_MARKS_WRITER } from './expenses.api.js';
+import { INVOICE_EXPENSE_ENTRY, OUTSIDE_MARKS_WRITER } from './expenses.api.js';
+import { InvoiceExpenseEntryService } from './invoice-expense-entry.service.js';
 import { PrismaOutsideMarksWriter } from './prisma-outside-marks.js';
 
 @Module({
@@ -41,9 +42,11 @@ import { PrismaOutsideMarksWriter } from './prisma-outside-marks.js';
     },
     { provide: EXPENSE_REPOSITORY, useClass: PrismaExpenseRepository },
     { provide: OUTSIDE_MARKS_WRITER, useClass: PrismaOutsideMarksWriter },
+    { provide: INVOICE_EXPENSE_ENTRY, useClass: InvoiceExpenseEntryService },
     ...BUSINESS_CLOCK_PROVIDERS,
   ],
   // Compras troca as marcas "fora da lanchonete" da nota pelo mesmo adaptador (Bloco 6, 2026-12-14).
-  exports: [OUTSIDE_MARKS_WRITER],
+  // O bot do WhatsApp lança a nota já lida pela INVOICE_EXPENSE_ENTRY (2026-12-23).
+  exports: [OUTSIDE_MARKS_WRITER, INVOICE_EXPENSE_ENTRY],
 })
 export class ExpensesModule {}

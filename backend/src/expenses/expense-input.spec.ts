@@ -197,3 +197,22 @@ describe('parseInvoicePreviewInput', () => {
     expect(() => parseInvoicePreviewInput({})).toThrow(/"code"/);
   });
 });
+
+describe('nota já lida não entra pela API', () => {
+  const invoice = { accessKey: '3526', items: [] };
+
+  it('no gasto, `kind` e `invoice` do corpo são ignorados', () => {
+    const body = { expenseTypeId: 1, amount: 10, kind: 'read', invoice };
+    expect(parseExpenseInput(body)).toEqual({
+      expenseTypeId: 1,
+      description: null,
+      amount: '10.00',
+    });
+  });
+
+  it('na prévia, sem código nem HTML o pedido é recusado', () => {
+    expect(() => parseInvoicePreviewInput({ kind: 'read', invoice })).toThrow(
+      BadRequestException,
+    );
+  });
+});

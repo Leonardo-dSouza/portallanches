@@ -34,6 +34,10 @@ export class ExpenseInvoiceReader {
     ownExpenseId: number | null,
   ): Promise<NfceInvoice> {
     if (source.kind === 'page') return this.readPage(source, ownExpenseId);
+    if (source.kind === 'read') {
+      await this.assertUnused(source.invoice.accessKey, ownExpenseId);
+      return source.invoice;
+    }
     const { accessKey } = parseNfceCode(source.code);
     await this.assertUnused(accessKey, ownExpenseId);
     return this.nfce.read(source.code);
@@ -49,9 +53,14 @@ export class ExpenseInvoiceReader {
     return invoice;
   }
 
-  private async assertUnused(
+  /**
+   * Garante que a nota não está em outro gasto (409 com o gasto e a noite).
+   *
+   * @example await reader.assertUnused('3526…')
+   */
+  async assertUnused(
     accessKey: string,
-    ownExpenseId: number | null,
+    ownExpenseId: number | null = null,
   ): Promise<void> {
     const use = await this.invoices.findUseByKey(accessKey);
     if (use && use.expenseId !== ownExpenseId) throw alreadyUsed(use);

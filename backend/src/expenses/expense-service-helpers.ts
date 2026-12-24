@@ -9,7 +9,7 @@ import {
   type ExpenseInvoiceSnapshot,
   type ExpenseSnapshot,
 } from './expense-events.js';
-import type { InvoiceSource } from './expense-input.js';
+import type { ExpenseInvoiceFields, InvoiceSource } from './expense-input.js';
 import type { ExpenseItemInput } from './expense-items-input.js';
 import type {
   AttachedInvoice,
@@ -217,6 +217,18 @@ export function sourceOf(
 ): InvoiceSource {
   if (page === undefined) return { kind: 'code', code };
   return { kind: 'page', html: page, expectedCode: code };
+}
+
+/**
+ * De onde ler a nota de um gasto novo; sem código (ausente ou null), o gasto não tem nota.
+ *
+ * @example newInvoiceSource({ invoiceCode: '3526…' }) // { kind: 'code', code: '3526…' }
+ */
+export function newInvoiceSource(
+  fields: ExpenseInvoiceFields,
+): InvoiceSource | null {
+  if (!fields.invoiceCode) return null;
+  return sourceOf(fields.invoiceCode, fields.invoicePage);
 }
 
 /** Gasto sem nota mantido sem nota: marcas e descontos de item são erro do pedido. */

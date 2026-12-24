@@ -57,7 +57,15 @@ export class ExpenseInvoiceService {
    */
   async preview(body: unknown): Promise<InvoicePreview> {
     const { source, expenseId } = parseInvoicePreviewInput(body);
-    const invoice = await this.reader.readUnused(source, expenseId);
+    return this.previewOf(await this.reader.readUnused(source, expenseId));
+  }
+
+  /**
+   * A prévia de uma nota já lida: mercado, sugestão, itens de fora e candidatos ao estoque.
+   *
+   * @example (await service.previewOf(invoice)).vendorName // 'Assaí'
+   */
+  async previewOf(invoice: NfceInvoice): Promise<InvoicePreview> {
     const known = await this.knownAboutVendor(invoice);
     const outsidePositions = suggestedOutsidePositions(
       invoice.items,

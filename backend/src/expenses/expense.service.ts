@@ -10,6 +10,7 @@ import type { SessionUser } from '../auth/session-user.js';
 import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
 import { CLOCK, type Clock } from '../common/clock.js';
 import { toCents } from '../common/money.js';
+import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import {
   buildStockCandidates,
   type InvoiceStockCandidate,
@@ -49,6 +50,7 @@ import {
   editedEvent,
   isAlreadyEntered,
   keptInvoice,
+  newInvoiceSource,
   sourceOf,
 } from './expense-service-helpers.js';
 import { ExpenseTypeService } from './expense-type.service.js';
@@ -88,10 +90,36 @@ export class ExpenseService {
     rawDate?: string,
   ): Promise<ExpenseRecord> {
     const input = splitExpenseInput(parseExpenseInput(body));
+    return this.record(user, input, newInvoiceSource(input.invoice), rawDate);
+  }
+
+  /**
+   * Lança o gasto de uma nota já lida (bot do WhatsApp, 2026-12-23), sem consultar a SEFAZ de novo:
+   * ela é instável, e a nota já foi conferida. As conferências do gasto são as mesmas do `create`.
+   *
+   * @example await service.createFromInvoice(user, invoice, { expenseTypeId: 1, amount: 120 }, '2026-12-23');
+   */
+  async createFromInvoice(
+    user: SessionUser,
+    invoice: NfceInvoice,
+    body: unknown,
+    rawDate: string,
+  ): Promise<ExpenseRecord> {
+    const input = splitExpenseInput(parseExpenseInput(body));
+    return this.record(user, input, { kind: 'read', invoice }, rawDate);
+  }
+
+  /** O que vem depois de conferir o corpo, igual para a nota do Caixa e a já lida. */
+  private async record(
+    user: SessionUser,
+    input: SplitExpenseInput,
+    source: InvoiceSource | null,
+    rawDate?: string,
+  ): Promise<ExpenseRecord> {
     const closing = await this.closings.getOrCreateFor(user, rawDate);
     this.closings.assertEditable(user, closing);
     await this.types.requireActive(input.data.expenseTypeId);
-    const { invoice, items, lots } = await this.newParts(user, input);
+    const { invoice, items, lots } = await this.newParts(user, input, source);
     return this.expenses.create(
       closing.id,
       user.id,
@@ -336,12 +364,13 @@ export class ExpenseService {
   private async newParts(
     user: SessionUser,
     input: SplitExpenseInput,
+    source: InvoiceSource | null,
   ): Promise<{
     invoice: AttachedInvoice | null;
     items: ResolvedExpenseItem[];
     lots: PlannedInvoiceStockLot[];
   }> {
-    const invoice = await this.newInvoice(input.invoice);
+    const invoice = await this.newInvoice(input.invoice, source);
     const lots = await planNewInvoiceStock(
       this.expenses,
       invoice,
@@ -378,17 +407,18 @@ export class ExpenseService {
     return { change, items, lots };
   }
 
-  /** Nota de um gasto novo: com código, lê e prende; sem código, nada de marcas nem desconto. */
+  /** Nota de um gasto novo: com origem, lê e prende; sem ela, nada de marcas nem desconto. */
   private async newInvoice(
     fields: ExpenseInvoiceFields,
+    source: InvoiceSource | null,
   ): Promise<AttachedInvoice | null> {
-    if (!fields.invoiceCode) {
+    if (!source) {
       assertNoInvoiceMarks(fields.outsidePositions);
       assertNoInvoiceDiscounts(fields.itemDiscounts);
       return null;
     }
     return this.attach(
-      sourceOf(fields.invoiceCode, fields.invoicePage),
+      source,
       null,
       fields.outsidePositions,
       fields.itemDiscounts,
