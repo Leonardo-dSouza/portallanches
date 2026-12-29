@@ -226,6 +226,21 @@
 .board-screen .board-card-keys .board-step-key {
   @apply px-[0.7rem];
 }
+/* Coluna estreita (1024 e 1138 px): com atraso, o "1 atrasado" do título saía cortado (2026-12-28). */
+.board-screen .board-column {
+  container-type: inline-size;
+}
+@container (max-width: 16.5rem) {
+  .board-screen .board-column-head {
+    @apply gap-1;
+  }
+  .board-screen .board-column-head h2 {
+    @apply text-base;
+  }
+  .board-screen .board-column-head h2 svg {
+    @apply hidden;
+  }
+}
 /* No PC do caixa (1138 px) o cartão é estreito demais para "Adicionar item" e cortava o Editar
    (2026-12-28): conta a largura do cartão, que muda com as colunas recolhidas, e não a da janela. */
 .board-screen .board-card {
@@ -420,6 +435,17 @@
     @apply min-w-28;
   }
 }
+/* PC do caixa (1138 px): a linha passava 48 px, e o Cancelar ficava fora da tela (2026-12-28). O
+   ícone sai das duas teclas que têm a palavra. */
+@media (max-width: 74.99rem) {
+  .board-screen .board-list .row-action-keys > .row-add-item svg,
+  .board-screen .board-list .row-action-keys > .row-edit svg {
+    @apply hidden;
+  }
+  .board-screen .board-list .row-action-keys > .button {
+    @apply gap-1 px-2;
+  }
+}
 /* Etapa como texto com um ponto de cor, sem cara de botão, e a tecla que anda com o pedido ao lado
    (2026-12-28). Só a etapa atual: as outras estão na janela do pedido. */
 .board-screen .board-list .status-track li:not([data-state='current']) {
@@ -463,6 +489,11 @@
   }
   .board-screen .board-list .order-status-cell .button {
     @apply absolute top-1/2 right-2 -translate-y-1/2;
+  }
+}
+@media (min-width: 68.76rem) and (max-width: 74.99rem) {
+  .board-screen .board-list .table td.order-customer-cell {
+    @apply min-w-[9.75rem];
   }
 }
 @media (max-width: 68.75rem) {
