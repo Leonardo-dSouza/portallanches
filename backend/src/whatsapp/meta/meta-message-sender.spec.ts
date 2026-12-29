@@ -112,6 +112,34 @@ describe('MetaMessageSender', () => {
     });
   });
 
+  it('manda a lista no formato da API', async () => {
+    const { http, sender } = setup(OK);
+    const sections = [{ title: 'Tipos', rows: [{ id: 'a', title: 'Gás' }] }];
+
+    await sender.sendList(PHONE, TEXT, { button: 'Escolher', sections });
+
+    expect(JSON.parse(http.calls[0].init.body)).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: PHONE,
+      type: 'interactive',
+      interactive: {
+        type: 'list',
+        body: { text: TEXT },
+        action: { button: 'Escolher', sections },
+      },
+    });
+  });
+
+  it('lista fora do limite da Meta não chega a sair', async () => {
+    const { http, sender } = setup(OK);
+
+    await expect(
+      sender.sendList(PHONE, TEXT, { button: 'Escolher', sections: [] }),
+    ).rejects.toThrow('0 linhas');
+    expect(http.calls).toEqual([]);
+  });
+
   it('mostra "digitando" e marca como lida', async () => {
     const { http, sender } = setup(OK);
 

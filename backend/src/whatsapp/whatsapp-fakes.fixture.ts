@@ -20,7 +20,11 @@ import type {
   InvoiceReply,
 } from '../invoice-chat/invoice-chat.api.js';
 import type { MediaSource } from './media-source.js';
-import type { MessageButton, MessageSender } from './message-sender.js';
+import type {
+  MessageButton,
+  MessageList,
+  MessageSender,
+} from './message-sender.js';
 import { OWNER_PHONE, PHONE_NUMBER_ID } from './webhook-payloads.fixture.js';
 import type { WhatsappLogEntry } from './whatsapp-log.js';
 import type { WhatsappSettings } from './whatsapp-settings.js';
@@ -149,7 +153,12 @@ export class FakeWhatsappMessages implements WhatsappMessageRepository {
 
 /** Envio de mentira: cada tentativa consome um desfecho (falha ou nulo = aceito); acabou a lista, aceita. */
 export class FakeMessageSender implements MessageSender {
-  readonly sent: { to: string; body: string; buttons?: MessageButton[] }[] = [];
+  readonly sent: {
+    to: string;
+    body: string;
+    buttons?: MessageButton[];
+    list?: MessageList;
+  }[] = [];
   readonly typing: string[] = [];
   attempts = 0;
   typingFailure: Error | null = null;
@@ -169,6 +178,11 @@ export class FakeMessageSender implements MessageSender {
   ): Promise<void> {
     this.attempt();
     this.sent.push({ to, body, buttons });
+  }
+
+  async sendList(to: string, body: string, list: MessageList): Promise<void> {
+    this.attempt();
+    this.sent.push({ to, body, list });
   }
 
   private attempt(): void {

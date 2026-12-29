@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
-/** Mensagem de alguém para o bot: texto, foto ou toque num botão. Tudo nulo: áudio ou outro tipo que ele não lê. */
+/** Mensagem de alguém para o bot: texto, foto, ou toque num botão ou linha de lista. Tudo nulo: áudio ou outro tipo que ele não lê. */
 export type InboundMessage = {
   metaId: string;
   from: string;
   sentAt: Date;
   text: string | null;
   imageId: string | null;
+  /** Do botão ou da linha da lista: os dois são a escolha de uma opção que o bot mandou. */
   buttonId: string | null;
 };
 
@@ -41,7 +42,10 @@ const messageSchema = z.object({
     .optional()
     .catch(undefined),
   interactive: z
-    .object({ button_reply: z.object({ id: z.string() }) })
+    .object({
+      button_reply: z.object({ id: z.string() }).optional(),
+      list_reply: z.object({ id: z.string() }).optional(),
+    })
     .optional()
     .catch(undefined),
 });
@@ -62,6 +66,9 @@ function parsedItems<T>(items: unknown[], schema: z.ZodType<T>): T[] {
   });
 }
 
+const pressedIdOf = (interactive: RawMessage['interactive']): string | null =>
+  interactive?.button_reply?.id ?? interactive?.list_reply?.id ?? null;
+
 function contentOf({
   type,
   text,
@@ -71,8 +78,7 @@ function contentOf({
   return {
     text: type === 'text' ? (text?.body ?? null) : null,
     imageId: type === 'image' ? (image?.id ?? null) : null,
-    buttonId:
-      type === 'interactive' ? (interactive?.button_reply.id ?? null) : null,
+    buttonId: type === 'interactive' ? pressedIdOf(interactive) : null,
   };
 }
 

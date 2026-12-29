@@ -5,6 +5,15 @@ export const MESSAGE_SENDER = Symbol('MESSAGE_SENDER');
 /** Botão de resposta: até 3 por mensagem, título de até 20 caracteres. */
 export type MessageButton = { id: string; title: string };
 
+/** Linha de lista: título de até 24 caracteres, descrição de até 72. */
+export type ListRow = { id: string; title: string; description?: string };
+
+/** Lista que abre por um botão: até 10 linhas somando as seções. Com uma seção só, o título é dispensado. */
+export type MessageList = {
+  button: string;
+  sections: { title?: string; rows: ListRow[] }[];
+};
+
 /** Envio de mensagens, sem o resto do módulo saber que é a API da Meta. Lança `SendFailure`. */
 export interface MessageSender {
   sendText(to: string, body: string): Promise<void>;
@@ -14,6 +23,7 @@ export interface MessageSender {
     body: string,
     buttons: MessageButton[],
   ): Promise<void>;
+  sendList(to: string, body: string, list: MessageList): Promise<void>;
   /** Mostra "digitando" e marca a mensagem recebida como lida. */
   showTyping(metaId: string): Promise<void>;
 }

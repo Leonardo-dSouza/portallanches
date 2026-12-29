@@ -4,6 +4,7 @@ import { isAccountProblem } from '../domain/account-problem.js';
 import {
   SendFailure,
   type MessageButton,
+  type MessageList,
   type MessageSender,
 } from '../message-sender.js';
 import { WHATSAPP_LOG, errorName, type WhatsappLog } from '../whatsapp-log.js';
@@ -12,6 +13,7 @@ import {
   type WhatsappSettings,
 } from '../whatsapp-settings.js';
 import { GRAPH_URL } from './graph-url.js';
+import { assertListFits } from './list-limits.js';
 
 export type MetaFetchInit = {
   method: 'POST';
@@ -118,6 +120,17 @@ export class MetaMessageSender implements MessageSender {
         body: { text: body },
         action: { buttons: replies },
       },
+    });
+  }
+
+  async sendList(to: string, body: string, list: MessageList): Promise<void> {
+    assertListFits(list);
+    return this.post({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'interactive',
+      interactive: { type: 'list', body: { text: body }, action: list },
     });
   }
 

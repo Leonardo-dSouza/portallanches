@@ -58,6 +58,19 @@ describe('inboundEvents', () => {
     ]);
   });
 
+  it('escolha na lista: o id da linha, como o de um botão', () => {
+    const picked = textMessage('', {
+      type: 'interactive',
+      interactive: {
+        type: 'list_reply',
+        list_reply: { id: 'acao:tipo:1:2:3', title: 'Gás' },
+      },
+    });
+    expect(read(messagesEvent(picked)).messages).toMatchObject([
+      { text: null, imageId: null, buttonId: 'acao:tipo:1:2:3' },
+    ]);
+  });
+
   it.each([
     imageMessage({ image: { id: '../me' } }),
     imageMessage({ image: 'x' }),
