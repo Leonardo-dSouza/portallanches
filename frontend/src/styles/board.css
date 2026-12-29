@@ -249,8 +249,13 @@
 .board-screen .board-kind svg {
   @apply size-[1.05rem];
 }
-.board-screen .board-kind[data-kind='IFOOD'] {
-  @apply border-dashed;
+/* iFood em vermelho sobre fundo claro (2026-12-28): a faixa toda vermelha é só do atrasado. */
+.board-screen .board-kind[data-kind='IFOOD'],
+.board-screen .tag[data-kind='IFOOD'] {
+  @apply border-[1.5px] border-danger bg-danger-soft font-bold text-danger;
+}
+.board-screen .board-card[data-wait='late'] .board-kind[data-kind='IFOOD'] {
+  @apply border-transparent;
 }
 
 /* ---- A receber ---- */

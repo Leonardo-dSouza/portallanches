@@ -312,10 +312,9 @@
 @media (min-width: 68.76rem) {
   .board-screen .desk-ticket .order-line {
     @apply py-[0.2rem];
-    grid-template-columns: 1.75rem 1.5rem 1.75rem minmax(
-        0,
-        1fr
-      ) auto auto 1.25rem;
+    grid-template-columns:
+      1.75rem 1.5rem 1.75rem minmax(0, 1fr)
+      auto auto 1.25rem;
   }
   .board-screen .desk-ticket .order-line-actions button,
   .board-screen .desk-ticket .order-line > .order-line-quantity,
@@ -360,4 +359,12 @@
   .board-screen .desk-ticket .order-line-addon .order-line-total {
     @apply col-start-6;
   }
+}
+/* iFood em vermelho, a pedido do usuário (2026-12-28; antes quase escondido): o pedido dele tem
+   prioridade. Cheio só quando escolhido; nos pedidos, o vermelho cheio é do atraso. */
+.board-screen .order-form .type-choice .type-key-quiet {
+  @apply border-2 border-danger px-[0.6rem] text-[0.8125rem] font-bold text-danger;
+}
+.board-screen .order-form .type-choice .type-key-quiet:has(input:checked) {
+  @apply bg-danger text-surface;
 }
