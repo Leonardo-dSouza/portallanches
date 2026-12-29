@@ -186,6 +186,8 @@ describe('mensagem de lançamento', () => {
     expect(actions.pressed).toEqual(['acao:confirmar:1:1']);
     expect(invoices.pressed).toEqual(['nota:confirmar:1:1']);
     expect(invoices.photos).toHaveLength(1);
+    // A nota e a foto desarmam o "sim" do resumo de gasto.
+    expect(actions.lookedAway).toBe(2);
   });
 
   it('consulta do menu vai ao assistente como se fosse digitada', async () => {

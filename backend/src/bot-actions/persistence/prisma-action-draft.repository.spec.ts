@@ -118,6 +118,21 @@ describe('PrismaActionDraftRepository', () => {
     expect(await drafts.listOpen(2)).toEqual([]);
   });
 
+  it('mudar o que se espera não sobe a versão; de um rascunho velho não faz nada', async () => {
+    const { drafts, draft } = await withDraft();
+    const until = '2026-12-29T18:10:00.000Z';
+    const asked = { field: 'confirm' as const, line: 0, until };
+    await drafts.wait(draft, asked);
+    expect(await drafts.listOpen(1)).toMatchObject([
+      { version: 1, details: { asked } },
+    ]);
+    await drafts.save(draft, draft.details);
+    await drafts.wait(draft, asked);
+    expect(await drafts.listOpen(1)).toMatchObject([
+      { version: 2, details: { asked: null } },
+    ]);
+  });
+
   it('gravar sobe a versão; de um rascunho velho é DraftTaken', async () => {
     const { drafts, draft } = await withDraft();
     const changed = detailsOf({ amount: '25.00' });
