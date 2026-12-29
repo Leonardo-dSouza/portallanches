@@ -70,6 +70,19 @@ function OpenAccountsKey({
   );
 }
 
+function RefreshKey({ onRefresh }: { onRefresh(): void }) {
+  return (
+    <button
+      type="button"
+      className="button button-secondary cash-header-refresh"
+      onClick={onRefresh}
+    >
+      <RefreshCw aria-hidden />
+      <span className="cash-header-refresh-text">Atualizar</span>
+    </button>
+  );
+}
+
 export function CashHeader({
   day,
   isToday,
@@ -114,14 +127,7 @@ export function CashHeader({
       {!isAdmin && !isToday && (
         <BackToTodayKey onBack={() => onPickDate(null)} />
       )}
-      <button
-        type="button"
-        className="button button-secondary cash-header-refresh"
-        onClick={onRefresh}
-      >
-        <RefreshCw aria-hidden />
-        <span className="cash-header-refresh-text">Atualizar</span>
-      </button>
+      <RefreshKey onRefresh={onRefresh} />
     </div>
   );
 }
