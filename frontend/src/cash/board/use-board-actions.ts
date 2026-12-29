@@ -2,9 +2,11 @@ import { useState } from 'react';
 import type { CashApi } from '../../api/cash-api';
 import type { Order } from '../../api/types';
 import { useGuardedRun, type OrderActions } from '../use-order-actions';
+import type { StepLock } from './use-step-lock';
 
-/** O último passo dado no quadro, para o "#6 despachado · Desfazer" do topo. */
+/** O último passo dado no quadro, para o "#6 despachado · Desfazer" do topo e a tecla da linha na Lista. */
 export interface LastStep {
+  orderId: number;
   dayNumber: number;
   text: string;
 }
@@ -15,6 +17,8 @@ export interface BoardActions extends OrderActions {
   lastStep: LastStep | null;
   /** Volta o último passo; some depois de usado. */
   undo(): void;
+  /** O quadro mudou de largura: as teclas de etapa esperam um instante (clique no vizinho). */
+  hold(): void;
 }
 
 interface DoneStep {
@@ -59,15 +63,31 @@ function boardSteps(cash: CashApi, step: RunStep): BoardSteps {
   };
 }
 
+const lastStepOf = ({ order, text }: DoneStep): LastStep => ({
+  orderId: order.id,
+  dayNumber: order.dayNumber,
+  text,
+});
+
+/** Ignora o 2º clique de um clique duplo, em qualquer pedido: o cartão de baixo pode ter subido. */
+function unlessLocked(lock: StepLock, step: (order: Order) => void) {
+  return (order: Order) => {
+    if (lock.isLocked()) return;
+    lock.hold();
+    step(order);
+  };
+}
+
 /**
  * As ações do quadro: as da lista de sempre, o acerto com o motoboy e o Desfazer da última. Cada
  * ação nova apaga o Desfazer anterior; a que falha não deixa nenhum.
  *
- * @example const actions = useBoardActions(cash, onChanged); actions.advance(order);
+ * @example const actions = useBoardActions(cash, onChanged, useStepLock()); actions.advance(order);
  */
 export function useBoardActions(
   cash: CashApi,
   onChanged: () => void,
+  lock: StepLock,
 ): BoardActions {
   const { error, isBusy, run } = useGuardedRun(onChanged);
   const [done, setDone] = useState<DoneStep | null>(null);
@@ -82,7 +102,10 @@ export function useBoardActions(
     error,
     isBusy,
     ...steps,
-    lastStep: done && { dayNumber: done.order.dayNumber, text: done.text },
-    undo: () => done && steps.revert(done.order),
+    advance: unlessLocked(lock, steps.advance),
+    settle: unlessLocked(lock, steps.settle),
+    lastStep: done && lastStepOf(done),
+    undo: () => done && unlessLocked(lock, steps.revert)(done.order),
+    hold: lock.hold,
   };
 }

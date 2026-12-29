@@ -30,6 +30,7 @@ interface BoardOrdersProps {
   onEdit(order: Order): void;
   onChanged(): void;
   onShowList(): void;
+  onNewOrder(): void;
 }
 
 /** Na janela do pedido e na Lista, "Despachado" e a tecla "Motoboy acertou". */
@@ -66,7 +67,11 @@ export function BoardOrders(props: BoardOrdersProps) {
       {/* Com o pop-up aberto, a recusa aparece nele (ao lado da tecla do status). */}
       {!dialogs.viewing && <FormError message={actions.error} />}
       {view === 'board' ? (
-        <BoardView {...{ day, now, keys }} onShowList={props.onShowList} />
+        <BoardView
+          {...{ day, now, keys }}
+          onShowList={props.onShowList}
+          onNewOrder={props.onNewOrder}
+        />
       ) : (
         <BoardList
           {...{ ...shared, onAdd, onEdit }}

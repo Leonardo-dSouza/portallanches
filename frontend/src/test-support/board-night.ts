@@ -6,6 +6,13 @@ import { orderFixture } from './order-fixture';
 /** 20:52 em Brasília: a hora das imagens aprovadas do Quadro. */
 export const BOARD_NOW = new Date('2026-09-22T23:52:00Z');
 
+/**
+ * Passa o 0,6 s em que as teclas de etapa não respondem (o `Date` dos specs do quadro é parado).
+ *
+ * @example await pressIn(card(9), 'Despachar'); passStepLock();
+ */
+export const passStepLock = () => vi.setSystemTime(Date.now() + 600);
+
 const CASH = 2;
 const CARD = 3;
 const IFOOD = 5;

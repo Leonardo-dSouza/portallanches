@@ -5,6 +5,7 @@ import type { CashDay } from '../use-cash-day';
 import { boardCounts } from './board-columns';
 import type { BoardKeys } from './board-keys';
 import { BoardCard } from './BoardCard';
+import { ColumnTitle } from './ColumnRail';
 import { HiddenOrdersBar } from './HiddenOrdersBar';
 import { useHiddenOrders } from './use-hidden-orders';
 import { waitLevel } from './wait-level';
@@ -16,6 +17,8 @@ interface BoardColumnProps {
   wide?: boolean;
   /** A frase da coluna sem pedido. */
   empty: string;
+  /** O título da coluna vazia a recolhe. */
+  onCollapse(): void;
   orders: Order[];
   day: CashDay;
   now: Date;
@@ -24,14 +27,14 @@ interface BoardColumnProps {
 }
 
 function ColumnHead(props: BoardColumnProps) {
-  const { title, Icon, wide, orders, now, limits } = props;
+  const { title, Icon, wide, orders, now, limits, onCollapse } = props;
   const { late } = boardCounts(orders, now, limits);
   return (
     <div className="board-column-head">
-      <h2>
+      <ColumnTitle onCollapse={orders.length === 0 ? onCollapse : null}>
         <Icon aria-hidden />
         {title}
-      </h2>
+      </ColumnTitle>
       <span>{wide ? `${orders.length} em preparo` : orders.length}</span>
       {late > 0 && (
         <b className="board-late">

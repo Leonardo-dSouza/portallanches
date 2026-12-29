@@ -14,11 +14,16 @@ import type { CashDay } from '../use-cash-day';
 import type { BoardKeys } from './board-keys';
 import { cardPlaceText, clockText } from './card-text';
 import { KindTag } from './KindTag';
-import { receivablesOf, type CourierDebt } from './receivables';
+import { ColumnTitle } from './ColumnRail';
+import { fiadoDueText } from './fiado-due-text';
+import type { CourierDebt, Receivables } from './receivables';
 
 interface ReceivablesColumnProps {
   day: CashDay;
+  due: Receivables;
   keys: BoardKeys;
+  /** O título da coluna vazia a recolhe. */
+  onCollapse(): void;
   /** Fiados de outras noites a cobrar ficam na Lista. */
   onShowList(): void;
 }
@@ -151,11 +156,6 @@ function DueSection(props: {
   );
 }
 
-const fiadoDueText = (count: number): string =>
-  count === 1
-    ? '1 fiado de outra noite a cobrar'
-    : `${count} fiados de outras noites a cobrar`;
-
 /** O que não entra no total: contas ainda em preparo e os fiados de outras noites. */
 function DueNotes({
   preparing,
@@ -195,16 +195,17 @@ function DueNotes({
  * O dinheiro que ainda não entrou: contas do balcão já entregues e as entregas em Dinheiro que
  * estão com o motoboy, com o total no título.
  *
- * @example <ReceivablesColumn day={day} keys={keys} onShowList={showList} />
+ * @example <ReceivablesColumn day={day} due={due} keys={keys} onCollapse={close} onShowList={showList} />
  */
 export function ReceivablesColumn(props: ReceivablesColumnProps) {
-  const { day, keys, onShowList } = props;
-  const due = receivablesOf(day.orders, day.paymentMethods);
+  const { day, due, keys, onCollapse, onShowList } = props;
   const nothing = due.counter.length + due.courier.length === 0;
   return (
     <section className="board-column" aria-label="A receber">
       <div className="board-column-head">
-        <h2>A receber</h2>
+        <ColumnTitle onCollapse={nothing ? onCollapse : null}>
+          A receber
+        </ColumnTitle>
         <strong className="board-total">{moneyOf(due.totalCents)}</strong>
       </div>
       <div className="board-column-scroll board-dues">

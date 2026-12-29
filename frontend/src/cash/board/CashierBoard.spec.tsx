@@ -4,6 +4,7 @@ import {
   BOARD_NOW,
   boardNightApi,
   nightOrder,
+  passStepLock,
 } from '../../test-support/board-night';
 import type { FakeApiClient } from '../../test-support/fake-api-client';
 import { FakeReceiptPrinter } from '../../test-support/fake-receipt-printer';
@@ -92,6 +93,7 @@ describe('Quadro: andar com o pedido', () => {
     await waitFor(() =>
       expect(screen.queryByRole('article', { name: 'Pedido #9' })).toBeNull(),
     );
+    passStepLock();
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
     expect(
       await within(region('Entrega')).findByRole('article', {
@@ -108,6 +110,7 @@ describe('Quadro: andar com o pedido', () => {
     const debt = await within(due).findByRole('article', {
       name: 'Pedido #14',
     });
+    passStepLock();
     await pressIn(debt, 'Motoboy acertou');
     expect(await screen.findByText('#14 acertado')).toBeInTheDocument();
     await waitFor(() =>
@@ -249,15 +252,14 @@ describe('Quadro: cartões', () => {
     expect(screen.getByText(/Editando/)).toBeInTheDocument();
   });
 
-  it('coluna vazia mostra uma frase', async () => {
+  it('tudo vazio: uma mensagem só, e a tecla leva a Novo pedido', async () => {
     const api = boardNightApi();
     api.orders = [];
     await openBoard(api);
-    expect(region('Entrega')).toHaveTextContent('Nenhuma entrega em preparo.');
-    expect(region('Balcão e iFood')).toHaveTextContent(
-      'Nenhum pedido em preparo.',
-    );
-    expect(region('A receber')).toHaveTextContent('Nada a receber agora.');
+    expect(screen.getByText('Nenhum pedido no quadro')).toBeInTheDocument();
+    expect(screen.queryByRole('region')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Novo pedido' }));
+    expect(tab('Novo pedido')).toHaveAttribute('aria-selected', 'true');
   });
 });
 

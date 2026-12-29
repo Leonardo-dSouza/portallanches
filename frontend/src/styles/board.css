@@ -57,7 +57,58 @@
   @apply flex min-h-0 flex-1 flex-col;
 }
 .board-screen .board {
-  @apply grid min-h-0 flex-1 grid-cols-[2.04fr_1fr_18.75rem] gap-2.5;
+  --delivery: 2.04fr;
+  --counter: 1fr;
+  --due: 18.75rem;
+  @apply grid min-h-0 flex-1 gap-2.5;
+  grid-template-columns: var(--delivery) var(--counter) var(--due);
+}
+/* A coluna vazia recolhe numa faixa e as outras ficam com o espaço (2026-12-28). */
+.board-screen .board[data-closed~='delivery'] {
+  --delivery: 2.75rem;
+}
+.board-screen .board[data-closed~='counter'] {
+  --counter: 2.75rem;
+}
+.board-screen .board[data-closed~='due'] {
+  --due: 2.75rem;
+}
+.board-screen .board[data-closed='delivery counter'] {
+  --due: 1fr;
+}
+.board-screen .board-rail {
+  @apply flex min-h-0 cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-xl border border-line-strong bg-sunken py-2.5 text-[0.84rem] whitespace-nowrap text-muted;
+}
+.board-screen .board-rail:hover {
+  @apply border-muted;
+}
+.board-screen .board-rail > * {
+  writing-mode: vertical-rl;
+}
+.board-screen .board-rail strong {
+  @apply text-[0.95rem] font-bold text-ink;
+}
+.board-screen .board-rail b {
+  @apply font-bold text-brand-strong;
+}
+.board-screen .board-rail[data-arrived] span {
+  @apply rounded-full bg-ink px-0.5 py-2 font-bold text-surface;
+}
+.board-screen .board-column-head h2 button {
+  @apply flex cursor-pointer items-center gap-2 rounded-sm;
+}
+.board-screen .board-rail:focus-visible,
+.board-screen .board-column-head h2 button:focus-visible {
+  @apply outline-2 outline-offset-2 outline-focus;
+}
+.board-screen .board-nothing {
+  @apply col-span-full flex flex-col items-center justify-center gap-3.5 rounded-xl bg-sunken text-muted;
+}
+.board-screen .board-nothing h2 {
+  @apply m-0 font-display text-[1.4rem] font-bold text-ink;
+}
+.board-screen .board-nothing p {
+  @apply m-0;
 }
 .board-screen .board-column {
   @apply flex min-h-0 min-w-0 flex-col gap-1.5 rounded-xl bg-sunken p-2;
@@ -91,6 +142,22 @@
 }
 .board-screen [data-wide] .board-cards {
   @apply grid-cols-2;
+}
+/* A coluna que ganhou o espaço da vizinha põe mais cartões por linha. */
+.board-screen .board[data-closed~='delivery'] .board-cards,
+.board-screen .board[data-closed~='counter'] [data-wide] .board-cards {
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+}
+/* Só A receber tem algo: os cartões dela lado a lado, com títulos e avisos na linha toda. */
+.board-screen .board[data-closed='delivery counter'] .board-dues {
+  @apply grid content-start items-start;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+}
+.board-screen
+  .board[data-closed='delivery counter']
+  .board-dues
+  > :not(.board-due) {
+  grid-column: 1 / -1;
 }
 .board-screen .board-empty {
   @apply px-1 py-3 text-sm text-muted;
@@ -231,7 +298,7 @@
 /* PC da loja em 1024 px: as teclas perdem o ícone ou a 2ª palavra; o leitor de tela lê o nome todo. */
 @media (max-width: 68.75rem) {
   .board-screen .board {
-    @apply grid-cols-[2.04fr_1fr_16.375rem];
+    --due: 16.375rem;
   }
   .board-screen .board-card,
   .board-screen .board-card-body {

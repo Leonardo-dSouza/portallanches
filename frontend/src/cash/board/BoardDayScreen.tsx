@@ -18,6 +18,7 @@ import { OrderCounters } from './OrderCounters';
 import { OrderDesk } from './OrderDesk';
 import { useOrderSlots, type OrderSlots } from './use-order-slots';
 import { useBoardActions, type BoardActions } from './use-board-actions';
+import { useStepLock } from './use-step-lock';
 
 export interface BoardDayScreenProps {
   /** Já com a trava da abertura do caixa. */
@@ -159,6 +160,7 @@ function TabPanel(props: PartProps & { slots: OrderSlots }) {
         onAdd={inForm(slots.startAdd)}
         onEdit={inForm(slots.startEdit)}
         onShowList={() => nav.setTab('list')}
+        onNewOrder={() => nav.setTab('new')}
       />
     );
   }
@@ -174,7 +176,7 @@ function TabPanel(props: PartProps & { slots: OrderSlots }) {
  */
 export function BoardDayScreen(screen: BoardDayScreenProps) {
   const nav = useBoardNav(screen);
-  const actions = useBoardActions(screen.cash, screen.onChanged);
+  const actions = useBoardActions(screen.cash, screen.onChanged, useStepLock());
   const night = screen.day.closing.businessDate;
   const slots = useOrderSlots(night);
   return (
