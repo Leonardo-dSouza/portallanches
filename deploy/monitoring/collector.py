@@ -11,6 +11,7 @@ Variáveis em ~/.config/portallanches-monitor/env (600), todas opcionais:
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -30,6 +31,8 @@ from snapshot import EventCounters, Gauge, append_events, render_prom, repair_ev
 ROUND_SECONDS = 60
 SLOW_SECONDS = 300
 FIRST_READ_SECONDS = 600
+# Backup mais velho que isto não é novidade: ligar o vigia não pode dar por feito um backup antigo.
+BACKUP_NEWS_SECONDS = 86_400
 # Teto por leitura: religar o coletor depois de dias traria o log inteiro do banco (13 MB) para a memória.
 MAX_LOG_LINES = 20_000
 LOG_SOURCES: tuple[Source, ...] = ("db", "backend", "web", "bot-web", "cloudflared")
@@ -79,6 +82,8 @@ class CollectorState:
     slow_gauges: list[Gauge] = field(default_factory=list)
     slow_at: float | None = None
     failing: set[str] = field(default_factory=set)
+    # Hora do último backup já avisado ao vigia externo.
+    reported_backup: int = 0
 
 
 @dataclass(frozen=True)
@@ -105,15 +110,15 @@ def load_state(path: Path, now: float, boot: float) -> CollectorState:
     if not path.exists():
         return fresh
     try:
-        counters, cursors = _parse_state(path.read_text(encoding="utf-8"))
+        counters, cursors, reported = _parse_state(path.read_text(encoding="utf-8"))
     except ValueError:
         os.replace(path, path.with_name("state.json.bad"))
         fresh.pending.append(SafeEvent(docker_time(now), "collector", "state_reset"))
         return fresh
-    return CollectorState(EventCounters(counters), {**fresh.cursors, **cursors})
+    return CollectorState(EventCounters(counters), {**fresh.cursors, **cursors}, reported_backup=reported)
 
 
-def _parse_state(text: str) -> tuple[dict[str, int], dict[str, str]]:
+def _parse_state(text: str) -> tuple[dict[str, int], dict[str, str], int]:
     saved = json.loads(text)
     if not isinstance(saved, dict):
         raise ValueError("state.json: esperado um objeto")
@@ -123,7 +128,10 @@ def _parse_state(text: str) -> tuple[dict[str, int], dict[str, str]]:
     if not isinstance(cursors, dict) or not all(isinstance(value, str) and CURSOR.fullmatch(value)
                                                 for value in cursors.values()):
         raise ValueError("state.json: esperado cursors com horas do docker logs")
-    return counters, cursors
+    reported = saved.get("reported_backup")
+    if type(reported) is not int:
+        raise ValueError("state.json: esperado reported_backup inteiro")
+    return counters, cursors, reported
 
 
 def prepare_folders(settings: CollectorSettings) -> None:
@@ -142,7 +150,9 @@ def collect_once(state: CollectorState, tools: CollectorTools, settings: Collect
     for service in settings.services():
         if service != "db":
             gauges.extend(_log_gauges(state, tools.runner, service, now))
-    _write_files(state, settings, [*gauges, *state.slow_gauges], now)
+    every = [*gauges, *state.slow_gauges]
+    ping_watchdogs(state, tools.fetch_status, settings.watchdogs, every, now)
+    _write_files(state, settings, every, now)
 
 
 Reading = Callable[[], list[Gauge]]
@@ -152,7 +162,7 @@ def _probe(state: CollectorState, name: str, read: Reading, fallback: tuple[Gaug
     """Roda uma leitura e diz se deu certo em pl_probe_ok. Só avisa no journal quando o resultado muda."""
     try:
         gauges = read()
-    except (probes.CommandFailed, OSError, ValueError, LookupError, StopIteration) as error:
+    except (probes.CommandFailed, OSError, ValueError, LookupError, TypeError, StopIteration) as error:
         if name not in state.failing:
             print(json.dumps({"event": "probe_failed", "probe": name, "error": str(error)[:200]}), file=sys.stderr)
         state.failing.add(name)
@@ -214,6 +224,34 @@ def _count_line(state: CollectorState, source: Source, at: str, line: str) -> No
         state.pending.append(event)
 
 
+def ping_watchdogs(state: CollectorState, fetch: Callable[[str], int], urls: WatchdogUrls, gauges: list[Gauge],
+                   now: float) -> None:
+    """Avisa o vigia externo que o sistema responde e que há backup novo: ele manda email quando o aviso falta.
+
+    Existe porque a conta grátis do Grafana pausa sem uso. Só um GET no endereço, sem nenhum dado do sistema.
+    """
+    values = {gauge.name: gauge.value for gauge in gauges if not gauge.labels}
+    if urls.note and values.get("pl_api_up") == 1:
+        _ping(state, fetch, urls.note, "watchdog-note")
+    backup = int(values.get("pl_backup_last_success_timestamp_seconds", 0))
+    is_new = backup > state.reported_backup and now - backup < BACKUP_NEWS_SECONDS
+    if urls.backup and is_new and _ping(state, fetch, urls.backup, "watchdog-backup"):
+        state.reported_backup = backup
+
+
+def _ping(state: CollectorState, fetch: Callable[[str], int], url: str, name: str) -> bool:
+    try:
+        fetch(url)
+    except (OSError, ValueError) as error:
+        # O endereço é secreto (quem o tem finge o aviso): só o tipo do erro vai para o journal.
+        if name not in state.failing:
+            print(json.dumps({"event": "ping_failed", "watchdog": name, "error": type(error).__name__}), file=sys.stderr)
+        state.failing.add(name)
+        return False
+    state.failing.discard(name)
+    return True
+
+
 def _write_files(state: CollectorState, settings: CollectorSettings, gauges: list[Gauge], now: float) -> None:
     for event in state.pending:
         state.counters.add(event)
@@ -221,14 +259,19 @@ def _write_files(state: CollectorState, settings: CollectorSettings, gauges: lis
     state.pending.clear()
     every = [Gauge("pl_snapshot_timestamp_seconds", now), *gauges, *state.counters.gauges()]
     write_atomically(settings.export / "state.prom", render_prom(every))
-    write_atomically(settings.state_file, json.dumps({"counters": state.counters.to_saved(), "cursors": state.cursors}))
+    write_atomically(settings.state_file, json.dumps({
+        "counters": state.counters.to_saved(), "cursors": state.cursors, "reported_backup": state.reported_backup}))
 
 
 def fetch_status(url: str) -> int:
-    """Status de um GET, sem proxy e sem corpo. Resposta de erro (4xx, 5xx) sai como OSError (HTTPError)."""
+    """Status de um GET, sem proxy e sem corpo. Resposta de erro (4xx, 5xx) ou sem sentido sai como OSError."""
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(url, timeout=5) as answer:
-        return int(answer.status)
+    try:
+        with opener.open(url, timeout=5) as answer:
+            return int(answer.status)
+    except http.client.HTTPException as error:
+        # Não é OSError: sem a troca, uma resposta quebrada do nginx derrubaria o coletor.
+        raise OSError(f"resposta inválida: {type(error).__name__} (esperado: HTTP)") from error
 
 
 def main() -> None:

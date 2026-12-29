@@ -6,8 +6,10 @@ Uso: python3 -I deploy/tests/monitor_collector_test.py
 
 import json
 import re
+import socket
 import sys
 import tempfile
+import threading
 import unittest
 from collections.abc import Sequence
 from contextlib import redirect_stderr
@@ -291,7 +293,8 @@ class PowerLossTest(CollectorTest):
         self.collect()
         good = self.settings.state_file.read_text()
         broken = ["", good[: len(good) // 2], "\0" * 200, "[]", "{}", '{"counters":{"backend/login_failed":"3"},"cursors":{}}',
-                  '{"counters":{},"cursors":{"backend":7}}', '{"counters":{},"cursors":{"backend":"ontem"}}']
+                  '{"counters":{},"cursors":{"backend":7}}', '{"counters":{},"cursors":{"backend":"ontem"}}',
+                  '{"counters":{},"cursors":{},"reported_backup":"x"}']
         for text in broken:
             self.settings.state_file.write_text(text)
             self.restart(NOW + 60)
@@ -328,6 +331,92 @@ class PowerLossTest(CollectorTest):
         self.collect(NOW + 60)
         self.assertEqual(NOW + 60, self.metric("pl_snapshot_timestamp_seconds"))
         self.assertEqual('{"at":"x"}\n', (self.export / "events.jsonl").read_text())
+
+
+class WatchdogTest(CollectorTest):
+    urls = WatchdogUrls(NOTE_URL, BACKUP_URL)
+
+    def pings(self, url: str) -> int:
+        return self.web.requested.count(url)
+
+    def test_note_ping_stops_when_api_is_down(self) -> None:
+        self.collect(NOW, self.urls)
+        self.assertEqual(1, self.pings(NOTE_URL))
+        self.web.api_status = 502
+        self.collect(NOW + 60, self.urls)
+        self.assertEqual(1, self.pings(NOTE_URL))
+
+    def test_backup_ping_once_per_backup(self) -> None:
+        self.collect(NOW, self.urls)
+        self.collect(NOW + 300, self.urls)
+        self.restart(NOW + 600)
+        self.collect(NOW + 600, self.urls)
+        self.assertEqual(1, self.pings(BACKUP_URL))
+        self.runner.backup_journal.append(journal_entry(NOW + 700, '{"event":"backup_ok","file":"y","bytes":1}'))
+        self.collect(NOW + 900, self.urls)
+        self.assertEqual(2, self.pings(BACKUP_URL))
+
+    def test_old_backup_is_not_reported_as_new(self) -> None:
+        self.runner.backup_journal = [journal_entry(NOW - 3 * 86_400, '{"event":"backup_ok"}')]
+        self.collect(NOW, self.urls)
+        self.assertEqual(0, self.pings(BACKUP_URL))
+
+    def test_ping_failure_does_not_stop_the_snapshot(self) -> None:
+        self.web.watchdog_down = True
+        self.collect(NOW, self.urls)
+        self.assertEqual(NOW, self.metric("pl_snapshot_timestamp_seconds"))
+        self.assertNotIn("vigia", "".join(self.warnings))
+        self.web.watchdog_down = False
+        self.collect(NOW + 60, self.urls)
+        self.assertEqual(2, self.pings(BACKUP_URL))
+
+    def test_no_urls_means_no_requests(self) -> None:
+        self.collect()
+        self.assertEqual(["http://127.0.0.1:18480/api/"], self.web.requested)
+
+    def test_broken_address_does_not_stop_the_snapshot(self) -> None:
+        def refuse(url: str) -> int:
+            if url == "sem-protocolo":
+                raise ValueError("unknown url type")
+            return 200
+
+        self.web.fetch_status = refuse  # type: ignore[method-assign]
+        self.collect(NOW, WatchdogUrls("sem-protocolo", "sem-protocolo"))
+        self.assertEqual(NOW, self.metric("pl_snapshot_timestamp_seconds"))
+
+
+class SystemToolsTest(unittest.TestCase):
+    """O que os falsos escondem: os comandos e o HTTP de verdade."""
+
+    def answer_once(self, reply: bytes) -> str:
+        server = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(server.close)
+
+        def serve() -> None:
+            connection, _ = server.accept()
+            with connection:
+                connection.recv(4096)
+                connection.sendall(reply)
+
+        threading.Thread(target=serve, daemon=True).start()
+        return f"http://127.0.0.1:{server.getsockname()[1]}/api/"
+
+    def test_command_output_error_and_timeout(self) -> None:
+        runner = probes.SystemCommandRunner()
+        self.assertEqual("oi", runner.run(["cat", "-"], timeout=5, stdin="oi"))
+        for args in (["ls", "/nao/existe"], ["sleep", "5"]):
+            with self.assertRaises(CommandFailed):
+                runner.run(args, timeout=0.2)
+
+    def test_status_of_a_good_answer(self) -> None:
+        self.assertEqual(200, collector.fetch_status(self.answer_once(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")))
+
+    def test_every_bad_answer_is_an_oserror(self) -> None:
+        for reply in (b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n", b"", b"lixo\r\n\r\n"):
+            with self.assertRaises(OSError):
+                collector.fetch_status(self.answer_once(reply))
+        with self.assertRaises(OSError):
+            collector.fetch_status("http://127.0.0.1:porta/")
 
 
 class SettingsTest(unittest.TestCase):
