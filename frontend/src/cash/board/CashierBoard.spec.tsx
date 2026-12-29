@@ -6,10 +6,14 @@ import {
   nightOrder,
 } from '../../test-support/board-night';
 import type { FakeApiClient } from '../../test-support/fake-api-client';
+import { FakeReceiptPrinter } from '../../test-support/fake-receipt-printer';
 import { renderCashier } from '../../test-support/render-cashier';
 
-const open = (api: FakeApiClient, route = '/caixa') =>
-  renderCashier(api, undefined, undefined, route, 'board');
+const open = (
+  api: FakeApiClient,
+  route = '/caixa',
+  printer = new FakeReceiptPrinter(),
+) => renderCashier(api, printer, undefined, route, 'board');
 const tab = (name: string) => screen.getByRole('tab', { name });
 const region = (name: string) => screen.getByRole('region', { name });
 const card = (dayNumber: number) =>
@@ -17,8 +21,11 @@ const card = (dayNumber: number) =>
 const pressIn = (scope: HTMLElement, name: string) =>
   userEvent.click(within(scope).getByRole('button', { name }));
 
-async function openBoard(api = boardNightApi()) {
-  await open(api);
+async function openBoard(
+  api = boardNightApi(),
+  printer = new FakeReceiptPrinter(),
+) {
+  await open(api, '/caixa', printer);
   await userEvent.click(tab('Quadro'));
   return api;
 }
@@ -210,13 +217,23 @@ describe('Quadro: cartões', () => {
     expect(card(9)).toHaveTextContent('R$ 54,80');
   });
 
-  it('as teclas de ícone têm nome e dica; o clique no cartão abre a janela', async () => {
+  it('as três teclas do cartão são escritas; Imprimir fica na janela', async () => {
+    const printer = new FakeReceiptPrinter();
+    await openBoard(boardNightApi(), printer);
+    const footer = card(7).querySelector('footer') as HTMLElement;
+    expect(
+      within(footer)
+        .getAllByRole('button')
+        .map((key) => key.textContent),
+    ).toEqual(['Despachar', 'Adicionar item', 'Editar']);
+    expect(footer.querySelector('svg')).toBeNull();
+    await userEvent.click(within(card(7)).getByText('2× X Tudo'));
+    await pressIn(screen.getByRole('dialog'), 'Reimprimir');
+    expect(printer.printed).toHaveLength(1);
+  });
+
+  it('o clique no cartão abre a janela', async () => {
     await openBoard();
-    for (const name of ['Adicionar item', 'Editar', 'Imprimir'])
-      expect(within(card(7)).getByRole('button', { name })).toHaveAttribute(
-        'title',
-        name,
-      );
     await userEvent.click(within(card(7)).getByText('2× X Tudo'));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('#7 Entrega para Paulo');

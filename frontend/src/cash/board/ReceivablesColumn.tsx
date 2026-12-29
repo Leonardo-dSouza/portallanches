@@ -12,7 +12,6 @@ import type { Order } from '../../api/types';
 import { openUnlessButton } from '../row-click';
 import type { CashDay } from '../use-cash-day';
 import type { BoardKeys } from './board-keys';
-import { IconKey } from './BoardCard';
 import { cardPlaceText, clockText } from './card-text';
 import { KindTag } from './KindTag';
 import { receivablesOf, type CourierDebt } from './receivables';
@@ -83,11 +82,17 @@ function CounterDue({ order, day, keys }: DueItemProps & { order: Order }) {
       tag="A pagar"
       onOpen={keys.onOpen}
     >
-      <IconKey
-        label="Adicionar item"
-        Icon={ListPlus}
-        onPress={() => keys.onAdd(order)}
-      />
+      <button
+        type="button"
+        className="button button-secondary board-due-add"
+        title="Acrescentar item ao pedido"
+        onClick={() => keys.onAdd(order)}
+      >
+        {/* "Adicionar" escrito; em 1024 px só o ícone cabe. O leitor de tela lê "Adicionar item". */}
+        <ListPlus aria-hidden />
+        <span className="board-due-add-word">Adicionar</span>{' '}
+        <span className="sr-only">item</span>
+      </button>
       <button
         type="button"
         className="button"

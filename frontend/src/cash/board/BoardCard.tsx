@@ -1,12 +1,4 @@
-import {
-  Check,
-  HandCoins,
-  ListPlus,
-  Pencil,
-  Printer,
-  Truck,
-  type LucideIcon,
-} from 'lucide-react';
+import { HandCoins } from 'lucide-react';
 import { formatMoney } from '../../api/money';
 import type { Order, OrderWaitLimits } from '../../api/types';
 import { useTicketSettings } from '../../print/ticket-settings';
@@ -18,6 +10,7 @@ import type { CashDay } from '../use-cash-day';
 import type { BoardKeys } from './board-keys';
 import { cardPaymentText, cardPlaceText } from './card-text';
 import { KindTag } from './KindTag';
+import { StepKey } from './StepKey';
 import { waitLevel } from './wait-level';
 
 interface BoardCardProps {
@@ -100,56 +93,10 @@ function CardPayment({ order, day, keys }: BoardCardProps) {
   );
 }
 
-/** Despachar na entrega (escuro, caminhão); Entregar no balcão e no iFood (mostarda). */
-function StepKey({ order, keys }: Pick<BoardCardProps, 'order' | 'keys'>) {
-  const isDelivery = order.type === 'DELIVERY';
-  const busy = keys.actions.isBusy(order);
-  const Icon = isDelivery ? Truck : Check;
-  return (
-    <button
-      type="button"
-      className="button board-step-key"
-      data-kind={order.type}
-      disabled={busy}
-      aria-busy={busy}
-      onClick={() => keys.actions.advance(order)}
-    >
-      <Icon aria-hidden />
-      {isDelivery ? 'Despachar' : 'Entregar'}
-    </button>
-  );
-}
-
 /**
- * Tecla só com ícone, com o nome no leitor de tela e na dica (teste pedido em 2026-12-23).
- *
- * @example <IconKey label="Editar" Icon={Pencil} onPress={edit} />
- */
-export function IconKey({
-  label,
-  Icon,
-  onPress,
-}: {
-  label: string;
-  Icon: LucideIcon;
-  onPress(): void;
-}) {
-  return (
-    <button
-      type="button"
-      className="button button-secondary board-icon-key"
-      aria-label={label}
-      title={label}
-      onClick={onPress}
-    >
-      <Icon aria-hidden />
-    </button>
-  );
-}
-
-/**
- * Um pedido em preparo no quadro: a faixa de cima muda de cor com a espera, e as teclas andam com
- * ele. O clique fora das teclas abre a janela do pedido.
+ * Um pedido em preparo no quadro: a faixa de cima muda de cor com a espera, e as três teclas
+ * são escritas (2026-12-28: só com ícone ninguém sabia o que faziam). O clique fora delas abre a
+ * janela do pedido, onde fica o Reimprimir.
  *
  * @example <BoardCard order={order} day={day} now={now} limits={limits} keys={keys} />
  */
@@ -166,22 +113,24 @@ export function BoardCard(props: BoardCardProps) {
       <CardItems {...props} />
       <CardPayment {...props} />
       <footer className="board-card-keys">
-        <StepKey {...props} />
-        <IconKey
-          label="Adicionar item"
-          Icon={ListPlus}
-          onPress={() => keys.onAdd(order)}
-        />
-        <IconKey
-          label="Editar"
-          Icon={Pencil}
-          onPress={() => keys.onEdit(order)}
-        />
-        <IconKey
-          label="Imprimir"
-          Icon={Printer}
-          onPress={() => keys.onReprint(order)}
-        />
+        <StepKey order={order} actions={keys.actions} />
+        <button
+          type="button"
+          className="button button-secondary board-add-key"
+          title="Acrescentar item ao pedido"
+          onClick={() => keys.onAdd(order)}
+        >
+          {/* Em 1024 px só "Adicionar" fica à vista; o leitor de tela lê "Adicionar item". */}
+          Adicionar <span className="key-word-extra">item</span>
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          title="Editar pedido"
+          onClick={() => keys.onEdit(order)}
+        >
+          Editar
+        </button>
       </footer>
     </article>
   );

@@ -104,16 +104,16 @@
 
 /* ---- Cartão em preparo ---- */
 .board-screen .board-card {
-  @apply flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[9px] border border-line bg-surface text-[0.84rem];
+  @apply flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[9px] border border-line bg-surface text-base;
 }
 .board-screen .board-card:hover {
   @apply border-line-strong;
 }
 .board-screen .board-card-head {
-  @apply flex items-center gap-[7px] border-b border-line px-[9px] py-[3px] whitespace-nowrap;
+  @apply flex items-center gap-[7px] border-b border-line px-[9px] py-px whitespace-nowrap;
 }
 .board-screen .board-card-head strong {
-  @apply min-w-0 truncate text-sm font-semibold;
+  @apply min-w-0 truncate text-[0.95rem] font-semibold;
 }
 .board-screen .board-card-head time {
   @apply ml-auto font-bold tabular-nums;
@@ -122,25 +122,27 @@
   @apply cursor-pointer font-display text-lg leading-[1.35] font-bold;
 }
 .board-screen .board-card[data-wait='slow'] .board-card-head {
-  @apply bg-brand-soft text-brand-strong;
+  @apply bg-brand text-on-brand;
 }
 .board-screen .board-card[data-wait='late'] .board-card-head {
   @apply bg-danger text-surface;
 }
+/* Itens grandes com entrelinha justa: a tecla do último cartão continua à vista em 1280 px
+   (medido com 5 entregas, 2026-12-28). */
 .board-screen .board-card-body {
-  @apply flex-1 px-[9px] py-[3px] leading-[1.3];
+  @apply flex-1 px-[9px] pt-0.5 leading-[1.2] font-medium;
 }
 .board-screen .board-card-body p {
   @apply m-0 wrap-anywhere;
 }
 .board-screen .board-card-body .board-card-place {
-  @apply text-[0.78rem] text-muted;
+  @apply text-[0.8125rem] font-normal text-muted;
 }
 .board-screen .board-card-body .board-card-details {
-  @apply pl-3.5 text-[0.78rem] text-muted;
+  @apply pl-3.5 text-[0.8125rem] font-normal text-muted;
 }
 .board-screen .board-card-payment {
-  @apply flex min-h-7 items-center justify-between gap-1.5 px-[9px] pb-1 text-[0.78rem] font-semibold text-muted;
+  @apply flex min-h-6 items-center justify-between gap-1.5 px-[9px] pb-0.5 text-[0.84rem] font-semibold text-muted;
 }
 .board-screen .board-card-payment strong {
   @apply font-bold whitespace-nowrap text-ink;
@@ -149,23 +151,28 @@
   @apply h-7 px-2 text-[0.78rem];
 }
 .board-screen .board-card-keys {
-  @apply flex gap-[5px] px-[7px] pb-[7px];
+  @apply flex gap-[5px] px-[7px] pb-[5px];
 }
-.board-screen .board-card-keys .button,
+.board-screen .board-card-keys .button {
+  @apply h-8 px-2 text-[0.8125rem];
+}
+.board-screen .board-card-keys .board-step-key {
+  @apply px-[0.7rem];
+}
+.board-screen .board-card-keys .board-add-key {
+  @apply ml-auto;
+}
 .board-screen .board-due .button {
-  @apply h-9;
+  @apply h-9 px-2.5;
 }
-.board-screen .board-step-key {
-  @apply min-w-0 flex-1 gap-1.5 px-1.5 text-[0.84rem];
+/* Mostarda e vermelho ficam só na faixa da espera: as teclas que andam com o pedido são escuras. */
+.board-screen .board-step-key,
+.board-screen .board-due .button:not(.button-secondary) {
+  @apply bg-ink text-surface;
+  box-shadow: inset 0 -2px 0 oklch(0 0 0 / 0.45);
 }
-/* A entrega sai na cor do carvão, a mesma do Saiu na lista; o balcão fica na mostarda. */
-.board-screen .board-step-key[data-kind='DELIVERY'] {
-  background: var(--artisanal);
-  color: var(--on-artisanal);
-  box-shadow: inset 0 -2px 0 var(--artisanal-edge);
-}
-.board-screen .board-icon-key {
-  @apply w-9 px-0;
+.board-screen .board .payment-tag[data-tone='open'] {
+  @apply border-line-strong bg-surface text-ink;
 }
 
 /* ---- Tipo do pedido onde a coluna mistura ---- */
@@ -177,11 +184,6 @@
 }
 .board-screen .board-kind[data-kind='IFOOD'] {
   @apply border-dashed;
-}
-.board-screen .board-kind[data-kind='DELIVERY'] {
-  border-color: var(--artisanal);
-  background: var(--artisanal);
-  color: var(--on-artisanal);
 }
 
 /* ---- A receber ---- */
@@ -198,7 +200,7 @@
   @apply size-[1.05rem];
 }
 .board-screen .board-due {
-  @apply shrink-0 cursor-pointer rounded-[9px] border border-brand-edge bg-surface px-2.5 py-2 text-[0.8125rem];
+  @apply shrink-0 cursor-pointer rounded-[9px] border border-line bg-surface px-2.5 py-2 text-[0.8125rem];
 }
 .board-screen .board-due header {
   @apply flex items-center gap-[7px];
@@ -215,8 +217,9 @@
 .board-screen .board-due footer .payment-tag {
   @apply mr-auto;
 }
-.board-screen .board-due .button:not(.board-icon-key) {
-  @apply px-2.5;
+.board-screen .board-due .button:not(.button-secondary) svg,
+.board-screen .board-due .board-due-add svg {
+  @apply hidden;
 }
 .board-screen .board-due-note {
   @apply px-0.5 text-[0.78rem] text-muted;
@@ -225,15 +228,34 @@
   @apply text-ink;
 }
 
-/* PC da loja em 1024 px: as teclas perdem o ícone, não o nome. */
+/* PC da loja em 1024 px: as teclas perdem o ícone ou a 2ª palavra; o leitor de tela lê o nome todo. */
 @media (max-width: 68.75rem) {
   .board-screen .board {
     @apply grid-cols-[2.04fr_1fr_16.375rem];
   }
-  .board-screen .board-step-key svg,
+  .board-screen .board-card,
+  .board-screen .board-card-body {
+    @apply text-[0.9rem];
+  }
+  .board-screen .board-card-payment {
+    @apply text-[0.78rem];
+  }
+  .board-screen .board-card-keys .button,
+  .board-screen .board-card-keys .board-step-key {
+    @apply px-[0.4rem] text-[0.78rem];
+  }
+  .board-screen .board .key-word-extra {
+    @apply sr-only;
+  }
   .board-screen .board-card-payment .button svg,
-  .board-screen .board-due .button:not(.board-icon-key) svg {
+  .board-screen .board-due .button svg {
     @apply hidden;
+  }
+  .board-screen .board-due .board-due-add svg {
+    @apply block;
+  }
+  .board-screen .board-due-add-word {
+    @apply sr-only;
   }
 }
 

@@ -59,7 +59,6 @@ export function BoardOrders(props: BoardOrdersProps) {
     onOpen: dialogs.setViewing,
     onAdd,
     onEdit,
-    onReprint: reprint,
     onReceive: dialogs.setReceivingOpen,
   };
   return (

@@ -7,6 +7,5 @@ export interface BoardKeys {
   onOpen(order: Order): void;
   onAdd(order: Order): void;
   onEdit(order: Order): void;
-  onReprint(order: Order): void;
   onReceive(order: Order): void;
 }
