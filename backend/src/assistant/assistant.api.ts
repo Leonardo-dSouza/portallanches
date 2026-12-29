@@ -48,3 +48,17 @@ export interface AssistantChat {
   /** Na subida do servidor: fecha execuções interrompidas e apaga conversas paradas há mais de 90 dias. */
   recover(): Promise<void>;
 }
+
+export const SUPPLY_FINDER = Symbol('SUPPLY_FINDER');
+
+/** O insumo de que a pessoa falou, pela mesma análise de nomes do assistente e sem IA. */
+export interface SupplyFinder {
+  /**
+   * `chosen` só com nome completo, apelido ensinado, ou nome com tamanho que serve para um único insumo. Palavra
+   * genérica nunca escolhe: vem em `options`, na ordem de `among`.
+   */
+  find(
+    text: string,
+    among: readonly { id: number }[],
+  ): Promise<{ chosen: number | null; options: number[] }>;
+}

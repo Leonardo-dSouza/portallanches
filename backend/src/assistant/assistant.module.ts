@@ -9,7 +9,7 @@ import { StockModule } from '../stock/stock.module.js';
 import { AskAssistantService } from './ask-assistant.service.js';
 import { ASSISTANT_LOG, jsonAssistantLog } from './assistant-log.js';
 import { ASSISTANT_RUNNER_PROVIDER } from './assistant-runner.provider.js';
-import { ASSISTANT_CHAT } from './assistant.api.js';
+import { ASSISTANT_CHAT, SUPPLY_FINDER } from './assistant.api.js';
 import { AssistantChatService } from './assistant-chat.service.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
 import {
@@ -21,6 +21,7 @@ import { DeterministicAnswerService } from './deterministic-answer.service.js';
 import { ItemAliasesService } from './item-aliases.service.js';
 import { ShortcutsService } from './shortcuts.service.js';
 import { RefineAnswerService } from './refine-answer.service.js';
+import { SupplyFinderService } from './supply-finder.service.js';
 import { ALIAS_REPOSITORY } from './persistence/alias-repository.js';
 import { ASSISTANT_REPOSITORY } from './persistence/assistant-repository.js';
 import { PrismaAliasRepository } from './persistence/prisma-alias.repository.js';
@@ -70,8 +71,9 @@ import {
     ItemAliasesService,
     ShortcutsService,
     { provide: ASSISTANT_CHAT, useClass: AssistantChatService },
+    { provide: SUPPLY_FINDER, useClass: SupplyFinderService },
   ],
   // Outros canais (WhatsApp) só enxergam a porta pública de assistant.api.ts.
-  exports: [ASSISTANT_CHAT],
+  exports: [ASSISTANT_CHAT, SUPPLY_FINDER],
 })
 export class AssistantModule {}
