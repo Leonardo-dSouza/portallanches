@@ -1,0 +1,79 @@
+// Alloy do monitoramento (2026-12-28): lê os dois arquivos do coletor e envia ao Grafana Cloud. Nada mais do note.
+// Os endereços e o token vêm do .env.prod. Teste: deploy/tests/monitor-alloy.test.sh (ele troca os "60s" e "10s").
+
+// Só o leitor de arquivos .prom: os outros coletores deste componente leriam o próprio contêiner.
+prometheus.exporter.unix "note" {
+  set_collectors = ["textfile"]
+
+  textfile {
+    directory = "/var/lib/portallanches-monitor"
+  }
+}
+
+prometheus.scrape "note" {
+  targets         = prometheus.exporter.unix.note.targets
+  forward_to      = [prometheus.relabel.allowed.receiver]
+  scrape_interval = "60s"
+  scrape_timeout  = "10s"
+}
+
+// Segunda barreira, depois do coletor: só sai métrica com nome nosso.
+prometheus.relabel "allowed" {
+  forward_to = [prometheus.remote_write.cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "pl_[a-z0-9_]+"
+    action        = "keep"
+  }
+}
+
+prometheus.remote_write "cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_METRICS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_METRICS_USER")
+      password = sys.env("GRAFANA_CLOUD_TOKEN")
+    }
+  }
+}
+
+loki.source.file "events" {
+  targets    = [{__path__ = "/var/lib/portallanches-monitor/events.jsonl", job = "portallanches"}]
+  forward_to = [loki.process.events.receiver]
+}
+
+loki.process "events" {
+  forward_to = [loki.write.cloud.receiver]
+
+  stage.json {
+    expressions = {at = "at", source = "source", event = "event"}
+  }
+
+  stage.timestamp {
+    source = "at"
+    format = "RFC3339Nano"
+  }
+
+  stage.labels {
+    values = {source = "", event = ""}
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+}
+
+loki.write "cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_LOGS_URL")
+    // 0 = tenta para sempre. O padrão desiste depois de 10 vezes, e a internet da loja cai por mais tempo que isso.
+    max_backoff_retries = 0
+
+    basic_auth {
+      username = sys.env("GRAFANA_LOGS_USER")
+      password = sys.env("GRAFANA_CLOUD_TOKEN")
+    }
+  }
+}

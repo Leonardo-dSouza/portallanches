@@ -99,6 +99,8 @@ jobs:
       - run: python3 -I deploy/tests/monitor_snapshot_test.py
       - run: python3 -I deploy/tests/monitor_collector_test.py
       - run: deploy/tests/monitor-install.test.sh
+      # Isolamento do Alloy, envio a um receptor local e a volta depois de uma queda com arquivos cortados.
+      - run: deploy/tests/monitor-alloy.test.sh
 
   images:
     name: imagem ${{ matrix.image }}

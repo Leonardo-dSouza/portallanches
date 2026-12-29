@@ -168,6 +168,40 @@ services:
     mem_limit: 128m
     cpus: 0.5
 
+  # Envia o monitoramento ao Grafana Cloud (2026-12-28), só com o profile `monitor` (COMPOSE_PROFILES no .env.prod). Não
+  # recebe o socket do Docker, o banco nem os logs: só a pasta que o coletor do note escreve (deploy/monitoring/).
+  # Ninguém depende dele. Se faltar memória no note, é o primeiro a sair (oom_score_adj).
+  alloy:
+    # Versão e digest juntos (S-13). Antes do primeiro `up`, baixar à parte com `docker pull`.
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    restart: unless-stopped
+    profiles: [monitor]
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data", "--disable-reporting"]
+    environment:
+      GRAFANA_METRICS_URL: ${GRAFANA_METRICS_URL:-}
+      GRAFANA_METRICS_USER: ${GRAFANA_METRICS_USER:-}
+      GRAFANA_LOGS_URL: ${GRAFANA_LOGS_URL:-}
+      GRAFANA_LOGS_USER: ${GRAFANA_LOGS_USER:-}
+      # Só permite enviar (metrics:write e logs:write), não ler.
+      GRAFANA_CLOUD_TOKEN: ${GRAFANA_CLOUD_TOKEN:-}
+      GOMEMLIMIT: 200MiB
+    # O usuário do note, dono da pasta do coletor em modo 700.
+    user: "${TUNNEL_UID:-1000}"
+    volumes:
+      - ${MONITOR_STATE_DIR:-./.monitor}/export:/var/lib/portallanches-monitor:ro
+      - ./deploy/monitoring/config.alloy:/etc/alloy/config.alloy:ro
+    # Dados só em memória: um arquivo de posições cortado por queda de luz faz o Alloy sair com erro em toda subida.
+    tmpfs:
+      - /var/lib/alloy:uid=${TUNNEL_UID:-1000},mode=700,size=32m
+    networks: [monitor]
+    <<: [*hardening, *log-rotation]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 256m
+    memswap_limit: 256m
+    oom_score_adj: 1000
+    cpus: 0.25
+
 networks:
   dados:
   web:
@@ -176,6 +210,9 @@ networks:
     ipam:
       config:
         - subnet: ${TUNNEL_CIDR:-172.31.250.0/24}
+
+  # Só saída para a internet.
+  monitor:
 
 volumes:
   pgdata_prod:
