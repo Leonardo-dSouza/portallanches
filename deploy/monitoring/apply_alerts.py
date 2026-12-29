@@ -44,7 +44,8 @@ def _grafana_rule(rule: AlertRule, datasource_uid: str, folder_uid: str) -> dict
     return {
         "uid": rule["uid"], "title": rule["title"], "orgID": 1, "folderUID": folder_uid, "ruleGroup": GROUP,
         "condition": "B", "data": _query_and_threshold(rule, datasource_uid), "for": rule["for"],
-        "keepFiringFor": rule["keepFiringFor"], "noDataState": rule["noDataState"],
+        # Com este nome, e não o keepFiringFor da documentação, que o Grafana 13.0.2 ignora sem avisar.
+        "keep_firing_for": rule["keepFiringFor"], "noDataState": rule["noDataState"],
         # Falha passageira do próprio Grafana não vira aviso.
         "execErrState": "KeepLast",
         "annotations": {"summary": rule["summary"], "description": rule["action"]},

@@ -123,6 +123,15 @@ RECESS = {"name": "recesso sem movimento", "interval": "1m",
           "promql_expr_test": [{"expr": 'count(ALERTS{alertstate="firing"}) or vector(0)', "eval_time": f"{hour}h",
                                 "exp_samples": [{"labels": "{}", "value": 0}]} for hour in (1, 6, 12, 18, 24)]}
 
+# Note desligado por 19 h, com o último backup já velho: no Grafana só "Sem sinal" avisa. O backup sem dado fica calado
+# lá, e quem avisa dele é o Healthchecks.
+OFF_SERIES = {**{series: values.replace("x1500", "x60") for series, values in QUIET.items()},
+              "pl_backup_last_success_timestamp_seconds": "-36000x60"}
+NOTE_OFF = {"name": "note desligado", "interval": "1m",
+            "input_series": [{"series": series, "values": values} for series, values in OFF_SERIES.items()],
+            "promql_expr_test": [{"expr": 'count by (alertname) (ALERTS{alertstate="firing"})', "eval_time": "20h",
+                                  "exp_samples": [{"labels": '{alertname="pl-sem-sinal"}', "value": 1}]}]}
+
 
 def as_prometheus(rule: AlertRule) -> dict[str, object]:
     sign = {"gt": ">", "lt": "<"}[rule["op"]]
@@ -139,7 +148,7 @@ class ConditionsTest(unittest.TestCase):
             # JSON também é YAML: o promtool lê os dois.
             (folder / "rules.yml").write_text(json.dumps({"groups": groups}))
             (folder / "tests.yml").write_text(json.dumps({
-                "rule_files": ["rules.yml"], "evaluation_interval": "1m", "tests": [RECESS, *(case.as_promtool() for case in CASES)]}))
+                "rule_files": ["rules.yml"], "evaluation_interval": "1m", "tests": [RECESS, NOTE_OFF, *(case.as_promtool() for case in CASES)]}))
             done = subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{folder}:/r:ro", "--entrypoint",
                                    "promtool", PROMETHEUS, "test", "rules", "/r/tests.yml"],
                                   capture_output=True, text=True, timeout=120, check=False)
@@ -195,6 +204,11 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual([{"evaluator": {"type": "gt", "params": [300]}}], threshold["model"]["conditions"])
         self.assertEqual(("B", "Alerting", "KeepLast", 60),
                          (rule["condition"], rule["noDataState"], rule["execErrState"], group["interval"]))
+
+    def test_keep_firing_uses_the_name_grafana_reads(self) -> None:
+        # A documentação da API diz keepFiringFor, mas o Grafana 13.0.2 ignora esse nome sem avisar e grava 0s.
+        group = rule_group(load_rules(), "fonte", "pasta")
+        self.assertEqual({"10m"}, {rule.get("keep_firing_for") for rule in group["rules"]})  # type: ignore[union-attr]
 
     def test_existing_folder_is_fine_and_rules_are_sent_once(self) -> None:
         grafana = FakeGrafana()
