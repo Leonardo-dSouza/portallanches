@@ -70,7 +70,7 @@ jobs:
   scripts:
     name: scripts de deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,6 +101,8 @@ jobs:
       - run: deploy/tests/monitor-install.test.sh
       # Isolamento do Alloy, envio a um receptor local e a volta depois de uma queda com arquivos cortados.
       - run: deploy/tests/monitor-alloy.test.sh
+      # As condições dos alertas, avaliadas pelo promtool, e o recesso sem nenhum aviso.
+      - run: python3 -I deploy/tests/monitor_alerts_test.py
 
   images:
     name: imagem ${{ matrix.image }}
