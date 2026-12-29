@@ -94,6 +94,8 @@ jobs:
       - run: deploy/tests/tunnel-config.test.sh
       - run: deploy/tests/firewall.test.sh
       - run: python3 -I deploy/tests/bot_report_test.py
+      # Monitoramento: o que pode sair do note, com dados pessoais inventados.
+      - run: python3 -I deploy/tests/monitor_filter_test.py
 
   images:
     name: imagem ${{ matrix.image }}
