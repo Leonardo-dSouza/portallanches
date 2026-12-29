@@ -82,8 +82,7 @@ describe('Novo pedido: a comanda guardada', () => {
 
   it('salvar a edição volta para onde estava: a Lista', async () => {
     const api = await open();
-    await goTo('Quadro');
-    await click('Lista');
+    await goTo('Lista');
     const row = screen
       .getByRole('button', { name: 'Ver pedido #11' })
       .closest('tr') as HTMLElement;
@@ -94,7 +93,7 @@ describe('Novo pedido: a comanda guardada', () => {
         name: 'Buscar por nome ou número',
       }),
     ).toBeInTheDocument();
-    isOn('Quadro');
+    isOn('Lista');
     expect(api.calls.some((c) => c.path === '/orders/11')).toBe(true);
   });
 
@@ -186,8 +185,7 @@ describe('Novo pedido: contadores', () => {
     expect(screen.getByRole('button', { name: 'Em preparo 9' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'A pagar 2' })).toBeVisible();
     for (const name of [/^Em preparo/, /^Atrasado/, /^A pagar/]) {
-      await goTo('Quadro');
-      await click('Lista');
+      await goTo('Lista');
       await goTo('Novo pedido');
       await userEvent.click(screen.getByRole('button', { name }));
       isOn('Quadro');

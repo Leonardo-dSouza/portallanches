@@ -39,10 +39,12 @@ function listNight(): FakeApiClient {
   return api;
 }
 
+const goTo = (name: string) =>
+  userEvent.click(screen.getByRole('tab', { name }));
+
 async function openList(api = listNight(), printer = new FakeReceiptPrinter()) {
   await renderCashier(api, printer, undefined, '/caixa', 'board');
-  await userEvent.click(screen.getByRole('tab', { name: 'Quadro' }));
-  await click('Lista');
+  await goTo('Lista');
   return api;
 }
 
@@ -71,10 +73,12 @@ afterEach(() => {
 });
 
 describe('Lista do layout novo', () => {
-  it('a tecla Lista troca o quadro; no mesmo lugar aparece Quadro, que volta', async () => {
+  it('Lista e Quadro são abas; nenhuma tecla troca uma pela outra', async () => {
     await openList();
     expect(screen.queryByRole('region', { name: 'Entrega' })).toBeNull();
-    await click('Quadro');
+    expect(screen.queryByRole('button', { name: 'Quadro' })).toBeNull();
+    await goTo('Quadro');
+    expect(screen.queryByRole('button', { name: 'Lista' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Entrega' })).toBeInTheDocument();
   });
 
@@ -137,8 +141,8 @@ describe('Lista do layout novo', () => {
   it('o filtro continua depois de ir ao quadro e voltar', async () => {
     await openList();
     await pick('status', 'Entregue (1)');
-    await click('Quadro');
-    await click('Lista');
+    await goTo('Quadro');
+    await goTo('Lista');
     expect(shown()).toEqual(['#5']);
   });
 

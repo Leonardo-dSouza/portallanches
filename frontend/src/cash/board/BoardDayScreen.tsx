@@ -11,7 +11,7 @@ import type { CashDay } from '../use-cash-day';
 import type { DrawerOpening } from '../use-drawer-opening';
 import { boardColumns } from './board-columns';
 import { BoardOrders, type OrdersView } from './BoardOrders';
-import { BoardTabs, UndoLine, ViewKey, type BoardTabId } from './BoardTabs';
+import { BoardTabs, UndoLine, type BoardTabId } from './BoardTabs';
 import { ALL_BOARD_ORDERS, type BoardListCriteria } from './list-criteria';
 import { OrderCounters } from './OrderCounters';
 import { OrderDesk } from './OrderDesk';
@@ -38,45 +38,40 @@ export interface BoardDayScreenProps {
 interface BoardNav {
   tab: BoardTabId;
   setTab(tab: BoardTabId): void;
-  view: OrdersView;
-  setView(view: OrdersView): void;
   criteria: BoardListCriteria;
   setCriteria(criteria: BoardListCriteria): void;
-  /** Abre a aba Quadro, no quadro ou na lista. */
-  showOrders(view: OrdersView): void;
 }
 
-/** A aba aberta e, na aba Quadro, se mostra o quadro ou a lista (a noite fechada só tem lista). */
+/** A aba aberta e os filtros da Lista; a noite fechada não tem Quadro, e quem estava nele vê a Lista. */
 function useBoardNav(props: BoardDayScreenProps): BoardNav {
   const { editExpenseId, initialTab, day } = props;
   const first = initialTab === 'orders' ? 'new' : initialTab;
-  const [tab, setTab] = useState<BoardTabId>(
+  const [chosen, setTab] = useState<BoardTabId>(
     editExpenseId === null ? first : 'expenses',
   );
-  const [chosen, setView] = useState<OrdersView>('board');
-  const view = day.closing.status === 'CLOSED' ? 'list' : chosen;
+  const closed = day.closing.status === 'CLOSED';
+  const tab = closed && chosen === 'board' ? 'list' : chosen;
   const [criteria, setCriteria] = useState(ALL_BOARD_ORDERS);
-  const showOrders = (next: OrdersView) => {
-    setView(next);
-    setTab('board');
-  };
-  return { tab, setTab, view, setView, criteria, setCriteria, showOrders };
+  return { tab, setTab, criteria, setCriteria };
 }
 
 /**
  * Novo pedido e o Quadro não mostram a data nem o Atualizar: são sempre da noite de hoje e se
  * atualizam sozinhos. Em outra noite o aviso volta em todas as abas.
  */
-function needsHeader({ tab, view }: BoardNav, date: string | null): boolean {
+function needsHeader({ tab }: BoardNav, date: string | null): boolean {
   if (date !== null) return true;
-  return tab !== 'new' && !(tab === 'board' && view === 'board');
+  return tab !== 'new' && tab !== 'board';
 }
 
 /** Novo pedido e o quadro ocupam a janela inteira, sem rolar a página. */
-function fillsScreen({ tab, view }: BoardNav, day: CashDay): boolean {
+function fillsScreen({ tab }: BoardNav, day: CashDay): boolean {
   if (tab === 'new') return day.closing.status === 'OPEN';
-  return tab === 'board' && view === 'board';
+  return tab === 'board';
 }
+
+const showsOrders = (tab: BoardTabId): tab is OrdersView =>
+  tab === 'board' || tab === 'list';
 
 interface PartProps {
   screen: BoardDayScreenProps;
@@ -94,6 +89,7 @@ function TopRow({ screen, nav, actions }: PartProps) {
   return (
     <BoardTabs
       active={nav.tab}
+      closed={day.closing.status === 'CLOSED'}
       counts={{
         board,
         expenses: some(expenses),
@@ -108,14 +104,11 @@ function TopRow({ screen, nav, actions }: PartProps) {
       {nav.tab === 'new' && day.closing.status === 'OPEN' && (
         <OrderCounters
           orders={day.orders}
-          onOpenBoard={() => nav.showOrders('board')}
+          onOpenBoard={() => nav.setTab('board')}
         />
       )}
-      {nav.tab === 'board' && (
+      {showsOrders(nav.tab) && (
         <UndoLine step={actions.lastStep} onUndo={actions.undo} />
-      )}
-      {nav.tab === 'board' && day.closing.status === 'OPEN' && (
-        <ViewKey view={nav.view} onChange={nav.setView} />
       )}
     </BoardTabs>
   );
@@ -136,7 +129,7 @@ function NightTitle({ screen, nav }: Omit<PartProps, 'actions'>) {
       today={screen.today}
       onRefresh={screen.onChanged}
       onPickDate={screen.onPickDate}
-      onShowOpenAccounts={() => nav.showOrders('board')}
+      onShowOpenAccounts={() => nav.setTab('board')}
       onOpenDrawer={openDrawerAction(screen.opening)}
     />
   );
@@ -147,30 +140,29 @@ function TabPanel(props: PartProps & { slots: OrderSlots }) {
   const { cash, day, onChanged, date, today } = screen;
   const { onClosed, editExpenseId } = screen;
   const { target } = slots;
-  const inForm = (start: OrderSlots['startEdit']) => (order: Order) => {
-    start(order, nav.view);
-    nav.setTab('new');
-  };
-  if (nav.tab === 'new') return null;
-  if (nav.tab === 'board')
+  const { tab } = nav;
+  if (tab === 'new') return null;
+  if (showsOrders(tab)) {
+    const inForm = (start: OrderSlots['startEdit']) => (order: Order) => {
+      start(order, tab);
+      nav.setTab('new');
+    };
     return (
       <BoardOrders
         {...{ cash, day, actions, onChanged }}
-        view={nav.view}
+        view={tab}
         criteria={nav.criteria}
         onCriteriaChange={nav.setCriteria}
         editingId={target.mode === 'new' ? null : target.order.id}
         onAdd={inForm(slots.startAdd)}
         onEdit={inForm(slots.startEdit)}
-        onShowList={() => nav.setView('list')}
+        onShowList={() => nav.setTab('list')}
       />
     );
+  }
   const shared = { cash, day, onChanged };
   return (
-    <SideTab
-      tab={nav.tab}
-      {...{ shared, onClosed, date, today, editExpenseId }}
-    />
+    <SideTab tab={tab} {...{ shared, onClosed, date, today, editExpenseId }} />
   );
 }
 
@@ -198,7 +190,7 @@ export function BoardDayScreen(screen: BoardDayScreenProps) {
           screen={screen}
           slots={slots}
           visible={nav.tab === 'new'}
-          onLeave={nav.showOrders}
+          onLeave={nav.setTab}
         />
         <TabPanel key={night} {...{ screen, nav, actions, slots }} />
       </div>

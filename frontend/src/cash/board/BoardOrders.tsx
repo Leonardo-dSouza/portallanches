@@ -42,7 +42,7 @@ function stageOf(day: CashDay, actions: BoardActions): OrderStage {
 }
 
 /**
- * A aba Quadro: o quadro ou a lista, com as janelas do pedido uma vez só para os dois.
+ * As abas Quadro e Lista, com as janelas do pedido uma vez só para os dois.
  *
  * @example <BoardOrders view="board" cash={cash} day={day} actions={actions} … />
  */

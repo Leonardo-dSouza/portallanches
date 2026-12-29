@@ -26,7 +26,7 @@ interface OrderDeskProps {
  * As comandas da noite: a do pedido novo, sempre montada, e a da edição por cima dela. A noite na
  * chave descarta o pedido guardado quando ela vira.
  *
- * @example <OrderDesk screen={screen} slots={slots} visible={tab === 'new'} onLeave={showView} />
+ * @example <OrderDesk screen={screen} slots={slots} visible={tab === 'new'} onLeave={setTab} />
  */
 export function OrderDesk({ screen, slots, visible, onLeave }: OrderDeskProps) {
   const { cash, day, onChanged, reload } = screen;

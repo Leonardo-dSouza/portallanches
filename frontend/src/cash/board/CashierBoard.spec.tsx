@@ -37,6 +37,7 @@ describe('Caixa no layout novo: abas', () => {
       .toEqual([
         'Novo pedido',
         'Quadro',
+        'Lista',
         'Gastos',
         'Consumo',
         'Fiado',
@@ -185,6 +186,7 @@ describe('Quadro: A receber', () => {
     await userEvent.click(
       screen.getByRole('button', { name: '1 fiado de outra noite a cobrar' }),
     );
+    expect(tab('Lista')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('table')).toHaveTextContent('Nivaldo');
   });
 });
@@ -243,12 +245,13 @@ describe('Quadro: cartões', () => {
 });
 
 describe('Quadro: noite fechada', () => {
-  it('abre na Lista, sem a tecla Quadro', async () => {
+  it('não tem a aba Quadro; a Lista mostra os pedidos', async () => {
     const api = boardNightApi();
     api.closingStatus = 'CLOSED';
-    await openBoard(api);
+    await open(api);
+    expect(screen.queryByRole('tab', { name: /^Quadro/ })).toBeNull();
+    await userEvent.click(tab('Lista'));
     expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Quadro' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Entrega' })).toBeNull();
   });
 });
