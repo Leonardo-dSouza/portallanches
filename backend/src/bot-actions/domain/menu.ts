@@ -52,6 +52,7 @@ const HELP_TEXT = [
   'Escreva o que foi, o valor e o lugar. O que faltar, eu pergunto:',
   '• gasto gelo 20 no Mercado Exemplo',
   '• comprei 2 caixas de refrigerante 90 desconto 10',
+  '• comprei 6 coca 2L por 60, 8 de 1L por 56 no Mercado Exemplo',
   '• paguei 80 conserto da chapa: 80 é o que saiu do bolso',
   'Item com controle de estoque entra no saldo. Nada é gravado antes do Confirmar.',
   '',
