@@ -12,7 +12,11 @@ import type { DrawerOpening } from '../use-drawer-opening';
 import { boardColumns } from './board-columns';
 import { BoardOrders, type OrdersView } from './BoardOrders';
 import { BoardTabs, UndoLine, type BoardTabId } from './BoardTabs';
-import { ALL_BOARD_ORDERS, type BoardListCriteria } from './list-criteria';
+import {
+  ALL_BOARD_ORDERS,
+  matchesBoardList,
+  type BoardListCriteria,
+} from './list-criteria';
 import { openDueSummary } from './open-due';
 import { OrderCounters } from './OrderCounters';
 import { OrderDesk } from './OrderDesk';
@@ -75,6 +79,17 @@ function fillsScreen({ tab }: BoardNav, day: CashDay): boolean {
 const showsOrders = (tab: BoardTabId): tab is OrdersView =>
   tab === 'board' || tab === 'list';
 
+/** Na Lista o Desfazer fica na linha; só sobe para o topo quando o filtro esconde o pedido. */
+function showsUndoOnTop(
+  { tab, criteria }: BoardNav,
+  day: CashDay,
+  { lastStep }: BoardActions,
+): boolean {
+  if (tab !== 'list') return tab === 'board';
+  const moved = day.orders.find((order) => order.id === lastStep?.orderId);
+  return moved !== undefined && !matchesBoardList(moved, criteria);
+}
+
 interface PartProps {
   screen: BoardDayScreenProps;
   nav: BoardNav;
@@ -106,7 +121,7 @@ function TopRow({ screen, nav, actions }: PartProps) {
       {nav.tab === 'new' && day.closing.status === 'OPEN' && (
         <OrderCounters day={day} onOpenBoard={() => nav.setTab('board')} />
       )}
-      {showsOrders(nav.tab) && (
+      {showsUndoOnTop(nav, day, actions) && (
         <UndoLine step={actions.lastStep} onUndo={actions.undo} />
       )}
     </BoardTabs>

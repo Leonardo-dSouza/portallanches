@@ -3,13 +3,19 @@ import { newestFirst, showsFiadoDue } from '../order-filters';
 import { OrderTable, type OrderTableProps } from '../OrderList';
 import type { CashDay } from '../use-cash-day';
 import { BoardListFilters } from './BoardListFilters';
+import { ListStepKey } from './ListStepKey';
 import {
   matchesBoardList,
   matchesDueText,
   type BoardListCriteria,
 } from './list-criteria';
+import type { BoardActions } from './use-board-actions';
 
-interface BoardListProps extends Omit<OrderTableProps, 'orders' | 'due'> {
+interface BoardListProps extends Omit<
+  OrderTableProps,
+  'orders' | 'due' | 'stepKey' | 'actions'
+> {
+  actions: BoardActions;
   criteria: BoardListCriteria;
   onCriteriaChange(criteria: BoardListCriteria): void;
 }
@@ -52,7 +58,16 @@ export function BoardList(props: BoardListProps) {
       {notFound ? (
         <p className="page-message">Nenhum pedido com esse nome ou número.</p>
       ) : (
-        <OrderTable {...table} orders={orders} due={due} />
+        <OrderTable
+          {...table}
+          orders={orders}
+          due={due}
+          stepKey={
+            table.locked
+              ? undefined
+              : (order) => <ListStepKey order={order} actions={table.actions} />
+          }
+        />
       )}
     </div>
   );

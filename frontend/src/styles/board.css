@@ -403,3 +403,62 @@
     @apply min-w-28;
   }
 }
+/* Etapa como texto com um ponto de cor, sem cara de botão, e a tecla que anda com o pedido ao lado
+   (2026-12-28). Só a etapa atual: as outras estão na janela do pedido. */
+.board-screen .board-list .status-track li:not([data-state='current']) {
+  @apply hidden;
+}
+.board-screen .board-list .status-track li[data-state='current'] {
+  @apply gap-1.5 bg-transparent p-0 text-sm font-semibold text-ink shadow-none;
+}
+.board-screen .board-list .status-track li[data-state='current']::before {
+  @apply size-[0.55rem] shrink-0 rounded-full bg-brand;
+  content: '';
+}
+.board-screen
+  .board-list
+  .status-track
+  li[data-state='current'][data-status='OUT_FOR_DELIVERY']::before {
+  background: var(--artisanal);
+}
+.board-screen
+  .board-list
+  .status-track
+  li[data-state='current'][data-status='DELIVERED']::before {
+  @apply bg-success;
+}
+.board-screen .board-list .status-since {
+  @apply ml-[0.95rem];
+}
+.board-screen .board-list .order-status-cell .button {
+  @apply h-8 w-[5.6rem] px-0 text-[0.8125rem];
+}
+.board-screen .board-list .order-amount-cell .payment-tag-line {
+  @apply ml-1.5;
+}
+@media (min-width: 68.76rem) {
+  .board-screen .board-list .table td.order-customer-cell {
+    @apply min-w-[11.5rem];
+  }
+  /* A tecla fica fora do fluxo para a linha não crescer; a largura mínima reserva o lugar dela. */
+  .board-screen .board-list .order-status-cell {
+    @apply relative min-w-[14.5rem];
+  }
+  .board-screen .board-list .order-status-cell .button {
+    @apply absolute top-1/2 right-2 -translate-y-1/2;
+  }
+}
+@media (max-width: 68.75rem) {
+  .board-screen .board-list .order-status-cell .button {
+    @apply mt-1 flex h-7 w-24;
+  }
+  .board-screen .board-tabs .tabs button {
+    @apply px-[0.6rem];
+  }
+  .board-screen .board-tabs-side {
+    @apply gap-1.5;
+  }
+  .board-screen .board-counter {
+    @apply px-[0.45rem];
+  }
+}

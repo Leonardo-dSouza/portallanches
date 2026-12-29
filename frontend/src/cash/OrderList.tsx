@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { EmptyState } from '../components/EmptyState';
 import type { CashApi } from '../api/cash-api';
 import type { Order } from '../api/types';
@@ -59,6 +59,8 @@ export interface OrderTableProps {
   onAdd(order: Order): void;
   onEdit(order: Order): void;
   onReprint(order: Order): void;
+  /** Só no layout novo: a tecla da etapa na linha. */
+  stepKey?(order: Order): ReactNode;
 }
 
 function OrderTableHead() {
@@ -118,6 +120,7 @@ export function OrderTable(props: OrderTableProps) {
               onRestore={props.actions.restore}
               onReprint={props.onReprint}
               onReceive={receive}
+              stepKey={props.stepKey}
             />
           ))}
         </tbody>

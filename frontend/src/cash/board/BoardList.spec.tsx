@@ -4,6 +4,7 @@ import {
   BOARD_NOW,
   boardNightApi,
   nightOrder,
+  passStepLock,
 } from '../../test-support/board-night';
 import type { FakeApiClient } from '../../test-support/fake-api-client';
 import { FakeReceiptPrinter } from '../../test-support/fake-receipt-printer';
@@ -160,6 +161,79 @@ describe('Lista do layout novo', () => {
     expect(printer.printed).toHaveLength(1);
     await userEvent.click(row.getByRole('button', { name: 'Receber' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('Despachar e Entregar só em quem está em preparo', async () => {
+    await openList();
+    await pick('status', 'Status');
+    const keyOf = (n: number) =>
+      rowOf(n).querySelector('.order-status-cell button')?.textContent;
+    expect([9, 10, 8].map(keyOf)).toEqual([
+      'Despachar',
+      'Entregar',
+      'Entregar',
+    ]);
+    expect([4, 5].map(keyOf)).toEqual([undefined, undefined]);
+    await pick('status', 'Cancelado (1)');
+    expect(keyOf(3)).toBeUndefined();
+  });
+
+  it('clique errado: a tecla da linha vira Desfazer até a próxima ação', async () => {
+    const api = await openList();
+    const statusOf = (id: number) =>
+      api.orders.find((o) => o.id === id)?.status;
+    const press = (n: number, name: string) =>
+      userEvent.click(within(rowOf(n)).getByRole('button', { name }));
+    await press(9, 'Despachar');
+    await within(rowOf(9)).findByText('Desfazer');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // O 2º clique de um clique duplo cai no Desfazer: não vale.
+    await press(9, 'Desfazer: #9 despachado');
+    expect(statusOf(9)).toBe('OUT_FOR_DELIVERY');
+    passStepLock();
+    await press(9, 'Desfazer: #9 despachado');
+    await within(rowOf(9)).findByText('Despachar');
+    expect(statusOf(9)).toBe('PREPARING');
+    passStepLock();
+    await press(9, 'Despachar');
+    await within(rowOf(9)).findByText('Desfazer');
+    passStepLock();
+    await press(12, 'Despachar');
+    await within(rowOf(12)).findByText('Desfazer');
+    expect(within(rowOf(9)).queryByText('Desfazer')).toBeNull();
+  });
+
+  it('se o filtro esconde o pedido despachado, o Desfazer aparece no topo', async () => {
+    await openList();
+    await pick('status', 'Em preparo (10)');
+    await userEvent.click(
+      within(rowOf(9)).getByRole('button', { name: 'Despachar' }),
+    );
+    expect(await screen.findByText('#9 despachado')).toBeInTheDocument();
+    expect(shown()).not.toContain('#9');
+    await userEvent.click(screen.getByRole('button', { name: /^Todos/ }));
+    expect(screen.queryByText('#9 despachado')).toBeNull();
+    expect(within(rowOf(9)).getByText('Desfazer')).toBeInTheDocument();
+  });
+
+  it('outro aparelho já despachou: a recusa aparece e a linha se corrige', async () => {
+    const api = await openList();
+    api.orders = api.orders.map((order) =>
+      order.id === 12 ? { ...order, status: 'OUT_FOR_DELIVERY' } : order,
+    );
+    await userEvent.click(
+      within(rowOf(12)).getByRole('button', { name: 'Despachar' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/#12 já está/);
+    await waitFor(() => expect(rowOf(12)).toHaveTextContent('Despachado'));
+  });
+
+  it('noite fechada: a linha não anda', async () => {
+    const api = listNight();
+    api.closingStatus = 'CLOSED';
+    await openList(api);
+    expect(screen.queryByRole('button', { name: 'Despachar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Entregar' })).toBeNull();
   });
 
   it('o admin desfaz o cancelamento', async () => {

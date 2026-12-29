@@ -6,6 +6,7 @@ import {
   Printer,
   RotateCcw,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { formatMoney } from '../api/money';
 import type { Order } from '../api/types';
 import { ItemTree } from './ItemTree';
@@ -39,6 +40,8 @@ interface OrderRowProps {
   onReprint(order: Order): void;
   /** Receber o A pagar ou o fiado da própria noite (card 8: a mesma tecla). */
   onReceive(order: Order): void;
+  /** Só no layout novo: a tecla que anda com o pedido, na coluna Status. */
+  stepKey?(order: Order): ReactNode;
 }
 
 /**
@@ -241,7 +244,11 @@ export function OrderRow(props: OrderRowProps) {
       >
         <ItemTree rows={treeOfOrderItems(order.items)} />
       </td>
-      <OrderStatusCell order={order} now={props.now} />
+      <OrderStatusCell
+        order={order}
+        now={props.now}
+        stepKey={props.stepKey?.(order)}
+      />
       <AmountCell {...props} />
       <RowActions {...props} />
     </tr>
