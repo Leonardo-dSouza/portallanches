@@ -226,6 +226,16 @@
 .board-screen .board-card-keys .board-step-key {
   @apply px-[0.7rem];
 }
+/* No PC do caixa (1138 px) o cartão é estreito demais para "Adicionar item" e cortava o Editar
+   (2026-12-28): conta a largura do cartão, que muda com as colunas recolhidas, e não a da janela. */
+.board-screen .board-card {
+  container-type: inline-size;
+}
+@container (max-width: 17.75rem) {
+  .board-screen .board-card-keys .key-word-extra {
+    @apply sr-only;
+  }
+}
 /* `relative`: a palavra só do leitor de tela é absoluta e, sem ele, esticava a página em 1024 px. */
 .board-screen .board-add-key,
 .board-screen .board-due-add {
