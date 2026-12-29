@@ -69,9 +69,9 @@ CLOSED_VALUES: dict[str, frozenset[str]] = {
     "errorCode": frozenset({"ASSISTANT_DISABLED", "ASSISTANT_BUSY", "ASSISTANT_DAILY_LIMIT", "PROVIDER_LIMIT",
                             "PROVIDER_NO_CREDIT", "PROVIDER_UNAVAILABLE", "ASSISTANT_TIMEOUT"}),
     "reason": frozenset({"unknown_phone", "not_active_admin"}),
-    "step": frozenset({"photo", "text", "button", "discard", "next"}),
-    # As ações do bot (bot_action_*) entram aqui quando os nomes existirem no backend.
-    "action": frozenset(),
+    "step": frozenset({"photo", "text", "button", "discard", "next", "confirm"}),
+    # As ações do bot: BotActionName em backend/src/bot-actions/bot-action-log.ts.
+    "action": frozenset({"expense", "menu", "help"}),
 }
 ERROR_CLASS = re.compile(r"[A-Z][A-Za-z]{0,40}(Error|Exception)")
 PRISMA_CODE = re.compile(r"P[0-9]{4}")

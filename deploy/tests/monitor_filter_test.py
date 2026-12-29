@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR / "deploy" / "monitoring"))
 
-from log_filter import EVENTS_BY_SOURCE, SafeEvent, http_class, safe_event  # noqa: E402
+from log_filter import CLOSED_VALUES, EVENTS_BY_SOURCE, SafeEvent, http_class, safe_event  # noqa: E402
 
 AT = "2026-12-28T22:46:02.000000001Z"
 SECRETS = ("5511900000001", "Fulana de Teste", "fulana", "Rua Exemplo, 123", "203.0.113.7", "token-ficticio",
@@ -90,11 +90,20 @@ class BackendTest(unittest.TestCase):
         self.assertEqual("assistant_no_credit", name)
 
     def test_new_bot_events_are_accepted(self) -> None:
-        line = '{"event":"bot_action_failed","userId":1,"action":"stock_entry","step":"confirm","ms":80}'
+        line = '{"event":"bot_action_failed","userId":1,"action":"expense","step":"confirm","error":"TypeError"}'
+        self.assertEqual(("bot_action_failed", {"action": "expense", "step": "confirm", "error": "TypeError"}),
+                         self.fields_of(line))
         # `action` e `step` só saem depois de cadastrados: a lista é fechada.
-        self.assertEqual(("bot_action_failed", {"ms": 80}), self.fields_of(line))
-        self.assertEqual({"step": "photo", "ms": 1},
-                         self.fields_of('{"event":"bot_action_answered","step":"photo","ms":1}')[1])
+        unknown = '{"event":"bot_action_answered","action":"maria","step":"padaria","ms":80}'
+        self.assertEqual(("bot_action_answered", {"ms": 80}), self.fields_of(unknown))
+
+    def test_bot_action_names_match_the_backend(self) -> None:
+        source = (REPO_DIR / "backend" / "src" / "bot-actions" / "bot-action-log.ts").read_text(encoding="utf-8")
+        for key, kind in (("action", "BotActionName"), ("step", "BotActionStep")):
+            union = re.search(rf"export type {kind} =([^;]+);", source)
+            assert union, f"tipo {kind} não achado em bot-action-log.ts"
+            names = set(re.findall(r"'([a-z]+)'", union.group(1)))
+            self.assertTrue(names and names <= CLOSED_VALUES[key], f"{key}: {names - CLOSED_VALUES[key]}")
 
     def test_error_class_and_prisma_code(self) -> None:
         line = '{"event":"prisma_error","name":"PrismaClientKnownRequestError","code":"P2010","summary":"Invalid"}'
