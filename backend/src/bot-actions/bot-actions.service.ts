@@ -7,11 +7,22 @@ import {
   type BotActionName,
   type BotActionStep,
 } from './bot-action-log.js';
-import type { ActionReply, BotActions, ChatMoment } from './bot-actions.api.js';
+import type {
+  ActionReply,
+  BotActions,
+  ChatMoment,
+  MenuQuestion,
+} from './bot-actions.api.js';
 import { parseAction } from './domain/action-buttons.js';
 import { parseExpense } from './domain/expense-command.js';
 import type { ActionDraft } from './domain/expense-draft.js';
 import { fixQuestion, plainReply } from './domain/expense-questions.js';
+import {
+  MENU_PAGES,
+  MENU_QUESTIONS,
+  MENU_REPLY,
+  pageOf,
+} from './domain/menu.js';
 import { isAnswer, parseEdit, type TypedEdit } from './domain/typed-answer.js';
 import { ExpenseChatService } from './expense-chat.service.js';
 import {
@@ -67,8 +78,11 @@ export class BotActionsService implements BotActions {
     text: string,
     moment: ChatMoment,
   ): Promise<ActionReply | null> {
-    const asked: Asked = { action: 'expense', step: 'text' };
+    const page = pageOf(text);
+    const action = page?.name ?? 'expense';
+    const asked: Asked = { action, step: 'text' };
     return this.answered(user, asked, async () => {
+      if (page) return page.reply;
       const command = parseExpense(text);
       if (command) return this.expenses.start(user, command, moment.sparing);
       const open = await this.drafts.listOpen(user.id);
@@ -89,13 +103,30 @@ export class BotActionsService implements BotActions {
     user: SessionUser,
     id: string,
     { sparing }: ChatMoment,
-  ): Promise<ActionReply> {
+  ): Promise<ActionReply | MenuQuestion> {
     const pressed = parseAction(id);
+    if (pressed?.verb === 'menu')
+      return this.menu(user, pressed.value, sparing);
     const step = pressed?.verb === 'confirmar' ? 'confirm' : 'button';
     return this.answered(user, { action: 'expense', step }, async () =>
       pressed
         ? this.expenses.button(user, pressed, sparing)
         : plainReply(EXPIRED),
+    );
+  }
+
+  private async menu(
+    user: SessionUser,
+    value: string,
+    sparing: boolean,
+  ): Promise<ActionReply | MenuQuestion> {
+    const question = MENU_QUESTIONS[value];
+    if (question) return { question };
+    const asked: Asked = { action: 'menu', step: 'button' };
+    return this.answered(user, asked, async () =>
+      value === 'gasto'
+        ? this.expenses.begin(user, sparing)
+        : (MENU_PAGES[value] ?? MENU_REPLY),
     );
   }
 

@@ -128,14 +128,54 @@ const WHOLE_WORDS: Readonly<Record<string, 'confirm' | 'cancel' | 'fix'>> = {
   cancelar: 'cancel',
   corrigir: 'fix',
 };
-/** O formato é estreito de propósito: "desconto 2 5,00" é da nota, e "valor do estoque" é pergunta. */
-const EDITS: readonly [RegExp, AskedField][] = [
-  [/^valor\s+((?:r\$\s*)?[\d.,]+)$/i, 'amount'],
-  [/^desconto\s+((?:r\$\s*)?[\d.,]+)$/i, 'discount'],
-  [/^lugar\s+(.+)$/i, 'place'],
-  [/^tipo(?:\s+(\d{1,3}))?$/i, 'type'],
-  [/^(dia\s+\d{1,2}\/\d{1,2})$/i, 'date'],
-  [/^quantidade\s+(\d.*)$/i, 'quantity'],
+interface EditEntry {
+  field: AskedField;
+  pattern: RegExp;
+  example: string;
+  meaning: string;
+}
+
+/**
+ * O que dá para escrever sobre o resumo aberto; a ajuda sai desta mesma lista. O formato é estreito de propósito:
+ * "desconto 2 5,00" é da nota, e "valor do estoque" é pergunta.
+ */
+export const EDITS: readonly EditEntry[] = [
+  {
+    field: 'amount',
+    pattern: /^valor\s+((?:r\$\s*)?[\d.,]+)$/i,
+    example: 'valor 38,50',
+    meaning: 'muda o valor',
+  },
+  {
+    field: 'discount',
+    pattern: /^desconto\s+((?:r\$\s*)?[\d.,]+)$/i,
+    example: 'desconto 5',
+    meaning: 'desconto de R$ 5,00; desconto 0 tira',
+  },
+  {
+    field: 'place',
+    pattern: /^lugar\s+(.+)$/i,
+    example: 'lugar Mercado Exemplo',
+    meaning: 'muda o lugar',
+  },
+  {
+    field: 'quantity',
+    pattern: /^quantidade\s+(\d.*)$/i,
+    example: 'quantidade 2 caixas',
+    meaning: 'muda quanto entrou no estoque',
+  },
+  {
+    field: 'type',
+    pattern: /^tipo(?:\s+(\d{1,3}))?$/i,
+    example: 'tipo',
+    meaning: 'mostra os tipos de gasto; tipo 2 escolhe',
+  },
+  {
+    field: 'date',
+    pattern: /^(dia\s+\d{1,2}\/\d{1,2})$/i,
+    example: 'dia 29/12',
+    meaning: 'lança na noite de 29/12',
+  },
 ];
 
 /**
@@ -146,7 +186,7 @@ export function parseEdit(text: string): TypedEdit | null {
   if (!isAnswer(typed)) return null;
   const kind = WHOLE_WORDS[typed.toLowerCase()];
   if (kind) return { kind };
-  for (const [pattern, field] of EDITS) {
+  for (const { pattern, field } of EDITS) {
     const match = pattern.exec(typed);
     if (match) return { kind: 'set', field, line: 0, text: match[1] ?? '' };
   }

@@ -10,6 +10,7 @@ const VERBS = [
   'lugar',
   'tipo',
   'tipos',
+  'menu',
 ] as const;
 
 export type ActionVerb = (typeof VERBS)[number];

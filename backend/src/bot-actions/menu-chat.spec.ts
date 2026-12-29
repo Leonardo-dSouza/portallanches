@@ -1,0 +1,71 @@
+import { GLOSSARY_TEXT } from '../invoice-chat/domain/command-glossary.js';
+import { EDITS, parseEdit } from './domain/typed-answer.js';
+import { ChatScene } from './expense-chat-fakes.fixture.js';
+
+describe('menu', () => {
+  it.each(['menu', 'Oi', 'olá!', 'Bom dia', 'oi, boa noite'])(
+    '"%s" abre o menu',
+    async (text) => {
+      const chat = new ChatScene();
+      expect(await chat.say(text)).toBe('Oi! O que você quer fazer?');
+      expect(chat.titles()).toEqual([
+        'Gasto ou compra',
+        'Nota fiscal',
+        'Vendas de hoje',
+        'Gastos de hoje',
+        'Estoque baixo',
+        'Ajuda',
+      ]);
+      expect(chat.logged.at(-1)).toMatchObject({ action: 'menu' });
+    },
+  );
+
+  it('saudação com pergunta vai ao assistente', async () => {
+    const chat = new ChatScene();
+    expect(await chat.say('oi, quanto vendi hoje?')).toBe('');
+  });
+
+  it('depois de "Gasto ou compra", vale sem a palavra gasto', async () => {
+    const chat = new ChatScene();
+    await chat.say('oi');
+    expect(await chat.tap('Gasto ou compra')).toBe(
+      'O que foi, quanto e de onde? Exemplo: gelo 20 no Mercado Exemplo',
+    );
+    expect(await chat.say('20')).toContain('O que foi, quanto e de onde?');
+    await chat.say('gelo 20 no Mercado Exemplo');
+    expect(await chat.tap('1.')).toContain(
+      'Gelo · Mercado Exemplo\nPago: R$ 20,00',
+    );
+  });
+
+  it.each([
+    ['Vendas de hoje', 'pergunta: Quanto vendi hoje?'],
+    ['Gastos de hoje', 'pergunta: Quais foram os gastos de hoje?'],
+    ['Estoque baixo', 'pergunta: O que está com estoque baixo?'],
+    ['Nota fiscal', 'Mande a foto do QR Code do cupom.'],
+  ])('%s', async (title, reply) => {
+    const chat = new ChatScene();
+    await chat.say('menu');
+    expect(await chat.tap(title)).toBe(reply);
+  });
+
+  it('linha de um menu que não existe mais abre o atual', async () => {
+    const chat = new ChatScene();
+    expect(await chat.press('acao:menu:0:0:antiga')).toContain('O que você');
+  });
+});
+
+describe('ajuda', () => {
+  it('traz os lançamentos, todas as correções e a ajuda das notas', async () => {
+    const chat = new ChatScene();
+    const text = await chat.say('ajuda');
+    for (const { example } of EDITS) expect(text).toContain(`• ${example}:`);
+    expect(text).toContain(GLOSSARY_TEXT);
+    expect(text.length).toBeLessThanOrEqual(4096);
+  });
+
+  it('todo exemplo da ajuda é um comando que funciona', () => {
+    for (const { example, field } of EDITS)
+      expect(parseEdit(example)).toMatchObject({ field });
+  });
+});

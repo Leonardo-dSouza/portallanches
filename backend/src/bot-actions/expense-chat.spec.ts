@@ -260,9 +260,9 @@ describe('uma vez só', () => {
       chat.actions.button(USER, id, chat.moment),
       chat.actions.button(USER, id, chat.moment),
     ]);
-    expect(replies.map(({ text }) => text)).toEqual([
-      'Gasto #154 gravado: Conserto da chapa, R$ 160,00.',
-      'Já estava gravado: gasto #154.',
+    expect(replies).toMatchObject([
+      { text: 'Gasto #154 gravado: Conserto da chapa, R$ 160,00.' },
+      { text: 'Já estava gravado: gasto #154.' },
     ]);
     expect(chat.entry.created).toHaveLength(2);
   });

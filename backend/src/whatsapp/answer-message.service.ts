@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   ASSISTANT_CHAT,
   STALE_QUERY_TEXT,
@@ -7,8 +7,11 @@ import {
   type ChatAnswer,
   type ChatNotice,
 } from '../assistant/assistant.api.js';
+import type { ActionReply } from '../bot-actions/bot-actions.api.js';
 import { CLOCK, type Clock } from '../common/clock.js';
 import type { InvoiceReply } from '../invoice-chat/invoice-chat.api.js';
+import { ActionMessageService } from './action-message.service.js';
+import { NO_MORE_TEXT } from './domain/free-allowance.js';
 import { choiceRangeText } from './domain/reply-text.js';
 import { InvoiceMessageService } from './invoice-message.service.js';
 import {
@@ -36,15 +39,21 @@ const FAILED_TEXT =
 const STALE_AFTER_MS = 60 * 60 * 1000;
 const MENU_CHOICE = /^(\d{1,3})[.)]?$/;
 
-/** O que enviar: do assistente, um aviso ou a conversa da nota. */
+/** O que enviar: do assistente, um aviso, a conversa da nota ou a de um lançamento. */
 type Reply =
-  ChatAnswer | ChatNotice | { kind: 'invoice'; invoice: InvoiceReply };
+  | ChatAnswer
+  | ChatNotice
+  | { kind: 'invoice'; invoice: InvoiceReply }
+  | { kind: 'action'; action: ActionReply };
 
 const noticeOf = (text: string): ChatNotice => ({ kind: 'notice', text });
 
 /** Responde cada mensagem recebida, uma por vez para cada usuário, e fecha a linha dela. */
 @Injectable()
 export class AnswerMessageService implements MessageIntake {
+  /** O início do mês da cota em que cada pessoa já soube que a cota acabou. Reiniciar repete o aviso, e tudo bem. */
+  private readonly toldOver = new Map<number, number>();
+
   constructor(
     @Inject(ASSISTANT_CHAT) private readonly chat: AssistantChat,
     @Inject(InvoiceMessageService)
@@ -57,6 +66,10 @@ export class AnswerMessageService implements MessageIntake {
     @Inject(UserQueue) private readonly queue: UserQueue,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(WHATSAPP_LOG) private readonly log: WhatsappLog,
+    // Sem ele, a nota e o assistente respondem como antes dos lançamentos (2026-12-28).
+    @Optional()
+    @Inject(ActionMessageService)
+    private readonly actions: ActionMessageService | null = null,
   ) {}
 
   accept(message: ReceivedMessage): void {
@@ -77,6 +90,8 @@ export class AnswerMessageService implements MessageIntake {
   private async statusAfterReply(
     message: ReceivedMessage,
   ): Promise<'ANSWERED' | 'FAILED'> {
+    if ((await this.replies.allowance()) === 'over')
+      return this.tellOver(message);
     const age = this.clock().getTime() - message.sentAt.getTime();
     if (age > STALE_AFTER_MS) {
       const { id, user, phone, sentAt } = message;
@@ -91,6 +106,15 @@ export class AnswerMessageService implements MessageIntake {
     return reply && sent ? 'ANSWERED' : 'FAILED';
   }
 
+  /** Com a cota no fim, nada é processado, nem um Confirmar: a pessoa poderia não ver a resposta. */
+  private async tellOver(message: ReceivedMessage): Promise<'FAILED'> {
+    const month = this.replies.monthStart().getTime();
+    if (this.toldOver.get(message.user.id) === month) return 'FAILED';
+    this.toldOver.set(message.user.id, month);
+    await this.send(message, noticeOf(NO_MORE_TEXT));
+    return 'FAILED';
+  }
+
   /** Nulo: algo quebrou antes de haver o que enviar. */
   private async replyOrNull(message: ReceivedMessage): Promise<Reply | null> {
     try {
@@ -101,8 +125,12 @@ export class AnswerMessageService implements MessageIntake {
     }
   }
 
-  /** A nota vem primeiro: o texto dela não pode chegar à IA. */
+  /** O lançamento e a nota vêm primeiro: o texto deles não pode chegar à IA. */
   private async replyTo(message: ReceivedMessage): Promise<Reply> {
+    const action = await this.actions?.replyTo(message);
+    if (action && 'question' in action)
+      return this.chat.ask(message.user, action.question);
+    if (action) return { kind: 'action', action };
     const invoice = await this.invoices.replyTo(message);
     if (invoice) return { kind: 'invoice', invoice };
     if (message.text === null) return noticeOf(ONLY_TEXT);
@@ -145,6 +173,8 @@ export class AnswerMessageService implements MessageIntake {
         return this.replies.sendAnswer(message, reply);
       case 'invoice':
         return this.replies.sendInvoice(message, reply.invoice);
+      case 'action':
+        return this.replies.sendAction(message, reply.action);
       case 'notice':
         return this.replies.sendNotice(message, reply.text);
     }

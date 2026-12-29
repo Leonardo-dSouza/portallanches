@@ -24,7 +24,12 @@ import {
   prefixed,
   SKIP_PLACE,
 } from './domain/expense-questions.js';
-import { newExpense, newLine, withStart } from './domain/new-expense.js';
+import {
+  EMPTY_EXPENSE,
+  newExpense,
+  newLine,
+  withStart,
+} from './domain/new-expense.js';
 import { nextQuestion, type Question } from './domain/next-question.js';
 import { withAnswer } from './domain/typed-answer.js';
 import { DraftLinesService } from './draft-lines.service.js';
@@ -80,6 +85,11 @@ export class ExpenseChatService {
     const unfinished = open.filter((draft) => !draft.details.summarized);
     for (const draft of unfinished) await this.drafts.cancel(draft);
     return this.advance(user, null, changed(details), sparing);
+  }
+
+  /** "Gasto ou compra" do menu: a próxima mensagem não precisa começar com a palavra. */
+  begin(user: SessionUser, sparing: boolean): Promise<ActionReply> {
+    return this.start(user, EMPTY_EXPENSE, sparing);
   }
 
   /** O texto que responde ao que o bot perguntou. Se não servir, repete a pergunta com o motivo. */

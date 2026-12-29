@@ -7,6 +7,16 @@ import {
 import type { DraftLine, ExpenseDetails } from './expense-draft.js';
 import { START_TEXT } from './expense-questions.js';
 
+/** Nada dito ainda: o bot pergunta tudo. */
+export const EMPTY_EXPENSE: ExpenseCommand = {
+  item: { typed: '', name: '', quantity: null, unit: null },
+  amount: null,
+  amountIs: 'full',
+  discount: null,
+  place: null,
+  date: null,
+};
+
 /** O item escrito, ainda sem saber se é um insumo. */
 export const newLine = ({
   typed,

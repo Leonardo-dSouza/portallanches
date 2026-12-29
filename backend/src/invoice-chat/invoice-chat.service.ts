@@ -134,6 +134,13 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     });
   }
 
+  /**
+   * @example await chat.openCount(user) // 1
+   */
+  openCount({ id }: SessionUser): Promise<number> {
+    return this.drafts.openCount(id);
+  }
+
   /** Só o motivo de um 4xx chega à pessoa; o resto pode trazer dado do banco e vira texto fixo. */
   private async answered<T extends InvoiceReply | null>(
     user: SessionUser,

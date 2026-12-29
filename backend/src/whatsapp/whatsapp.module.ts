@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { AssistantModule } from '../assistant/assistant.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { BUSINESS_CLOCK_PROVIDERS } from '../common/clock-providers.js';
+import { BotActionsModule } from '../bot-actions/bot-actions.module.js';
 import { InvoiceChatModule } from '../invoice-chat/invoice-chat.module.js';
+import { ActionMessageService } from './action-message.service.js';
 import { AnswerMessageService } from './answer-message.service.js';
 import { InvoiceMessageService } from './invoice-message.service.js';
 import { MEDIA_SOURCE } from './media-source.js';
@@ -38,9 +40,9 @@ const nodeFetch: MetaFetch = (url, init) => fetch(url, init);
 const nodeMediaFetch: MediaFetch = (url, init) => fetch(url, init);
 const wait: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Bot do WhatsApp: recebe da Meta e responde pelas portas públicas do assistente e da conversa da nota. */
+/** Bot do WhatsApp: recebe da Meta e responde pelas portas públicas do assistente, da nota e dos lançamentos. */
 @Module({
-  imports: [AssistantModule, AuthModule, InvoiceChatModule],
+  imports: [AssistantModule, AuthModule, BotActionsModule, InvoiceChatModule],
   controllers: [WhatsappController],
   providers: [
     {
@@ -60,6 +62,7 @@ const wait: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     { provide: MEDIA_SOURCE, useClass: MetaMediaSource },
     { provide: WAIT, useValue: wait },
     { provide: MESSAGE_INTAKE, useClass: AnswerMessageService },
+    ActionMessageService,
     InvoiceMessageService,
     UserQueue,
     SendReplyService,

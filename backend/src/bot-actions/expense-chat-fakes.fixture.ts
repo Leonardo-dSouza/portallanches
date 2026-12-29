@@ -192,8 +192,10 @@ export class ChatScene {
   }
 
   async press(id: string, user = USER): Promise<string> {
-    this.last = await this.actions.button(user, id, this.moment);
-    return this.last.text;
+    const reply = await this.actions.button(user, id, this.moment);
+    if ('question' in reply) return `pergunta: ${reply.question}`;
+    this.last = reply;
+    return reply.text;
   }
 
   option(title: string): ActionChoice {

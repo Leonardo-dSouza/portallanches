@@ -30,4 +30,6 @@ export interface InvoiceChat {
     onWaiting: () => Promise<void>,
   ): Promise<InvoiceReply | null>;
   button(user: SessionUser, id: string): Promise<InvoiceReply>;
+  /** Notas abertas: com um gasto em conversa também, "confirmar" escrito não diz qual dos dois é. */
+  openCount(user: SessionUser): Promise<number>;
 }

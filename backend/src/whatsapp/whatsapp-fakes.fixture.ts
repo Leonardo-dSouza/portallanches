@@ -248,6 +248,11 @@ export class FakeInvoiceChat implements InvoiceChat {
   replies: InvoiceReply[] = [];
   /** A SEFAZ caiu na primeira tentativa. */
   waits = false;
+  open = 0;
+
+  async openCount(): Promise<number> {
+    return this.open;
+  }
 
   async photo(
     _user: SessionUser,

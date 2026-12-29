@@ -1,13 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ChatAnswer } from '../assistant/assistant.api.js';
+import type { ActionReply } from '../bot-actions/bot-actions.api.js';
 import type { InvoiceReply } from '../invoice-chat/invoice-chat.api.js';
 import { BUSINESS_TIMEZONE, CLOCK, type Clock } from '../common/clock.js';
-import { allowanceWarning, freeMonthStart } from './domain/free-allowance.js';
+import {
+  allowanceOf,
+  allowanceWarning,
+  freeMonthStart,
+  type Allowance,
+} from './domain/free-allowance.js';
 import { replyMessages, textParts } from './domain/reply-text.js';
 import {
   MESSAGE_SENDER,
   SendFailure,
-  type MessageButton,
   type MessageSender,
 } from './message-sender.js';
 import {
@@ -26,7 +31,8 @@ export const WAIT = Symbol('WAIT');
 const RETRY_AFTER_MS = 5000;
 /** Limite da Meta para o corpo de uma mensagem com botões. */
 const BUTTONS_BODY_MAX_LENGTH = 1024;
-const BUTTONS_AFTER_TEXT = 'Confirma a nota?';
+const INVOICE_AFTER_TEXT = 'Confirma a nota?';
+const ACTION_AFTER_TEXT = 'O que você quer fazer?';
 
 /** Envia a resposta em até 3 mensagens, conta cada uma e guarda de qual resposta é o menu mostrado. */
 @Injectable()
@@ -50,11 +56,11 @@ export class SendReplyService {
     const plain = replyMessages(answer, null);
     const warning = await this.warningFor(plain.length);
     const parts = warning ? replyMessages(answer, warning) : plain;
-    for (const part of parts.slice(0, -1)) await this.deliver(target, part);
+    for (const part of parts.slice(0, -1)) await this.deliverText(target, part);
     // Ligar antes de enviar: o dono pode responder "2" antes de o envio voltar.
     await this.messages.attachAnswer(target.id, answer.messageId);
     try {
-      await this.deliver(target, parts.at(-1) ?? '');
+      await this.deliverText(target, parts.at(-1) ?? '');
     } catch (error) {
       await this.detachUnseen(target, error);
       throw error;
@@ -68,7 +74,7 @@ export class SendReplyService {
    */
   async sendNotice(target: ReplyTarget, text: string): Promise<void> {
     const warning = await this.warningFor(1);
-    await this.deliver(target, warning ? `${text}\n\n${warning}` : text);
+    await this.deliverText(target, warning ? `${text}\n\n${warning}` : text);
   }
 
   /**
@@ -77,9 +83,34 @@ export class SendReplyService {
    *
    * @example await replies.sendInvoice(target, { text: 'Exemplo · 18/10 · …', buttons })
    */
-  async sendInvoice(
+  sendInvoice(target: ReplyTarget, reply: InvoiceReply): Promise<void> {
+    return this.sendWithButtons(target, reply, INVOICE_AFTER_TEXT);
+  }
+
+  /**
+   * Resposta de um lançamento: texto, botões ou lista. O menu do assistente continua valendo.
+   *
+   * @example await replies.sendAction(target, { text: 'Qual item é?', buttons: [], list })
+   */
+  async sendAction(target: ReplyTarget, reply: ActionReply): Promise<void> {
+    const { text, list } = reply;
+    if (!list) return this.sendWithButtons(target, reply, ACTION_AFTER_TEXT);
+    const warning = await this.warningFor(1);
+    const body = warning ? `${text}\n\n${warning}` : text;
+    await this.deliver(target, () =>
+      this.sender.sendList(target.phone, body, list),
+    );
+  }
+
+  /** Quanto resta das mensagens grátis do mês. */
+  async allowance(): Promise<Allowance> {
+    return allowanceOf(await this.sentThisMonth());
+  }
+
+  private async sendWithButtons(
     target: ReplyTarget,
     { text, buttons }: InvoiceReply,
+    askedAfter: string,
   ): Promise<void> {
     const count = textParts(text).length;
     const warning = await this.warningFor(count);
@@ -87,15 +118,25 @@ export class SendReplyService {
     const oneMessage =
       buttons.length > 0 && body.length <= BUTTONS_BODY_MAX_LENGTH;
     if (!oneMessage)
-      for (const part of textParts(body)) await this.deliver(target, part);
+      for (const part of textParts(body)) await this.deliverText(target, part);
     if (buttons.length === 0) return;
-    const asked = oneMessage ? body : BUTTONS_AFTER_TEXT;
-    await this.deliver(target, asked, buttons);
+    const asked = oneMessage ? body : askedAfter;
+    await this.deliver(target, () =>
+      this.sender.sendButtons(target.phone, asked, buttons),
+    );
   }
 
   private async warningFor(sending: number): Promise<string | null> {
-    const since = freeMonthStart(this.clock(), this.timeZone);
-    return allowanceWarning(await this.messages.sentSince(since), sending);
+    return allowanceWarning(await this.sentThisMonth(), sending);
+  }
+
+  /** Quando a cota deste mês começou. */
+  monthStart(): Date {
+    return freeMonthStart(this.clock(), this.timeZone);
+  }
+
+  private sentThisMonth(): Promise<number> {
+    return this.messages.sentSince(this.monthStart());
   }
 
   /** O menu que com certeza não apareceu não pode valer para o próximo número. */
@@ -107,15 +148,14 @@ export class SendReplyService {
     await this.messages.attachAnswer(target.id, null);
   }
 
+  private deliverText(target: ReplyTarget, body: string): Promise<void> {
+    return this.deliver(target, () => this.sender.sendText(target.phone, body));
+  }
+
   private async deliver(
     target: ReplyTarget,
-    body: string,
-    buttons: MessageButton[] = [],
+    send: () => Promise<void>,
   ): Promise<void> {
-    const send = () =>
-      buttons.length > 0
-        ? this.sender.sendButtons(target.phone, body, buttons)
-        : this.sender.sendText(target.phone, body);
     try {
       await this.sendWithRetry(send);
     } catch (error) {

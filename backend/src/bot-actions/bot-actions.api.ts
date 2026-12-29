@@ -25,6 +25,11 @@ export interface ActionReply {
   } | null;
 }
 
+/** Consulta do menu: vai ao assistente como se a pessoa tivesse digitado. */
+export interface MenuQuestion {
+  question: string;
+}
+
 /** O que só o canal sabe no momento da mensagem. */
 export interface ChatMoment {
   /** Notas abertas na conversa: "confirmar" escrito com mais de um lançamento aberto não diz qual. */
@@ -44,5 +49,5 @@ export interface BotActions {
     user: SessionUser,
     id: string,
     moment: ChatMoment,
-  ): Promise<ActionReply>;
+  ): Promise<ActionReply | MenuQuestion>;
 }
