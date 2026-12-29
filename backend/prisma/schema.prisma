@@ -95,6 +95,7 @@ model User {
   assistantShortcuts   AssistantShortcut[]
   whatsappMessages     WhatsappMessage[]
   invoiceDrafts        InvoiceDraft[]
+  botActionDrafts      BotActionDraft[]
 
   @@map("users")
 }
@@ -1308,4 +1309,33 @@ model InvoiceDraft {
   @@unique([userId, accessKey])
   @@index([userId, id])
   @@map("invoice_drafts")
+}
+
+enum BotActionStatus {
+  OPEN
+  DONE
+  CANCELED
+}
+
+/// Lançamento em conversa no bot do WhatsApp (gasto ou compra sem nota). Passa a DONE na transação que grava o
+/// gasto: o segundo toque em Confirmar não grava de novo. Aberto some em 24 h parado; o resto, em 90 dias.
+model BotActionDraft {
+  id         Int             @id @default(autoincrement())
+  userId     Int             @map("user_id")
+  // O que está sendo lançado; o formato de `details` depende dele e é conferido na leitura.
+  kind       String
+  details    Json
+  // Sobe a cada resposta ou correção: o botão de um resumo antigo não grava.
+  version    Int             @default(1)
+  status     BotActionStatus @default(OPEN)
+  // O que foi gravado, para responder ao toque repetido.
+  resultText String?         @map("result_text")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, status, id])
+  @@index([updatedAt])
+  @@map("bot_action_drafts")
 }
