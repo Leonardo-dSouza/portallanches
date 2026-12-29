@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { latestDate } from '../../common/latest-date.js';
 import type { ItemDiscount } from '../../expenses/expenses.api.js';
 import {
   checkedBusinessDiscount,
@@ -40,9 +41,6 @@ export type DraftEdit = Extract<
 
 type NoteInChat = Pick<InvoiceDraft, 'invoice' | 'choices'>;
 
-/** Anos para trás à procura do dia: 29/02 pode estar a até 8 (1896 a 1904). */
-const YEARS_BACK = 8;
-
 /**
  * As escolhas depois da correção. Lança 400 com o recebido e o esperado em item que não existe,
  * desconto maior que o permitido ou dia que não existe; 422 com a nota inteira de fora.
@@ -55,7 +53,7 @@ export function applyCommand(
   today: string,
 ): DraftChoices {
   if (command.kind === 'date')
-    return { ...choices, businessDate: latestDate(command, today) };
+    return { ...choices, businessDate: chosenDate(command, today) };
   if (command.kind === 'discount') {
     assertItemsExist([command.position], invoice);
     return checked(invoice, withDiscount(choices, command));
@@ -138,25 +136,13 @@ function assertItemsExist(positions: number[], { items }: NfceInvoice): void {
   );
 }
 
-/** O dia e mês mais recentes que não são futuros. */
-function latestDate(
+function chosenDate(
   { day, month }: Extract<DraftEdit, { kind: 'date' }>,
   today: string,
 ): string {
-  const dayMonth = [month, day].map((n) => String(n).padStart(2, '0'));
-  const thisYear = Number(today.slice(0, 4));
-  for (let year = thisYear; year >= thisYear - YEARS_BACK; year -= 1) {
-    const date = [year, ...dayMonth].join('-');
-    if (isRealDate(date) && date <= today) return date;
-  }
+  const date = latestDate({ day, month }, today);
+  if (date) return date;
   throw new BadRequestException(
     `Dia inválido: recebido ${day}/${month}, esperado um dia que existe, como dia 22/12`,
   );
-}
-
-/** 31/02 viraria 03/03 no `Date`: só vale a data que volta igual. */
-function isRealDate(date: string): boolean {
-  const moment = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(moment.getTime())) return false;
-  return moment.toISOString().startsWith(date);
 }

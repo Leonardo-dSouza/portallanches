@@ -1,10 +1,10 @@
+import { TYPED_MONEY, typedMoney } from '../../common/typed-money.js';
 import type { InvoiceCommand } from './invoice-command.js';
 
 // Uma lista só para o leitor de comandos e para a resposta de "ajuda": um não fica diferente do outro.
 
 const POSITIONS = /^\d{1,3}(?:(?:\s*[,;]\s*|\s+e\s+|\s+)\d{1,3})*$/;
-const DISCOUNT =
-  /^(\d{1,3})\s+(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{1,8}(?:[.,]\d{1,2})?)$/;
+const DISCOUNT = new RegExp(`^(\\d{1,3})\\s+(?:r\\$\\s*)?(${TYPED_MONEY})$`);
 const DAY_MONTH = /^(\d{1,2})\/(\d{1,2})$/;
 
 interface GlossaryLine {
@@ -46,15 +46,6 @@ const wordOnly =
   (kind: 'confirm' | 'cancel' | 'help') =>
   (rest: string): InvoiceCommand | null =>
     rest === '' ? { kind } : null;
-
-/** "1.234,50", "5,5" ou "5.25" com 2 casas, sem float. */
-function typedMoney(text: string): string {
-  const plain = /,|\.\d{3}/.test(text)
-    ? text.replaceAll('.', '').replace(',', '.')
-    : text;
-  const [reais, cents = ''] = plain.split('.');
-  return `${Number(reais)}.${cents.padEnd(2, '0')}`;
-}
 
 function readDiscount(rest: string): InvoiceCommand | null {
   const match = DISCOUNT.exec(rest);
