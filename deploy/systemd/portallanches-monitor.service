@@ -1,0 +1,22 @@
+# Coletor do monitoramento (deploy/monitoring/collector.py). Unidade de usuário, como a do backup. Instalar no note com
+#   ~/portallanches/deploy/monitoring/install.sh instalar
+# Um laço de 1 minuto num processo só: um timer escreveria 3 linhas por minuto no journal e subiria o Python toda vez.
+[Unit]
+Description=Coletor do monitoramento (note, contêineres, backup e bot)
+# Nunca desiste: depois de uma queda de luz não há ninguém na loja para religar.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# HC_NOTE_URL, HC_BACKUP_URL e MONITOR_IGNORE (fora do git, modo 600). O "-" deixa o arquivo faltar.
+EnvironmentFile=-%h/.config/portallanches-monitor/env
+ExecStart=/usr/bin/python3 -B %h/.local/lib/portallanches-monitor/collector.py
+Restart=always
+RestartSec=30
+# O caixa tem prioridade. Medido no note em 2026-12-28: 26 MB do coletor e 36 MB de cada chamada ao docker.
+MemoryMax=128M
+CPUQuota=20%
+Nice=10
+
+[Install]
+WantedBy=default.target
