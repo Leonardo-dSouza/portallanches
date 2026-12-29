@@ -96,6 +96,7 @@ jobs:
       - run: python3 -I deploy/tests/bot_report_test.py
       # Monitoramento: o que pode sair do note, com dados pessoais inventados.
       - run: python3 -I deploy/tests/monitor_filter_test.py
+      - run: python3 -I deploy/tests/monitor_snapshot_test.py
 
   images:
     name: imagem ${{ matrix.image }}
