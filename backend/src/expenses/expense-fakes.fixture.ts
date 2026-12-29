@@ -1,4 +1,5 @@
 import { toCents } from '../common/money.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { FakeNfcePageSource } from '../nfce/nfce-fakes.fixture.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import { NfceReaderService } from '../nfce/nfce-reader.service.js';
@@ -20,6 +21,7 @@ import type {
   InvoiceUse,
 } from './expense-invoice-repository.js';
 import type {
+  AfterExpenseSaved,
   AttachedInvoice,
   ExpenseData,
   ExpenseInvoiceChange,
@@ -150,8 +152,11 @@ export class FakeExpenseRepository
     event?: ExpenseEventInput,
     items: ResolvedExpenseItem[] = [],
     invoiceStockLots: PlannedInvoiceStockLot[] = [],
+    afterSaved?: AfterExpenseSaved,
   ): Promise<ExpenseRecord> {
     const id = this.records.length + 1;
+    // A transação de verdade desfaz tudo quando este passo falha; aqui ele roda antes de guardar.
+    await afterSaved?.({} as Prisma.TransactionClient, id);
     this.records.push({
       id,
       closingId,

@@ -23,3 +23,10 @@ export const ENTRY_LOT_WRITER = Symbol('ENTRY_LOT_WRITER');
 export interface EntryLotWriter {
   createEntry(tx: Prisma.TransactionClient, lot: NewLot): Promise<void>;
 }
+
+export const STOCK_BALANCE = Symbol('STOCK_BALANCE');
+
+/** Saldo no sistema dos insumos controlados e ativos, para mostrar o antes e o depois de uma compra. */
+export interface StockBalanceReader {
+  list(): Promise<{ supplyId: number; quantity: string; countUnit: string }[]>;
+}

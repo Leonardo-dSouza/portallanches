@@ -5,6 +5,7 @@ import type { SessionUser } from '../auth/session-user.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import type { InvoiceStockCandidate } from '../purchases/invoice-stock-entry.js';
+import type { AfterExpenseSaved } from './expense-repository.js';
 import type { ItemDiscount } from './outside-items.js';
 
 export type { ItemDiscount } from './outside-items.js';
@@ -78,5 +79,60 @@ export interface InvoiceExpenseEntry {
   create(
     user: SessionUser,
     expense: InvoiceExpense,
+  ): Promise<{ id: number; amount: string }>;
+}
+
+export const MANUAL_EXPENSE_ENTRY = Symbol('MANUAL_EXPENSE_ENTRY');
+
+/** Insumo que a venda baixa: o que pode entrar no estoque por um gasto. */
+export interface ControlledSupply {
+  id: number;
+  name: string;
+  countUnit: string;
+  packages: { name: string; quantity: string }[];
+}
+
+export interface ManualExpenseItem {
+  supplyId: number;
+  typedAmount: string;
+  packageName: string | null;
+  amount: string | null;
+}
+
+/** Gasto sem nota pronto para gravar. */
+export interface ManualExpense {
+  expenseTypeId: number;
+  description: string;
+  /** O que saiu do bolso, com 2 casas. */
+  amount: string;
+  /** Cada um entra no estoque. Vazio: só o gasto. */
+  items: ManualExpenseItem[];
+  businessDate: string;
+}
+
+export interface ExpenseNight {
+  businessDate: string;
+  closed: boolean;
+  /** Soma dos gastos não cancelados, 2 casas. */
+  total: string;
+}
+
+/** Lançamento de gasto sem nota, com ou sem entrada no estoque (bot do WhatsApp, 2026-12-28). */
+export interface ManualExpenseEntry {
+  /** Tipos ativos, do mais usado nos últimos 90 dias para o menos. */
+  activeTypes(): Promise<{ id: number; name: string }[]>;
+  controlledSupplies(): Promise<ControlledSupply[]>;
+  /** O último gasto não cancelado desse insumo ou, sem insumo, com essa descrição. */
+  lastLike(like: {
+    supplyId: number | null;
+    item: string;
+  }): Promise<{ expenseTypeId: number; description: string | null } | null>;
+  /** Sem data, a noite em andamento pela regra do Caixa. Não cria o fechamento. */
+  night(user: SessionUser, businessDate?: string): Promise<ExpenseNight>;
+  /** As mesmas conferências e a mesma gravação da tela. */
+  create(
+    user: SessionUser,
+    expense: ManualExpense,
+    afterSaved: AfterExpenseSaved,
   ): Promise<{ id: number; amount: string }>;
 }

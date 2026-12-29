@@ -33,6 +33,7 @@ import {
 import type { ExpenseItemInput } from './expense-items-input.js';
 import {
   EXPENSE_REPOSITORY,
+  type AfterExpenseSaved,
   type AttachedInvoice,
   type ExpenseInvoiceChange,
   type ExpenseItemRecord,
@@ -80,7 +81,8 @@ export class ExpenseService {
   /**
    * Lança um gasto/compra no fechamento da data escolhida (padrão: hoje). Com `invoiceCode`,
    * lê a nota (na SEFAZ ou em `invoicePage`, o HTML salvo) e prende ao gasto; sem nota, pode
-   * levar `items` digitados que geram lotes no estoque e preços em Compras.
+   * levar `items` digitados que geram lotes no estoque e preços em Compras. `afterSaved` entra na
+   * transação do gasto (o bot encerra o rascunho nela, 2026-12-28).
    *
    * @example await service.create(user, { expenseTypeId: 1, amount: 120 });
    */
@@ -88,9 +90,11 @@ export class ExpenseService {
     user: SessionUser,
     body: unknown,
     rawDate?: string,
+    afterSaved?: AfterExpenseSaved,
   ): Promise<ExpenseRecord> {
     const input = splitExpenseInput(parseExpenseInput(body));
-    return this.record(user, input, newInvoiceSource(input.invoice), rawDate);
+    const source = newInvoiceSource(input.invoice);
+    return this.record(user, input, source, rawDate, afterSaved);
   }
 
   /**
@@ -115,6 +119,7 @@ export class ExpenseService {
     input: SplitExpenseInput,
     source: InvoiceSource | null,
     rawDate?: string,
+    afterSaved?: AfterExpenseSaved,
   ): Promise<ExpenseRecord> {
     const closing = await this.closings.getOrCreateFor(user, rawDate);
     this.closings.assertEditable(user, closing);
@@ -128,6 +133,7 @@ export class ExpenseService {
       createdEvent(user, input.data, invoice, items),
       items,
       lots,
+      afterSaved,
     );
   }
 

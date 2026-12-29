@@ -1,3 +1,4 @@
+import type { Prisma } from '../generated/prisma/client.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import type { ItemDiscount } from './outside-items.js';
 import type {
@@ -117,6 +118,12 @@ export type ExpenseInvoiceChange =
   | { kind: 'remove' }
   | ({ kind: 'attach' } & AttachedInvoice);
 
+/** Passo de quem lança o gasto, na mesma transação e depois de tudo gravado. Se lançar erro, nada fica. */
+export type AfterExpenseSaved = (
+  tx: Prisma.TransactionClient,
+  expenseId: number,
+) => Promise<void>;
+
 export interface ExpenseRepository {
   /** Insumos pedidos com embalagens e custo base para validar os itens do gasto. */
   findExpenseSupplies(ids: number[]): Promise<ExpenseSupply[]>;
@@ -142,6 +149,7 @@ export interface ExpenseRepository {
     event?: ExpenseEventInput,
     items?: ResolvedExpenseItem[],
     invoiceStockLots?: PlannedInvoiceStockLot[],
+    afterSaved?: AfterExpenseSaved,
   ): Promise<ExpenseRecord>;
   findById(id: number): Promise<ExpenseRecord | null>;
   update(

@@ -14,6 +14,7 @@ import type {
   ExpenseEventRecord,
 } from './expense-events.js';
 import type {
+  AfterExpenseSaved,
   AttachedInvoice,
   ExpenseData,
   ExpenseInvoiceChange,
@@ -177,6 +178,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     event?: ExpenseEventInput,
     items: ResolvedExpenseItem[] = [],
     invoiceStockLots: PlannedInvoiceStockLot[] = [],
+    afterSaved?: AfterExpenseSaved,
   ): Promise<ExpenseRecord> {
     return this.prisma.$transaction(async (tx) => {
       const id = await insertExpense(
@@ -189,6 +191,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
       }
       await enterInvoiceLots(tx, this.lots, id, invoiceStockLots, createdById);
       if (event) await writeExpenseEvent(tx, id, event);
+      await afterSaved?.(tx, id);
       return readExpenseRecord(tx, id);
     });
   }
