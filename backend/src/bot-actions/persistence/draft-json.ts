@@ -37,6 +37,8 @@ const DETAILS = z.object({
         'place',
         'type',
         'date',
+        'missing',
+        'confirm',
       ]),
       line: z.number().int().min(0),
       until: z.iso.datetime(),

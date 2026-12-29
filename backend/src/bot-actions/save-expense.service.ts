@@ -93,7 +93,8 @@ export class SaveExpenseService {
   }
 
   private async withoutType(draft: ActionDraft): Promise<ActionReply> {
-    const details = { ...draft.details, expenseTypeId: null };
+    const asked = this.view.waitingFor('type');
+    const details = { ...draft.details, expenseTypeId: null, asked };
     const saved = await this.drafts.save(draft, details);
     return prefixed(TYPE_GONE, await this.view.types(saved, 0));
   }
@@ -103,7 +104,8 @@ export class SaveExpenseService {
     user: SessionUser,
     draft: ActionDraft,
   ): Promise<ActionReply> {
-    const details = { ...draft.details, nightClosed: true };
+    const asked = this.view.waitingFor('confirm');
+    const details = { ...draft.details, nightClosed: true, asked };
     const saved = await this.drafts.save(draft, details);
     return prefixed(NIGHT_CLOSED, await this.view.summary(user, saved));
   }

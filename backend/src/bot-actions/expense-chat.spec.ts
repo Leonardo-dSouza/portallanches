@@ -30,20 +30,22 @@ describe('gasto numa mensagem', () => {
     const chat = await withHistory();
     expect(await chat.say(COMPLETE)).toBe(
       [
-        'Novo gasto, ainda não gravado',
+        'Confira o gasto:',
         'Conserto da chapa · Oficina Exemplo',
         'Valor R$ 180,00 · desconto R$ 20,00',
         'Pago: R$ 160,00',
         'Tipo: Manutenção · Noite: hoje (30/12)',
         'Gastos da noite: R$ 120,00 → R$ 280,00',
         'Não mexe no estoque',
+        '',
+        'Posso gravar?',
       ].join('\n'),
     );
     expect(chat.titles()).toEqual(['Confirmar', 'Corrigir', 'Cancelar']);
     expect(chat.entry.created).toHaveLength(1);
 
     expect(await chat.tap('Confirmar')).toBe(
-      'Gasto #154 gravado: Conserto da chapa, R$ 160,00.',
+      'Pronto! Gasto #154 gravado: Conserto da chapa, R$ 160,00.',
     );
     expect(chat.entry.created.at(-1)).toEqual({
       userId: 1,
@@ -79,14 +81,16 @@ describe('gasto numa mensagem', () => {
 });
 
 describe('perguntas do gasto', () => {
-  it('pergunta valor, tipo e lugar, uma vez cada', async () => {
+  it('uma pergunta só, com a lista dos tipos; cada resposta tira o que já foi dito', async () => {
     const chat = new ChatScene();
     expect(await chat.say('gasto gelo')).toBe(
-      'Quanto foi? Exemplo: 35 ou 35,90',
+      'Quanto foi, em qual lugar e qual é o tipo do gasto?',
     );
-    expect(await chat.say('R$ 20')).toBe('Qual é o tipo do gasto?');
+    expect(await chat.say('R$ 20')).toBe(
+      'Em qual lugar e qual é o tipo do gasto?',
+    );
     expect(chat.titles()).toEqual(['1. Mercadoria', '2. Manutenção', '3. Gás']);
-    expect(await chat.tap('1.')).toContain('De onde foi? Se teve desconto');
+    expect(await chat.tap('1.')).toBe('Em qual lugar?');
     expect(chat.titles()).toEqual(['Pular']);
     expect(await chat.tap('Pular')).toContain('Pago: R$ 20,00 (sem desconto)');
     expect(chat.last?.text).toContain('\nGelo\n');
@@ -102,22 +106,30 @@ describe('perguntas do gasto', () => {
   it.each([
     ['Padaria Exemplo', 'Padaria Exemplo', null],
     ['na Padaria Exemplo, desconto 5', 'Padaria Exemplo', '5.00'],
-    ['desconto 5', null, '5.00'],
     ['não', null, null],
   ])('lugar e desconto: "%s"', async (answer, place, discount) => {
     const chat = await withHistory();
     await chat.say('gasto conserto da chapa 90');
-    expect(await chat.say(answer)).toContain('ainda não gravado');
+    expect(await chat.say(answer)).toContain('Confira o gasto:');
     expect(chat.drafts.rows[0].details).toMatchObject({ place, discount });
+  });
+
+  it('"desconto 5" com o lugar em pergunta: guarda e continua perguntando o lugar', async () => {
+    const chat = await withHistory();
+    await chat.say('gasto conserto da chapa 90');
+    expect(await chat.say('desconto 5')).toBe('Em qual lugar?');
+    expect(await chat.say('Padaria Exemplo')).toContain('Pago: R$ 85,00');
   });
 
   it('resposta que não serve repete a pergunta com o motivo', async () => {
     const chat = new ChatScene();
     await chat.say('gasto gelo');
     expect(await chat.say('vinte')).toBe(
-      'Não entendi "vinte". Quanto foi? Exemplo: 35 ou 35,90\n\nQuanto foi? Exemplo: 35 ou 35,90',
+      'Não entendi "vinte".\n\nQuanto foi, em qual lugar e qual é o tipo do gasto?',
     );
-    expect(await chat.say('20')).toBe('Qual é o tipo do gasto?');
+    expect(await chat.say('20')).toBe(
+      'Em qual lugar e qual é o tipo do gasto?',
+    );
   });
 
   it('pergunta com "?" e texto de nota seguem o caminho de sempre', async () => {
@@ -129,11 +141,11 @@ describe('perguntas do gasto', () => {
       'qual o estoque de coca',
       'vendas de hoje',
       'lucro da semana',
-      'linha 1\nlinha 2',
+      'linha 1\nlinha 2\nlinha 3\nlinha 4\nlinha 5',
       '1'.repeat(44),
     ])
       expect(await chat.say(text)).toBe('');
-    expect(await chat.say('1')).toContain('De onde foi?');
+    expect(await chat.say('1')).toBe('Em qual lugar?');
   });
 
   it('a resposta escrita vale por 10 minutos; o botão, enquanto o rascunho existir', async () => {
@@ -142,14 +154,12 @@ describe('perguntas do gasto', () => {
     const type = chat.option('1.').id;
     chat.waitMinutes(11);
     expect(await chat.say('1')).toBe('');
-    expect(await chat.press(type)).toContain('De onde foi?');
+    expect(await chat.press(type)).toBe('Em qual lugar?');
   });
 
   it('só o valor e o lugar: pergunta o que foi e aproveita o resto', async () => {
     const chat = new ChatScene();
-    expect(await chat.say('gastei 35 no Mercado Exemplo')).toContain(
-      'O que foi, quanto e de onde?',
-    );
+    expect(await chat.say('gastei 35 no Mercado Exemplo')).toBe('O que foi?');
     await chat.say('gelo');
     await chat.tap('1.');
     expect(chat.last?.text).toContain('Gelo · Mercado Exemplo\nPago: R$ 35,00');
@@ -159,7 +169,7 @@ describe('perguntas do gasto', () => {
     const chat = await withHistory();
     chat.moment.sparing = true;
     expect(await chat.say('gasto conserto da chapa 90')).toContain(
-      'ainda não gravado',
+      'Posso gravar?',
     );
   });
 
@@ -184,7 +194,7 @@ describe('correção e cancelamento', () => {
   it('Corrigir, Desconto: mostra o pago de antes', async () => {
     const chat = await withHistory();
     await chat.say('gasto conserto da chapa 35 na Oficina Exemplo');
-    expect(await chat.tap('Corrigir')).toBe('O que está errado?');
+    expect(await chat.tap('Corrigir')).toBe('O que eu preciso corrigir?');
     expect(chat.titles()).toEqual([
       'Item',
       'Valor',
@@ -193,9 +203,9 @@ describe('correção e cancelamento', () => {
       'Tipo',
       'Noite',
     ]);
-    expect(await chat.tap('Desconto')).toContain('Mande o desconto em reais');
+    expect(await chat.tap('Desconto')).toContain('De quanto foi o desconto?');
     const text = await chat.say('5');
-    expect(text).toContain('Corrigido, ainda não gravado');
+    expect(text).toContain('Corrigi. Confira de novo:');
     expect(text).toContain('Pago: R$ 30,00 (era R$ 35,00)');
   });
 
@@ -239,7 +249,7 @@ describe('correção e cancelamento', () => {
     await chat.say(COMPLETE);
     const confirm = chat.option('Confirmar').id;
     expect(await chat.tap('Cancelar')).toBe(
-      'Gasto cancelado. Nada foi gravado.',
+      'Certo, cancelei. Nada foi gravado.',
     );
     expect(await chat.press(confirm)).toContain('já foi cancelado');
     expect(chat.entry.created).toHaveLength(1);
@@ -265,7 +275,7 @@ describe('uma vez só', () => {
       chat.actions.button(USER, id, chat.moment),
     ]);
     expect(replies).toMatchObject([
-      { text: 'Gasto #154 gravado: Conserto da chapa, R$ 160,00.' },
+      { text: 'Pronto! Gasto #154 gravado: Conserto da chapa, R$ 160,00.' },
       { text: 'Já estava gravado: gasto #154.' },
     ]);
     expect(chat.entry.created).toHaveLength(2);
@@ -411,7 +421,7 @@ describe('vários lançamentos abertos', () => {
       const chat = await withHistory();
       await chat.say(COMPLETE);
       chat.moment.openInvoices = 1;
-      expect(await chat.say(text)).toContain('Use os botões do resumo certo');
+      expect(await chat.say(text)).toContain('Toque no botão do resumo certo');
       expect(chat.entry.created).toHaveLength(1);
     },
   );
@@ -420,7 +430,7 @@ describe('vários lançamentos abertos', () => {
     const chat = await withHistory();
     await chat.say(COMPLETE);
     await chat.say('gasto gelo 20');
-    expect(await chat.say('cancelar')).toContain('Gasto cancelado');
+    expect(await chat.say('cancelar')).toContain('cancelei');
     expect(chat.drafts.rows.map(({ status }) => status)).toEqual([
       'OPEN',
       'CANCELED',

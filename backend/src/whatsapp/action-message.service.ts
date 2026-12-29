@@ -32,8 +32,11 @@ export class ActionMessageService {
   ): Promise<ActionReply | MenuQuestion | null> {
     const { user, text, imageId, buttonId } = message;
     const isOurs = buttonId === null || buttonId.startsWith(ACTION_PREFIX);
-    if (imageId !== null || !isOurs) return null;
-    if (buttonId === null && text === null) return null;
+    const isEmpty = buttonId === null && text === null;
+    if (imageId !== null || !isOurs || isEmpty) {
+      await this.actions.lookAway(user);
+      return null;
+    }
     const moment = {
       openInvoices: await this.invoices.openCount(user),
       sparing: (await this.replies.allowance()) !== 'free',

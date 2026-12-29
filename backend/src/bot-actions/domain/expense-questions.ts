@@ -1,20 +1,20 @@
-import type { ActionReply } from '../bot-actions.api.js';
+import type { ActionChoice, ActionReply } from '../bot-actions.api.js';
 import type { ControlledSupply } from '../../expenses/expenses.api.js';
 import { actionId, choiceButton, listRow } from './action-buttons.js';
 import type { ActionDraft, AskedField } from './expense-draft.js';
 import { needsLineAmounts } from './expense-money.js';
 
 /** 9 e mais uma linha: "Outro, só o gasto" ou "Mais tipos". */
-const ROWS_PER_PAGE = 9;
+export const ROWS_PER_PAGE = 9;
 export const ONLY_EXPENSE = 'outro';
 export const SKIP_PLACE = 'pular';
 export const START_TEXT =
   'O que foi, quanto e de onde? Exemplo: gelo 20 no Mercado Exemplo';
-export const ITEM_TEXT = 'Mande o item certo, como gelo.';
+export const ITEM_TEXT = 'Qual é o item certo? Escreva o nome, como gelo.';
 export const AMOUNT_TEXT = 'Quanto foi? Exemplo: 35 ou 35,90';
 export const DISCOUNT_TEXT =
-  'Mande o desconto em reais, como 5,00. Para tirar, mande 0.';
-export const DATE_TEXT = 'Mande o dia, como 29/12.';
+  'De quanto foi o desconto? Escreva como 5,00, ou 0 para tirar.';
+export const DATE_TEXT = 'De que dia é? Escreva como 29/12 ou ontem.';
 
 type Named = { id: number; name: string };
 
@@ -31,18 +31,11 @@ export const prefixed = (text: string, reply: ActionReply): ActionReply => ({
   text: `${text}\n\n${reply.text}`,
 });
 
-/**
- * Lista dos insumos que combinam, com a saída para quem não quer mexer no estoque.
- *
- * @example itemQuestion(draft, 0, [{ id: 10, name: 'Pão de hambúrguer' }]).text // 'Qual item é?'
- */
-export function itemQuestion(
+/** Os insumos que combinam, com a saída para quem não quer mexer no estoque. */
+export function itemList(
   draft: ActionDraft,
-  line: number,
   options: readonly Named[],
-): ActionReply {
-  if (draft.details.lines[line].name === '') return plainReply(START_TEXT);
-  if (options.length === 0) return plainReply(correctItemText(draft, line));
+): ActionReply['list'] {
   const rows = options
     .slice(0, ROWS_PER_PAGE)
     .map(({ id, name }) => listRow(actionId(draft, 'item', String(id)), name));
@@ -50,21 +43,23 @@ export function itemQuestion(
     actionId(draft, 'item', ONLY_EXPENSE),
     'Outro, só o gasto',
   );
-  const hint =
-    options.length > ROWS_PER_PAGE
-      ? ' Se não estiver na lista, escreva mais do nome.'
-      : '';
-  return {
-    text: `${whichItem(draft, line)}${hint}`,
-    buttons: [],
-    list: { button: 'Escolher', sections: [{ rows: [...rows, other] }] },
-  };
+  return { button: 'Escolher', sections: [{ rows: [...rows, other] }] };
 }
+
+/**
+ * Correção do item: a pessoa escreve o certo.
+ *
+ * @example correctItemQuestion(draft, 0).text // 'Qual é o item certo? Escreva o nome, como gelo.'
+ */
+export const correctItemQuestion = (
+  draft: ActionDraft,
+  line: number,
+): ActionReply => plainReply(correctItemText(draft, line));
 
 function correctItemText({ details }: ActionDraft, line: number): string {
   if (details.lines.length === 1) return ITEM_TEXT;
   const { supply, typed } = details.lines[line];
-  return `Mande o certo no lugar de "${supply?.name ?? typed}", como 2 gelo. Para tirar da compra, mande tirar.`;
+  return `O que é no lugar de "${supply?.name ?? typed}"? Escreva como 2 gelo, ou tirar para tirar da compra.`;
 }
 
 const EACH_EXAMPLE = [60, 56, 27, 30, 12, 18, 45, 9, 24, 15];
@@ -72,16 +67,16 @@ const EACH_EXAMPLE = [60, 56, 27, 30, 12, 18, 45, 9, 24, 15];
 /**
  * O valor: um número, ou um para cada item na ordem.
  *
- * @example amountQuestion(draftOfThree).text // 'Quanto foi? Mande o total, como 150, ou o valor de cada um …'
+ * @example amountQuestion(draftOfThree).text // 'Quanto foi? Escreva o total, como 150, ou o de cada um …'
  */
 export function amountQuestion({ details }: ActionDraft): ActionReply {
   const count = details.lines.length;
   if (count === 1) return plainReply(AMOUNT_TEXT);
-  const each = `o valor de cada um na ordem, como ${EACH_EXAMPLE.slice(0, count).join(', ')}`;
+  const each = `o de cada um na ordem, como ${EACH_EXAMPLE.slice(0, count).join(', ')}`;
   return plainReply(
     needsLineAmounts(details)
-      ? `Quanto foi cada item? Mande ${each}`
-      : `Quanto foi? Mande o total, como 150, ou ${each}`,
+      ? `Quanto foi cada item? Escreva ${each}`
+      : `Quanto foi? Escreva o total, como 150, ou ${each}`,
   );
 }
 
@@ -103,12 +98,6 @@ export function lineQuestion(
     buttons: [],
     list: { button: 'Escolher', sections: [{ rows }] },
   };
-}
-
-function whichItem({ details }: ActionDraft, line: number): string {
-  const { lines } = details;
-  if (lines.length === 1) return 'Qual item é?';
-  return `Item ${line + 1} de ${lines.length}, "${lines[line].name}": qual é?`;
 }
 
 /** Plural simples para o exemplo: "caixa" vira "caixas", "galão" fica "galões". */
@@ -133,7 +122,7 @@ export const unitsOf = ({
 ];
 
 /**
- * @example quantityQuestion(draft, supply).text // 'Quanto entrou? Exemplos: 2 pacotes, 24 un'
+ * @example quantityQuestion(draft, supply).text // 'Quanto veio? Exemplos: 2 pacotes, 24 un'
  */
 export function quantityQuestion(
   { details }: ActionDraft,
@@ -145,7 +134,7 @@ export function quantityQuestion(
   );
   const of = details.lines.length > 1 ? ` de ${supply.name}` : '';
   const label = examples.length > 1 ? 'Exemplos' : 'Exemplo';
-  return plainReply(`Quanto entrou${of}? ${label}: ${examples.join(', ')}`);
+  return plainReply(`Quanto veio${of}? ${label}: ${examples.join(', ')}`);
 }
 
 /**
@@ -178,25 +167,18 @@ export function typeQuestion(
   };
 }
 
-/** Uma pergunta só para o lugar e o desconto; o botão traz o lugar da última vez. */
-export function placeQuestion(
+/** O lugar da última vez vira botão. */
+export function placeButtons(
   draft: ActionDraft,
   lastPlace: string | null,
-): ActionReply {
+): ActionChoice[] {
   const skip = choiceButton(actionId(draft, 'lugar', SKIP_PLACE), 'Pular');
-  const last =
-    lastPlace === null
-      ? []
-      : [choiceButton(actionId(draft, 'lugar', `=${lastPlace}`), lastPlace)];
-  const hint =
-    draft.details.discount === null
-      ? ' Se teve desconto, escreva junto: Padaria Exemplo, desconto 5'
-      : '';
-  return {
-    text: `De onde foi?${hint}`,
-    buttons: [...last, skip],
-    list: null,
-  };
+  return lastPlace === null
+    ? [skip]
+    : [
+        choiceButton(actionId(draft, 'lugar', `=${lastPlace}`), lastPlace),
+        skip,
+      ];
 }
 
 const FIELD_NAMES: Record<AskedField, string> = {
@@ -219,7 +201,7 @@ export function fixQuestion(draft: ActionDraft): ActionReply {
     .filter(([field]) => field !== 'quantity' || hasSupply)
     .map(([field, title]) => ({ id: actionId(draft, 'campo', field), title }));
   return {
-    text: 'O que está errado?',
+    text: 'O que eu preciso corrigir?',
     buttons: [],
     list: { button: 'Escolher', sections: [{ rows }] },
   };

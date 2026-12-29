@@ -29,6 +29,11 @@ export interface ActionDraftRepository {
   listOpen(userId: number): Promise<ActionDraft[]>;
   /** Grava e sobe a versão; `DraftTaken` se mudou desde que foi lido. */
   save(draft: ActionDraft, details: ExpenseDetails): Promise<ActionDraft>;
+  /**
+   * Muda só o que o bot espera, sem subir a versão: os botões que a pessoa está vendo continuam valendo. Não faz
+   * nada se o rascunho mudou ou acabou.
+   */
+  wait(draft: ActionDraft, asked: ExpenseDetails['asked']): Promise<void>;
   /** Encerra na transação de quem grava o lançamento; `DraftTaken` se não estiver aberto nessa versão. */
   finishIn(
     tx: Prisma.TransactionClient,

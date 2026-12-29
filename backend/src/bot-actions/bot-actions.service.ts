@@ -23,6 +23,8 @@ import {
   MENU_REPLY,
   pageOf,
 } from './domain/menu.js';
+import { isNameless } from './domain/new-expense.js';
+import { yesOrNo } from './domain/yes-no.js';
 import { isAnswer, parseEdit, type TypedEdit } from './domain/typed-answer.js';
 import { ExpenseChatService } from './expense-chat.service.js';
 import {
@@ -35,7 +37,7 @@ const IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
 const CLOSED_LIMIT_MS = 90 * IDLE_LIMIT_MS;
 const EXPIRED = 'Esse lançamento venceu. Mande de novo.';
 const MANY_OPEN =
-  'Há mais de um lançamento aberto. Use os botões do resumo certo.';
+  'Tem mais de um lançamento esperando. Toque no botão do resumo certo.';
 const FAILED =
   'Não consegui agora. Tente de novo daqui a pouco. Se era um Confirmar, toque nele outra vez: se já tiver gravado, eu aviso.';
 
@@ -47,16 +49,33 @@ interface OpenChat {
 
 type Asked = { action: BotActionName; step: BotActionStep };
 
-/** O rascunho que espera resposta há menos tempo; nulo se a espera já passou. */
+const isWaiting = ({ details }: ActionDraft, now: Date): boolean =>
+  details.asked !== null && new Date(details.asked.until) > now;
+
+const isAsking = (draft: ActionDraft | null): boolean =>
+  draft?.details.asked?.field === 'missing';
+
+const isArmed = ({ details }: ActionDraft): boolean =>
+  details.asked?.field === 'confirm';
+
+/** O rascunho com pergunta aberta há menos tempo; nulo se a espera já passou. O "sim" do resumo tem regra própria. */
 function waitingOf(open: ActionDraft[], now: Date): ActionDraft | null {
   const waiting = open.filter(
-    ({ details }) => details.asked && new Date(details.asked.until) > now,
+    (draft) => isWaiting(draft, now) && !isArmed(draft),
   );
   const untilOf = ({ details }: ActionDraft) => details.asked?.until ?? '';
   return waiting.reduce<ActionDraft | null>(
     (last, draft) => (last && untilOf(last) > untilOf(draft) ? last : draft),
     null,
   );
+}
+
+/** Quem responde em até 4 linhas curtas; mais do que isso é texto colado, e fica como veio. */
+function inOneLine(text: string): string {
+  const lines = text.trim().split(/\s*\n\s*/);
+  const isShort =
+    lines.length <= 4 && lines.every(({ length }) => length <= 60);
+  return isShort ? lines.join(', ') : text;
 }
 
 /** Porta de entrada dos lançamentos: decide se a mensagem é daqui e a leva à conversa certa. */
@@ -82,29 +101,89 @@ export class BotActionsService implements BotActions {
     const action = page?.name ?? 'expense';
     const asked: Asked = { action, step: 'text' };
     return this.answered(user, asked, async () => {
-      if (page) return page.reply;
-      const command = parseExpense(text);
-      if (command) return this.expenses.start(user, command, moment.sparing);
       const open = await this.drafts.listOpen(user.id);
-      const waiting = waitingOf(open, this.clock());
-      const edit = parseEdit(text);
-      if (edit && open.length > 0)
-        return this.edit(user, edit, { open, waiting, moment });
-      return waiting && isAnswer(text)
-        ? this.expenses.answer(user, waiting, text, moment.sparing)
-        : null;
+      // Quem mostrar o resumo de novo volta a esperar o "sim".
+      await this.disarm(open);
+      if (page) return page.reply;
+      return this.conversation(user, text, { open, moment });
     });
+  }
+
+  /** Começo de um lançamento, "sim" do resumo, mudança escrita ou resposta; nulo se não for nada disso. */
+  private async conversation(
+    user: SessionUser,
+    text: string,
+    { open, moment }: Omit<OpenChat, 'waiting'>,
+  ): Promise<ActionReply | null> {
+    const { sparing } = moment;
+    const waiting = waitingOf(open, this.clock());
+    const command = parseExpense(text);
+    if (command && !(isAsking(waiting) && isNameless(command)))
+      return this.expenses.start(user, command, sparing);
+    const agreed = await this.agreed(user, text, { open, waiting, moment });
+    if (agreed) return agreed;
+    const edit = parseEdit(text);
+    if (edit && open.length > 0)
+      return this.edit(user, edit, { open, waiting, moment });
+    return waiting && this.reply(user, text, { open, waiting, moment });
+  }
+
+  /** A resposta do que o bot perguntou; nulo se o texto não parece uma. */
+  private async reply(
+    user: SessionUser,
+    text: string,
+    { waiting, moment }: OpenChat,
+  ): Promise<ActionReply | null> {
+    if (!waiting) return null;
+    // Com nota aberta, várias linhas podem ser correções dela.
+    const canJoin = isAsking(waiting) && moment.openInvoices === 0;
+    const typed = canJoin ? inOneLine(text) : text;
+    return isAnswer(typed)
+      ? this.expenses.answer(user, waiting, typed, moment.sparing)
+      : null;
+  }
+
+  /** "sim" grava e "não" pergunta o que corrigir, só se o último a falar foi o resumo do único lançamento aberto. */
+  private async agreed(
+    user: SessionUser,
+    text: string,
+    { open, waiting, moment }: OpenChat,
+  ): Promise<ActionReply | null> {
+    const answer = yesOrNo(text);
+    const isOnly = open.length === 1 && moment.openInvoices === 0;
+    if (!answer || waiting || !isOnly) return null;
+    const [draft] = open;
+    if (!isArmed(draft) || !isWaiting(draft, this.clock())) return null;
+    return answer === 'yes'
+      ? this.expenses.confirm(user, draft, moment.sparing)
+      : fixQuestion(draft);
+  }
+
+  /**
+   * A conversa foi para outro assunto: um "sim" depois disso pode ser resposta a outra pergunta e não grava. Os
+   * botões do resumo continuam valendo.
+   *
+   * @example await actions.lookAway(user) // foto de nota chegando
+   */
+  async lookAway(user: SessionUser): Promise<void> {
+    await this.disarm(await this.drafts.listOpen(user.id));
+  }
+
+  private async disarm(open: ActionDraft[]): Promise<void> {
+    for (const draft of open.filter(isArmed))
+      await this.drafts.wait(draft, null);
   }
 
   /**
    * @example await actions.button(user, 'acao:confirmar:5:2', moment) // 'Gasto #153 gravado: …'
    */
-  button(
+  async button(
     user: SessionUser,
     id: string,
     { sparing }: ChatMoment,
   ): Promise<ActionReply | MenuQuestion> {
     const pressed = parseAction(id);
+    await this.lookAway(user);
     if (pressed?.verb === 'menu')
       return this.menu(user, pressed.value, sparing);
     const step = pressed?.verb === 'confirmar' ? 'confirm' : 'button';

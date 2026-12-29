@@ -12,12 +12,12 @@ describe('compra de vários itens', () => {
   it('pergunta só o valor e mostra linha por linha', async () => {
     const chat = new ChatScene();
     expect(await chat.say(THREE)).toBe(
-      'Quanto foi? Mande o total, como 150, ou o valor de cada um na ordem, como 60, 56, 27',
+      'Quanto foi no total e qual é o tipo do gasto?',
     );
     await chat.say('60, 56, 27');
     expect(await withType(chat)).toBe(
       [
-        'Nova compra, ainda não gravada',
+        'Confira a compra:',
         'Mercado Exemplo',
         '1. Coca-Cola 2L: R$ 60,00 · estoque 4 → 10 un',
         '2. Coca-Cola 1L: R$ 56,00 · estoque 2 → 10 un',
@@ -25,10 +25,12 @@ describe('compra de vários itens', () => {
         'Pago: R$ 143,00 (sem desconto)',
         'Tipo: Mercadoria · Noite: hoje (30/12)',
         'Gastos da noite: R$ 120,00 → R$ 263,00',
+        '',
+        'Posso gravar e adicionar no estoque?',
       ].join('\n'),
     );
     expect(await chat.tap('Confirmar')).toBe(
-      'Gasto #153 gravado: 3 itens, R$ 143,00. Estoque atualizado.',
+      'Pronto! Gasto #153 gravado: 3 itens, R$ 143,00. Estoque atualizado.',
     );
     const [saved] = chat.entry.created;
     expect(
@@ -61,7 +63,7 @@ describe('compra de vários itens', () => {
     );
     expect(await chat.say('60, 0, 27')).toContain('maior que zero');
     await chat.say('143');
-    expect(await withType(chat)).toContain('a conferir na tela');
+    expect(await withType(chat)).toContain('é estimado');
   });
 
   it('só o total: as linhas vão sem valor, e a tela estima', async () => {
@@ -69,7 +71,9 @@ describe('compra de vários itens', () => {
     await chat.say(`${THREE} 143`);
     const text = await withType(chat);
     expect(text).toContain('1. Coca-Cola 2L · estoque 4 → 10 un');
-    expect(text).toContain('Valor de cada item: a conferir na tela');
+    expect(text).toContain(
+      'O valor de cada item é estimado. Confira depois no sistema.',
+    );
     await chat.tap('Confirmar');
     expect(chat.entry.created[0].items.map(({ amount }) => amount)).toEqual([
       null,
@@ -108,10 +112,8 @@ describe('dúvida em vários itens', () => {
       await chat.say(
         'comprei 6 coca 2L, 2 pão, 4 coca e 3 detergente 150 no Mercado Exemplo',
       ),
-    ).toBe('Item 2 de 4, "pão": qual é?');
-    expect(await chat.tap('Pão de hot dog')).toBe(
-      'Item 3 de 4, "coca": qual é?',
-    );
+    ).toBe('Qual deles é "pão"?');
+    expect(await chat.tap('Pão de hot dog')).toBe('Qual tamanho de "coca"?');
     await chat.tap('Coca-Cola 1L');
     const text = await withType(chat);
     expect(text).toContain('2. Pão de hot dog · estoque 5 → 7 un');
@@ -122,7 +124,7 @@ describe('dúvida em vários itens', () => {
   it('falta a quantidade de um: diz de qual', async () => {
     const chat = new ChatScene();
     expect(await chat.say('comprei coca 2L, 8 de 1L 90')).toBe(
-      'Quanto entrou de Coca-Cola 2L? Exemplos: 2 fardos, 24 un',
+      'Quantos vieram de Coca-Cola 2L, em qual lugar e qual é o tipo do gasto?\nPode ser em fardos ou un, como 2 fardos.',
     );
   });
 
@@ -131,9 +133,9 @@ describe('dúvida em vários itens', () => {
     expect(
       await chat.say('comprei 6 coca 2L, 3 detergente 70 no Mercado Exemplo'),
     ).toBe(
-      'Quanto foi cada item? Mande o valor de cada um na ordem, como 60, 56',
+      'Quanto foi cada item (na ordem) e qual é o tipo do gasto?\nExemplo: 60, 56',
     );
-    expect(await chat.say('70')).toContain('Quanto foi cada item?');
+    expect(await chat.say('70')).toContain('Quanto foi cada item');
     await chat.say('60, 10');
     await withType(chat);
     await chat.tap('Confirmar');
@@ -147,10 +149,10 @@ describe('dúvida em vários itens', () => {
     const chat = new ChatScene();
     await chat.say('gasto gelo 20, carvão 15 no Mercado Exemplo');
     const text = await withType(chat);
-    expect(text).toContain('Novo gasto, ainda não gravado');
+    expect(text).toContain('Confira o gasto:');
     expect(text).toContain('2. carvão: R$ 15,00 · só o gasto');
     expect(await chat.tap('Confirmar')).toBe(
-      'Gasto #153 gravado: 2 itens, R$ 35,00.',
+      'Pronto! Gasto #153 gravado: 2 itens, R$ 35,00.',
     );
   });
 });
@@ -205,9 +207,9 @@ describe('correção de vários itens', () => {
     expect(chat.drafts.rows[0].details.lines[0].quantity).toBe('6');
   });
 
-  it('linha que não existe volta ao "O que está errado?"', async () => {
+  it('linha que não existe volta ao "O que eu preciso corrigir?"', async () => {
     const chat = await summarized();
     const id = chat.option('Confirmar').id.replace('confirmar', 'linha');
-    expect(await chat.press(`${id}:item.9`)).toBe('O que está errado?');
+    expect(await chat.press(`${id}:item.9`)).toBe('O que eu preciso corrigir?');
   });
 });

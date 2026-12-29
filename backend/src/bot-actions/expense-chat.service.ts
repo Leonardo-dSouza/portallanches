@@ -1,6 +1,5 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import { CLOCK, type Clock } from '../common/clock.js';
 import {
   MANUAL_EXPENSE_ENTRY,
   type ManualExpenseEntry,
@@ -13,24 +12,25 @@ import type {
   AskedField,
   ExpenseDetails,
   StoredDraft,
+  WaitingFor,
 } from './domain/expense-draft.js';
 import { assertMoneyFits, paidCents } from './domain/expense-money.js';
 import {
   fixQuestion,
   isField,
   lineQuestion,
-  ONLY_EXPENSE,
   plainReply,
   prefixed,
   SKIP_PLACE,
 } from './domain/expense-questions.js';
-import { EMPTY_EXPENSE, newExpense, withStart } from './domain/new-expense.js';
+import { EMPTY_EXPENSE, newExpense } from './domain/new-expense.js';
 import { withoutLine, withTypedItem } from './domain/line-edit.js';
 import { nightOfDay } from './domain/spoken-day.js';
-import { nextQuestion, type Question } from './domain/next-question.js';
+import { missingOf } from './domain/missing.js';
 import { withAnswer } from './domain/typed-answer.js';
 import { DraftLinesService } from './draft-lines.service.js';
-import { ExpenseViewService } from './expense-view.service.js';
+import { ExpenseViewService, type Question } from './expense-view.service.js';
+import { FillAnswerService, type Change } from './fill-answer.service.js';
 import {
   ACTION_DRAFTS,
   DraftTaken,
@@ -38,16 +38,11 @@ import {
 } from './persistence/action-draft-repository.js';
 import { SaveExpenseService } from './save-expense.service.js';
 
-const ANSWER_WINDOW_MS = 10 * 60 * 1000;
 const EXPIRED = 'Esse lançamento venceu. Mande de novo.';
-const OLD_BUTTON = 'Esse botão era de um resumo antigo. O atual é este:';
-const CANCELED = 'Gasto cancelado. Nada foi gravado.';
+const OLD_BUTTON = 'Esse botão era de um resumo antigo. O certo agora é este:';
+const CANCELED = 'Certo, cancelei. Nada foi gravado.';
 const WAS_CANCELED = 'Esse gasto já foi cancelado. Nada foi gravado.';
 const REMOVE_TEXT = /^(?:tirar|tira|remover)$/i;
-const ONLY_EXPENSE_TEXT = /^outros?(?:[\s,].*)?$/i;
-
-/** O rascunho depois de uma resposta, com o que avisar antes da próxima mensagem. */
-type Change = { details: ExpenseDetails; problems: string[] };
 
 const changed = (details: ExpenseDetails): Change => ({
   details,
@@ -63,13 +58,13 @@ export class ExpenseChatService {
     @Inject(DraftLinesService) private readonly lines: DraftLinesService,
     @Inject(ExpenseViewService) private readonly view: ExpenseViewService,
     @Inject(SaveExpenseService) private readonly saver: SaveExpenseService,
-    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(FillAnswerService) private readonly fill: FillAnswerService,
   ) {}
 
   /**
    * Começa um lançamento. O anterior que ainda estava nas perguntas é descartado; os que já têm resumo ficam.
    *
-   * @example await chat.start(user, parseExpense('gasto gelo 20')!, false) // pergunta de onde foi
+   * @example await chat.start(user, parseExpense('gasto gelo 20')!, false) // 'Em qual lugar e qual é o tipo do gasto?'
    */
   async start(
     user: SessionUser,
@@ -100,8 +95,33 @@ export class ExpenseChatService {
     sparing: boolean,
   ): Promise<ActionReply> {
     const { asked } = draft.details;
-    if (!asked) return this.present(user, draft, sparing);
-    return this.set(user, draft, asked, text, sparing);
+    if (!asked || asked.field === 'confirm')
+      return this.present(user, draft, sparing);
+    const { field, line } = asked;
+    return field === 'missing'
+      ? this.fillIn(user, draft, text, sparing)
+      : this.set(user, draft, { field, line }, text, sparing);
+  }
+
+  /** Guarda o que a resposta disse, em qualquer ordem, e pergunta só o que ainda faltar. */
+  private async fillIn(
+    user: SessionUser,
+    draft: ActionDraft,
+    text: string,
+    sparing: boolean,
+  ): Promise<ActionReply> {
+    const missing = missingOf(draft.details, sparing);
+    if (!missing) return this.present(user, draft, sparing);
+    try {
+      const tonight = await this.tonight(user);
+      const { details } = draft;
+      const change = await this.fill.apply(details, missing, text, tonight);
+      return await this.advance(user, draft, change, sparing);
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      const again = await this.present(user, draft, sparing);
+      return prefixed(error.message, again);
+    }
   }
 
   /** Mudança escrita, como `valor 38,50`. A quantidade não diz de qual item é: com vários, o bot pergunta. */
@@ -169,8 +189,8 @@ export class ExpenseChatService {
     draft: ActionDraft,
     sparing: boolean,
   ): Promise<ActionReply> {
-    const missing = nextQuestion(draft.details, true);
-    if (missing) return this.ask(draft, missing);
+    if (missingOf(draft.details, true))
+      return this.present(user, draft, sparing);
     try {
       return await this.saver.save(user, draft);
     } catch (error) {
@@ -184,15 +204,17 @@ export class ExpenseChatService {
     return this.afterTaken(user, draft, false);
   }
 
-  /** O que a pessoa precisa ver agora: a pergunta que falta ou o resumo. */
+  /** O que a pessoa precisa ver agora: a pergunta com o que falta ou o resumo. Daqui em diante espera a resposta. */
   async present(
     user: SessionUser,
     draft: ActionDraft,
     sparing: boolean,
   ): Promise<ActionReply> {
-    const question = nextQuestion(draft.details, sparing);
-    return question
-      ? this.view.question(draft, question)
+    const missing = missingOf(draft.details, sparing);
+    const field = missing ? 'missing' : 'confirm';
+    await this.drafts.wait(draft, this.view.waitingFor(field));
+    return missing
+      ? this.view.missing(draft, missing)
       : this.view.summary(user, draft);
   }
 
@@ -260,7 +282,7 @@ export class ExpenseChatService {
   ): Promise<Change> {
     switch (field) {
       case 'item':
-        return this.withItem(details, line, text, await this.tonight(user));
+        return this.withItem(details, line, text);
       case 'quantity':
         return changed(await this.lines.withQuantity(details, line, text));
       case 'type':
@@ -272,16 +294,11 @@ export class ExpenseChatService {
     }
   }
 
-  private async withItem(
+  private withItem(
     details: ExpenseDetails,
     index: number,
     text: string,
-    tonight: string,
-  ): Promise<Change> {
-    const line = details.lines[index];
-    if (line.name === '') return changed(withStart(details, text, tonight));
-    if (!line.settled && ONLY_EXPENSE_TEXT.test(text.trim()))
-      return this.lines.choose(details, index, ONLY_EXPENSE);
+  ): Change {
     if (REMOVE_TEXT.test(text.trim()) && details.lines.length > 1)
       return changed(withoutLine(details, index));
     return changed(withTypedItem(details, index, text));
@@ -322,10 +339,11 @@ export class ExpenseChatService {
     const settled = await this.lines.settle(details);
     assertMoneyFits(settled.details);
     const ready = await this.withSuggestedType(settled.details);
-    const question = nextQuestion(ready, sparing);
-    const saved = await this.store(user, draft, ready, question);
-    const reply = question
-      ? await this.view.question(saved, question)
+    const missing = missingOf(ready, sparing);
+    const field = missing ? 'missing' : 'confirm';
+    const saved = await this.store(user, draft, ready, field);
+    const reply = missing
+      ? await this.view.missing(saved, missing)
       : await this.view.summary(user, saved, paidBefore(draft));
     const problems = [...before, ...settled.problems];
     return problems.length > 0 ? prefixed(problems.join('\n'), reply) : reply;
@@ -335,14 +353,14 @@ export class ExpenseChatService {
     user: SessionUser,
     draft: ActionDraft | null,
     details: ExpenseDetails,
-    question: Question | null,
+    field: WaitingFor,
   ): Promise<ActionDraft> {
     const { closed } = await this.entry.night(user, details.businessDate);
     const stored = {
       ...details,
       nightClosed: closed,
-      summarized: details.summarized || question === null,
-      asked: question && this.asking(question),
+      summarized: details.summarized || field === 'confirm',
+      asked: this.view.waitingFor(field),
     };
     return draft
       ? this.drafts.save(draft, stored)
@@ -353,14 +371,9 @@ export class ExpenseChatService {
     draft: ActionDraft,
     question: Question,
   ): Promise<ActionReply> {
-    const asked = this.asking(question);
+    const asked = this.view.waitingFor(question.field, question.line);
     const saved = await this.drafts.save(draft, { ...draft.details, asked });
     return this.view.question(saved, question);
-  }
-
-  private asking(question: Question): NonNullable<ExpenseDetails['asked']> {
-    const until = new Date(this.clock().getTime() + ANSWER_WINDOW_MS);
-    return { ...question, until: until.toISOString() };
   }
 
   /** O tipo do último gasto igual, se ainda estiver ativo: não pergunta o que já sabe. */

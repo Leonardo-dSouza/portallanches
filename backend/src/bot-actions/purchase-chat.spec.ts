@@ -17,31 +17,35 @@ async function withHistory(supplyId = 10): Promise<ChatScene> {
 }
 
 describe('compra com perguntas', () => {
-  it('"gasto pão 35": item, quantidade e lugar, uma vez cada, e grava com estoque', async () => {
+  it('"gasto pão 35": pergunta tudo junto e grava com estoque', async () => {
     const chat = await withHistory();
-    expect(await chat.say('gasto pão 35')).toBe('Qual item é?');
+    expect(await chat.say('gasto pão 35')).toBe(
+      'Qual deles é "pão", quantos vieram e em qual lugar?',
+    );
     expect(chat.titles()).toEqual([
       'Pão de hambúrguer',
       'Pão de hot dog',
       'Outro, só o gasto',
     ]);
     expect(await chat.tap('Pão de hambúrguer')).toBe(
-      'Quanto entrou? Exemplos: 2 pacotes, 24 un',
+      'Quantos vieram e em qual lugar?\nPode ser em pacotes ou un, como 2 pacotes.',
     );
     await chat.say('2 pacotes');
     expect(chat.titles()).toEqual(['Padaria Exemplo', 'Pular']);
     expect(await chat.tap('Padaria')).toBe(
       [
-        'Nova compra, ainda não gravada',
+        'Confira a compra:',
         'Pão de hambúrguer · Padaria Exemplo',
         'Pago: R$ 35,00 (sem desconto)',
         'Tipo: Mercadoria · Noite: hoje (30/12)',
         'Gastos da noite: R$ 120,00 → R$ 155,00',
         'Estoque: 10 → 34 un (+24)',
+        '',
+        'Posso gravar e adicionar no estoque?',
       ].join('\n'),
     );
     expect(await chat.tap('Confirmar')).toBe(
-      'Gasto #154 gravado: R$ 35,00. Estoque: Pão de hambúrguer, +24 un.',
+      'Pronto! Gasto #154 gravado: R$ 35,00. Estoque: Pão de hambúrguer, +24 un.',
     );
     expect(chat.entry.created.at(-1)).toEqual({
       userId: 1,
@@ -75,9 +79,9 @@ describe('compra com perguntas', () => {
   it('a escolha também pode ser escrita', async () => {
     const chat = await withHistory();
     await chat.say('gasto pão 35');
-    expect(await chat.say('pão de hot dog')).toContain('Quanto entrou?');
+    expect(await chat.say('pão de hot dog')).toContain('Quantos vieram');
     await chat.say('gasto pão 35');
-    expect(await chat.say('outro')).toContain('Qual é o tipo do gasto?');
+    expect(await chat.say('outro')).toContain('qual é o tipo do gasto?');
   });
 });
 
@@ -118,7 +122,7 @@ describe('compra numa mensagem', () => {
     ['gasto pão 35', 3],
   ])('%s pergunta qual é', async (text, options) => {
     const chat = new ChatScene();
-    expect(await chat.say(text)).toBe('Qual item é?');
+    expect(await chat.say(text)).toMatch(/^Qual (?:tamanho|deles é)/);
     expect(chat.titles()).toHaveLength(options);
   });
 
@@ -146,11 +150,13 @@ describe('quantidade da compra', () => {
   it('embalagem que o insumo não tem: diz quais valem', async () => {
     const chat = new ChatScene();
     expect(await chat.say('comprei 2 fardos refrigerante 2 l 90')).toBe(
-      'Refrigerante 2 L não tem a embalagem "fardos". Mande em caixas ou un, como 2 caixas.\n\nQuanto entrou? Exemplos: 2 caixas, 24 un',
+      'Refrigerante 2 L não tem a embalagem "fardos". Mande em caixas ou un, como 2 caixas.\n\nQuantos vieram, em qual lugar e qual é o tipo do gasto?\nPode ser em caixas ou un, como 2 caixas.',
     );
     expect(await chat.say('muitas')).toContain('Não entendi "muitas"');
     expect(await chat.say('0')).toContain('maior que zero');
-    expect(await chat.say('2 caixas')).toContain('Qual é o tipo');
+    expect(await chat.say('2 caixas')).toBe(
+      'Em qual lugar e qual é o tipo do gasto?',
+    );
   });
 
   it('peso com vírgula e em gramas', async () => {

@@ -36,8 +36,9 @@ const DISCOUNT_BEFORE = new RegExp(
 );
 const PLACE = /(?<!\p{L})(?:n[ao]s?|em)\s+(?=\S)/giu;
 /** "20 no pix" diz como pagou, e não onde. */
-const PAYMENT =
-  /^(?:o\s+)?(?:dinheiro|pix|cart[aã]o|d[eé]bito|cr[eé]dito)(?:\s+de\s+(?:d[eé]bito|cr[eé]dito))?(?!\p{L})/iu;
+export const PAYMENT_WORDS =
+  '(?:o\\s+)?(?:dinheiro|pix|cart[aã]o|d[eé]bito|cr[eé]dito)(?:\\s+de\\s+(?:d[eé]bito|cr[eé]dito))?';
+const PAYMENT = new RegExp(`^${PAYMENT_WORDS}(?!\\p{L})`, 'iu');
 
 const ENDS_IN_NUMBER = new RegExp(
   `(?:r\\$\\s*)?${NUMBER}(?:\\s*reais)?\\s*$`,
@@ -51,7 +52,11 @@ const NEXT_ITEM = new RegExp(
 
 const PLACE_MAX = 60;
 
-function takeDiscount(text: string): { rest: string; discount: string | null } {
+/** O desconto em reais, tirado do texto. Lança 400 se veio em porcentagem. */
+export function takeDiscount(text: string): {
+  rest: string;
+  discount: string | null;
+} {
   const match = DISCOUNT_BEFORE.exec(text) ?? DISCOUNT_AFTER.exec(text);
   if (match?.[2])
     throw new BadRequestException(

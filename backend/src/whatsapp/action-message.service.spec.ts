@@ -47,6 +47,11 @@ class FakeBotActions implements BotActions {
   readonly texts: string[] = [];
   readonly pressed: string[] = [];
   readonly moments: ChatMoment[] = [];
+  lookedAway = 0;
+
+  async lookAway(): Promise<void> {
+    this.lookedAway += 1;
+  }
 
   async text(_user: SessionUser, text: string, moment: ChatMoment) {
     this.texts.push(text);

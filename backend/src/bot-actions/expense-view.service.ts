@@ -8,21 +8,36 @@ import {
 } from '../expenses/expenses.api.js';
 import type { ActionReply } from './bot-actions.api.js';
 import { summaryButtons } from './domain/action-buttons.js';
-import type { ActionDraft, ExpenseDetails } from './domain/expense-draft.js';
+import type {
+  ActionDraft,
+  AskedField,
+  ExpenseDetails,
+  WaitingFor,
+} from './domain/expense-draft.js';
 import {
   amountQuestion,
   DATE_TEXT,
   DISCOUNT_TEXT,
-  itemQuestion,
-  placeQuestion,
+  correctItemQuestion,
+  itemList,
+  placeButtons,
   plainReply,
   quantityQuestion,
   typeQuestion,
 } from './domain/expense-questions.js';
 import { summaryText } from './domain/expense-summary.js';
 import { itemText, placeOf } from './domain/expense-text.js';
-import type { Question } from './domain/next-question.js';
+import type { Missing } from './domain/missing.js';
+import { missingText } from './domain/missing-text.js';
 import { DraftLinesService } from './draft-lines.service.js';
+
+const ANSWER_WINDOW_MS = 10 * 60 * 1000;
+
+/** Um campo em correção; a linha, a partir de 0, só importa em `item` e `quantity`. */
+export interface Question {
+  field: AskedField;
+  line: number;
+}
 
 /** Transforma o rascunho no que a pessoa vê: a pergunta que falta ou o resumo. Não grava nada. */
 @Injectable()
@@ -44,13 +59,13 @@ export class ExpenseViewService {
     const { details } = draft;
     switch (field) {
       case 'item':
-        return itemQuestion(draft, line, await this.optionsAt(details, line));
+        return correctItemQuestion(draft, line);
       case 'quantity':
         return this.quantity(draft, line);
       case 'type':
         return this.types(draft, 0);
       case 'place':
-        return placeQuestion(draft, await this.lastPlace(details));
+        return this.place(draft);
       case 'amount':
         return amountQuestion(draft);
       case 'discount':
@@ -58,6 +73,29 @@ export class ExpenseViewService {
       case 'date':
         return plainReply(DATE_TEXT);
     }
+  }
+
+  /**
+   * Uma frase com tudo o que falta. O WhatsApp aceita uma lista ou os botões: a do item vem antes da dos tipos.
+   *
+   * @example await view.missing(draft, { fields: ['amount', 'item'], line: 0 }) // { text: 'Quanto foi e qual tamanho?', list, … }
+   */
+  async missing(draft: ActionDraft, missing: Missing): Promise<ActionReply> {
+    const { details } = draft;
+    const { fields } = missing;
+    const line = details.lines[missing.line];
+    const options = fields.includes('item')
+      ? await this.lines.optionsFor(line)
+      : [];
+    const supply = line.supply && (await this.lines.supplyOf(line.supply.id));
+    const text = missingText(details, missing, { options, supply });
+    if (options.length > 0)
+      return { text, buttons: [], list: itemList(draft, options) };
+    if (fields.includes('type'))
+      return { ...(await this.types(draft, 0)), text };
+    return fields.includes('place')
+      ? { ...(await this.place(draft)), text }
+      : plainReply(text);
   }
 
   async types(draft: ActionDraft, page: number): Promise<ActionReply> {
@@ -89,6 +127,19 @@ export class ExpenseViewService {
     return { text, buttons: summaryButtons(draft), list: null };
   }
 
+  /**
+   * O que o bot passa a esperar, por 10 minutos.
+   *
+   * @example view.waitingFor('confirm') // { field: 'confirm', line: 0, until: '…' }
+   */
+  waitingFor(
+    field: WaitingFor,
+    line = 0,
+  ): NonNullable<ExpenseDetails['asked']> {
+    const until = new Date(this.clock().getTime() + ANSWER_WINDOW_MS);
+    return { field, line, until: until.toISOString() };
+  }
+
   /** O último gasto do mesmo item, que sugere o tipo e o lugar. */
   lastLike(
     details: ExpenseDetails,
@@ -98,14 +149,14 @@ export class ExpenseViewService {
     return this.entry.lastLike({ supplyId, item: itemText(details) });
   }
 
-  private async lastPlace(details: ExpenseDetails): Promise<string | null> {
-    return placeOf((await this.lastLike(details))?.description ?? null);
+  private async place(draft: ActionDraft): Promise<ActionReply> {
+    const lastPlace = await this.lastPlace(draft.details);
+    const buttons = placeButtons(draft, lastPlace);
+    return { text: 'Em qual lugar foi?', buttons, list: null };
   }
 
-  /** Item já escolhido e em correção: a pessoa escreve o certo, sem lista. */
-  private async optionsAt({ lines }: ExpenseDetails, index: number) {
-    const line = lines[index];
-    return line.settled ? [] : this.lines.optionsFor(line);
+  private async lastPlace(details: ExpenseDetails): Promise<string | null> {
+    return placeOf((await this.lastLike(details))?.description ?? null);
   }
 
   private async quantity(

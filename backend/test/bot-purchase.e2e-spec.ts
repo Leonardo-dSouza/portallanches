@@ -90,6 +90,47 @@ async function summarize(text: string): Promise<string> {
   return confirm.id;
 }
 
+describe('conversa em pedaços', () => {
+  it('grava o mesmo que a tela, e só depois do "sim"', async () => {
+    expect((await say('comprei 6 refrigerantes prova')).text).toBe(
+      'Quanto foi, qual tamanho e em qual lugar?',
+    );
+    await say('69 reais, de 2l e no mercado exemplo');
+    expect((await say('1')).text).toContain(
+      'Posso gravar e adicionar no estoque?',
+    );
+    expect(await prisma.expense.count()).toBe(0);
+    expect((await say('sim')).text).toContain('Pronto! Gasto #1 gravado');
+    const { items, amount, description } =
+      await prisma.expense.findFirstOrThrow({ include: { items: true } });
+    expect(description).toBe('Refrigerante Prova 2 L · mercado exemplo');
+    const [{ supplyId }] = items;
+    const screen = await expenses.create(user, {
+      expenseTypeId: typeId,
+      description,
+      amount: amount.toString(),
+      items: [
+        {
+          supplyId,
+          typedAmount: '6',
+          packageName: null,
+          amount: '69.00',
+          enterStock: true,
+        },
+      ],
+    });
+    expect(await recordOf(1)).toEqual(await recordOf(screen.id));
+  });
+
+  it('depois de outro assunto, "sim" não grava e o botão ainda vale', async () => {
+    const id = await summarize(ONE_ITEM);
+    await actions.lookAway(user);
+    expect(await actions.text(user, 'sim', MOMENT)).toBeNull();
+    expect(await prisma.expense.count()).toBe(0);
+    expect(await press(id)).toContain('gravado');
+  });
+});
+
 /** O gasto com tudo o que ele gerou, sem ids nem horas. */
 async function recordOf(id: number) {
   const expense = await prisma.expense.findUniqueOrThrow({
@@ -154,11 +195,30 @@ describe.each([
     for (let round = 2; round <= 21; round += 1) {
       const id = await summarize(text);
       const replies = await Promise.all([press(id), press(id)]);
-      const saved = replies.filter((r) => /^Gasto #\d+ gravado/.test(r));
+      const saved = replies.filter((r) =>
+        /^Pronto! Gasto #\d+ gravado/.test(r),
+      );
       const repeated = replies.filter((r) => /^Já estava gravado/.test(r));
       expect([saved.length, repeated.length], replies.join(' | ')).toEqual([
         1, 1,
       ]);
+      expect(await prisma.expense.count()).toBe(round);
+      expect(await prisma.stockLot.count()).toBe(round * lots);
+    }
+  });
+
+  it('20 vezes, dois "sim" juntos: um gasto e um lote por item', async () => {
+    await press(await summarize(text));
+    for (let round = 2; round <= 21; round += 1) {
+      await summarize(text);
+      const replies = await Promise.all(
+        ['sim', 'sim'].map((yes) => actions.text(user, yes, MOMENT)),
+      );
+      const texts = replies.map((reply) => reply?.text ?? '');
+      expect(
+        texts.filter((said) => said.startsWith('Pronto! Gasto #')),
+        texts.join(' | '),
+      ).toHaveLength(1);
       expect(await prisma.expense.count()).toBe(round);
       expect(await prisma.stockLot.count()).toBe(round * lots);
     }

@@ -15,6 +15,7 @@ import { FakeActionDrafts } from './bot-actions-fakes.fixture.js';
 import { BotActionsService } from './bot-actions.service.js';
 import { DraftLinesService } from './draft-lines.service.js';
 import { ExpenseChatService } from './expense-chat.service.js';
+import { FillAnswerService } from './fill-answer.service.js';
 import { ExpenseViewService } from './expense-view.service.js';
 import { SaveExpenseService } from './save-expense.service.js';
 
@@ -174,7 +175,7 @@ export class ChatScene {
       lines,
       view,
       saver,
-      clock,
+      new FillAnswerService(entry, lines),
     );
     const log = (line: BotActionLogEntry) => void this.logged.push(line);
     this.actions = new BotActionsService(chat, drafts, clock, log);
@@ -184,6 +185,12 @@ export class ChatScene {
   async say(text: string, user = USER): Promise<string> {
     this.last = await this.actions.text(user, text, this.moment);
     return this.last?.text ?? '';
+  }
+
+  /** Chegou uma foto ou um botão da nota. */
+  async lookAway(): Promise<string> {
+    await this.actions.lookAway(USER);
+    return '';
   }
 
   /** Toca na opção da última resposta pelo começo do título. */

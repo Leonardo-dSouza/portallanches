@@ -31,8 +31,8 @@ describe('menu', () => {
     expect(await chat.tap('Gasto ou compra')).toBe(
       'O que foi, quanto e de onde? Exemplo: gelo 20 no Mercado Exemplo',
     );
-    expect(await chat.say('20')).toContain('O que foi, quanto e de onde?');
-    await chat.say('gelo 20 no Mercado Exemplo');
+    expect(await chat.say('20')).toBe('O que foi e em qual lugar?');
+    await chat.say('gelo no Mercado Exemplo');
     expect(await chat.tap('1.')).toContain(
       'Gelo · Mercado Exemplo\nPago: R$ 20,00',
     );
@@ -62,6 +62,20 @@ describe('ajuda', () => {
     for (const { example } of EDITS) expect(text).toContain(`• ${example}:`);
     expect(text).toContain(GLOSSARY_TEXT);
     expect(text.length).toBeLessThanOrEqual(4096);
+  });
+
+  it('a conversa de exemplo da ajuda acontece como está escrita', async () => {
+    const chat = new ChatScene();
+    const text = await chat.say('ajuda');
+    const [, first] = /Você: (comprei .*)/.exec(text) ?? [];
+    const [, asked] = /Eu: (Quanto .*)/.exec(text) ?? [];
+    const [, second] = /Você: (60 .*)/.exec(text) ?? [];
+    expect(await chat.say(first)).toBe(asked);
+    await chat.say(second);
+    expect(await chat.tap('1.')).toContain(
+      'Posso gravar e adicionar no estoque?',
+    );
+    expect(await chat.say('sim')).toContain('gravado');
   });
 
   it('todo exemplo da ajuda é um comando que funciona', () => {

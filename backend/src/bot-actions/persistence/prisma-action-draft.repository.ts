@@ -69,6 +69,16 @@ export class PrismaActionDraftRepository implements ActionDraftRepository {
     return { ...draft, details, version: draft.version + 1 };
   }
 
+  async wait(
+    draft: ActionDraft,
+    asked: ExpenseDetails['asked'],
+  ): Promise<void> {
+    await this.prisma.botActionDraft.updateMany({
+      where: openAt(draft),
+      data: { details: toJson({ ...draft.details, asked }) },
+    });
+  }
+
   // Conferir e encerrar é um UPDATE só, na transação do gasto: o segundo toque espera o primeiro acabar, não acha
   // mais o rascunho aberto e desfaz o próprio gasto. Não há estado "gravando" para recuperar depois de uma queda.
   async finishIn(

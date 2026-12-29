@@ -58,7 +58,7 @@ const noZero = (money: string): string | null =>
   money === '0.00' ? null : money;
 
 /** "60, 56, 27", "60 56 27" ou "60,56,27"; com dois itens, "60,56" é um valor só. */
-function moneyList(text: string): string[] {
+export function moneyList(text: string): string[] {
   const numbers = text.replace(/r\$\s*/gi, '');
   const spaced = numbers.split(/\s*(?:;|,\s)\s*|\s+e\s+|\s+(?=\d)/i);
   const parts = spaced.length === 1 ? numbers.split(',') : spaced;
@@ -66,22 +66,31 @@ function moneyList(text: string): string[] {
   return list.every((money) => money !== null) ? list : [];
 }
 
-/** Um valor é o total; vários precisam ser um para cada item. */
-function withAmounts(details: ExpenseDetails, text: string): ExpenseDetails {
+/** Um valor é o total; vários, um para cada item. Lança 400 se a conta não bater. */
+export function withAmounts(
+  details: ExpenseDetails,
+  amounts: readonly string[],
+): ExpenseDetails {
   const { lines } = details;
-  const total = readMoney(text);
-  const list = lines.length > 1 && total === null ? moneyList(text) : [];
-  if (list.length < 2) {
+  if (amounts.length === 1) {
     const cleared = lines.map((line) => ({ ...line, amount: null }));
-    const amount = total ?? moneyOr(text, AMOUNT_TEXT);
-    return withAmount({ ...details, lines: cleared }, amount);
+    return withAmount({ ...details, lines: cleared }, amounts[0]);
   }
-  if (list.length !== lines.length)
+  if (amounts.length !== lines.length)
     throw new BadRequestException(
-      `Recebi ${list.length} valores para ${lines.length} itens.`,
+      `Recebi ${amounts.length} valores para ${lines.length} itens.`,
     );
-  const priced = lines.map((line, index) => ({ ...line, amount: list[index] }));
-  return withAmount({ ...details, lines: priced }, sumOf(list));
+  const priced = lines.map((line, index) => ({
+    ...line,
+    amount: amounts[index],
+  }));
+  return withAmount({ ...details, lines: priced }, sumOf(amounts));
+}
+
+function amountsIn(text: string, { lines }: ExpenseDetails): string[] {
+  const list =
+    lines.length > 1 && readMoney(text) === null ? moneyList(text) : [];
+  return list.length > 1 ? list : [moneyOr(text, AMOUNT_TEXT)];
 }
 
 /** "desconto 5" como resposta de "De onde foi? Se teve desconto…" responde as duas coisas. */
@@ -104,7 +113,11 @@ const withAmount = (
   amountIs: details.amount === null ? details.amountIs : 'full',
 });
 
-function withPlace(details: ExpenseDetails, text: string): ExpenseDetails {
+/** O lugar escrito, com ou sem "no" antes e com desconto junto; "não" e "pular" ficam sem lugar. */
+export function withPlace(
+  details: ExpenseDetails,
+  text: string,
+): ExpenseDetails {
   const match = PLACE_DISCOUNT.exec(text);
   const named = (match ? match[1] : text).trim().replace(PREPOSITION, '');
   const place = NO_PLACE.test(named) ? null : named.slice(0, PLACE_MAX).trim();
@@ -141,7 +154,7 @@ export function withAnswer(
   const answer = text.trim();
   switch (field) {
     case 'amount':
-      return withAmounts(details, answer);
+      return withAmounts(details, amountsIn(answer, details));
     case 'discount':
       return withDiscount(details, noZero(moneyOr(answer, DISCOUNT_TEXT)));
     case 'place':

@@ -50,4 +50,6 @@ export interface BotActions {
     id: string,
     moment: ChatMoment,
   ): Promise<ActionReply | MenuQuestion>;
+  /** A mensagem é de outro assunto (foto, nota): um "sim" depois dela não grava o lançamento aberto. */
+  lookAway(user: SessionUser): Promise<void>;
 }

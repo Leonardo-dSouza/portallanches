@@ -87,6 +87,14 @@ const plain = (text: string): string =>
   text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /**
+ * "seis" sozinho vira "6"; nulo se não for só um número por extenso.
+ *
+ * @example numberOfWord('Três') // '3'
+ */
+export const numberOfWord = (text: string): string | null =>
+  NUMBER_WORDS[plain(text.trim())] ?? null;
+
+/**
  * Separa a quantidade do começo: ela só vale se o item for um insumo.
  *
  * @example readItem('2 caixas de coca 2L') // { typed: '2 caixas de coca 2L', name: 'coca 2L', quantity: '2', unit: 'caixas' }

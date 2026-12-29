@@ -100,11 +100,16 @@ function manyLines(
   return place ? [place, ...items] : items;
 }
 
-/** Só com o total, o valor de cada linha é estimado pelo último preço, como na tela. */
-const needsReview = ({ lines }: ExpenseDetails): boolean =>
-  lines.length > 1 &&
-  lines.some(({ supply }) => supply !== null) &&
-  lines.some(({ supply, amount }) => supply === null || amount === null);
+/** Só com o total, o valor de cada linha é estimado pelo último preço, como na tela, que marca "a conferir". */
+function reviewLines({ lines }: ExpenseDetails): string[] {
+  const supplies = lines.filter(({ supply }) => supply !== null);
+  if (lines.length === 1 || supplies.length === 0) return [];
+  if (supplies.some(({ amount }) => amount === null))
+    return ['O valor de cada item é estimado. Confira depois no sistema.'];
+  return supplies.length < lines.length
+    ? ['No sistema fica "a conferir", porque um item não é do estoque.']
+    : [];
+}
 
 const stockLines = (stock: SummaryContext['stock']): string[] => {
   const [entry] = stock;
@@ -112,16 +117,14 @@ const stockLines = (stock: SummaryContext['stock']): string[] => {
 };
 
 function titleOf(isPurchase: boolean, paidBefore: number | null): string {
-  if (paidBefore !== null) return 'Corrigido, ainda não gravado';
-  return isPurchase
-    ? 'Nova compra, ainda não gravada'
-    : 'Novo gasto, ainda não gravado';
+  if (paidBefore !== null) return 'Corrigi. Confira de novo:';
+  return isPurchase ? 'Confira a compra:' : 'Confira o gasto:';
 }
 
 /**
  * O resumo que a pessoa confere antes de confirmar.
  *
- * @example summaryText(details, context) // 'Novo gasto, ainda não gravado\nGelo · Mercado Exemplo\n…'
+ * @example summaryText(details, context) // 'Confira o gasto:\nGelo · Mercado Exemplo\n…\n\nPosso gravar?'
  */
 export function summaryText(
   details: ExpenseDetails,
@@ -134,9 +137,13 @@ export function summaryText(
     titleOf(stock.some(Boolean), paidBefore),
     ...(isMany ? manyLines(details, stock) : [single]),
     ...moneyLines(details, paidBefore),
-    ...(needsReview(details) ? ['Valor de cada item: a conferir na tela'] : []),
+    ...reviewLines(details),
     ...nightLines(details, context),
     ...(isMany ? [] : stockLines(stock)),
+    '',
+    stock.some(Boolean)
+      ? 'Posso gravar e adicionar no estoque?'
+      : 'Posso gravar?',
   ].join('\n');
 }
 
@@ -156,7 +163,7 @@ function nightLines(
 }
 
 /**
- * @example savedText(153, details, []) // 'Gasto #153 gravado: Conserto da chapa, R$ 160,00.'
+ * @example savedText(153, details, []) // 'Pronto! Gasto #153 gravado: Conserto da chapa, R$ 160,00.'
  */
 export function savedText(
   id: number,
@@ -167,10 +174,11 @@ export function savedText(
   const { length } = details.lines;
   if (length > 1) {
     const ending = stock.some(Boolean) ? ' Estoque atualizado.' : '';
-    return `Gasto #${id} gravado: ${length} itens, ${paid}.${ending}`;
+    return `Pronto! Gasto #${id} gravado: ${length} itens, ${paid}.${ending}`;
   }
   const [entry] = stock;
-  if (!entry) return `Gasto #${id} gravado: ${itemText(details)}, ${paid}.`;
+  if (!entry)
+    return `Pronto! Gasto #${id} gravado: ${itemText(details)}, ${paid}.`;
   const entered = `+${formatQuantity(entry.entering)} ${entry.countUnit}`;
-  return `Gasto #${id} gravado: ${paid}. Estoque: ${itemText(details)}, ${entered}.`;
+  return `Pronto! Gasto #${id} gravado: ${paid}. Estoque: ${itemText(details)}, ${entered}.`;
 }

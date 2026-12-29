@@ -2,6 +2,9 @@
 export type AskedField =
   'item' | 'quantity' | 'amount' | 'discount' | 'place' | 'type' | 'date';
 
+/** Além dos campos em correção: tudo o que falta de uma vez, ou o "sim" do resumo que acabou de aparecer. */
+export type WaitingFor = AskedField | 'missing' | 'confirm';
+
 /** Uma linha do lançamento: um insumo que entra no estoque ou só o que foi pago. */
 export interface DraftLine {
   /** Como a pessoa escreveu, com a quantidade ("3 pães"): vira a descrição de quem não é insumo. */
@@ -38,7 +41,7 @@ export interface ExpenseDetails {
   nightClosed: boolean;
   /** Já mostrou o resumo: não some quando começa outro lançamento. */
   summarized: boolean;
-  asked: { field: AskedField; line: number; until: string } | null;
+  asked: { field: WaitingFor; line: number; until: string } | null;
 }
 
 export interface ActionDraft {

@@ -75,6 +75,14 @@ export class FakeActionDrafts implements ActionDraftRepository {
     return { ...draft, details, version };
   }
 
+  async wait(
+    draft: ActionDraft,
+    asked: ExpenseDetails['asked'],
+  ): Promise<void> {
+    const row = this.rows.find((r) => this.isOpenAt(r, draft));
+    if (row) row.details = { ...draft.details, asked };
+  }
+
   async finishIn(
     _tx: Prisma.TransactionClient,
     draft: ActionDraft,

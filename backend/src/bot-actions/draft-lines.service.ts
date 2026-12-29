@@ -86,6 +86,32 @@ export class DraftLinesService {
     return supplies.filter(({ id }) => options.includes(id));
   }
 
+  /**
+   * Junta mais uma palavra ao item em dúvida ("2L", "de hot dog"); nulo se ela não separa os que combinavam. Um só
+   * restante é a escolha, porque a pessoa respondeu olhando a lista.
+   *
+   * @example await lines.narrow(change, 0, '2L') // a linha com a Coca-Cola 2L
+   */
+  async narrow(
+    { details, problems }: { details: ExpenseDetails; problems: string[] },
+    index: number,
+    text: string,
+  ): Promise<{ details: ExpenseDetails; problems: string[] } | null> {
+    const line = details.lines[index];
+    const before = (await this.optionsFor(line)).map(({ id }) => id);
+    for (const name of [`${line.name} ${text}`, text]) {
+      const found = await this.optionsFor({ ...line, name });
+      const left = found.filter(({ id }) => before.includes(id));
+      if (left.length === 0 || left.length === before.length) continue;
+      const named = { ...line, name, typed: `${line.typed} ${text}` };
+      const next = replaced(details, index, named);
+      if (left.length > 1) return { details: next, problems };
+      const chosen = await this.choose(next, index, String(left[0].id));
+      return { ...chosen, problems: [...problems, ...chosen.problems] };
+    }
+    return null;
+  }
+
   /** A escolha na lista: um insumo ou "Outro, só o gasto". */
   async choose(
     details: ExpenseDetails,
@@ -113,6 +139,9 @@ export class DraftLinesService {
     text: string,
   ): Promise<ExpenseDetails> {
     const line = details.lines[index];
+    // Ainda sem o insumo: guarda como foi escrita e confere quando ele for escolhido.
+    const early = !line.settled && readQuantity(text);
+    if (early) return replaced(details, index, { ...line, ...early });
     if (!line.supply)
       throw new BadRequestException('Esse item não mexe no estoque.');
     const typed = readQuantity(text);
