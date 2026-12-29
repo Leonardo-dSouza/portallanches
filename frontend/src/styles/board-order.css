@@ -27,7 +27,7 @@
 
 /* ---- As três colunas ---- */
 .board-screen .desk-order {
-  @apply grid min-h-0 flex-1 grid-cols-[7.75rem_minmax(0,1fr)_21rem] gap-3;
+  @apply grid min-h-0 flex-1 grid-cols-[7.75rem_minmax(0,1fr)_25rem] gap-3;
 }
 .board-screen .desk-categories {
   @apply flex min-h-0 flex-col gap-1.5 overflow-y-auto;
@@ -40,16 +40,15 @@
 .board-screen .desk-categories button:hover {
   @apply border-muted;
 }
+/* Só um filete escuro: cheia, a Artesanal parecia a categoria aberta (2026-12-28). */
 .board-screen .desk-categories button[data-artisanal] {
-  @apply bg-artisanal text-on-artisanal;
+  box-shadow:
+    inset 0 -2px 0 var(--border-strong),
+    inset 4px 0 0 var(--artisanal);
 }
 .board-screen .desk-categories button[aria-pressed='true'] {
   @apply border-ink bg-ink text-surface;
   box-shadow: inset 0 2px 3px oklch(0 0 0 / 0.35);
-}
-/* A Artesanal já é escura: apertada, a borda mostarda diz que é ela a aberta. */
-.board-screen .desk-categories button[data-artisanal][aria-pressed='true'] {
-  @apply border-2 border-brand bg-artisanal text-on-artisanal;
 }
 .board-screen .desk-menu {
   @apply flex min-h-0 min-w-0 flex-col gap-2;
@@ -301,5 +300,64 @@
   }
   .board-screen .desk-ticket .order-form-actions kbd {
     @apply hidden;
+  }
+  .board-screen .desk-items {
+    grid-auto-rows: minmax(4.5rem, auto);
+  }
+  .board-screen .menu-grid-name {
+    @apply line-clamp-3 text-[0.78rem];
+  }
+}
+/* Com a comanda larga, "Adicionais" cabe na linha do item: 4 itens à vista sem rolar (2026-12-28). */
+@media (min-width: 68.76rem) {
+  .board-screen .desk-ticket .order-line {
+    @apply py-[0.2rem];
+    grid-template-columns: 1.75rem 1.5rem 1.75rem minmax(
+        0,
+        1fr
+      ) auto auto 1.25rem;
+  }
+  .board-screen .desk-ticket .order-line-actions button,
+  .board-screen .desk-ticket .order-line > .order-line-quantity,
+  .board-screen .desk-ticket .order-line-name,
+  .board-screen .desk-ticket .order-line .order-line-addon-key,
+  .board-screen .desk-ticket .order-line > .order-line-total {
+    @apply row-start-1;
+  }
+  .board-screen .desk-ticket .order-line-actions button:nth-child(1) {
+    @apply col-start-1;
+  }
+  .board-screen .desk-ticket .order-line-quantity {
+    @apply col-start-2;
+  }
+  .board-screen .desk-ticket .order-line-actions button:nth-child(2) {
+    @apply col-start-3;
+  }
+  .board-screen .desk-ticket .order-line-name {
+    @apply col-start-4 gap-[0.3rem] pl-0.5;
+  }
+  .board-screen .desk-ticket .order-line-name-text {
+    @apply pt-0.5 leading-[1.2];
+  }
+  .board-screen .desk-ticket .order-line .order-line-addon-key {
+    @apply col-span-1 col-start-5 mt-0.5 ml-0.5 h-[1.6rem] px-[0.45rem];
+  }
+  .board-screen .desk-ticket .order-line .order-line-addon-key svg {
+    @apply hidden;
+  }
+  .board-screen .desk-ticket .order-line > .order-line-total {
+    @apply col-start-6;
+  }
+  .board-screen .desk-ticket .order-line-actions button:nth-child(3) {
+    @apply col-start-7;
+  }
+  .board-screen .desk-ticket .order-line-addon-label,
+  .board-screen .desk-ticket .order-line-choice,
+  .board-screen .desk-ticket .order-line-combo,
+  .board-screen .desk-ticket .order-line-note {
+    @apply col-span-2 col-start-4;
+  }
+  .board-screen .desk-ticket .order-line-addon .order-line-total {
+    @apply col-start-6;
   }
 }

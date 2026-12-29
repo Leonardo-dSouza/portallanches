@@ -193,6 +193,20 @@ describe('Novo pedido: cliente da entrega', () => {
     expect(screen.getByLabelText('Rua')).toHaveValue('Rua das Flores');
   });
 
+  it('escolher Entrega com o mouse já põe o cursor no Nome', async () => {
+    await open();
+    await userEvent.click(screen.getByLabelText('Entrega'));
+    expect(screen.getByLabelText('Nome do cliente')).toHaveFocus();
+  });
+
+  it('pelas setas do teclado, o foco continua nas teclas do Tipo', async () => {
+    await open();
+    screen.getByLabelText('Balcão').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByLabelText('Entrega')).toBeChecked();
+    expect(screen.getByLabelText('Entrega')).toHaveFocus();
+  });
+
   it('sem o número da casa, obrigatório, os campos continuam abertos', async () => {
     await open();
     await userEvent.click(screen.getByLabelText('Entrega'));

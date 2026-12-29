@@ -1,4 +1,9 @@
-import type { KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 import type { DeliveryZone } from '../../api/types';
 import { OrderFormFields } from '../OrderFormFields';
@@ -57,6 +62,29 @@ function leaveToQuantity(refs: OrderFormRefs) {
 }
 
 /**
+ * Entrega escolhida com o mouse: o cursor já vai ao Nome (2026-12-28; o F2 sempre foi). Pelas setas
+ * não: o caixa ainda está escolhendo o tipo.
+ */
+function useNameAfterClick(form: OrderFormState, refs: OrderFormRefs) {
+  const clicked = useRef(false);
+  const { type } = form.values;
+  const { customerName } = refs;
+  useEffect(() => {
+    if (type === 'DELIVERY' && clicked.current) customerName.current?.focus();
+    clicked.current = false;
+  }, [type, customerName]);
+  return {
+    onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
+      const target = event.target as HTMLElement;
+      clicked.current = target.closest('.type-choice') !== null;
+    },
+    forgetClick: () => {
+      clicked.current = false;
+    },
+  };
+}
+
+/**
  * Tipo e cliente no alto da comanda. A entrega preenchida vira resumo quando o foco sai dos campos.
  *
  * @example <CustomerBlock form={form} zones={day.zones} refs={refs} />
@@ -68,11 +96,14 @@ export function CustomerBlock({ form, zones, refs }: CustomerBlockProps) {
     flushSync(() => setTyping(true));
     refs.customerName.current?.focus();
   };
+  const { onPointerDown, forgetClick } = useNameAfterClick(form, refs);
   const collapsed = !typing && customerComplete(form);
   return (
     <div
       ref={blockRef}
       className="desk-customer-block"
+      onPointerDown={onPointerDown}
+      onKeyDownCapture={forgetClick}
       onKeyDown={leaveToQuantity(refs)}
     >
       <OrderFormFields
