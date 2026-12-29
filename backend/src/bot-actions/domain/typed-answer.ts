@@ -1,8 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
-import { latestDate } from '../../common/latest-date.js';
 import { TYPED_MONEY, typedMoney } from '../../common/typed-money.js';
 import type { AskedField, ExpenseDetails } from './expense-draft.js';
 import { AMOUNT_TEXT, DISCOUNT_TEXT } from './expense-questions.js';
+import { QUESTION } from './expense-command.js';
+import { sumOf } from './item-list.js';
+import { nightOfDay, takeDay } from './spoken-day.js';
 
 const MONEY = new RegExp(
   `^(?:r\\$\\s*)?(${TYPED_MONEY})(?:\\s*rea(?:is|l))?$`,
@@ -14,12 +16,15 @@ const PLACE_DISCOUNT = new RegExp(
 );
 const NO_PLACE = /^(?:0|n[aã]o|nenhum|pular|sem lugar|n[aã]o sei)?$/i;
 const PREPOSITION = /^(?:foi\s+)?(?:n[ao]s?|em)\s+/i;
-const DAY_MONTH = /^(?:dia\s+)?(\d{1,2})\/(\d{1,2})$/i;
 const PLACE_MAX = 60;
 
 /** Uma linha curta e que não é pergunta nem nota: é a resposta do que o bot perguntou. */
 const ANSWER_MAX = 200;
 const NOTE_TEXT = /https?:\/\/|(?:\d[\s.]*){44}/i;
+
+/** "vendas de hoje", "lucro da semana": sem número e falando de um período, é consulta. Só "ontem" é resposta. */
+const ABOUT_PERIOD =
+  /^[^\d]*\p{L}[^\d]*\s(?:hoje|ontem|semana|m[eê]s)(?!\p{L})[^\d]*$/iu;
 
 /**
  * Com o bot esperando resposta, o texto é ela? Cupom colado, link de nota e pergunta seguem o caminho de sempre.
@@ -29,7 +34,9 @@ const NOTE_TEXT = /https?:\/\/|(?:\d[\s.]*){44}/i;
  */
 export const isAnswer = (text: string): boolean =>
   text.length <= ANSWER_MAX &&
-  !/[\n?]/.test(text) &&
+  !text.includes('\n') &&
+  !QUESTION.test(text) &&
+  !ABOUT_PERIOD.test(text.trim()) &&
   !NOTE_TEXT.test(text) &&
   text.trim() !== '';
 
@@ -49,6 +56,33 @@ function moneyOr(text: string, example: string): string {
 
 const noZero = (money: string): string | null =>
   money === '0.00' ? null : money;
+
+/** "60, 56, 27", "60 56 27" ou "60,56,27"; com dois itens, "60,56" é um valor só. */
+function moneyList(text: string): string[] {
+  const numbers = text.replace(/r\$\s*/gi, '');
+  const spaced = numbers.split(/\s*(?:;|,\s)\s*|\s+e\s+|\s+(?=\d)/i);
+  const parts = spaced.length === 1 ? numbers.split(',') : spaced;
+  const list = parts.map(readMoney);
+  return list.every((money) => money !== null) ? list : [];
+}
+
+/** Um valor é o total; vários precisam ser um para cada item. */
+function withAmounts(details: ExpenseDetails, text: string): ExpenseDetails {
+  const { lines } = details;
+  const total = readMoney(text);
+  const list = lines.length > 1 && total === null ? moneyList(text) : [];
+  if (list.length < 2) {
+    const cleared = lines.map((line) => ({ ...line, amount: null }));
+    const amount = total ?? moneyOr(text, AMOUNT_TEXT);
+    return withAmount({ ...details, lines: cleared }, amount);
+  }
+  if (list.length !== lines.length)
+    throw new BadRequestException(
+      `Recebi ${list.length} valores para ${lines.length} itens.`,
+    );
+  const priced = lines.map((line, index) => ({ ...line, amount: list[index] }));
+  return withAmount({ ...details, lines: priced }, sumOf(list));
+}
 
 /** "desconto 5" como resposta de "De onde foi? Se teve desconto…" responde as duas coisas. */
 const withDiscount = (
@@ -83,13 +117,12 @@ function withPlace(details: ExpenseDetails, text: string): ExpenseDetails {
 function withDate(
   details: ExpenseDetails,
   text: string,
-  today: string,
+  tonight: string,
 ): ExpenseDetails {
-  const match = DAY_MONTH.exec(text);
-  const typed = match && { day: Number(match[1]), month: Number(match[2]) };
-  const isToday = /^hoje$/i.test(text);
-  const businessDate = isToday ? today : typed && latestDate(typed, today);
-  if (businessDate) return { ...details, businessDate };
+  const typed = /^\d/.test(text) ? `dia ${text}` : text;
+  const { rest, day } = takeDay(typed);
+  if (day && rest.trim() === '')
+    return { ...details, businessDate: nightOfDay(day, tonight) };
   throw new BadRequestException('Esse dia não existe. Exemplo: dia 29/12');
 }
 
@@ -108,7 +141,7 @@ export function withAnswer(
   const answer = text.trim();
   switch (field) {
     case 'amount':
-      return withAmount(details, moneyOr(answer, AMOUNT_TEXT));
+      return withAmounts(details, answer);
     case 'discount':
       return withDiscount(details, noZero(moneyOr(answer, DISCOUNT_TEXT)));
     case 'place':

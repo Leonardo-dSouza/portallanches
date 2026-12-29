@@ -4,7 +4,8 @@ import { parseExpense, type ExpenseCommand } from './expense-command.js';
 function read(text: string) {
   const command = parseExpense(text);
   if (!command) return null;
-  const { item, amount, discount, place } = command;
+  const { items, amount, discount, place } = command;
+  const [item] = items;
   return [item.name, item.quantity, item.unit, amount, discount, place];
 }
 
@@ -72,6 +73,8 @@ describe('parseExpense', () => {
     'gasto total de hoje',
     'gasto de ontem',
     'gasto dia 29/12',
+    'gasto hoje',
+    'gastei ontem',
     'qual gasto foi maior',
     'quanto gastei',
     'compreias 3',
@@ -91,15 +94,28 @@ describe('parseExpense', () => {
   it('tira o dia do texto', () => {
     const command = parseExpense('gasto gelo 20 dia 30/12 no Mercado Exemplo');
     expect(command).toMatchObject({
-      date: { day: 30, month: 12 },
+      day: { day: 30, month: 12 },
       amount: '20.00',
       place: 'Mercado Exemplo',
     });
-    expect(command?.item.name).toBe('gelo');
+    expect(command?.items[0].name).toBe('gelo');
+  });
+
+  it.each([
+    ['comprei coca ontem', 1, 'coca'],
+    ['gastei hoje 35 com gelo', 0, 'gelo'],
+    ['gasto gelo 20 anteontem no Mercado Exemplo', 2, 'gelo'],
+    ['Ontem', null, null],
+  ])('dia solto: "%s"', (text, nightsAgo, name) => {
+    const command = parseExpense(text);
+    expect(command?.day ?? null).toEqual(
+      nightsAgo === null ? null : { nightsAgo },
+    );
+    expect(command?.items[0].name ?? null).toBe(name);
   });
 
   it('guarda o texto com a quantidade, para a descrição', () => {
-    expect(parseExpense('gasto 3 pães 35')?.item.typed).toBe('3 pães');
+    expect(parseExpense('gasto 3 pães 35')?.items[0].typed).toBe('3 pães');
   });
 
   it('desconto em porcentagem não é aceito calado', () => {

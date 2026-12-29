@@ -10,7 +10,7 @@ import type { ActionReply } from './bot-actions.api.js';
 import { summaryButtons } from './domain/action-buttons.js';
 import type { ActionDraft, ExpenseDetails } from './domain/expense-draft.js';
 import {
-  AMOUNT_TEXT,
+  amountQuestion,
   DATE_TEXT,
   DISCOUNT_TEXT,
   itemQuestion,
@@ -52,7 +52,7 @@ export class ExpenseViewService {
       case 'place':
         return placeQuestion(draft, await this.lastPlace(details));
       case 'amount':
-        return plainReply(AMOUNT_TEXT);
+        return amountQuestion(draft);
       case 'discount':
         return plainReply(DISCOUNT_TEXT);
       case 'date':

@@ -2,6 +2,7 @@ import type { ActionReply } from '../bot-actions.api.js';
 import type { ControlledSupply } from '../../expenses/expenses.api.js';
 import { actionId, choiceButton, listRow } from './action-buttons.js';
 import type { ActionDraft, AskedField } from './expense-draft.js';
+import { needsLineAmounts } from './expense-money.js';
 
 /** 9 e mais uma linha: "Outro, só o gasto" ou "Mais tipos". */
 const ROWS_PER_PAGE = 9;
@@ -41,7 +42,7 @@ export function itemQuestion(
   options: readonly Named[],
 ): ActionReply {
   if (draft.details.lines[line].name === '') return plainReply(START_TEXT);
-  if (options.length === 0) return plainReply(ITEM_TEXT);
+  if (options.length === 0) return plainReply(correctItemText(draft, line));
   const rows = options
     .slice(0, ROWS_PER_PAGE)
     .map(({ id, name }) => listRow(actionId(draft, 'item', String(id)), name));
@@ -57,6 +58,50 @@ export function itemQuestion(
     text: `${whichItem(draft, line)}${hint}`,
     buttons: [],
     list: { button: 'Escolher', sections: [{ rows: [...rows, other] }] },
+  };
+}
+
+function correctItemText({ details }: ActionDraft, line: number): string {
+  if (details.lines.length === 1) return ITEM_TEXT;
+  const { supply, typed } = details.lines[line];
+  return `Mande o certo no lugar de "${supply?.name ?? typed}", como 2 gelo. Para tirar da compra, mande tirar.`;
+}
+
+const EACH_EXAMPLE = [60, 56, 27, 30, 12, 18, 45, 9, 24, 15];
+
+/**
+ * O valor: um número, ou um para cada item na ordem.
+ *
+ * @example amountQuestion(draftOfThree).text // 'Quanto foi? Mande o total, como 150, ou o valor de cada um …'
+ */
+export function amountQuestion({ details }: ActionDraft): ActionReply {
+  const count = details.lines.length;
+  if (count === 1) return plainReply(AMOUNT_TEXT);
+  const each = `o valor de cada um na ordem, como ${EACH_EXAMPLE.slice(0, count).join(', ')}`;
+  return plainReply(
+    needsLineAmounts(details)
+      ? `Quanto foi cada item? Mande ${each}`
+      : `Quanto foi? Mande o total, como 150, ou ${each}`,
+  );
+}
+
+/** Em qual linha está o erro: a escolha leva o campo e o número dela. */
+export function lineQuestion(
+  draft: ActionDraft,
+  field: 'item' | 'quantity',
+): ActionReply {
+  const rows = draft.details.lines.flatMap(({ supply, typed }, index) =>
+    field === 'quantity' && !supply
+      ? []
+      : listRow(
+          actionId(draft, 'linha', `${field}.${index}`),
+          `${index + 1}. ${supply?.name ?? typed}`,
+        ),
+  );
+  return {
+    text: 'Em qual item?',
+    buttons: [],
+    list: { button: 'Escolher', sections: [{ rows }] },
   };
 }
 

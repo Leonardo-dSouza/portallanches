@@ -161,6 +161,15 @@ describe('quantidade da compra', () => {
     expect(chat.drafts.rows[1].details.lines[0].quantity).toBe('0.5');
   });
 
+  it('"quantidade" escrita: muda a compra; no gasto sem estoque, avisa', async () => {
+    const chat = await withHistory();
+    await chat.say('comprei 2 pacotes pão de hambúrguer 35 na Padaria Exemplo');
+    expect(await chat.say('quantidade 3 pacotes')).toContain('(+36)');
+    await chat.tap('Cancelar');
+    await chat.say('gasto gelo 20 no Mercado Exemplo');
+    expect(await chat.say('quantidade 3')).toContain('Nenhum item daqui');
+  });
+
   it('corrigir a quantidade e trocar o item', async () => {
     const chat = await withHistory();
     await chat.say('comprei 2 pacotes pão de hambúrguer 35 na Padaria Exemplo');

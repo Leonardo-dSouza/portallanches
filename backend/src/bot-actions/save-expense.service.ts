@@ -10,7 +10,7 @@ import {
 } from '../expenses/expenses.api.js';
 import type { ActionReply } from './bot-actions.api.js';
 import type { ActionDraft, ExpenseDetails } from './domain/expense-draft.js';
-import { paidCents } from './domain/expense-money.js';
+import { linePaid, paidCents } from './domain/expense-money.js';
 import { plainReply, prefixed } from './domain/expense-questions.js';
 import { savedText } from './domain/expense-summary.js';
 import { expenseDescription } from './domain/expense-text.js';
@@ -27,12 +27,12 @@ const TYPE_GONE = 'Esse tipo de gasto foi desativado. Escolha outro.';
 
 /** Os insumos entram com o valor pago; o que é só gasto fica no valor e na descrição. */
 export function itemsOf(details: ExpenseDetails): ManualExpenseItem[] {
-  const amount = formatCents(paidCents(details));
-  return details.lines.flatMap(({ supply, quantity, packageName }) =>
-    supply && quantity
-      ? [{ supplyId: supply.id, typedAmount: quantity, packageName, amount }]
-      : [],
-  );
+  const paid = linePaid(details);
+  return details.lines.flatMap(({ supply, quantity, packageName }, index) => {
+    if (!supply || !quantity) return [];
+    const amount = paid[index];
+    return { supplyId: supply.id, typedAmount: quantity, packageName, amount };
+  });
 }
 
 const expenseOf = (

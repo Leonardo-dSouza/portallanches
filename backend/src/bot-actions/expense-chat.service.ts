@@ -1,14 +1,13 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
 import { CLOCK, type Clock } from '../common/clock.js';
-import { latestDate } from '../common/latest-date.js';
 import {
   MANUAL_EXPENSE_ENTRY,
   type ManualExpenseEntry,
 } from '../expenses/expenses.api.js';
 import type { ActionReply } from './bot-actions.api.js';
 import type { PressedAction } from './domain/action-buttons.js';
-import { readItem, type ExpenseCommand } from './domain/expense-command.js';
+import type { ExpenseCommand } from './domain/expense-command.js';
 import type {
   ActionDraft,
   AskedField,
@@ -19,17 +18,15 @@ import { assertMoneyFits, paidCents } from './domain/expense-money.js';
 import {
   fixQuestion,
   isField,
+  lineQuestion,
   ONLY_EXPENSE,
   plainReply,
   prefixed,
   SKIP_PLACE,
 } from './domain/expense-questions.js';
-import {
-  EMPTY_EXPENSE,
-  newExpense,
-  newLine,
-  withStart,
-} from './domain/new-expense.js';
+import { EMPTY_EXPENSE, newExpense, withStart } from './domain/new-expense.js';
+import { withoutLine, withTypedItem } from './domain/line-edit.js';
+import { nightOfDay } from './domain/spoken-day.js';
 import { nextQuestion, type Question } from './domain/next-question.js';
 import { withAnswer } from './domain/typed-answer.js';
 import { DraftLinesService } from './draft-lines.service.js';
@@ -46,6 +43,7 @@ const EXPIRED = 'Esse lançamento venceu. Mande de novo.';
 const OLD_BUTTON = 'Esse botão era de um resumo antigo. O atual é este:';
 const CANCELED = 'Gasto cancelado. Nada foi gravado.';
 const WAS_CANCELED = 'Esse gasto já foi cancelado. Nada foi gravado.';
+const REMOVE_TEXT = /^(?:tirar|tira|remover)$/i;
 const ONLY_EXPENSE_TEXT = /^outros?(?:[\s,].*)?$/i;
 
 /** O rascunho depois de uma resposta, com o que avisar antes da próxima mensagem. */
@@ -78,7 +76,9 @@ export class ExpenseChatService {
     command: ExpenseCommand,
     sparing: boolean,
   ): Promise<ActionReply> {
-    const night = await this.nightOf(user, command.date);
+    const tonight = await this.tonight(user);
+    const businessDate = nightOfDay(command.day, tonight);
+    const night = await this.entry.night(user, businessDate);
     const details = newExpense(command, night);
     assertMoneyFits(details);
     const open = await this.drafts.listOpen(user.id);
@@ -104,8 +104,26 @@ export class ExpenseChatService {
     return this.set(user, draft, asked, text, sparing);
   }
 
-  /** Muda um campo, vindo da pergunta ou escrito como `valor 38,50`. */
-  async set(
+  /** Mudança escrita, como `valor 38,50`. A quantidade não diz de qual item é: com vários, o bot pergunta. */
+  async edit(
+    user: SessionUser,
+    draft: ActionDraft,
+    question: Question,
+    text: string,
+    sparing: boolean,
+  ): Promise<ActionReply> {
+    const { lines } = draft.details;
+    if (question.field !== 'quantity')
+      return this.set(user, draft, question, text, sparing);
+    if (lines.every(({ supply }) => supply === null))
+      return plainReply('Nenhum item daqui mexe no estoque.');
+    return lines.length > 1
+      ? lineQuestion(draft, 'quantity')
+      : this.set(user, draft, question, text, sparing);
+  }
+
+  /** Aplica a resposta; se ela não servir, repete a pergunta com o motivo. */
+  private async set(
     user: SessionUser,
     draft: ActionDraft,
     question: Question,
@@ -185,10 +203,8 @@ export class ExpenseChatService {
     sparing: boolean,
   ): Promise<ActionReply> {
     const { details } = draft;
-    if (verb === 'campo')
-      return isField(value)
-        ? this.ask(draft, { field: value, line: this.lineFor(details, value) })
-        : fixQuestion(draft);
+    if (verb === 'campo') return this.askField(draft, value);
+    if (verb === 'linha') return this.askLine(draft, value);
     if (verb === 'item') {
       const change = await this.lines.choose(
         details,
@@ -202,6 +218,29 @@ export class ExpenseChatService {
         ? { ...details, expenseTypeId: await this.activeType(Number(value)) }
         : withChosenPlace(details, value);
     return this.advance(user, draft, changed(chosen), sparing);
+  }
+
+  /** `item.2`: o campo e a linha escolhidos na lista. */
+  private async askLine(
+    draft: ActionDraft,
+    value: string,
+  ): Promise<ActionReply> {
+    const [field, position] = value.split('.');
+    const line = Number(position);
+    const exists = isField(field) && draft.details.lines[line] !== undefined;
+    return exists ? this.ask(draft, { field, line }) : fixQuestion(draft);
+  }
+
+  /** Com vários itens, primeiro pergunta de qual deles se fala. */
+  private async askField(
+    draft: ActionDraft,
+    field: string,
+  ): Promise<ActionReply> {
+    if (!isField(field)) return fixQuestion(draft);
+    const isMany = draft.details.lines.length > 1;
+    if (isMany && (field === 'item' || field === 'quantity'))
+      return lineQuestion(draft, field);
+    return this.ask(draft, { field, line: this.lineFor(draft.details, field) });
   }
 
   /** A linha de que se fala: a que espera a escolha, ou a que tem o campo. */
@@ -221,15 +260,15 @@ export class ExpenseChatService {
   ): Promise<Change> {
     switch (field) {
       case 'item':
-        return this.withItem(details, line, text);
+        return this.withItem(details, line, text, await this.tonight(user));
       case 'quantity':
         return changed(await this.lines.withQuantity(details, line, text));
       case 'type':
         return changed({ ...details, expenseTypeId: await this.typeIn(text) });
-      default: {
-        const { businessDate } = await this.entry.night(user);
-        return changed(withAnswer(details, field, text, businessDate));
-      }
+      default:
+        return changed(
+          withAnswer(details, field, text, await this.tonight(user)),
+        );
     }
   }
 
@@ -237,24 +276,15 @@ export class ExpenseChatService {
     details: ExpenseDetails,
     index: number,
     text: string,
+    tonight: string,
   ): Promise<Change> {
     const line = details.lines[index];
-    if (line.name === '') return changed(withStart(details, text));
+    if (line.name === '') return changed(withStart(details, text, tonight));
     if (!line.settled && ONLY_EXPENSE_TEXT.test(text.trim()))
       return this.lines.choose(details, index, ONLY_EXPENSE);
-    const typed = newLine(readItem(text));
-    if (typed.name === '')
-      throw new BadRequestException(`Não entendi "${text.slice(0, 40)}".`);
-    // Só o nome mudou: a quantidade já escrita continua valendo, se servir para o item novo.
-    const { quantity, packageName } = typed.quantity === null ? line : typed;
-    const { amount } = line;
-    const lines = details.lines.with(index, {
-      ...typed,
-      quantity,
-      packageName,
-      amount,
-    });
-    return changed({ ...details, lines });
+    if (REMOVE_TEXT.test(text.trim()) && details.lines.length > 1)
+      return changed(withoutLine(details, index));
+    return changed(withTypedItem(details, index, text));
   }
 
   /** O número da lista de tipos ou o nome dele. */
@@ -275,6 +305,11 @@ export class ExpenseChatService {
   private async activeType(id: number): Promise<number | null> {
     const types = await this.entry.activeTypes();
     return types.some((type) => type.id === id) ? id : null;
+  }
+
+  /** A noite em andamento pela regra do Caixa: até as 6h, a de ontem enquanto estiver aberta. */
+  private async tonight(user: SessionUser): Promise<string> {
+    return (await this.entry.night(user)).businessDate;
   }
 
   /** Guarda a mudança e segue para a próxima pergunta ou para o resumo. */
@@ -338,14 +373,6 @@ export class ExpenseChatService {
     if (!last) return details;
     const expenseTypeId = await this.activeType(last.expenseTypeId);
     return { ...details, expenseTypeId };
-  }
-
-  private async nightOf(user: SessionUser, date: ExpenseCommand['date']) {
-    const current = await this.entry.night(user);
-    if (!date) return current;
-    const businessDate = latestDate(date, current.businessDate);
-    if (businessDate) return this.entry.night(user, businessDate);
-    throw new BadRequestException('Esse dia não existe. Exemplo: dia 29/12');
   }
 
   private async afterTaken(

@@ -6,6 +6,7 @@ const VERBS = [
   'corrigir',
   'cancelar',
   'campo',
+  'linha',
   'item',
   'lugar',
   'tipo',

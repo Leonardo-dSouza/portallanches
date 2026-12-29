@@ -139,7 +139,16 @@ afterAll(async () => {
   await app.close();
 });
 
-describe.each([['um item', ONE_ITEM, 1]])('compra: %s', (_name, text, lots) => {
+const THREE_ITEMS =
+  'comprei 2 caixas refrigerante prova 2 l por 60, 8 de 1L por 56 e 9 bacon prova por 27 no Mercado Exemplo desconto 10';
+const ONLY_TOTAL =
+  'comprei 2 caixas refrigerante prova 2 l, 8 de 1L e 9 bacon prova 143 no Mercado Exemplo';
+
+describe.each([
+  ['um item', ONE_ITEM, 1],
+  ['três itens com valor', THREE_ITEMS, 3],
+  ['três itens só com o total', ONLY_TOTAL, 3],
+])('compra: %s', (_name, text, lots) => {
   it('20 vezes, dois Confirmar juntos: um gasto e um lote por item', async () => {
     await press(await summarize(text));
     for (let round = 2; round <= 21; round += 1) {

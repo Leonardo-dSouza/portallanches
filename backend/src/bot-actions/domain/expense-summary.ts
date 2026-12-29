@@ -5,7 +5,7 @@ import {
 } from '../../assistant/domain/card-format.js';
 import { fromMilli, toMilli } from '../../common/quantity.js';
 import { toCents } from '../../common/money.js';
-import type { ExpenseDetails } from './expense-draft.js';
+import type { DraftLine, ExpenseDetails } from './expense-draft.js';
 import { brlCents, fullCents, paidCents } from './expense-money.js';
 import { itemText } from './expense-text.js';
 
@@ -70,15 +70,41 @@ function moneyLines(
 /**
  * @example stockChange({ before: '10', entering: '24', countUnit: 'un' }) // '10 → 34 un (+24)'
  */
-export function stockChange({
-  before,
-  entering,
-  countUnit,
-}: StockEntry): string {
+export function stockChange(
+  { before, entering, countUnit }: StockEntry,
+  withPlus = true,
+): string {
   const after = fromMilli(toMilli(before) + toMilli(entering));
   const [from, to, plus] = [before, after, entering].map(formatQuantity);
-  return `${from} → ${to} ${countUnit} (+${plus})`;
+  const change = `${from} → ${to} ${countUnit}`;
+  return withPlus ? `${change} (+${plus})` : change;
 }
+
+function itemLine(
+  { supply, typed, amount }: DraftLine,
+  entry: StockEntry | null,
+  index: number,
+): string {
+  const name = `${index + 1}. ${supply?.name ?? typed}`;
+  const priced = amount === null ? name : `${name}: ${brl(amount)}`;
+  const effect = entry ? `estoque ${stockChange(entry, false)}` : 'só o gasto';
+  return `${priced} · ${effect}`;
+}
+
+/** Vários itens: um por linha, com o que cada um faz no estoque. */
+function manyLines(
+  { lines, place }: ExpenseDetails,
+  stock: SummaryContext['stock'],
+): string[] {
+  const items = lines.map((line, index) => itemLine(line, stock[index], index));
+  return place ? [place, ...items] : items;
+}
+
+/** Só com o total, o valor de cada linha é estimado pelo último preço, como na tela. */
+const needsReview = ({ lines }: ExpenseDetails): boolean =>
+  lines.length > 1 &&
+  lines.some(({ supply }) => supply !== null) &&
+  lines.some(({ supply, amount }) => supply === null || amount === null);
 
 const stockLines = (stock: SummaryContext['stock']): string[] => {
   const [entry] = stock;
@@ -101,25 +127,32 @@ export function summaryText(
   details: ExpenseDetails,
   context: SummaryContext,
 ): string {
-  const { night, stock, paidBefore } = context;
-  const { businessDate, place } = details;
-  const total = toCents(night.total);
-  const label = nightLabel(
-    businessDate,
-    context.currentNight,
-    context.calendarDay,
-  );
+  const { stock, paidBefore } = context;
+  const isMany = details.lines.length > 1;
+  const single = [itemText(details), details.place].filter(Boolean).join(' · ');
+  return [
+    titleOf(stock.some(Boolean), paidBefore),
+    ...(isMany ? manyLines(details, stock) : [single]),
+    ...moneyLines(details, paidBefore),
+    ...(needsReview(details) ? ['Valor de cada item: a conferir na tela'] : []),
+    ...nightLines(details, context),
+    ...(isMany ? [] : stockLines(stock)),
+  ].join('\n');
+}
+
+function nightLines(
+  details: ExpenseDetails,
+  { night, typeName, currentNight, calendarDay }: SummaryContext,
+): string[] {
+  const label = nightLabel(details.businessDate, currentNight, calendarDay);
   const closed = night.closed
     ? ', já fechada. O resultado dessa noite vai mudar.'
     : '';
+  const after = brlCents(toCents(night.total) + paidCents(details));
   return [
-    titleOf(stock.some(Boolean), paidBefore),
-    [itemText(details), place].filter(Boolean).join(' · '),
-    ...moneyLines(details, paidBefore),
-    `Tipo: ${context.typeName} · Noite: ${label}${closed}`,
-    `Gastos da noite: ${brl(night.total)} → ${brlCents(total + paidCents(details))}`,
-    ...stockLines(stock),
-  ].join('\n');
+    `Tipo: ${typeName} · Noite: ${label}${closed}`,
+    `Gastos da noite: ${brl(night.total)} → ${after}`,
+  ];
 }
 
 /**
@@ -131,6 +164,11 @@ export function savedText(
   stock: SummaryContext['stock'],
 ): string {
   const paid = brlCents(paidCents(details));
+  const { length } = details.lines;
+  if (length > 1) {
+    const ending = stock.some(Boolean) ? ' Estoque atualizado.' : '';
+    return `Gasto #${id} gravado: ${length} itens, ${paid}.${ending}`;
+  }
   const [entry] = stock;
   if (!entry) return `Gasto #${id} gravado: ${itemText(details)}, ${paid}.`;
   const entered = `+${formatQuantity(entry.entering)} ${entry.countUnit}`;

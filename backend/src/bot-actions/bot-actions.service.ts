@@ -148,7 +148,7 @@ export class BotActionsService implements BotActions {
       case 'fix':
         return fixQuestion(draft);
       case 'set':
-        return this.expenses.set(user, draft, edit, edit.text, sparing);
+        return this.expenses.edit(user, draft, edit, edit.text, sparing);
     }
   }
 

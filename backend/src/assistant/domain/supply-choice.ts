@@ -12,6 +12,9 @@ const glueSizes = (text: string): string =>
     .replace(/(\d)\s*(?:litros?|lts?|l)(?![\p{L}\d])/giu, '$1l')
     .replace(/(\d)\s+(ml|kg|g)(?![\p{L}\d])/giu, '$1$2');
 
+const hasName = (query: string): boolean =>
+  /\p{L}{2}/u.test(query.replace(new RegExp(SIZE, 'gi'), ' '));
+
 /**
  * O insumo certo, quando dá para ter certeza, ou os que combinam.
  *
@@ -31,7 +34,8 @@ export function supplyChoice(
   const { tier, matches } = searchItems(query, items, aliases);
   const options = matches.map(({ id }) => id);
   const isNamed = tier === 'exact' || tier === 'alias';
-  const isSized = tier === 'words' && SIZE.test(query);
+  // Só o tamanho ("1L") não diz qual é, nem quando um insumo só tem esse tamanho.
+  const isSized = tier === 'words' && SIZE.test(query) && hasName(query);
   const isSure = options.length === 1 && (isNamed || isSized);
   return { chosen: isSure ? options[0] : null, options };
 }

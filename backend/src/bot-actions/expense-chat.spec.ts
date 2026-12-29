@@ -125,6 +125,10 @@ describe('perguntas do gasto', () => {
     await chat.say('gasto gelo 20');
     for (const text of [
       'quanto vendi hoje?',
+      'quanto vendi hoje',
+      'qual o estoque de coca',
+      'vendas de hoje',
+      'lucro da semana',
       'linha 1\nlinha 2',
       '1'.repeat(44),
     ])
@@ -303,6 +307,45 @@ describe('uma vez só', () => {
 });
 
 describe('noite do gasto', () => {
+  it.each([
+    ['ontem', 'Noite: 29/12', '2026-12-29'],
+    ['hoje', 'Noite: hoje (30/12)', TONIGHT],
+  ])(
+    '"%s" solto escolhe a noite e sai do nome do item',
+    async (word, label, date) => {
+      const chat = await withHistory();
+      const text = await chat.say(`${COMPLETE} ${word}`);
+      expect(text).toContain('Conserto da chapa · Oficina Exemplo');
+      expect(text).toContain(label);
+      await chat.tap('Confirmar');
+      expect(chat.entry.created.at(-1)?.businessDate).toBe(date);
+    },
+  );
+
+  it('00:30, "ontem" é a noite anterior à que está em andamento', async () => {
+    const chat = await withHistory();
+    chat.now = new Date('2026-12-31T03:30:00Z');
+    expect(await chat.say(`${COMPLETE} ontem`)).toContain('Noite: 29/12');
+  });
+
+  it('o dia dito depois do menu também vale', async () => {
+    const chat = new ChatScene();
+    await chat.press('acao:menu:0:0:gasto');
+    await chat.say('gelo 20 ontem');
+    expect(chat.drafts.rows[0].details).toMatchObject({
+      businessDate: '2026-12-29',
+      lines: [{ name: 'gelo' }],
+    });
+  });
+
+  it('corrigir a noite aceita "ontem"', async () => {
+    const chat = await withHistory();
+    await chat.say(COMPLETE);
+    await chat.tap('Corrigir');
+    await chat.tap('Noite');
+    expect(await chat.say('ontem')).toContain('Noite: 29/12');
+  });
+
   it('passar da meia-noite não muda a noite do resumo', async () => {
     const chat = await withHistory();
     chat.now = new Date('2026-12-31T02:50:00Z');

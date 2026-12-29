@@ -3,6 +3,7 @@ import {
   SUPPLY_FINDER,
   type SupplyFinder,
 } from '../assistant/assistant.api.js';
+import { fromMilli, toMilli } from '../common/quantity.js';
 import {
   MANUAL_EXPENSE_ENTRY,
   type ControlledSupply,
@@ -131,13 +132,16 @@ export class DraftLinesService {
       this.entry.controlledSupplies(),
       this.balance.list(),
     ]);
+    const now = new Map(balances.map((b) => [b.supplyId, b.quantity]));
     return lines.map((line) => {
       const supply = supplies.find(({ id }) => id === line.supply?.id);
       const entering = supply && enteredQuantity(line, supply);
       if (!entering) return null;
-      const now = balances.find(({ supplyId }) => supplyId === supply.id);
-      const { countUnit } = supply;
-      return { before: now?.quantity ?? '0', entering, countUnit };
+      const { id, countUnit } = supply;
+      const before = now.get(id) ?? '0';
+      // O mesmo insumo em duas linhas: a segunda parte do saldo que a primeira deixa.
+      now.set(id, fromMilli(toMilli(before) + toMilli(entering)));
+      return { before, entering, countUnit };
     });
   }
 
