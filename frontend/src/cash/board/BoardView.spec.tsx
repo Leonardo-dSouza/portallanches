@@ -143,8 +143,10 @@ describe('Quadro: a largura não muda debaixo do mouse', () => {
 
 describe('Quadro todo vazio', () => {
   it('mostra uma mensagem, a tecla Novo pedido e o fiado a cobrar', () => {
-    const { board, change } = renderBoard(dayOf([], [NIVALDO]));
+    const { board, change, closed } = renderBoard(dayOf([], [NIVALDO]));
     expect(screen.getByText('Nenhum pedido no quadro')).toBeVisible();
+    // Regressão de 2026-12-28: na grade das colunas, com as três recolhidas, o aviso ficava com 150 px.
+    expect(closed()).toBeUndefined();
     expect(rail(/^1 fiado de outra noite a cobrar$/)).toBeVisible();
     fireEvent.click(rail(/^Novo pedido$/));
     expect(board.newOrders).toBe(1);

@@ -79,19 +79,18 @@ export function BoardView(props: BoardViewProps) {
   const closed = closedColumns(view.shown);
   useWidthChange(closed, keys.actions.hold);
   const dueCount = day.fiadoDue.length;
+  // Fora da grade: as três colunas recolhidas deixavam o aviso com 150 px (2026-12-28).
+  if (!isAnyOpen(view.shown))
+    return <EmptyBoard {...{ dueCount, onNewOrder, onShowList }} />;
   return (
     <div className="board" data-closed={closed}>
-      {!isAnyOpen(view.shown) && (
-        <EmptyBoard {...{ dueCount, onNewOrder, onShowList }} />
-      )}
-      {isAnyOpen(view.shown) && <PreparingColumns {...{ ...props, view }} />}
-      {view.shown.due && (
+      <PreparingColumns {...{ ...props, view }} />
+      {view.shown.due ? (
         <ReceivablesColumn
           {...{ day, due, keys, onShowList }}
           onCollapse={() => view.collapse('due')}
         />
-      )}
-      {isAnyOpen(view.shown) && !view.shown.due && (
+      ) : (
         <ColumnRail
           title="A receber"
           arrived={due.counter.length + due.courier.length}
