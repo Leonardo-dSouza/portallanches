@@ -89,7 +89,7 @@
   @apply text-[0.95rem] font-bold text-ink;
 }
 .board-screen .board-rail b {
-  @apply font-bold text-brand-strong;
+  @apply font-bold text-brand-strong underline underline-offset-2;
 }
 .board-screen .board-rail[data-arrived] span {
   @apply rounded-full bg-ink px-0.5 py-2 font-bold text-surface;
@@ -229,7 +229,7 @@
 /* `relative`: a palavra só do leitor de tela é absoluta e, sem ele, esticava a página em 1024 px. */
 .board-screen .board-add-key,
 .board-screen .board-due-add {
-  @apply relative;
+  @apply relative gap-1;
 }
 .board-screen .board-card-keys .board-add-key {
   @apply ml-auto;
@@ -386,7 +386,7 @@
 .board-screen .board-list .fiado-due-keys .button {
   @apply h-8 px-3 text-[0.8125rem];
 }
-.board-screen .board-list .fiado-due-keys .key-word-extra {
+.board-screen .board-list .key-word-extra {
   @apply sr-only;
 }
 @media (max-width: 68.75rem) {
@@ -395,9 +395,6 @@
   }
   .board-screen .board-list .row-action-keys > .button {
     @apply gap-1 px-2;
-  }
-  .board-screen .board-list .key-word-extra {
-    @apply sr-only;
   }
 }
 /* Sem espaço, tag e Receber descem para baixo do valor em vez de a tabela rolar de lado. */

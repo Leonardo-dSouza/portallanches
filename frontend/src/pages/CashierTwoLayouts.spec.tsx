@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { passStepLock } from '../test-support/board-night';
 import { FakeApiClient } from '../test-support/fake-api-client';
 import {
   click,
@@ -62,7 +63,12 @@ async function launchCashDelivery() {
 async function dispatchAndSettle() {
   await goTo(/^Quadro/);
   await pressIn(await card(1), 'Despachar');
+  // A receber estava vazia, recolhida: a faixa conta o que chegou, e o clique abre na hora.
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'A receber 1 pedido' }),
+  );
   await within(receivables()).findByRole('article', { name: 'Pedido #1' });
+  passStepLock();
   await pressIn(await card(1), 'Motoboy acertou');
   await waitFor(() =>
     expect(screen.queryByRole('article', { name: 'Pedido #1' })).toBeNull(),
@@ -133,7 +139,10 @@ describe('Caixa: um pedido passa pelos dois layouts', () => {
     await waitFor(() => expect(row(1)).toHaveTextContent('Pago · PIX'));
     await toBoard();
     await goTo(/^Quadro/);
-    expect(within(receivables()).queryByRole('article')).toBeNull();
+    expect(await card(1)).toHaveTextContent('PIX');
+    expect(
+      screen.getByRole('button', { name: 'A receber nada agora' }),
+    ).toBeInTheDocument();
   });
 
   it('pedido editado no novo aparece com os itens certos no antigo', async () => {
