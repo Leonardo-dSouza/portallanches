@@ -4,7 +4,7 @@ import { useAuth } from '../auth/auth-context';
 import { formatDateWithWeekday } from '../history/date-keys';
 import { BackToTodayKey } from './BackToTodayKey';
 import { DayPicker } from './DayPicker';
-import { openAccountsSummary } from './open-accounts';
+import { openAccountsSummary, type OpenAccountsSummary } from './open-accounts';
 import type { CashDay } from './use-cash-day';
 
 const STATUS_LABEL = { OPEN: 'Aberto', CLOSED: 'Fechado' } as const;
@@ -19,6 +19,8 @@ interface CashHeaderProps {
   onShowOpenAccounts(): void;
   /** Presente enquanto a noite espera o troco inicial e o diálogo está fechado (hotfix 2026-11-13). */
   onOpenDrawer?: () => void;
+  /** O A pagar já somado (layout novo: conta o fiado a cobrar); null esconde a tecla. */
+  openSummary?: OpenAccountsSummary | null;
 }
 
 /**
@@ -45,9 +47,17 @@ export function OpenDrawerKey({ onOpen }: { onOpen?: () => void }) {
  * O A pagar no topo do caixa (card 8, 2026-11-08): a conta aberta não pode sumir na lista. Só
  * na noite aberta e só quando tem; o clique leva ao filtro A pagar.
  */
-function OpenAccountsKey({ day, onShow }: { day: CashDay; onShow(): void }) {
-  const { count, total } = openAccountsSummary(day.orders);
-  if (day.closing.status !== 'OPEN' || count === 0) return null;
+function OpenAccountsKey({
+  day,
+  summary = openAccountsSummary(day.orders),
+  onShow,
+}: {
+  day: CashDay;
+  summary?: OpenAccountsSummary | null;
+  onShow(): void;
+}) {
+  if (day.closing.status !== 'OPEN' || !summary?.count) return null;
+  const { count, total } = summary;
   return (
     <button
       type="button"
@@ -68,6 +78,7 @@ export function CashHeader({
   onPickDate,
   onShowOpenAccounts,
   onOpenDrawer,
+  openSummary,
 }: CashHeaderProps) {
   const { businessDate, status } = day.closing;
   // O caixa fica na noite em andamento (2026-10-15): dia passado é com o admin.
@@ -85,7 +96,11 @@ export function CashHeader({
         {STATUS_LABEL[status]}
       </span>
       <OpenDrawerKey onOpen={onOpenDrawer} />
-      <OpenAccountsKey day={day} onShow={onShowOpenAccounts} />
+      <OpenAccountsKey
+        day={day}
+        summary={openSummary}
+        onShow={onShowOpenAccounts}
+      />
       {isAdmin && (
         <DayPicker
           value={businessDate}

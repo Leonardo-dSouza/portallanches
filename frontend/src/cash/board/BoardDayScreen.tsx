@@ -13,6 +13,7 @@ import { boardColumns } from './board-columns';
 import { BoardOrders, type OrdersView } from './BoardOrders';
 import { BoardTabs, UndoLine, type BoardTabId } from './BoardTabs';
 import { ALL_BOARD_ORDERS, type BoardListCriteria } from './list-criteria';
+import { openDueSummary } from './open-due';
 import { OrderCounters } from './OrderCounters';
 import { OrderDesk } from './OrderDesk';
 import { useOrderSlots, type OrderSlots } from './use-order-slots';
@@ -102,10 +103,7 @@ function TopRow({ screen, nav, actions }: PartProps) {
         <OpenDrawerKey onOpen={openDrawerAction(opening)} />
       )}
       {nav.tab === 'new' && day.closing.status === 'OPEN' && (
-        <OrderCounters
-          orders={day.orders}
-          onOpenBoard={() => nav.setTab('board')}
-        />
+        <OrderCounters day={day} onOpenBoard={() => nav.setTab('board')} />
       )}
       {showsOrders(nav.tab) && (
         <UndoLine step={actions.lastStep} onUndo={actions.undo} />
@@ -131,6 +129,10 @@ function NightTitle({ screen, nav }: Omit<PartProps, 'actions'>) {
       onPickDate={screen.onPickDate}
       onShowOpenAccounts={() => nav.setTab('board')}
       onOpenDrawer={openDrawerAction(screen.opening)}
+      // Na Lista o filtro A pagar, logo abaixo, já diz o número.
+      openSummary={
+        nav.tab === 'list' ? null : openDueSummary(day.orders, day.fiadoDue)
+      }
     />
   );
 }

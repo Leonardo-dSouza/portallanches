@@ -1,8 +1,8 @@
-import type { Order } from '../../api/types';
 import { useAppSettings } from '../../settings/app-settings-context';
-import { quickCounts } from '../order-filters';
+import type { CashDay } from '../use-cash-day';
 import { useNow } from '../use-now';
 import { boardCounts } from './board-columns';
+import { openDueSummary } from './open-due';
 
 function CounterKey(props: {
   label: string;
@@ -26,18 +26,19 @@ function CounterKey(props: {
 /**
  * Os três números da noite no canto da aba Novo pedido; cada um abre o Quadro.
  *
- * @example <OrderCounters orders={day.orders} onOpenBoard={showBoard} />
+ * @example <OrderCounters day={day} onOpenBoard={showBoard} />
  */
 export function OrderCounters({
-  orders,
+  day,
   onOpenBoard,
 }: {
-  orders: Order[];
+  day: CashDay;
   onOpenBoard(): void;
 }) {
   const { orderWaitLimits } = useAppSettings();
+  const { orders, fiadoDue } = day;
   const { preparing, late } = boardCounts(orders, useNow(), orderWaitLimits);
-  const { open } = quickCounts(orders, 0);
+  const open = openDueSummary(orders, fiadoDue).count;
   return (
     <>
       <CounterKey label="Em preparo" count={preparing} onPress={onOpenBoard} />

@@ -195,6 +195,35 @@ describe('Novo pedido: contadores', () => {
     }
   });
 
+  it('A pagar é um número só: contador, topo e filtro contam o fiado a cobrar', async () => {
+    const api = boardNightApi();
+    api.fiado.due = [
+      {
+        orderId: 900,
+        dayNumber: 7,
+        businessDate: '2026-09-18',
+        type: 'COUNTER',
+        amount: '46.00',
+        paidTotal: '20.00',
+        remaining: '26.00',
+        dueDate: '2026-09-22',
+        customerId: 9,
+        customerName: 'Nivaldo',
+        customerPhone: null,
+      },
+    ];
+    await open(api);
+    expect(screen.getByRole('button', { name: 'A pagar 3' })).toBeVisible();
+    await goTo('Gastos');
+    // 39,20 e 34,10 do balcão mais os 26,00 que faltam do fiado.
+    expect(
+      screen.getByRole('button', { name: 'A pagar: 3 · R$ 99,30' }),
+    ).toBeVisible();
+    await goTo('Lista');
+    expect(screen.queryByRole('button', { name: /^A pagar:/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^A pagar ?3$/ })).toBeVisible();
+  });
+
   it('Atrasado só fica vermelho acima de zero', async () => {
     const api = boardNightApi();
     api.orders = [nightOrder(1, 2, {})];

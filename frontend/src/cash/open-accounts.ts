@@ -12,15 +12,17 @@ export function openAccountsOf(orders: Order[]): Order[] {
   return orders.filter((order) => !isCanceled(order) && isOpenAccount(order));
 }
 
+export interface OpenAccountsSummary {
+  count: number;
+  total: Money;
+}
+
 /**
  * Quantas contas A pagar e quanto somam, para o topo do caixa.
  *
  * @example openAccountsSummary(day.orders) // { count: 2, total: '35.20' }
  */
-export function openAccountsSummary(orders: Order[]): {
-  count: number;
-  total: Money;
-} {
+export function openAccountsSummary(orders: Order[]): OpenAccountsSummary {
   const open = openAccountsOf(orders);
   const cents = open.reduce((sum, o) => sum + moneyToCents(o.amount), 0);
   return { count: open.length, total: centsToMoney(cents) };
