@@ -362,9 +362,12 @@
 }
 /* iFood em vermelho, a pedido do usuário (2026-12-28; antes quase escondido): o pedido dele tem
    prioridade. Cheio só quando escolhido; nos pedidos, o vermelho cheio é do atraso. */
-.board-screen .order-form .type-choice .type-key-quiet {
+.board-screen
+  .order-form
+  .type-choice
+  .type-key-quiet:not(:has(input:checked)) {
   @apply border-2 border-danger px-[0.6rem] text-[0.8125rem] font-bold text-danger;
 }
 .board-screen .order-form .type-choice .type-key-quiet:has(input:checked) {
-  @apply bg-danger text-surface;
+  @apply border-2 border-danger bg-danger px-[0.6rem] text-[0.8125rem] font-bold text-surface;
 }
