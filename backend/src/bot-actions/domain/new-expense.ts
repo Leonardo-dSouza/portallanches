@@ -1,0 +1,70 @@
+import { BadRequestException } from '@nestjs/common';
+import {
+  parseExpense,
+  type ExpenseCommand,
+  type TypedItem,
+} from './expense-command.js';
+import type { DraftLine, ExpenseDetails } from './expense-draft.js';
+import { START_TEXT } from './expense-questions.js';
+
+/** O item escrito, ainda sem saber se é um insumo. */
+export const newLine = ({
+  typed,
+  name,
+  quantity,
+  unit,
+}: TypedItem): DraftLine => ({
+  typed,
+  name,
+  quantity,
+  packageName: unit,
+  supply: null,
+  settled: false,
+  amount: null,
+});
+
+/**
+ * O rascunho que nasce do que foi escrito; o que falta fica nulo e vira pergunta.
+ *
+ * @example newExpense(parseExpense('gasto gelo 20')!, { businessDate: '2026-12-30', closed: false }).amount // '20.00'
+ */
+export const newExpense = (
+  command: ExpenseCommand,
+  night: { businessDate: string; closed: boolean },
+): ExpenseDetails => ({
+  lines: [newLine(command.item)],
+  amount: command.amount,
+  amountIs: command.amountIs,
+  discount: command.discount,
+  place: command.place,
+  placeSettled: command.place !== null,
+  expenseTypeId: null,
+  businessDate: night.businessDate,
+  nightClosed: night.closed,
+  summarized: false,
+  asked: null,
+});
+
+/**
+ * Junta a resposta de "o que foi?" ao que já se sabia. Com o valor já dito, um número no começo é a quantidade.
+ *
+ * @example withStart({ ...details, amount: null }, 'gelo 20 no Mercado Exemplo').amount // '20.00'
+ */
+export function withStart(
+  details: ExpenseDetails,
+  text: string,
+): ExpenseDetails {
+  const word = details.amount === null ? 'gasto' : 'comprei';
+  const command = parseExpense(`${word} ${text}`);
+  if (!command || command.item.name === '')
+    throw new BadRequestException(START_TEXT);
+  const place = command.place ?? details.place;
+  return {
+    ...details,
+    lines: [newLine(command.item)],
+    amount: details.amount ?? command.amount,
+    discount: command.discount ?? details.discount,
+    place,
+    placeSettled: place !== null,
+  };
+}

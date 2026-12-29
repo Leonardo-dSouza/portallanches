@@ -121,6 +121,7 @@ export interface ExpenseNight {
 export interface ManualExpenseEntry {
   /** Tipos ativos, do mais usado nos últimos 90 dias para o menos. */
   activeTypes(): Promise<{ id: number; name: string }[]>;
+  /** Ativos, do mais comprado para o menos. */
   controlledSupplies(): Promise<ControlledSupply[]>;
   /** O último gasto não cancelado desse insumo ou, sem insumo, com essa descrição. */
   lastLike(like: {

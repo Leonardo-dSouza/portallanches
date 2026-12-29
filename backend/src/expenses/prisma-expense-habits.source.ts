@@ -23,7 +23,7 @@ export class PrismaExpenseHabitsSource implements ExpenseHabitsSource {
   async controlledSupplies(): Promise<ControlledSupply[]> {
     const rows = await this.prisma.supply.findMany({
       where: { active: true, deductOnSale: true },
-      orderBy: { name: 'asc' },
+      orderBy: [{ expenseItems: { _count: 'desc' } }, { name: 'asc' }],
       select: {
         id: true,
         name: true,

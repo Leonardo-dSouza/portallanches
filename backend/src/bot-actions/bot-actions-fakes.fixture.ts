@@ -55,7 +55,9 @@ export class FakeActionDrafts implements ActionDraftRepository {
   }
 
   async find(userId: number, id: number): Promise<StoredDraft | null> {
-    return this.rows.find((r) => r.id === id && r.userId === userId) ?? null;
+    const row = this.rows.find((r) => r.id === id && r.userId === userId);
+    // Cópia, como o banco: quem leu não vê a mudança que veio depois.
+    return row ? { ...row } : null;
   }
 
   async listOpen(userId: number): Promise<ActionDraft[]> {

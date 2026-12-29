@@ -38,6 +38,7 @@ const DETAILS = z.object({
         'type',
         'date',
       ]),
+      line: z.number().int().min(0),
       until: z.iso.datetime(),
     })
     .nullable(),

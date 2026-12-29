@@ -14,6 +14,7 @@ export interface DraftLine {
   settled: boolean;
   /** Na embalagem de `packageName`, ou na unidade de contagem quando ela é nula. */
   quantity: string | null;
+  /** Até o item ser escolhido, a palavra que a pessoa escreveu ("caixas"); depois, o nome no cadastro. */
   packageName: string | null;
   /** Valor só desta linha; nulo quando a pessoa deu só o total. */
   amount: string | null;
@@ -37,7 +38,7 @@ export interface ExpenseDetails {
   nightClosed: boolean;
   /** Já mostrou o resumo: não some quando começa outro lançamento. */
   summarized: boolean;
-  asked: { field: AskedField; until: string } | null;
+  asked: { field: AskedField; line: number; until: string } | null;
 }
 
 export interface ActionDraft {
