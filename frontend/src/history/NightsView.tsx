@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { createAdminApi } from '../api/admin-api';
 import { useApi } from '../api/api-context';
+import type { PeriodReport } from '../api/types';
+import { DiscountsFigure } from '../cash/DiscountsFigure';
 import type { DateRange } from '../api/types';
 import { IfoodReportFigures } from '../cash/IfoodReportFigures';
 import { LoadFailure } from '../catalog/LoadFailure';
@@ -15,6 +17,21 @@ interface NightsViewProps {
   range: DateRange | null;
   /** Dia da semana vindo do link "Ver as sextas em Noites" (`?dia=`). */
   initialWeekday: number | null;
+}
+
+/** Os descontos do período num quadro só deles; sem nenhum, nada. */
+function PeriodDiscounts({
+  discounts,
+}: Pick<PeriodReport['totals'], 'discounts'>) {
+  if (!discounts || discounts.count === 0) return null;
+  return (
+    <section className="report-section">
+      <h2>Descontos</h2>
+      <dl className="report">
+        <DiscountsFigure discounts={discounts} />
+      </dl>
+    </section>
+  );
 }
 
 /**
@@ -50,6 +67,7 @@ export function NightsView({ range, initialWeekday }: NightsViewProps) {
       {/* iFood à parte (2026-11-23): fora das colunas de vendas da tabela. */}
       {report && range && (
         <div className="report-sections">
+          <PeriodDiscounts discounts={report.totals.discounts} />
           <IfoodReportFigures ifood={report.totals.ifood} />
         </div>
       )}

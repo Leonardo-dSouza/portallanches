@@ -174,3 +174,27 @@ describe('eventText', () => {
     ).toBe('Pagar em: 25/10 → sem data (caixa)');
   });
 });
+
+describe('eventText: desconto (card 23)', () => {
+  const discounted: OrderSnapshot = {
+    ...SNAPSHOT,
+    amount: '13.60',
+    discount: { total: '22.00', reason: 'aniversário' },
+  };
+
+  it('lançado com desconto diz quanto, o motivo e quem liberou', () => {
+    const created = event(
+      { kind: 'CREATED', order: discounted },
+      { managerAuthorized: true, managerName: 'Carlos' },
+    );
+    expect(eventText(created, METHODS)).toBe(
+      'Lançado: R$ 13,60 · desconto R$ 22,00 (aniversário) · Dinheiro · 2× X Salada (caixa, liberado por Carlos)',
+    );
+  });
+
+  it('alterado mostra o desconto de antes e o de depois', () => {
+    const before = { ...discounted, discount: { total: '5.00', reason: null } };
+    const removed = event({ kind: 'EDITED', before, after: SNAPSHOT });
+    expect(eventText(removed, METHODS)).toContain('desconto R$ 5,00 → nenhum');
+  });
+});

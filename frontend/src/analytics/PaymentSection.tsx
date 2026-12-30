@@ -1,5 +1,6 @@
 import type { AnalyticsReport } from '../api/analytics-types';
 import { formatMoney } from '../api/money';
+import { DiscountsFigure } from '../cash/DiscountsFigure';
 import {
   Figure,
   PaymentFigures,
@@ -13,6 +14,7 @@ type PaymentData = Pick<
   | 'withoutPaymentMethod'
   | 'fiadoToReceive'
   | 'splitOrdersCount'
+  | 'discounts'
 >;
 
 /**
@@ -39,6 +41,7 @@ export function PaymentSection({ report }: { report: PaymentData }) {
             value={formatMoney(fiadoToReceive.total)}
           />
         )}
+        <DiscountsFigure discounts={report.discounts} />
         <SplitOrdersNote count={report.splitOrdersCount} />
       </dl>
     </AnalyticsSection>

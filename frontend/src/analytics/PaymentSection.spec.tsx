@@ -31,4 +31,14 @@ describe('PaymentSection: nota de pedidos divididos', () => {
     render(<PaymentSection report={{ ...baseData, splitOrdersCount: 0 }} />);
     expect(screen.queryByText(/pedido.*dividido/)).toBeNull();
   });
+
+  it('mostra os descontos do período (card 23)', () => {
+    const discounts = { count: 3, total: '61.06' };
+    render(
+      <PaymentSection
+        report={{ ...baseData, splitOrdersCount: 0, discounts }}
+      />,
+    );
+    expect(screen.getByText('Descontos (3)')).toBeInTheDocument();
+  });
 });

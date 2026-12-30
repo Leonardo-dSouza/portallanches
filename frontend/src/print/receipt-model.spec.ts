@@ -273,3 +273,38 @@ describe('addedReceipt (card 8, 2026-11-08)', () => {
     expect(added.payment).toEqual(['Dinheiro · Pago']);
   });
 });
+
+describe('desconto na comanda impressa (card 23, 2026-12-30)', () => {
+  const discount = {
+    total: '8.60',
+    own: { kind: 'CLOSE_AT', amount: '8.60' },
+    reason: 'amigo da casa',
+  } as const;
+
+  it('balcão: Itens pelo preço normal, Desconto e Total, sem o motivo', () => {
+    const order = orderFixture({ items: [SALADA], amount: '27.00', discount });
+    const receipt = fullReceipt(order, DAY);
+    expect(receipt.totals).toEqual([
+      { label: 'Itens', value: 'R$ 35,60' },
+      { label: 'Desconto', value: '−R$ 8,60' },
+      { label: 'Total', value: 'R$ 27,00' },
+    ]);
+    expect(JSON.stringify(receipt)).not.toContain('amigo');
+  });
+
+  it('entrega: a taxa vem depois do desconto', () => {
+    const order = orderFixture({
+      type: 'DELIVERY',
+      deliveryFee: '5.00',
+      items: [SALADA],
+      amount: '32.00',
+      discount,
+    });
+    expect(fullReceipt(order, DAY).totals.map((t) => t.value)).toEqual([
+      'R$ 35,60',
+      '−R$ 8,60',
+      'R$ 5,00',
+      'R$ 32,00',
+    ]);
+  });
+});

@@ -322,3 +322,26 @@ describe('ReportFigures', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('ReportFigures: descontos (card 23)', () => {
+  const discounts = { count: 2, total: '61.06' };
+
+  it('mostra a quantidade e a soma', () => {
+    render(<ReportFigures report={{ ...REPORT, discounts }} />);
+    expect(screen.getByText('Descontos (2)')).toBeInTheDocument();
+    expect(screen.getByText('R$ 61,06')).toBeInTheDocument();
+  });
+
+  it('na contagem cega o caixa também vê', () => {
+    const blind = { ...REPORT, byPaymentMethod: undefined, discounts };
+    render(<ReportFigures report={blind} />);
+    expect(screen.getByText(/contagem cega/)).toBeInTheDocument();
+    expect(screen.getByText('Descontos (2)')).toBeInTheDocument();
+  });
+
+  it('sem nenhum, a linha não aparece', () => {
+    const none = { count: 0, total: '0.00' };
+    render(<ReportFigures report={{ ...REPORT, discounts: none }} />);
+    expect(screen.queryByText(/^Descontos/)).toBeNull();
+  });
+});

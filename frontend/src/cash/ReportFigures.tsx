@@ -7,6 +7,7 @@ import { costOf } from '../staff-consumption/consumption-cost';
 import { DrawerFigures } from './DrawerFigures';
 import { FiadoReceivedFigures, FiadoSoldFigures } from './FiadoReportFigures';
 import { IfoodReportFigures } from './IfoodReportFigures';
+import { DiscountsFigure } from './DiscountsFigure';
 import { Figure, PaymentFigures, SplitOrdersNote } from './PaymentFigures';
 
 /** @example deliveriesLabel(1) // '1 entrega' */
@@ -112,6 +113,16 @@ function ReceivedLine({ report }: { report: ClosingReport }) {
   );
 }
 
+/** Os descontos dados, também na contagem cega: o caixa vê a soma (decisão de 2026-12-30). */
+function DiscountsLine({ report }: { report: ClosingReport }) {
+  if (!report.discounts || report.discounts.count === 0) return null;
+  return (
+    <dl className="report">
+      <DiscountsFigure discounts={report.discounts} />
+    </dl>
+  );
+}
+
 /**
  * Vendas (2026-11-01): o faturamento, feito dos pedidos sem o fiado e do recebido de fiado, tudo
  * que entrou em cada forma e, por último, os cancelados com o motivo. O fiado vendido na noite
@@ -146,6 +157,7 @@ function SalesFigures({ report }: { report: ClosingReport }) {
           )}
         <SplitOrdersNote count={report.splitOrdersCount ?? 0} />
       </dl>
+      <DiscountsLine report={report} />
       <OpenAccountsFigure report={report} />
       <CanceledFigures canceled={report.canceled} />
     </section>
@@ -161,6 +173,7 @@ function SalesOrBlind({ report }: { report: ClosingReport }) {
       <p className="hint">
         As vendas aparecem depois de fechar (contagem cega).
       </p>
+      <DiscountsLine report={report} />
     </section>
   );
 }

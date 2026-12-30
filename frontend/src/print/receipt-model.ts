@@ -14,6 +14,7 @@ import type {
 import type { StaffConsumption } from '../api/staff-consumption-types';
 import { formatAddress } from '../cash/address';
 import { treeOfOrderItems } from '../cash/item-tree';
+import { minusMoney } from '../cash/discount/discount-labels';
 import { carryOf, describeOrder } from '../cash/order-description';
 import { isOpenAccount } from '../cash/order-filters';
 import { formatOrderTime } from '../cash/order-time';
@@ -109,14 +110,25 @@ function addressLines(order: Order, day: ReceiptContext): string[] {
   ]);
 }
 
+/**
+ * Itens, Desconto (a soma, numa linha só: card 23, 2026-12-30), Taxa e Total; no balcão sem
+ * desconto, só o Total. O motivo do desconto não vai para o papel.
+ */
 function totals(order: Order): ReceiptTotal[] {
   const total = { label: 'Total', value: formatMoney(order.amount) };
-  if (order.type !== 'DELIVERY' || !order.deliveryFee) return [total];
+  const fee = order.type === 'DELIVERY' ? order.deliveryFee : null;
+  const discount = order.discount?.total;
+  if (!fee && !discount) return [total];
   const itemsCents =
-    moneyToCents(order.amount) - moneyToCents(order.deliveryFee);
+    moneyToCents(order.amount) -
+    moneyToCents(fee ?? '0.00') +
+    moneyToCents(discount ?? '0.00');
   return [
     { label: 'Itens', value: formatMoney(centsToMoney(itemsCents)) },
-    { label: 'Taxa', value: formatMoney(order.deliveryFee) },
+    ...(discount
+      ? [{ label: 'Desconto', value: minusMoney(moneyToCents(discount)) }]
+      : []),
+    ...(fee ? [{ label: 'Taxa', value: formatMoney(fee) }] : []),
     total,
   ];
 }

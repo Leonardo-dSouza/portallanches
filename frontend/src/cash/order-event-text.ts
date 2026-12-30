@@ -25,6 +25,13 @@ function paymentOf(snapshot: OrderSnapshot, methods: PaymentMethod[]): string {
   return describePayment(method, snapshot.paymentMode);
 }
 
+/** @example discountText({ total: '22.00', reason: 'aniversário' }) // 'R$ 22,00 (aniversário)' */
+function discountText({ discount }: OrderSnapshot): string {
+  if (!discount) return 'nenhum';
+  const total = formatMoney(discount.total);
+  return discount.reason ? `${total} (${discount.reason})` : total;
+}
+
 /** "rótulo antes → depois", ou null quando não mudou. */
 function changedPair(label: string, was: string, now: string): string | null {
   return was === now ? null : `${label} ${was} → ${now}`;
@@ -42,6 +49,7 @@ function changes(
   const parts = [
     itemsChangeText(before.items, after.items),
     changedPair('valor', formatMoney(before.amount), formatMoney(after.amount)),
+    changedPair('desconto', discountText(before), discountText(after)),
     changedPair(
       'pagamento',
       paymentOf(before, methods),
@@ -85,7 +93,13 @@ function detailsText(
   const { details } = event;
   if (details.kind === 'CREATED') {
     const { order } = details;
-    return `Lançado: ${formatMoney(order.amount)} · ${paymentOf(order, methods)} · ${order.items}`;
+    const discount = order.discount && `desconto ${discountText(order)}`;
+    return [
+      `Lançado: ${formatMoney(order.amount)}`,
+      ...(discount ? [discount] : []),
+      paymentOf(order, methods),
+      order.items,
+    ].join(' · ');
   }
   if (details.kind === 'EDITED')
     return `Alterado: ${changes(details.before, details.after, methods)}`;

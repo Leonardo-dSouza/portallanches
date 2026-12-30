@@ -7,10 +7,11 @@ import {
   Printer,
 } from 'lucide-react';
 import type { CashApi } from '../api/cash-api';
-import { formatMoney } from '../api/money';
+import { formatMoney, moneyToCents } from '../api/money';
 import type { Order } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { formatAddress } from './address';
+import { minusMoney } from './discount/discount-labels';
 import type { FiadoDetailActions } from './fiado-detail-actions';
 import { ItemsTable } from './ItemsTable';
 import { treeOfOrderItems } from './item-tree';
@@ -79,9 +80,19 @@ function OrderItems({ order, day }: { order: Order; day: CashDay }) {
   return <ItemsTable rows={treeOfOrderItems(order.items)} menu={day.menu} />;
 }
 
+/** @example discountLabel('aniversário') // 'Desconto (aniversário)' */
+const discountLabel = (reason: string | null) =>
+  reason ? `Desconto (${reason})` : 'Desconto';
+
 function OrderTotals({ order, day }: { order: Order; day: CashDay }) {
   return (
     <dl className="report order-details-totals">
+      {order.discount && (
+        <Figure
+          label={discountLabel(order.discount.reason)}
+          value={minusMoney(moneyToCents(order.discount.total))}
+        />
+      )}
       {order.type === 'DELIVERY' && order.deliveryFee && (
         <Figure
           label="Taxa de entrega"
