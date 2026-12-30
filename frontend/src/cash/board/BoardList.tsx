@@ -39,7 +39,11 @@ export function BoardList(props: BoardListProps) {
     return (
       <EmptyState
         title="Nenhum pedido neste dia"
-        hint="Use a aba Novo pedido para lançar o primeiro."
+        hint={
+          day.closing.status === 'CLOSED'
+            ? 'A noite fechou sem pedidos.'
+            : 'Use a aba Novo pedido para lançar o primeiro.'
+        }
       />
     );
   const orders = newestFirst(day.orders).filter((order) =>

@@ -111,16 +111,22 @@
   @apply h-8 px-2.5 text-[0.8125rem];
 }
 
-/* ---- O que era a barra de cima, no fim da linha das abas ---- */
+/* ---- O canto do caixa, no lugar da barra de cima ---- */
 .shell-corner {
-  @apply flex items-center gap-1 border-l border-line-strong pl-1.5;
+  @apply flex items-center gap-1.5 border-l border-line-strong pl-2;
 }
-.shell-corner-link {
-  @apply inline-flex h-8 items-center rounded-control px-2 font-display text-base font-[650] text-ink;
+/* Largura fixa: "Caixa" e "Estoque" ocupam o mesmo lugar, e clicar ali alterna sem mirar de novo. */
+.shell-corner .shell-swap {
+  @apply h-8 w-[5.25rem] justify-center px-0 text-[0.9375rem];
 }
-.shell-corner-link:hover {
-  @apply bg-sunken;
+/* O Estoque rola e o Quadro não: sem a faixa reservada, a barra de rolagem empurrava a tecla 15 px. */
+html:has(.shell-corner) {
+  scrollbar-gutter: stable;
 }
-.shell-corner-link:focus-visible {
-  @apply outline-2 outline-offset-0 outline-focus;
+/* A linha de cima do Estoque, na altura da linha das abas do Caixa. */
+.stock-top {
+  @apply mb-2.5 flex h-10 items-center justify-between gap-3;
+}
+.stock-top > h1 {
+  @apply text-2xl;
 }

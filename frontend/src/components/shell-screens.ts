@@ -16,7 +16,7 @@ interface ShellScreen {
   wideOnly?: boolean;
 }
 
-/** As telas só do admin, depois de Caixa e Estoque: na barra de cima e no menu do Caixa. */
+/** As telas só do admin, depois de Caixa e Estoque: na barra de cima. */
 export const ADMIN_SCREENS: readonly ShellScreen[] = [
   { to: '/analise', label: 'Análise', Icon: ChartColumn },
   { to: '/compras', label: 'Compras', Icon: ShoppingBasket, wideOnly: true },

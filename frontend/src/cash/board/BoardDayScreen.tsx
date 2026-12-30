@@ -15,7 +15,7 @@ import { useAppSettings } from '../../settings/app-settings-context';
 import { useNow } from '../use-now';
 import { boardCounts } from './board-columns';
 import { BoardOrders, type OrdersView } from './BoardOrders';
-import { BoardTabs, UndoLine, type BoardTabId } from './BoardTabs';
+import { BoardTabs, shownTab, UndoLine, type BoardTabId } from './BoardTabs';
 import {
   ALL_BOARD_ORDERS,
   matchesBoardList,
@@ -54,8 +54,8 @@ interface BoardNav {
 }
 
 /**
- * A aba aberta e os filtros da Lista. O Caixa abre no Quadro (2026-12-29, era Novo pedido); a noite
- * fechada não tem Quadro, e quem estava nele vê a Lista.
+ * A aba aberta e os filtros da Lista. O Caixa abre no Quadro (2026-12-29, era Novo pedido) e, na
+ * noite fechada, no Relatório.
  */
 function useBoardNav(props: BoardDayScreenProps): BoardNav {
   const { editExpenseId, initialTab, day } = props;
@@ -63,8 +63,7 @@ function useBoardNav(props: BoardDayScreenProps): BoardNav {
   const [chosen, setTab] = useState<BoardTabId>(
     editExpenseId === null ? first : 'expenses',
   );
-  const closed = day.closing.status === 'CLOSED';
-  const tab = closed && chosen === 'board' ? 'list' : chosen;
+  const tab = shownTab(chosen, day.closing.status === 'CLOSED');
   const [criteria, setCriteria] = useState(ALL_BOARD_ORDERS);
   return { tab, setTab, criteria, setCriteria };
 }
@@ -79,9 +78,8 @@ function showsNight({ tab }: BoardNav, date: string | null): boolean {
 }
 
 /** Novo pedido e o quadro ocupam a janela inteira, sem rolar a página. */
-function fillsScreen({ tab }: BoardNav, day: CashDay): boolean {
-  if (tab === 'new') return day.closing.status === 'OPEN';
-  return tab === 'board';
+function fillsScreen({ tab }: BoardNav): boolean {
+  return tab === 'new' || tab === 'board';
 }
 
 const showsOrders = (tab: BoardTabId): tab is OrdersView =>
@@ -130,7 +128,6 @@ function useTabCounts(day: CashDay) {
 function NightCounters({ screen, nav }: Omit<PartProps, 'actions'>) {
   const { day, date } = screen;
   if (nav.tab !== 'new' || date !== null) return null;
-  if (day.closing.status !== 'OPEN') return null;
   const onOpenBoard = () => nav.setTab('board');
   return (
     <>
@@ -163,7 +160,7 @@ function TopRow({ screen, nav, actions }: PartProps) {
           onRefresh={screen.onChanged}
         />
       )}
-      <ShellCorner />
+      <ShellCorner target="estoque" />
     </BoardTabs>
   );
 }
@@ -195,8 +192,16 @@ function TabPanel(props: PartProps & { slots: OrderSlots }) {
     );
   }
   const shared = { cash, day, onChanged };
+  const onReopened = () => {
+    // Quem reabre segue no Relatório: sem isso a tela pulava para o Quadro.
+    nav.setTab('report');
+    onChanged();
+  };
   return (
-    <SideTab tab={tab} {...{ shared, onClosed, date, today, editExpenseId }} />
+    <SideTab
+      tab={tab}
+      {...{ shared, onClosed, onReopened, date, today, editExpenseId }}
+    />
   );
 }
 
@@ -213,7 +218,7 @@ export function BoardDayScreen(screen: BoardDayScreenProps) {
   return (
     <section
       className="cash-screen board-screen"
-      data-fill={fillsScreen(nav, screen.day) || undefined}
+      data-fill={fillsScreen(nav) || undefined}
     >
       <TopRow {...{ screen, nav, actions }} />
       {screen.date !== null && (

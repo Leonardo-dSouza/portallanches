@@ -22,7 +22,7 @@ function LogoutItem() {
 
 /**
  * A tecla de configurações do cabeçalho (2026-12-29): junta o que se usa pouco, trocar o layout do
- * Caixa e sair da conta. `children` entra em cima (o usuário e as telas do admin, na linha do Caixa).
+ * Caixa e sair da conta. `children` entra em cima (quem está logado, onde não há barra).
  *
  * @example <SettingsMenu />
  */

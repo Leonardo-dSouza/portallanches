@@ -51,8 +51,8 @@ function ShellHeader() {
 
 /**
  * Moldura das telas logadas: cabeçalho com usuário e configurações. Lê as configurações da
- * comanda (marca do artesanal e abreviações) para todas as telas. O Caixa novo traz a navegação na
- * linha das abas, e aí o cabeçalho sai (`useOwnShellBar`).
+ * comanda (marca do artesanal e abreviações) para todas as telas. Para o caixa no layout novo, a
+ * tela traz a própria navegação e o cabeçalho sai (`useOwnShellBar`).
  */
 export function AppShell() {
   const api = useApi();

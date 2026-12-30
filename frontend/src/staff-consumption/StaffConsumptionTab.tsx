@@ -11,10 +11,17 @@ interface TabProps {
   cash: CashApi;
   day: CashDay;
   onChanged(): void;
+  /** No layout novo a noite reabre só no Relatório (2026-12-29). */
+  canReopen?: boolean;
 }
 
 /** Aba Consumo do caixa (2026-10-23): o lançamento ao lado e a lista do dia, como a aba Gastos. */
-export function StaffConsumptionTab({ cash, day, onChanged }: TabProps) {
+export function StaffConsumptionTab({
+  cash,
+  day,
+  onChanged,
+  canReopen = true,
+}: TabProps) {
   const [editing, setEditing] = useState<StaffConsumption | null>(null);
   const locked = day.closing.status === 'CLOSED';
   const saved = () => {
@@ -27,7 +34,7 @@ export function StaffConsumptionTab({ cash, day, onChanged }: TabProps) {
         <ClosedNotice
           what="consumos"
           closing={day.closing}
-          onReopened={onChanged}
+          onReopened={canReopen ? onChanged : undefined}
         />
       ) : (
         <StaffConsumptionForm

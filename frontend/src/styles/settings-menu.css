@@ -23,11 +23,7 @@
 .settings-user {
   @apply m-0 truncate px-3 pt-1.5 pb-1 text-[0.8125rem] text-muted;
 }
-/* As telas do admin em cima, e o Sair sozinho embaixo: errar o clique nele derruba a sessão no meio
-   de um pedido. */
-.settings-screens {
-  @apply mb-1.5 flex flex-col border-b border-line pb-1.5;
-}
+/* O Sair separado do resto: errar o clique nele derruba a sessão no meio de um pedido. */
 .settings-panel > .settings-item + .settings-item {
   @apply relative mt-[0.8125rem];
 }

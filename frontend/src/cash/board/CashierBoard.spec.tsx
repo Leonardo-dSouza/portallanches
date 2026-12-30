@@ -281,13 +281,59 @@ describe('Quadro: cartões', () => {
 });
 
 describe('Quadro: noite fechada', () => {
-  it('não tem a aba Quadro; a Lista mostra os pedidos', async () => {
+  const tabNames = () =>
+    screen.getAllByRole('tab').map((t) => t.textContent?.replace(/\d+$/, ''));
+
+  async function openClosed(role: 'ADMIN' | 'CAIXA' = 'CAIXA') {
     const api = boardNightApi();
+    api.role = role;
     api.closingStatus = 'CLOSED';
     await open(api);
-    expect(screen.queryByRole('tab', { name: /^Quadro/ })).toBeNull();
+    return api;
+  }
+
+  it('abre no Relatório; saem o Quadro, o Novo pedido e o Fiado', async () => {
+    await openClosed();
+    expect(tabNames()).toEqual(['Relatório', 'Lista', 'Gastos', 'Consumo']);
+    expect(tab('Relatório')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('a Lista mostra os pedidos, sem o quadro', async () => {
+    await openClosed();
     await userEvent.click(tab('Lista'));
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Entrega' })).toBeNull();
+  });
+
+  it('reabrir é só no Relatório, e a tela continua nele', async () => {
+    await openClosed('ADMIN');
+    for (const name of ['Gastos', 'Consumo']) {
+      await userEvent.click(tab(name));
+      expect(
+        screen.getByText(/Para mudar, reabra o dia no Relatório\./),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reabrir dia' })).toBeNull();
+    }
+    await userEvent.click(tab('Relatório'));
+    await userEvent.click(screen.getByRole('button', { name: 'Reabrir dia' }));
+    await waitFor(() => expect(tabNames()).toHaveLength(7));
+    expect(tab('Relatório')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: 'Reabrir dia' })).toBeNull();
+  });
+
+  it('reabrir sem ter escolhido aba também fica no Relatório', async () => {
+    await openClosed('ADMIN');
+    await userEvent.click(screen.getByRole('button', { name: 'Reabrir dia' }));
+    await waitFor(() => expect(tabNames()).toHaveLength(7));
+    expect(tab('Relatório')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('noite sem pedido: a Lista não manda ao Novo pedido', async () => {
+    const api = boardNightApi();
+    api.orders = [];
+    api.closingStatus = 'CLOSED';
+    await open(api);
+    await userEvent.click(tab('Lista'));
+    expect(screen.getByText('A noite fechou sem pedidos.')).toBeInTheDocument();
   });
 });

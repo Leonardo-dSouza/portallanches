@@ -1,8 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiContext } from '../api/api-context';
 import type { CashApi } from '../api/cash-api';
 import type { Closing, ClosingReport, Order } from '../api/types';
 import { FakeAuth } from '../test-support/FakeAuth';
+import { FakeApiClient } from '../test-support/fake-api-client';
 import { ReportTab } from './ReportTab';
 import type { CashDay } from './use-cash-day';
 
@@ -198,5 +201,41 @@ describe('ReportTab', () => {
     expect(
       screen.queryByRole('button', { name: 'Corrigir troco inicial' }),
     ).not.toBeInTheDocument();
+  });
+
+  function renderClosed(cash: FakeReportTabCashApi, onReopened?: () => void) {
+    const day = makeDay();
+    day.closing.status = 'CLOSED';
+    const api = new FakeApiClient();
+    api.role = 'ADMIN';
+    render(
+      <ApiContext.Provider value={api}>
+        <FakeAuth role="ADMIN">
+          <ReportTab
+            cash={cash as unknown as CashApi}
+            {...{ day, onReopened }}
+            onChanged={vi.fn()}
+            onClosed={vi.fn()}
+          />
+        </FakeAuth>
+      </ApiContext.Provider>,
+    );
+  }
+
+  it('fechado, só reabre aqui quando a tela pede (layout novo)', async () => {
+    renderClosed(new FakeReportTabCashApi(makeReport(true)));
+    await screen.findByRole('heading', { name: 'Conferência' });
+    expect(screen.queryByRole('button', { name: 'Reabrir dia' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Fechamento' })).toBeNull();
+  });
+
+  it('se o relatório não carregar, ainda dá para reabrir', async () => {
+    const cash = new FakeReportTabCashApi(makeReport(true));
+    cash.reportToday = () => Promise.reject(new Error('sem conexão'));
+    const onReopened = vi.fn();
+    renderClosed(cash, onReopened);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reabrir dia' }));
+    await waitFor(() => expect(onReopened).toHaveBeenCalledOnce());
   });
 });

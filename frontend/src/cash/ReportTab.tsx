@@ -4,6 +4,7 @@ import { errorMessage } from '../api/error-message';
 import type { Closing, ClosingReport } from '../api/types';
 import { Skeleton } from '../components/Skeleton';
 import { CloseDayButton } from './CloseDayButton';
+import { ClosedNotice } from './ClosedNotice';
 import { OpeningCashCorrection } from './CorrectOpeningCashButton';
 import { DrawerCountForm } from './DrawerCountForm';
 import { formatMoney } from '../api/money';
@@ -18,6 +19,8 @@ interface ReportTabProps {
   onChanged(): void;
   /** A noite fechou: quem segura a tela decide se fica nela ou segue ao vivo. */
   onClosed(closed: Closing): void;
+  /** Com ele, a noite fechada reabre aqui (layout novo, 2026-12-29). */
+  onReopened?(): void;
 }
 
 /**
@@ -41,7 +44,10 @@ function OpenAccountsWarning({ open }: { open: Order[] }) {
   );
 }
 
-interface ClosePanelProps extends Omit<ReportTabProps, 'onChanged'> {
+interface ClosePanelProps extends Pick<
+  ReportTabProps,
+  'cash' | 'day' | 'onClosed'
+> {
   report: ClosingReport;
 }
 
@@ -71,8 +77,8 @@ function ClosePanel({ cash, day, report, onClosed }: ClosePanelProps) {
   );
 }
 
-/** Confere os totais do dia antes de fechar; recarrega quando pedidos ou gastos mudam. */
-export function ReportTab({ cash, day, onChanged, onClosed }: ReportTabProps) {
+/** Os números, que recarregam quando pedidos ou gastos mudam, e o fechamento. */
+function ReportBody({ cash, day, onChanged, onClosed }: ReportTabProps) {
   const [report, setReport] = useState<ClosingReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -103,5 +109,23 @@ export function ReportTab({ cash, day, onChanged, onClosed }: ReportTabProps) {
         <ClosePanel cash={cash} day={day} report={report} onClosed={onClosed} />
       )}
     </div>
+  );
+}
+
+/** Confere os totais do dia antes de fechar; fechado, mostra a noite e a deixa reabrir. */
+export function ReportTab(props: ReportTabProps) {
+  const { closing } = props.day;
+  const { onReopened } = props;
+  return (
+    <>
+      <ReportBody {...props} />
+      {/* Fora do corpo: se o relatório não carregar, ainda dá para reabrir. */}
+      {closing.status === 'CLOSED' && onReopened && (
+        <ClosedNotice
+          what="pedidos, gastos e consumos"
+          {...{ closing, onReopened }}
+        />
+      )}
+    </>
   );
 }

@@ -32,6 +32,8 @@ interface SideTabProps extends Pick<BoardDayScreenProps, 'date' | 'today'> {
   tab: TabId;
   shared: { cash: CashApi; day: CashDay; onChanged(): void };
   onClosed(closed: Closing): void;
+  /** Só no layout novo: reabrir fica no Relatório, e não em Gastos e Consumo. */
+  onReopened?(): void;
   editExpenseId: number | null;
 }
 
@@ -55,23 +57,27 @@ export function SideTab({
   tab,
   shared,
   onClosed,
+  onReopened,
   date,
   today,
   editExpenseId,
 }: SideTabProps) {
+  const canReopen = !onReopened;
   return (
     <>
       {tab === 'expenses' && (
         <ExpensesTab
-          {...shared}
+          {...{ ...shared, canReopen }}
           isLive={date === null || date === today}
           today={today}
           initialEditId={editExpenseId}
         />
       )}
-      {tab === 'staff' && <StaffConsumptionTab {...shared} />}
+      {tab === 'staff' && <StaffConsumptionTab {...{ ...shared, canReopen }} />}
       {tab === 'fiado' && <FiadoTab {...shared} />}
-      {tab === 'report' && <ReportTab {...shared} onClosed={onClosed} />}
+      {tab === 'report' && (
+        <ReportTab {...{ ...shared, onClosed, onReopened }} />
+      )}
     </>
   );
 }

@@ -1,6 +1,5 @@
 import type { Order } from '../../api/types';
 import { useAutoPrint } from '../../print/use-auto-print';
-import { ClosedNotice } from '../ClosedNotice';
 import type { BoardDayScreenProps } from './BoardDayScreen';
 import { orderContent } from './order-content';
 import { OrderSlot } from './OrderSlot';
@@ -33,10 +32,7 @@ export function OrderDesk({ screen, slots, visible, onLeave }: OrderDeskProps) {
   const printSwitch = useAutoPrint();
   const { closing } = day;
   const { target } = slots;
-  if (closing.status === 'CLOSED')
-    return visible ? (
-      <ClosedNotice what="pedidos" closing={closing} onReopened={onChanged} />
-    ) : null;
+  if (closing.status === 'CLOSED') return null;
   const leave = () => {
     const from = slots.finish();
     if (from) onLeave(from);

@@ -102,14 +102,8 @@ function OpeningDialog({
 }
 
 /** Sem a barra de cima já ao carregar: ela aparecia e sumia a cada troca de data. */
-function BoardLoading() {
-  useOwnShellBar();
-  return <Skeleton label="Carregando…" rows={4} />;
-}
-
 function NightLoading() {
-  const { layout } = useCashLayout();
-  if (layout === 'board') return <BoardLoading />;
+  useOwnShellBar();
   return <Skeleton label="Carregando…" rows={4} />;
 }
 

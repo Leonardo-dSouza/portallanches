@@ -1,36 +1,34 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { SettingsMenu } from './SettingsMenu';
-import { ADMIN_SCREENS, ROLE_LABEL } from './shell-screens';
+import { useSwapKey } from './shell-bar-context';
+import { ROLE_LABEL } from './shell-screens';
+
+const SCREENS = {
+  caixa: { to: '/caixa', label: 'Caixa' },
+  estoque: { to: '/estoque', label: 'Estoque' },
+} as const;
 
 /**
- * O que era a barra de cima, no fim da linha das abas do Caixa (2026-12-29, escolha do dono): o
- * Estoque à vista e, na engrenagem, o usuário, as telas do admin, o layout e o Sair.
+ * No layout novo, o canto do caixa (2026-12-29, pedido do dono): uma tecla que leva à outra tela,
+ * sempre no mesmo lugar, e a engrenagem. Para o admin não aparece nada: ele tem a barra de cima.
  *
- * @example <BoardTabs …><ShellCorner /></BoardTabs>
+ * @example <BoardTabs …><ShellCorner target="estoque" /></BoardTabs>
  */
-export function ShellCorner() {
+export function ShellCorner({ target }: { target: keyof typeof SCREENS }) {
   const { user } = useAuth();
+  const swaps = useSwapKey();
+  if (!swaps || !user) return null;
+  const { to, label } = SCREENS[target];
   return (
     <nav className="shell-corner" aria-label="Principal">
-      <Link to="/estoque" className="shell-corner-link">
-        Estoque
+      <Link to={to} className="button button-secondary shell-swap">
+        {label}
       </Link>
       <SettingsMenu>
-        {user && (
-          <p className="settings-user">
-            {user.name} · {ROLE_LABEL[user.role]}
-          </p>
-        )}
-        {user?.role === 'ADMIN' && (
-          <div className="settings-screens">
-            {ADMIN_SCREENS.map(({ to, label }) => (
-              <Link key={to} to={to} className="settings-item">
-                {label}
-              </Link>
-            ))}
-          </div>
-        )}
+        <p className="settings-user">
+          {user.name} · {ROLE_LABEL[user.role]}
+        </p>
       </SettingsMenu>
     </nav>
   );

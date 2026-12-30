@@ -13,6 +13,8 @@ interface TabProps {
   isLive?: boolean;
   today?: string;
   onChanged(): void;
+  /** No layout novo a noite reabre só no Relatório (2026-12-29). */
+  canReopen?: boolean;
   /** Gasto que abre em edição (link do "Preço a conferir" em Compras). */
   initialEditId?: number | null;
 }
@@ -23,6 +25,7 @@ export function ExpensesTab({
   isLive = true,
   today,
   onChanged,
+  canReopen = true,
   initialEditId = null,
 }: TabProps) {
   const [editing, setEditing] = useState<Expense | null>(
@@ -39,7 +42,7 @@ export function ExpensesTab({
         <ClosedNotice
           what="gastos"
           closing={day.closing}
-          onReopened={onChanged}
+          onReopened={canReopen ? onChanged : undefined}
         />
       ) : (
         <ExpenseForm

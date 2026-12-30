@@ -174,10 +174,17 @@ describe('Novo pedido: a comanda guardada', () => {
     expect(screen.getByLabelText('PIX')).toBeChecked();
   });
 
-  it('noite fechada: nenhuma comanda, só o aviso de reabrir', async () => {
+  it('noite fechada: nenhuma comanda nem a aba dela', async () => {
     const api = boardNightApi();
     api.closedNights = ['2026-09-22'];
-    await open(api);
+    await renderCashier(
+      api,
+      new FakeReceiptPrinter(),
+      undefined,
+      '/caixa',
+      'board',
+    );
+    expect(screen.queryByRole('tab', { name: 'Novo pedido' })).toBeNull();
     expect(screen.queryByLabelText('Qtd')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Atrasado/ })).toBeNull();
   });

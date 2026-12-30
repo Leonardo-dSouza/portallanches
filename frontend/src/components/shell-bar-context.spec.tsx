@@ -9,8 +9,8 @@ import {
   switchLayout,
 } from '../test-support/render-cashier-app';
 
-/** O "Caixa" só existe na barra de cima; no canto das abas não há link para a tela aberta. */
-const topBar = () => screen.queryByRole('link', { name: 'Caixa' });
+/** Só a barra de cima diz quem está logado sem abrir a engrenagem. */
+const topBar = () => screen.queryByText(/^Fulano · /);
 
 /** Segura a leitura da noite até `answer`, para olhar a tela carregando. */
 class SlowNightApi extends FakeApiClient {
@@ -56,14 +56,29 @@ describe('useOwnShellBar', () => {
     expect(topBar()).toBeInTheDocument();
   });
 
-  it('ir ao Estoque pelo canto das abas traz a barra de volta', async () => {
+  it('a tecla alterna Caixa e Estoque, sem a barra em nenhuma das duas', async () => {
     await renderCashierApp();
     await switchLayout('Layout novo');
     await userEvent.click(screen.getByRole('link', { name: 'Estoque' }));
     expect(
-      await screen.findByRole('heading', { name: /Estoque/ }),
+      await screen.findByRole('heading', { name: 'Estoque' }),
     ).toBeInTheDocument();
-    expect(topBar()).toBeInTheDocument();
+    expect(topBar()).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Caixa' }));
+    expect(await screen.findByRole('tab', { name: /^Quadro/ })).toBeVisible();
+    expect(topBar()).toBeNull();
+  });
+
+  it('o admin fica sempre com a barra inteira', async () => {
+    const api = new FakeApiClient();
+    api.role = 'ADMIN';
+    await renderCashierApp(api);
+    await switchLayout('Layout novo');
+    expect(await screen.findByRole('tab', { name: /^Quadro/ })).toBeVisible();
+    expect(topBar()).toHaveTextContent('Fulano · Administrador');
+    // Um Estoque só: o da barra, sem o do canto.
+    expect(screen.getByRole('link', { name: 'Estoque' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Cadastros' })).toBeVisible();
   });
 
   it('a barra já não aparece enquanto a noite carrega', async () => {

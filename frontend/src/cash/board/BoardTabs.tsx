@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import {
+  ClipboardTextIcon,
   KanbanIcon,
   ListBulletsIcon,
   NotePencilIcon,
-  type AppIcon,
 } from '../../components/phosphor-icons';
-import { TabBar } from '../../components/TabBar';
+import { TabBar, type TabItem } from '../../components/TabBar';
 import type { TabId } from '../CashTabs';
 import type { LastStep } from './use-board-actions';
 
@@ -13,7 +13,7 @@ import type { LastStep } from './use-board-actions';
 export type BoardTabId = 'new' | 'board' | 'list' | Exclude<TabId, 'orders'>;
 
 /** O Quadro vem primeiro (2026-12-29); só as três abas de pedido, as da noite toda, têm ícone. */
-const TABS: { id: BoardTabId; label: string; icon?: AppIcon }[] = [
+const OPEN_TABS: readonly TabItem<BoardTabId>[] = [
   { id: 'board', label: 'Quadro', icon: KanbanIcon },
   { id: 'new', label: 'Novo pedido', icon: NotePencilIcon },
   { id: 'list', label: 'Lista', icon: ListBulletsIcon },
@@ -23,9 +23,31 @@ const TABS: { id: BoardTabId; label: string; icon?: AppIcon }[] = [
   { id: 'report', label: 'Relatório' },
 ];
 
+/**
+ * Noite fechada é para olhar (2026-12-29, pedido do dono): o Relatório vem primeiro, com o ícone de
+ * aba principal. Saem o Quadro, o Novo pedido e o Fiado, em que nada mais anda.
+ */
+const CLOSED_TABS: readonly TabItem<BoardTabId>[] = [
+  { id: 'report', label: 'Relatório', icon: ClipboardTextIcon },
+  { id: 'list', label: 'Lista', icon: ListBulletsIcon },
+  { id: 'expenses', label: 'Gastos' },
+  { id: 'staff', label: 'Consumo' },
+];
+
+const tabsOf = (closed: boolean) => (closed ? CLOSED_TABS : OPEN_TABS);
+
+/**
+ * A aba que aparece: a escolhida ou, se a noite fechada não a tem, o Relatório.
+ *
+ * @example shownTab('board', true) // 'report'
+ */
+export function shownTab(chosen: BoardTabId, closed: boolean): BoardTabId {
+  return tabsOf(closed).some(({ id }) => id === chosen) ? chosen : 'report';
+}
+
 interface BoardTabsProps {
   active: BoardTabId;
-  /** A noite fechada não tem Quadro: nada mais anda, só a Lista. */
+  /** A noite fechada tem outras abas, com o Relatório na frente. */
   closed: boolean;
   counts: Partial<Record<BoardTabId, number>>;
   /** Há pedido atrasado: o número do Quadro fica vermelho. */
@@ -38,8 +60,7 @@ interface BoardTabsProps {
 /** @example <BoardTabs active="board" closed={false} counts={{ board: 9 }} onSelect={setTab} /> */
 export function BoardTabs(props: BoardTabsProps) {
   const { active, closed, counts, late, onSelect, children } = props;
-  const shown = TABS.filter(({ id }) => !(closed && id === 'board'));
-  const tabs = shown.map((tab) => ({
+  const tabs = tabsOf(closed).map((tab) => ({
     ...tab,
     count: counts[tab.id],
     late: tab.id === 'board' && late,

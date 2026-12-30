@@ -5,7 +5,8 @@ interface ClosedNoticeProps {
   /** O que não pode ser mexido: "pedidos", "gastos". */
   what: string;
   closing: Closing;
-  onReopened(): void;
+  /** Sem ele, o aviso manda ao Relatório, onde o layout novo reabre a noite (2026-12-29). */
+  onReopened?(): void;
 }
 
 /**
@@ -15,8 +16,13 @@ interface ClosedNoticeProps {
 export function ClosedNotice({ what, closing, onReopened }: ClosedNoticeProps) {
   return (
     <div className="card notice closed-notice">
-      <p>Dia fechado: não é possível lançar nem editar {what}.</p>
-      <ReopenDayButton date={closing.businessDate} onReopened={onReopened} />
+      <p>
+        Dia fechado: não é possível lançar nem editar {what}.
+        {!onReopened && ' Para mudar, reabra o dia no Relatório.'}
+      </p>
+      {onReopened && (
+        <ReopenDayButton date={closing.businessDate} onReopened={onReopened} />
+      )}
     </div>
   );
 }
