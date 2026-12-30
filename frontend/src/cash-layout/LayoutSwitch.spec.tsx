@@ -5,6 +5,7 @@ import { click, type } from '../test-support/render-cashier';
 import {
   APP_NIGHT,
   renderCashierApp,
+  switchLayout,
 } from '../test-support/render-cashier-app';
 
 const KEY = 'portallanches.caixa.layout';
@@ -42,12 +43,13 @@ describe('LayoutSwitch', () => {
   it('em /caixa mostra "Layout novo"; o clique troca sem recarregar, vira "Layout antigo" e grava a escolha', async () => {
     const api = await renderCashierApp();
     const reads = api.calls.length;
-    await click('Layout novo');
+    await switchLayout('Layout novo');
     expect(isClassic()).toBe(false);
     expect(localStorage.getItem(KEY)).toBe('novo');
-    await click('Layout antigo');
+    await switchLayout('Layout antigo');
     expect(isClassic()).toBe(true);
     expect(localStorage.getItem(KEY)).toBe('antigo');
+    await click('Configurações');
     expect(layoutKey('Layout novo')).toBeInTheDocument();
     // O dia não é lido de novo: só as leituras da própria comanda (ruas, insumos) podem repetir.
     const again = api.calls.slice(reads).map((call) => call.path);
@@ -56,6 +58,7 @@ describe('LayoutSwitch', () => {
 
   it('em /estoque não aparece', async () => {
     await renderCashierApp(undefined, '/estoque', /Estoque/);
+    await click('Configurações');
     expect(layoutKey('Layout novo')).toBeNull();
   });
 
@@ -64,6 +67,7 @@ describe('LayoutSwitch', () => {
     localStorage.setItem(KEY, 'novo');
     await renderCashierApp();
     expect(isClassic()).toBe(true);
+    await click('Configurações');
     expect(layoutKey('Layout novo')).toBeNull();
     expect(layoutKey('Layout antigo')).toBeNull();
   });
@@ -74,6 +78,7 @@ describe('LayoutSwitch', () => {
     await renderCashierApp();
     act(() => layoutQuery.setMatches(false));
     expect(isClassic()).toBe(false);
+    await click('Configurações');
     expect(layoutKey('Layout antigo')).toBeInTheDocument();
   });
 });
@@ -105,7 +110,7 @@ describe('LayoutSwitch com lançamento pela metade', () => {
   it('abre a pergunta; "Continuar aqui" mantém layout e texto', async () => {
     await renderCashierApp();
     await type('Item', 'coca');
-    await click('Layout novo');
+    await switchLayout('Layout novo');
     expect(question()).toBeInTheDocument();
     await click('Continuar aqui');
     expect(question()).toBeNull();
@@ -116,10 +121,10 @@ describe('LayoutSwitch com lançamento pela metade', () => {
   it('"Trocar e apagar" troca', async () => {
     await renderCashierApp();
     await type('Item', 'coca');
-    await click('Layout novo');
+    await switchLayout('Layout novo');
     await click('Trocar e apagar');
     expect(isClassic()).toBe(false);
-    await click('Layout antigo');
+    await switchLayout('Layout antigo');
     expect(question()).toBeNull();
     expect(screen.getByLabelText('Item')).toHaveValue('');
   });
@@ -130,7 +135,7 @@ describe('LayoutSwitch com lançamento pela metade', () => {
       await renderCashierApp();
       await saveCounterOrder();
       await STARTS[kind]();
-      await click('Layout novo');
+      await switchLayout('Layout novo');
       expect(question()).toBeInTheDocument();
     },
   );
@@ -138,14 +143,14 @@ describe('LayoutSwitch com lançamento pela metade', () => {
   it('formulário vazio, recém-salvo ou edição sem mudança não pergunta', async () => {
     await renderCashierApp();
     await saveCounterOrder();
-    await click('Layout novo');
+    await switchLayout('Layout novo');
     expect(question()).toBeNull();
-    await click('Layout antigo');
+    await switchLayout('Layout antigo');
     await click('Editar');
     const form = screen.getByRole('button', { name: 'Cancelar edição' });
     expect(within(document.body).getByText(/Editando/)).toBeInTheDocument();
     expect(form).toBeInTheDocument();
-    await click('Layout novo');
+    await switchLayout('Layout novo');
     expect(question()).toBeNull();
   });
 });

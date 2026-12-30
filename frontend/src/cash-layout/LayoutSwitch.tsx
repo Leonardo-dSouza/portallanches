@@ -40,10 +40,12 @@ function DraftQuestion({
 }
 
 /**
- * A tecla do cabeçalho que alterna entre o layout antigo e o novo do Caixa (2026-12-23). Fica fora
- * da área que troca: se a tela nova quebrar, ela ainda traz a antiga de volta.
+ * O item das configurações que alterna entre o layout antigo e o novo do Caixa (2026-12-23). Fica
+ * fora da área que troca: se a tela nova quebrar, ele ainda traz a antiga de volta.
+ *
+ * @example <LayoutSwitch onSwitched={closeMenu} />
  */
-export function LayoutSwitch() {
+export function LayoutSwitch({ onSwitched }: { onSwitched?(): void }) {
   const { layout, available, choose, hasDraft } = useCashLayout();
   const { pathname } = useLocation();
   const [asking, setAsking] = useState(false);
@@ -54,17 +56,17 @@ export function LayoutSwitch() {
   const switchNow = () => {
     setAsking(false);
     choose(isBoard ? 'classic' : 'board');
+    onSwitched?.();
   };
   return (
     <>
       <button
         type="button"
-        className="button button-secondary layout-switch"
-        title={label}
+        className="settings-item"
         onClick={() => (hasDraft() ? setAsking(true) : switchNow())}
       >
         <Icon aria-hidden />
-        <span className="layout-switch-text">{label}</span>
+        {label}
       </button>
       {asking && (
         <DraftQuestion onStay={() => setAsking(false)} onSwitch={switchNow} />

@@ -4,24 +4,18 @@
    respiro inferior para o conteúdo nunca ficar escondido sob a navegação. */
 
 @media (max-width: 47.99rem) {
-  /* No celular (2026-11-05): cabeçalho compacto com marca à esquerda e botão Sair à direita. */
+  /* No celular (2026-11-05): cabeçalho compacto com marca à esquerda e configurações à direita. */
   .shell-header {
     @apply px-4 py-2 gap-2 justify-between bg-surface;
     /* O backdrop-blur do desktop (polish.css) cria um bloco de contenção: a .shell-nav fixa, que mora
-       dentro do cabeçalho, ficava presa no topo, cobrindo a marca e o Sair, em vez de ir para o rodapé. */
+       dentro do cabeçalho, ficava presa no topo, cobrindo a marca e as configurações, em vez de ir para o rodapé. */
     backdrop-filter: none;
   }
   .shell-header .brand {
     @apply text-lg;
   }
 
-  /* No celular (2026-11-05): o texto "Sair" fica invisível visualmente mas permanece no DOM
-     para leitores de tela manterem o nome acessível do botão. */
-  .shell-logout-text {
-    @apply sr-only;
-  }
-
-  /* No celular (2026-11-05): botão de sair vira tecla só de ícone com área de toque mínima de 44 px. */
+  /* No celular (2026-11-05): a tecla de configurações tem área de toque mínima de 44 px. */
   .shell-header .button {
     min-width: 2.75rem;
     min-height: 2.75rem;

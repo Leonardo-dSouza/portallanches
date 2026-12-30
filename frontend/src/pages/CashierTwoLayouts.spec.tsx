@@ -11,6 +11,7 @@ import {
 import {
   APP_NIGHT,
   renderCashierApp,
+  switchLayout,
 } from '../test-support/render-cashier-app';
 import { orderFixture } from '../test-support/order-fixture';
 
@@ -25,11 +26,11 @@ function liveNight(orders: FakeApiClient['orders'] = []) {
 }
 
 const toBoard = async () => {
-  await click('Layout novo');
+  await switchLayout('Layout novo');
   await screen.findByRole('tab', { name: /^Quadro/ });
 };
 const toClassic = async () => {
-  await click('Layout antigo');
+  await switchLayout('Layout antigo');
   await screen.findByRole('tab', { name: /^Pedidos/ });
 };
 const goTo = (name: RegExp) =>
@@ -122,6 +123,7 @@ describe('Caixa: um pedido passa pelos dois layouts', () => {
   it('conta A pagar lançada no novo é recebida no antigo e some de A receber', async () => {
     await renderCashierApp(liveNight());
     await toBoard();
+    await goTo(/^Novo pedido/);
     await userEvent.click(
       within(
         screen.getByRole('group', { name: 'Itens do cardápio' }),

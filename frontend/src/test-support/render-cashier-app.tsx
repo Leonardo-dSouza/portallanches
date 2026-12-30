@@ -11,7 +11,7 @@ import { FakeApiClient } from './fake-api-client';
 import { FakeEventStream } from './fake-event-stream';
 import { FakeReceiptPrinter } from './fake-receipt-printer';
 import { FakeTextExport } from './fake-stock-export';
-import { MENU } from './render-cashier';
+import { click, MENU } from './render-cashier';
 
 /** A noite do `FakeApiClient`, às 20h: o app usa a data do computador. */
 export const APP_NIGHT = new Date(2026, 8, 22, 20, 0);
@@ -19,7 +19,7 @@ export const APP_NIGHT = new Date(2026, 8, 22, 20, 0);
 /**
  * Abre o app numa rota e espera o título da tela.
  *
- * @example const api = await renderCashierApp(); await click('Layout novo');
+ * @example const api = await renderCashierApp(); await switchLayout('Layout novo');
  */
 export async function renderCashierApp(
   api = new FakeApiClient(),
@@ -44,4 +44,14 @@ export async function renderCashierApp(
   );
   await screen.findByRole('heading', { name: title });
   return api;
+}
+
+/**
+ * Troca o layout pelo menu Configurações do cabeçalho.
+ *
+ * @example await switchLayout('Layout novo');
+ */
+export async function switchLayout(item: 'Layout novo' | 'Layout antigo') {
+  await click('Configurações');
+  await click(item);
 }

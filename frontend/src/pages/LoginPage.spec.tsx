@@ -74,7 +74,10 @@ describe('login', () => {
     await userEvent.type(screen.getByLabelText('Usuário'), 'maria');
     await userEvent.type(screen.getByLabelText('Senha'), 'segredo1');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Configurações' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Sair' }));
     expect(
       await screen.findByRole('button', { name: 'Entrar' }),
     ).toBeInTheDocument();

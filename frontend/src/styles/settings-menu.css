@@ -1,0 +1,30 @@
+/* ---- Configurações no cabeçalho (2026-12-29) ----
+   Uma tecla só no lugar das soltas (layout e Sair): o cabeçalho do admin tem 7 links e não sobrava
+   largura no PC do caixa. */
+.settings-menu {
+  @apply relative;
+}
+.settings-panel {
+  @apply absolute top-full right-0 z-30 mt-2 flex w-52 flex-col rounded-panel border border-line bg-surface p-1.5 shadow-panel;
+  animation: rise-in 160ms ease-out;
+}
+.settings-item {
+  @apply flex h-10 cursor-pointer items-center gap-2.5 rounded-control px-3 text-left text-sm font-medium text-ink;
+}
+.settings-item svg {
+  @apply size-4 shrink-0 text-muted;
+}
+.settings-item:hover {
+  @apply bg-sunken;
+}
+.settings-item:focus-visible {
+  @apply outline-2 outline-offset-0 outline-focus;
+}
+/* O Sair separado: errar o clique nele derruba a sessão no meio de um pedido. */
+.settings-item + .settings-item {
+  @apply relative mt-[0.8125rem];
+}
+.settings-item + .settings-item::before {
+  content: '';
+  @apply absolute inset-x-0 top-[-0.4375rem] border-t border-line;
+}

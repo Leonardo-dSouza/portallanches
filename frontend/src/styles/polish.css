@@ -33,13 +33,6 @@
 .brand {
   @apply flex items-center gap-2 font-display text-xl font-extrabold tracking-tight text-ink;
 }
-.brand-mark {
-  @apply grid size-8 place-items-center rounded-[0.6rem] bg-brand text-on-brand;
-  box-shadow: inset 0 -2px 0 var(--brand-edge);
-}
-.brand-mark svg {
-  @apply size-[1.1rem];
-}
 .shell-nav a {
   @apply inline-flex items-center gap-2 px-3.5 py-2;
 }
@@ -49,23 +42,20 @@
 .shell-nav a[aria-current='page'] {
   @apply bg-ink text-surface;
 }
+/* Nome comprido encurta com reticências (2026-12-29): em 1366 px ele quebrava em duas linhas e a
+   barra crescia 8 px. */
 .shell-user {
-  @apply hidden md:inline;
+  @apply hidden min-w-0 truncate md:block;
 }
 .shell-user strong {
   @apply font-semibold text-ink;
 }
 /* PC do caixa em 1024×768 com zoom de 90% (2026-12-17): abaixo de 1280 px o cabeçalho passava
-   da tela, o Sair sumia e a página rolava de lado. Fica só o ícone da marca, o Sair vira tecla de
-   ícone (o nome do usuário vai no `title` dele) e os links ficam mais justos. Vai até 1365 px: em
-   1280 px o cabeçalho cheio também passava 11 px. */
-@media (min-width: 48rem) and (max-width: 85.3rem) {
+   da tela, o Sair sumia e a página rolava de lado. Os links ficam mais justos em toda largura (acima
+   de 1366 px o cabeçalho não passa de 72rem, e o nome do admin saía cortado). */
+@media (min-width: 48rem) {
   .shell-header {
     @apply gap-4;
-  }
-  .brand-name,
-  .shell-logout-text {
-    @apply sr-only;
   }
   .shell-nav {
     @apply gap-0.5;
@@ -75,6 +65,12 @@
   }
   .shell-header .button {
     @apply px-2.5;
+  }
+}
+/* O nome da marca sai da vista até 1365 px: em 1280 px o cabeçalho cheio também passava 11 px. */
+@media (min-width: 48rem) and (max-width: 85.3rem) {
+  .brand {
+    @apply sr-only;
   }
 }
 /* Entre 768 e 1023 px nem os 7 links com ícone cabem: só o texto, e o usuário só no `title`. */
