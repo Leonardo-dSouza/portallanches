@@ -12,6 +12,7 @@ import { closedColumns, isAnyOpen, openColumns } from './open-columns';
 import { receivablesOf } from './receivables';
 import { ReceivablesColumn } from './ReceivablesColumn';
 import { useSettledColumns, type SettledColumns } from './use-settled-columns';
+import { useWideDelivery } from './use-wide-delivery';
 
 interface BoardViewProps {
   day: CashDay;
@@ -22,13 +23,13 @@ interface BoardViewProps {
 }
 
 /** Avisa quando a largura das colunas muda (não ao entrar no quadro). */
-function useWidthChange(closed: string, onChange: () => void): void {
-  const last = useRef(closed);
+function useWidthChange(layout: string, onChange: () => void): void {
+  const last = useRef(layout);
   useEffect(() => {
-    if (last.current === closed) return;
-    last.current = closed;
+    if (last.current === layout) return;
+    last.current = layout;
     onChange();
-  }, [closed, onChange]);
+  }, [layout, onChange]);
 }
 
 const PREPARING = [
@@ -58,7 +59,6 @@ function PreparingColumns(props: BoardViewProps & { view: SettledColumns }) {
       <ColumnRail
         key={id}
         title={column.title}
-        arrived={columns[id].length}
         empty="nada em preparo"
         onExpand={() => view.expand(id)}
       />
@@ -75,15 +75,21 @@ function PreparingColumns(props: BoardViewProps & { view: SettledColumns }) {
 export function BoardView(props: BoardViewProps) {
   const { day, keys, onShowList, onNewOrder } = props;
   const due = receivablesOf(day.orders, day.paymentMethods);
-  const view = useSettledColumns(openColumns(boardColumns(day.orders), due));
+  const columns = boardColumns(day.orders);
+  const view = useSettledColumns(openColumns(columns, due));
+  const wide = useWideDelivery(columns.delivery.length);
   const closed = closedColumns(view.shown);
-  useWidthChange(closed, keys.actions.hold);
+  useWidthChange(`${closed} ${wide}`, keys.actions.hold);
   const dueCount = day.fiadoDue.length;
   // Fora da grade: as três colunas recolhidas deixavam o aviso com 150 px (2026-12-28).
   if (!isAnyOpen(view.shown))
     return <EmptyBoard {...{ dueCount, onNewOrder, onShowList }} />;
   return (
-    <div className="board" data-closed={closed}>
+    <div
+      className="board"
+      data-closed={closed}
+      data-few-deliveries={!wide || undefined}
+    >
       <PreparingColumns {...{ ...props, view }} />
       {view.shown.due ? (
         <ReceivablesColumn
@@ -93,7 +99,6 @@ export function BoardView(props: BoardViewProps) {
       ) : (
         <ColumnRail
           title="A receber"
-          arrived={due.counter.length + due.courier.length}
           empty="nada agora"
           notice={fiadoRailText(dueCount)}
           onExpand={() => view.expand('due')}

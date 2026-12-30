@@ -63,6 +63,10 @@
   @apply grid min-h-0 flex-1 gap-2.5;
   grid-template-columns: var(--delivery) var(--counter) var(--due);
 }
+/* Até 3 entregas cabem uma embaixo da outra: a coluna fica com a largura da vizinha (2026-12-29). */
+.board-screen .board[data-few-deliveries] {
+  --delivery: 1fr;
+}
 /* A coluna vazia recolhe numa faixa e as outras ficam com o espaço (2026-12-28). */
 .board-screen .board[data-closed~='delivery'] {
   --delivery: 2.75rem;
@@ -90,9 +94,6 @@
 }
 .board-screen .board-rail b {
   @apply font-bold text-brand-strong underline underline-offset-2;
-}
-.board-screen .board-rail[data-arrived] span {
-  @apply rounded-full bg-ink px-0.5 py-2 font-bold text-surface;
 }
 .board-screen .board-column-head h2 button {
   @apply flex cursor-pointer items-center gap-2 rounded-sm;
@@ -147,6 +148,10 @@
 .board-screen .board[data-closed~='delivery'] .board-cards,
 .board-screen .board[data-closed~='counter'] [data-wide] .board-cards {
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+}
+/* Poucas entregas seguem na vertical mesmo com a vizinha recolhida; o teto evita o cartão esticado. */
+.board-screen .board[data-few-deliveries] [data-wide] .board-cards {
+  grid-template-columns: minmax(0, 32rem);
 }
 /* Só A receber tem algo: os cartões dela lado a lado, com títulos e avisos na linha toda. */
 .board-screen .board[data-closed='delivery counter'] .board-dues {

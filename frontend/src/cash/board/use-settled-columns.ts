@@ -6,11 +6,7 @@ import {
   type ColumnId,
   type OpenColumns,
 } from './open-columns';
-
-/** Quanto o caixa precisa ficar parado para as colunas mudarem de largura. */
-export const SETTLE_MS = 1500;
-
-const ACTIVITY = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
+import { SETTLE_MS, whenQuiet } from './when-quiet';
 
 const ALL_CLOSED = mapColumns(() => false);
 
@@ -31,33 +27,14 @@ export interface SettledColumns {
 const visibleOf = ({ settled, byHand }: ColumnsState): OpenColumns =>
   mapColumns((id) => settled[id] || byHand[id]);
 
-/** O que pode mudar sem esperar, porque nenhuma tecla à vista sai do lugar. */
-function follow(state: ColumnsState, open: OpenColumns): ColumnsState {
+/** Recolhida só enquanto vazia: a que recebeu pedido abre sem esperar e vira uma coluna comum. */
+function openFilled(state: ColumnsState, open: OpenColumns): ColumnsState {
   const { settled, byHand } = state;
-  // Quadro todo vazio: não há coluna para se mexer, e o pedido novo não pode ficar escondido.
-  if (!isAnyOpen(visibleOf(state)))
-    return isAnyOpen(open) ? { settled: open, byHand } : state;
-  const filled = mapColumns((id) => byHand[id] && open[id]);
+  const filled = mapColumns((id) => open[id] && !settled[id]);
   if (!isAnyOpen(filled)) return state;
-  // Aberta à mão e agora com pedido: passa a ser uma coluna comum.
   return {
     settled: mapColumns((id) => settled[id] || filled[id]),
     byHand: mapColumns((id) => byHand[id] && !filled[id]),
-  };
-}
-
-/** Chama `onQuiet` uma vez, depois de `ms` sem mouse nem teclado; devolve a limpeza. */
-function whenQuiet(ms: number, onQuiet: () => void): () => void {
-  let timer = setTimeout(onQuiet, ms);
-  const restart = () => {
-    clearTimeout(timer);
-    timer = setTimeout(onQuiet, ms);
-  };
-  for (const name of ACTIVITY) document.addEventListener(name, restart, true);
-  return () => {
-    clearTimeout(timer);
-    for (const name of ACTIVITY)
-      document.removeEventListener(name, restart, true);
   };
 }
 
@@ -78,8 +55,8 @@ function useSettleWhenQuiet(
 
 /**
  * As colunas abertas do Quadro, sem mudar de largura debaixo do mouse (2026-12-28): a que esvaziou
- * ou recebeu o primeiro pedido espera o caixa ficar parado. O clique na faixa ou no título vale na
- * hora.
+ * espera o caixa ficar parado para recolher. A que recebeu pedido abre na hora (2026-12-29: com o
+ * mouse andando, o pedido novo ficava escondido na faixa), como o clique na faixa ou no título.
  *
  * @example const { shown, expand } = useSettledColumns(openColumns(columns, due));
  */
@@ -88,7 +65,7 @@ export function useSettledColumns(
   ms = SETTLE_MS,
 ): SettledColumns {
   const [state, setState] = useState({ settled: open, byHand: ALL_CLOSED });
-  const current = follow(state, open);
+  const current = openFilled(state, open);
   if (current !== state) setState(current);
   const settle = useCallback(
     (settled: OpenColumns) => setState((now) => ({ ...now, settled })),

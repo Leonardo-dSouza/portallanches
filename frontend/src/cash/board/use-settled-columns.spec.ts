@@ -62,6 +62,21 @@ describe('useSettledColumns', () => {
     expect(columns.current.shown).toEqual(FULL);
   });
 
+  it('a recolhida que recebe pedido abre na hora, mesmo com o mouse andando (2026-12-29)', () => {
+    const { columns, change } = renderColumns(NO_DELIVERY);
+    fireEvent.pointerMove(document.body);
+    change(FULL);
+    expect(columns.current.shown).toEqual(FULL);
+  });
+
+  it('abrir uma não apressa a que esvaziou', () => {
+    const { columns, change } = renderColumns(NO_DELIVERY);
+    change({ ...FULL, counter: false });
+    expect(columns.current.shown).toEqual(FULL);
+    wait(1500);
+    expect(columns.current.shown).toEqual({ ...FULL, counter: false });
+  });
+
   it('com o quadro todo vazio, o primeiro pedido abre a coluna na hora', () => {
     const { columns, change } = renderColumns(NONE);
     change({ ...NONE, counter: true });

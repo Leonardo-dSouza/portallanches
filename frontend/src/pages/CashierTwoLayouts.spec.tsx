@@ -63,10 +63,8 @@ async function launchCashDelivery() {
 async function dispatchAndSettle() {
   await goTo(/^Quadro/);
   await pressIn(await card(1), 'Despachar');
-  // A receber estava vazia, recolhida: a faixa conta o que chegou, e o clique abre na hora.
-  await userEvent.click(
-    await screen.findByRole('button', { name: 'A receber 1 pedido' }),
-  );
+  // A receber estava vazia, recolhida: o que chegou a abre na hora (2026-12-29).
+  await screen.findByRole('region', { name: /^A receber/ });
   await within(receivables()).findByRole('article', { name: 'Pedido #1' });
   passStepLock();
   await pressIn(await card(1), 'Motoboy acertou');

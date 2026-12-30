@@ -13,7 +13,7 @@ import { waitLevel } from './wait-level';
 interface BoardColumnProps {
   title: string;
   Icon: LucideIcon;
-  /** Dois cartões por linha (Entrega, a maioria dos pedidos) ou um. */
+  /** Dois cartões por linha com 4 ou mais (Entrega, a maioria dos pedidos) ou sempre um. */
   wide?: boolean;
   /** A frase da coluna sem pedido. */
   empty: string;

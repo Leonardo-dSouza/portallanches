@@ -59,6 +59,8 @@ function renderBoard(first: CashDay) {
     change: (day: CashDay) => rerender(view(day)),
     closed: () =>
       container.querySelector('.board')?.getAttribute('data-closed'),
+    few: () =>
+      container.querySelector('.board')?.hasAttribute('data-few-deliveries'),
   };
 }
 
@@ -125,19 +127,51 @@ describe('Quadro: a largura não muda debaixo do mouse', () => {
     expect(board.holds).toBe(1);
   });
 
-  it('o pedido que chega aparece contado na faixa antes de ela abrir', () => {
-    const { change, closed } = renderBoard(dayOf([counter(1), eaten(2)]));
+  it('o pedido que chega abre a coluna na hora e trava as teclas (2026-12-29)', () => {
+    const { board, change, closed } = renderBoard(
+      dayOf([counter(1), eaten(2)]),
+    );
     change(dayOf([counter(1), eaten(2), delivery(3)]));
-    expect(rail(/^Entrega 1 pedido$/)).toBeVisible();
-    wait(1500);
     expect(closed()).toBe('');
     expect(screen.getByRole('article', { name: 'Pedido #3' })).toBeVisible();
+    expect(board.holds).toBe(1);
   });
 
-  it('A receber conta a conta que chegou', () => {
-    const { change } = renderBoard(dayOf([counter(1), counter(2)]));
+  it('a conta que chega abre A receber na hora', () => {
+    const { change, closed } = renderBoard(dayOf([counter(1), counter(2)]));
     change(dayOf([counter(1), eaten(2)]));
-    expect(rail(/^A receber 1 pedido$/)).toBeVisible();
+    expect(closed()).toBe('delivery');
+  });
+});
+
+describe('Quadro: largura da Entrega (2026-12-29)', () => {
+  const nights = (count: number) =>
+    dayOf([
+      counter(9),
+      ...Array.from({ length: count }, (_, index) => delivery(index + 1)),
+    ]);
+
+  it.each([
+    [1, true],
+    [3, true],
+    [4, false],
+  ])('com %i entregas, estreita = %s', (count, few) => {
+    expect(renderBoard(nights(count)).few()).toBe(few);
+  });
+
+  it('a 4ª alarga na hora; ao voltar para 3, espera o caixa parar, e as duas travam', () => {
+    const { board, change, few } = renderBoard(nights(3));
+    change(nights(4));
+    expect(few()).toBe(false);
+    expect(board.holds).toBe(1);
+    change(nights(3));
+    wait(1000);
+    fireEvent.pointerMove(document.body);
+    wait(1000);
+    expect(few()).toBe(false);
+    wait(500);
+    expect(few()).toBe(true);
+    expect(board.holds).toBe(2);
   });
 });
 
