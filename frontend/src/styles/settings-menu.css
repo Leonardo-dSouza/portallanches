@@ -20,11 +20,18 @@
 .settings-item:focus-visible {
   @apply outline-2 outline-offset-0 outline-focus;
 }
-/* O Sair separado: errar o clique nele derruba a sessão no meio de um pedido. */
-.settings-item + .settings-item {
+.settings-user {
+  @apply m-0 truncate px-3 pt-1.5 pb-1 text-[0.8125rem] text-muted;
+}
+/* As telas do admin em cima, e o Sair sozinho embaixo: errar o clique nele derruba a sessão no meio
+   de um pedido. */
+.settings-screens {
+  @apply mb-1.5 flex flex-col border-b border-line pb-1.5;
+}
+.settings-panel > .settings-item + .settings-item {
   @apply relative mt-[0.8125rem];
 }
-.settings-item + .settings-item::before {
+.settings-panel > .settings-item + .settings-item::before {
   content: '';
   @apply absolute inset-x-0 top-[-0.4375rem] border-t border-line;
 }

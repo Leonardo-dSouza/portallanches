@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useApi } from '../api/api-context';
 import { createCashApi, type CashApi } from '../api/cash-api';
 import { useEventStreamOpener } from '../api/event-stream-context';
+import { useOwnShellBar } from '../components/shell-bar-context';
 import { Skeleton } from '../components/Skeleton';
 import { useAppSettings } from '../settings/app-settings-context';
 import { useCashLayout } from '../cash-layout/cash-layout-context';
@@ -100,6 +101,18 @@ function OpeningDialog({
   );
 }
 
+/** Sem a barra de cima já ao carregar: ela aparecia e sumia a cada troca de data. */
+function BoardLoading() {
+  useOwnShellBar();
+  return <Skeleton label="Carregando…" rows={4} />;
+}
+
+function NightLoading() {
+  const { layout } = useCashLayout();
+  if (layout === 'board') return <BoardLoading />;
+  return <Skeleton label="Carregando…" rows={4} />;
+}
+
 /** A noite no layout escolhido neste computador (2026-12-23); o antigo é o padrão. */
 function NightScreen(props: BoardDayScreenProps) {
   const { layout } = useCashLayout();
@@ -129,7 +142,7 @@ export function CashDayScreen({
   const opening = useDrawerOpening(cash, day?.closing, date === null);
   if (!day && error)
     return <LoadFailure message={error} date={date} onPickDate={onPickDate} />;
-  if (!day) return <Skeleton label="Carregando…" rows={4} />;
+  if (!day) return <NightLoading />;
   // As abas lançam pelo caixa com a trava da abertura (hotfix 2026-11-13).
   const night = { cash: opening.cash, day, error, date, today, reload };
   const actions = { onChanged: refresh, onPickDate, onClosed };

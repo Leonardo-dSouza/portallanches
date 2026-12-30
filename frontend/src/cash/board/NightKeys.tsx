@@ -4,7 +4,6 @@ import { DatePopoverField } from '../../calendar/DatePopoverField';
 import { formatShortDay } from '../../calendar/calendar-math';
 import { SingleDayPicker } from '../../calendar/SingleDayPicker';
 import type { ClosingStatus } from '../../api/types';
-import { BackToTodayKey } from '../BackToTodayKey';
 
 const STATUS_LABEL = { OPEN: 'Aberto', CLOSED: 'Fechado' } as const;
 
@@ -42,7 +41,7 @@ function NightKey({ night, today, onPickDate }: NightKeysProps) {
  * @example <NightKeys night={day.closing} today={today} isToday={date === null} … />
  */
 export function NightKeys(props: NightKeysProps) {
-  const { night, isToday, onPickDate, onRefresh } = props;
+  const { night, isToday, onRefresh } = props;
   return (
     <div
       className="night-keys"
@@ -50,7 +49,6 @@ export function NightKeys(props: NightKeysProps) {
       data-other-night={!isToday || undefined}
     >
       <NightKey {...props} />
-      {!isToday && <BackToTodayKey onBack={() => onPickDate(null)} />}
       <button
         type="button"
         className="button button-secondary night-refresh"

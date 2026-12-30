@@ -1,7 +1,7 @@
 /* O topo do layout novo do Caixa: abas, contadores e a noite. Tudo sob `.board-screen`. */
 
 /* ---- Moldura: abas à esquerda, teclas da aba à direita ---- */
-/* Em tela estreita com tudo aberto (outra noite, 1024 px) o canto desce para uma segunda linha em
+/* Se faltar largura (o "Abrir o caixa" pendente em 1024 px), o canto desce para uma segunda linha em
    vez de passar da borda. */
 .board-screen .board-tabs {
   @apply mb-2.5 flex flex-wrap items-center gap-2;
@@ -58,6 +58,16 @@
   }
 }
 
+/* Em 1024 px faltavam uns 30 px para o canto, que leva também o Estoque e a engrenagem. */
+@media (max-width: 68.75rem) {
+  .board-screen .board-tabs .tabs button {
+    @apply gap-1 px-1.5;
+  }
+  .board-screen .board-tabs .tabs button:has(> svg) {
+    @apply px-2;
+  }
+}
+
 /* ---- A noite e o Atualizar no canto (topo A, 2026-12-29) ---- */
 .board-screen .night-keys {
   @apply flex items-center gap-1;
@@ -91,4 +101,26 @@
 }
 .board-screen .night-keys .date-popover {
   @apply right-0 left-auto;
+}
+
+/* Olhando outra noite: o aviso embaixo das abas, com a volta para hoje. */
+.board-screen .other-night {
+  @apply mb-2.5 flex items-center justify-between gap-3 rounded-[0.625rem] border border-brand-edge bg-brand-soft py-1 pr-1.5 pl-3 text-sm text-ink;
+}
+.board-screen .other-night .button {
+  @apply h-8 px-2.5 text-[0.8125rem];
+}
+
+/* ---- O que era a barra de cima, no fim da linha das abas ---- */
+.shell-corner {
+  @apply flex items-center gap-1 border-l border-line-strong pl-1.5;
+}
+.shell-corner-link {
+  @apply inline-flex h-8 items-center rounded-control px-2 font-display text-base font-[650] text-ink;
+}
+.shell-corner-link:hover {
+  @apply bg-sunken;
+}
+.shell-corner-link:focus-visible {
+  @apply outline-2 outline-offset-0 outline-focus;
 }

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { CashApi } from '../../api/cash-api';
 import type { Closing, Order } from '../../api/types';
 import { FormError } from '../../components/FormError';
+import { useOwnShellBar } from '../../components/shell-bar-context';
+import { ShellCorner } from '../../components/ShellCorner';
 import { formatDateWithWeekday } from '../../history/date-keys';
 import { OpenDrawerKey } from '../CashHeader';
 import type { TabId } from '../CashTabs';
@@ -22,6 +24,7 @@ import {
 import { NightKeys } from './NightKeys';
 import { DueCounter, LateCounter } from './OrderCounters';
 import { OrderDesk } from './OrderDesk';
+import { OtherNightBar } from './OtherNightBar';
 import { useOrderSlots, type OrderSlots } from './use-order-slots';
 import { useBoardActions, type BoardActions } from './use-board-actions';
 import { useStepLock } from './use-step-lock';
@@ -123,17 +126,16 @@ function useTabCounts(day: CashDay) {
   };
 }
 
-/** Os números da noite aberta; o Quadro e a Lista já os mostram na própria tela. */
+/** Só tirando pedido na noite de hoje: o Quadro e a Lista já mostram os números na própria tela. */
 function NightCounters({ screen, nav }: Omit<PartProps, 'actions'>) {
   const { day, date } = screen;
-  if (day.closing.status !== 'OPEN' || showsOrders(nav.tab)) return null;
-  const isNew = nav.tab === 'new';
+  if (nav.tab !== 'new' || date !== null) return null;
+  if (day.closing.status !== 'OPEN') return null;
   const onOpenBoard = () => nav.setTab('board');
   return (
     <>
-      {/* Em outra noite o lugar é da data e do "Voltar para hoje". */}
-      {isNew && date === null && <LateCounter {...{ day, onOpenBoard }} />}
-      <DueCounter {...{ day, onOpenBoard }} hideZero={!isNew} />
+      <LateCounter {...{ day, onOpenBoard }} />
+      <DueCounter {...{ day, onOpenBoard }} />
     </>
   );
 }
@@ -161,6 +163,7 @@ function TopRow({ screen, nav, actions }: PartProps) {
           onRefresh={screen.onChanged}
         />
       )}
+      <ShellCorner />
     </BoardTabs>
   );
 }
@@ -202,6 +205,7 @@ function TabPanel(props: PartProps & { slots: OrderSlots }) {
  * tela inteira.
  */
 export function BoardDayScreen(screen: BoardDayScreenProps) {
+  useOwnShellBar();
   const nav = useBoardNav(screen);
   const actions = useBoardActions(screen.cash, screen.onChanged, useStepLock());
   const night = screen.day.closing.businessDate;
@@ -212,6 +216,12 @@ export function BoardDayScreen(screen: BoardDayScreenProps) {
       data-fill={fillsScreen(nav, screen.day) || undefined}
     >
       <TopRow {...{ screen, nav, actions }} />
+      {screen.date !== null && (
+        <OtherNightBar
+          night={screen.day.closing}
+          onBack={() => screen.onPickDate(null)}
+        />
+      )}
       {/* A tecla da data já diz a noite: o título fica só para o leitor de tela (topo A, 2026-12-29). */}
       <h1 className="sr-only">Caixa de {formatDateWithWeekday(night)}</h1>
       <FormError message={screen.error} />

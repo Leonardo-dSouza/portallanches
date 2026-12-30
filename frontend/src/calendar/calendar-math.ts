@@ -98,6 +98,12 @@ export function formatShortDay(key: string): string {
   return `${SHORT_WEEKDAYS[dateOf(key).getDay()]}, ${formatDayMonth(key)}`;
 }
 
+/** @example formatWeekdayDay('2026-10-07') // 'quarta, 07/10' */
+export function formatWeekdayDay(key: string): string {
+  const weekday = weekdayName(dateOf(key).getDay()).toLowerCase();
+  return `${weekday}, ${formatDayMonth(key)}`;
+}
+
 /** Nome do dia para o leitor de tela. @example dayLabel('2026-10-07') // 'quarta, 7 de outubro de 2026' */
 export function dayLabel(key: string): string {
   const date = dateOf(key);

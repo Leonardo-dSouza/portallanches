@@ -40,8 +40,8 @@ function DraftQuestion({
 }
 
 /**
- * O item das configurações que alterna entre o layout antigo e o novo do Caixa (2026-12-23). Fica
- * fora da área que troca: se a tela nova quebrar, ele ainda traz a antiga de volta.
+ * O item das configurações que alterna entre o layout antigo e o novo do Caixa (2026-12-23). Se
+ * a tela nova quebrar, a barra de cima volta com ele (`useOwnShellBar`) e traz a antiga de volta.
  *
  * @example <LayoutSwitch onSwitched={closeMenu} />
  */

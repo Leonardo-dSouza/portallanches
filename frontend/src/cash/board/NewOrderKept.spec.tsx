@@ -200,7 +200,7 @@ describe('Novo pedido: contadores', () => {
     }
   });
 
-  it('A pagar é um número só: contador, topo e filtro contam o fiado a cobrar', async () => {
+  it('A pagar é um número só: contador e filtro contam o fiado a cobrar', async () => {
     const api = boardNightApi();
     api.fiado.due = [
       {
@@ -218,13 +218,14 @@ describe('Novo pedido: contadores', () => {
       },
     ];
     await open(api);
-    expect(screen.getByRole('button', { name: 'A pagar 3' })).toBeVisible();
-    await goTo('Gastos');
     // 39,20 e 34,10 do balcão mais os 26,00 que faltam do fiado.
     expect(screen.getByRole('button', { name: 'A pagar 3' })).toHaveAttribute(
       'title',
       'R$ 99,30 a receber. Abrir o quadro',
     );
+    // Só na aba de tirar pedido (2026-12-29): o canto agora leva também o que era a barra de cima.
+    await goTo('Gastos');
+    expect(screen.queryByRole('button', { name: /^A pagar/ })).toBeNull();
     await goTo('Lista');
     // `getByRole` falha com dois: só o filtro, sem o contador do topo.
     expect(screen.getByRole('button', { name: /^A pagar ?3$/ })).toBeVisible();

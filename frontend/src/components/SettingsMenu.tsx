@@ -1,5 +1,5 @@
 import { LogOut } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth/auth-context';
 import { useDismiss } from '../calendar/use-dismiss';
 import { LayoutSwitch } from '../cash-layout/LayoutSwitch';
@@ -22,12 +22,11 @@ function LogoutItem() {
 
 /**
  * A tecla de configurações do cabeçalho (2026-12-29): junta o que se usa pouco, trocar o layout do
- * Caixa e sair da conta. Fica fora da área que troca de layout: se a tela nova quebrar, a antiga
- * ainda volta por aqui.
+ * Caixa e sair da conta. `children` entra em cima (o usuário e as telas do admin, na linha do Caixa).
  *
  * @example <SettingsMenu />
  */
-export function SettingsMenu() {
+export function SettingsMenu({ children }: { children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -53,6 +52,7 @@ export function SettingsMenu() {
       </button>
       {open && (
         <div className="settings-panel" id={panelId}>
+          {children}
           <LayoutSwitch onSwitched={() => close(true)} />
           <LogoutItem />
         </div>

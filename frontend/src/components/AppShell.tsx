@@ -1,13 +1,5 @@
-import {
-  Calculator,
-  ChartColumn,
-  MessagesSquare,
-  Package,
-  ReceiptText,
-  ShoppingBasket,
-  SlidersHorizontal,
-} from 'lucide-react';
-import { useMemo } from 'react';
+import { Package, ReceiptText } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useApi } from '../api/api-context';
 import { createSettingsApi } from '../api/settings-api';
@@ -15,39 +7,21 @@ import { useAuth } from '../auth/auth-context';
 import { CashLayoutProvider } from '../cash-layout/CashLayoutProvider';
 import { AppSettingsProvider } from '../settings/AppSettingsProvider';
 import { SettingsMenu } from './SettingsMenu';
+import { ShellBarContext } from './shell-bar-context';
+import { ADMIN_SCREENS, ROLE_LABEL } from './shell-screens';
 
-const ROLE_LABEL = { ADMIN: 'Administrador', CAIXA: 'Caixa' } as const;
-
-/** As telas só do admin, depois de Caixa e Estoque. */
+/** No celular os ícones viram a barra de baixo; no computador fica só o texto. */
 function AdminLinks() {
-  return (
-    <>
-      <NavLink to="/analise">
-        <ChartColumn aria-hidden />
-        Análise
-      </NavLink>
-      {/* No celular (2026-11-05): Compras e Cadastros ficam escondidos na barra inferior
-          para o admin acessar apenas Caixa, Estoque e Análise sem superlotar o rodapé. */}
-      <NavLink to="/compras" className="shell-nav-wide">
-        <ShoppingBasket aria-hidden />
-        Compras
-      </NavLink>
-      <NavLink to="/custos" className="shell-nav-wide">
-        <Calculator aria-hidden />
-        Custos
-      </NavLink>
-      <NavLink to="/cadastros" className="shell-nav-wide">
-        <SlidersHorizontal aria-hidden />
-        Cadastros
-      </NavLink>
-      {/* Assistente do dono (2026-12-12): fica também na barra do celular, para perguntar
-          de qualquer lugar. */}
-      <NavLink to="/assistente">
-        <MessagesSquare aria-hidden />
-        Assistente
-      </NavLink>
-    </>
-  );
+  return ADMIN_SCREENS.map(({ to, label, Icon, wideOnly }) => (
+    <NavLink
+      key={to}
+      to={to}
+      className={wideOnly ? 'shell-nav-wide' : undefined}
+    >
+      <Icon aria-hidden />
+      {label}
+    </NavLink>
+  ));
 }
 
 function ShellHeader() {
@@ -77,19 +51,23 @@ function ShellHeader() {
 
 /**
  * Moldura das telas logadas: cabeçalho com usuário e configurações. Lê as configurações da
- * comanda (marca do artesanal e abreviações) para todas as telas.
+ * comanda (marca do artesanal e abreviações) para todas as telas. O Caixa novo traz a navegação na
+ * linha das abas, e aí o cabeçalho sai (`useOwnShellBar`).
  */
 export function AppShell() {
   const api = useApi();
   const settings = useMemo(() => createSettingsApi(api), [api]);
+  const [ownBar, setOwnBar] = useState(false);
   return (
     <CashLayoutProvider>
       <div className="shell">
-        <ShellHeader />
+        {!ownBar && <ShellHeader />}
         <main className="shell-main">
-          <AppSettingsProvider settings={settings}>
-            <Outlet />
-          </AppSettingsProvider>
+          <ShellBarContext.Provider value={setOwnBar}>
+            <AppSettingsProvider settings={settings}>
+              <Outlet />
+            </AppSettingsProvider>
+          </ShellBarContext.Provider>
         </main>
       </div>
     </CashLayoutProvider>

@@ -50,17 +50,12 @@ export function LateCounter({ day, onOpenBoard }: CounterProps) {
 }
 
 /**
- * As contas a receber, com o fiado a cobrar; o valor fica na dica. Com `hideZero`, some sem conta.
+ * As contas a receber, com o fiado a cobrar; o valor fica na dica.
  *
- * @example <DueCounter day={day} onOpenBoard={showBoard} hideZero />
+ * @example <DueCounter day={day} onOpenBoard={showBoard} />
  */
-export function DueCounter({
-  day,
-  onOpenBoard,
-  hideZero = false,
-}: CounterProps & { hideZero?: boolean }) {
+export function DueCounter({ day, onOpenBoard }: CounterProps) {
   const { count, total } = openDueSummary(day.orders, day.fiadoDue);
-  if (hideZero && count === 0) return null;
   return (
     <CounterKey
       label="A pagar"

@@ -3,6 +3,7 @@ import {
   dayLabel,
   formatShortDate,
   formatShortDay,
+  formatWeekdayDay,
   monthGrid,
   monthTitle,
   moveFocus,
@@ -38,6 +39,7 @@ describe('meses e rótulos', () => {
   it('data curta no botão e por extenso para o leitor de tela', () => {
     expect(formatShortDate('2026-10-07')).toBe('qua, 07/10/2026');
     expect(formatShortDay('2026-10-07')).toBe('qua, 07/10');
+    expect(formatWeekdayDay('2026-10-07')).toBe('quarta, 07/10');
     expect(dayLabel('2026-10-07')).toBe('quarta, 7 de outubro de 2026');
   });
 });

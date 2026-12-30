@@ -44,15 +44,15 @@ describe('NightKeys', () => {
     expect(screen.queryByRole('button', { name: /Data do caixa/ })).toBeNull();
   });
 
-  it('"Voltar para hoje" só em outra noite, para o caixa também', async () => {
-    const { onPickDate } = renderKeys({ role: 'CAIXA', isToday: false });
-    await userEvent.click(back() as HTMLElement);
-    expect(onPickDate).toHaveBeenCalledWith(null);
+  it('em outra noite a tecla fica marcada; a volta é na faixa de baixo', () => {
+    renderKeys({ isToday: false });
+    const refresh = screen.getByRole('button', { name: 'Atualizar' });
+    expect(refresh.parentElement).toHaveAttribute('data-other-night');
+    expect(back()).toBeNull();
   });
 
-  it('hoje não mostra "Voltar para hoje"; Atualizar é só o ícone', async () => {
+  it('Atualizar é só o ícone', async () => {
     const { onRefresh } = renderKeys({});
-    expect(back()).toBeNull();
     const refresh = screen.getByRole('button', { name: 'Atualizar' });
     expect(refresh).toHaveTextContent('');
     await userEvent.click(refresh);
