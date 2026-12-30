@@ -44,6 +44,14 @@ enum DiningOption {
   TAKEAWAY
 }
 
+// Desconto no pedido (card 23, 2026-12-30): fechar por R$, porcentagem, preço de custo ou brinde.
+enum DiscountKind {
+  CLOSE_AT
+  PERCENT
+  COST
+  GIFT
+}
+
 enum ClosingStatus {
   OPEN
   CLOSED
@@ -231,6 +239,12 @@ model Order {
   changeFor              Decimal?      @map("change_for") @db.Decimal(10, 2)
   // Entrega já paga (2026-11-25): só informa o motoboy, nenhum total lê.
   prepaid                Boolean       @default(false)
+  // Soma dos descontos do pedido (2026-12-30), já fora do `amount`; o fechamento lê sem abrir os itens.
+  discount               Decimal       @default(0) @db.Decimal(10, 2)
+  // A parte dada no pedido todo, com o tipo (nunca COST, que é de item: CHECK).
+  ownDiscount            Decimal       @default(0) @map("own_discount") @db.Decimal(10, 2)
+  discountKind           DiscountKind? @map("discount_kind")
+  discountReason         String?       @map("discount_reason") @db.VarChar(200)
   // Cliente da entrega (obrigatório na aplicação só para DELIVERY). Nome, telefone e rua são
   // copiados no lançamento: mudar o cadastro do cliente não altera pedidos antigos.
   customerId             Int?          @map("customer_id")
@@ -855,28 +869,34 @@ model ProductComponent {
 /// Linha do pedido (Entregável 3). Nome, número e categoria são cópias, e preço e CMV são os da
 /// época do lançamento: mudar o cardápio ou o custo dos insumos não altera pedido antigo.
 model OrderItem {
-  id           Int      @id @default(autoincrement())
-  orderId      Int      @map("order_id")
-  productId    Int      @map("product_id")
-  productName  String   @map("product_name")
-  menuNumber   Int?     @map("menu_number")
-  categoryName String   @map("category_name")
+  id           Int           @id @default(autoincrement())
+  orderId      Int           @map("order_id")
+  productId    Int           @map("product_id")
+  productName  String        @map("product_name")
+  menuNumber   Int?          @map("menu_number")
+  categoryName String        @map("category_name")
   // De 1 a 99 (CHECK no banco).
   quantity     Int
-  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
+  unitPrice    Decimal       @map("unit_price") @db.Decimal(10, 2)
   // Nulo = produto sem composição; `cmvComplete` falso = faltou custo de algum insumo.
-  unitCmv      Decimal? @map("unit_cmv") @db.Decimal(10, 2)
-  cmvComplete  Boolean  @default(false) @map("cmv_complete")
+  unitCmv      Decimal?      @map("unit_cmv") @db.Decimal(10, 2)
+  cmvComplete  Boolean       @default(false) @map("cmv_complete")
   // Adicional preso ao item (2026-10-09): a linha filha guarda o total (por unidade × a do item).
-  parentItemId Int?     @map("parent_item_id")
+  parentItemId Int?          @map("parent_item_id")
   // Observação do item para a comanda ("sem tomate"); adicional não tem (CHECK no banco).
-  note         String?  @db.VarChar(120)
+  note         String?       @db.VarChar(120)
   // Ingredientes tirados do lanche (2026-10-30): [{ supplyId, supplyName }], com o nome da época.
   // JSON: as duas tabelas de itens têm o mesmo formato e nenhum relatório filtra por isso.
-  removals     Json     @default("[]")
+  removals     Json          @default("[]")
   // Linha filha que é a escolha obrigatória do item (2026-11-08: o pão do artesanal), não um
   // adicional: a tela mostra "Pão Brioche" sem "+" e sem preço. Só com `parent_item_id` (CHECK).
-  isChoice     Boolean  @default(false) @map("is_choice")
+  isChoice     Boolean       @default(false) @map("is_choice")
+  // Desconto da linha inteira (2026-12-30): o do item mais a parte dela no desconto do pedido. Os
+  // rankings subtraem este valor (CHECK: de 0 até quantity * unit_price).
+  discount     Decimal       @default(0) @db.Decimal(10, 2)
+  // O desconto próprio do item, com o pão e os adicionais; só na linha principal, com o tipo (CHECK).
+  ownDiscount  Decimal       @default(0) @map("own_discount") @db.Decimal(10, 2)
+  discountKind DiscountKind? @map("discount_kind")
 
   order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product     @relation(fields: [productId], references: [id])
