@@ -149,9 +149,8 @@
 .board-screen .board[data-closed~='counter'] [data-wide] .board-cards {
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
 }
-/* Poucas entregas seguem na vertical mesmo com a vizinha recolhida; o teto evita o cartão esticado. */
 .board-screen .board[data-few-deliveries] [data-wide] .board-cards {
-  grid-template-columns: minmax(0, 32rem);
+  @apply grid-cols-1;
 }
 /* Só A receber tem algo: os cartões dela lado a lado, com títulos e avisos na linha toda. */
 .board-screen .board[data-closed='delivery counter'] .board-dues {

@@ -16,16 +16,20 @@ export const mapColumns = (isOpen: (id: ColumnId) => boolean): OpenColumns => ({
 /**
  * Quais colunas têm o que mostrar; a vazia recolhe (pedido do usuário, 2026-12-28). A receber não
  * conta o que ainda está em preparo nem o fiado de outra noite: esses só aparecem como aviso.
+ * O Balcão vazio só cede o lugar à Entrega larga: com poucas entregas, recolher deixava um vão ao
+ * lado delas (2026-12-29).
  *
- * @example openColumns({ delivery: [], counter: [balcao] }, due).delivery // false
+ * @example openColumns({ delivery: [], counter: [balcao] }, due, false).delivery // false
  */
 export function openColumns(
   columns: { delivery: Order[]; counter: Order[] },
   due: Pick<Receivables, 'counter' | 'courier'>,
+  wideDelivery: boolean,
 ): OpenColumns {
+  const fewDeliveries = columns.delivery.length > 0 && !wideDelivery;
   return {
     delivery: columns.delivery.length > 0,
-    counter: columns.counter.length > 0,
+    counter: columns.counter.length > 0 || fewDeliveries,
     due: due.counter.length + due.courier.length > 0,
   };
 }

@@ -17,8 +17,8 @@ interface BoardColumnProps {
   wide?: boolean;
   /** A frase da coluna sem pedido. */
   empty: string;
-  /** O título da coluna vazia a recolhe. */
-  onCollapse(): void;
+  /** O título da coluna vazia a recolhe; null = ela fica aberta. */
+  onCollapse: (() => void) | null;
   orders: Order[];
   day: CashDay;
   now: Date;
@@ -31,7 +31,7 @@ function ColumnHead(props: BoardColumnProps) {
   const { late } = boardCounts(orders, now, limits);
   return (
     <div className="board-column-head">
-      <ColumnTitle onCollapse={orders.length === 0 ? onCollapse : null}>
+      <ColumnTitle onCollapse={onCollapse}>
         <Icon aria-hidden />
         {title}
       </ColumnTitle>

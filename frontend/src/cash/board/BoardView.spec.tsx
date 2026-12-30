@@ -77,7 +77,11 @@ afterEach(() => {
 describe('Quadro: coluna vazia recolhe', () => {
   it.each([
     ['delivery', [counter(1), eaten(2)], /^Entrega nada em preparo$/],
-    ['counter', [delivery(1), eaten(2)], /^Balcão e iFood nada em preparo$/],
+    [
+      'counter',
+      [delivery(1), delivery(3), delivery(4), delivery(5), eaten(2)],
+      /^Balcão e iFood nada em preparo$/,
+    ],
     ['due', [delivery(1), counter(2)], /^A receber nada agora$/],
   ] as const)('%s', (id, orders, name) => {
     const { closed } = renderBoard(dayOf([...orders]));
@@ -157,6 +161,27 @@ describe('Quadro: largura da Entrega (2026-12-29)', () => {
     [4, false],
   ])('com %i entregas, estreita = %s', (count, few) => {
     expect(renderBoard(nights(count)).few()).toBe(few);
+  });
+
+  it('Balcão vazio fica aberto ao lado de poucas entregas, sem tecla no título', () => {
+    const { closed } = renderBoard(dayOf([delivery(1), delivery(2)]));
+    expect(closed()).toBe('due');
+    expect(
+      screen.getByRole('region', { name: 'Balcão e iFood' }),
+    ).toHaveTextContent('Nenhum pedido em preparo.');
+    expect(screen.queryByRole('button', { name: /^Balcão/ })).toBeNull();
+  });
+
+  it('com a 4ª, o Balcão vazio recolhe parado; de volta a 3, reabre junto com a largura', () => {
+    const { change, closed, few } = renderBoard(dayOf([1, 2, 3].map(delivery)));
+    change(dayOf([1, 2, 3, 4].map(delivery)));
+    expect([closed(), few()]).toEqual(['due', false]);
+    wait(1500);
+    expect(closed()).toBe('counter due');
+    change(dayOf([1, 2, 3].map(delivery)));
+    expect([closed(), few()]).toEqual(['counter due', false]);
+    wait(1500);
+    expect([closed(), few()]).toEqual(['due', true]);
   });
 
   it('a 4ª alarga na hora; ao voltar para 3, espera o caixa parar, e as duas travam', () => {
