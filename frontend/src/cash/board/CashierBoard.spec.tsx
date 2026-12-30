@@ -39,24 +39,41 @@ afterEach(() => {
 });
 
 describe('Caixa no layout novo: abas', () => {
-  it('abre em Novo pedido; as abas são as do layout novo', async () => {
+  it('abre no Quadro, que vem primeiro; as abas são as do layout novo', async () => {
     await open(boardNightApi());
-    expect(screen.getAllByRole('tab').map((t) => t.firstChild?.textContent)) //
+    expect(
+      screen.getAllByRole('tab').map((t) => t.textContent?.replace(/\d+$/, '')),
+    ) //
       .toEqual([
-        'Novo pedido',
         'Quadro',
+        'Novo pedido',
         'Lista',
         'Gastos',
         'Consumo',
         'Fiado',
         'Relatório',
       ]);
-    expect(tab('Novo pedido')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Quadro')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('a aba Quadro conta os pedidos em preparo', async () => {
     await open(boardNightApi());
     expect(tab('Quadro')).toHaveTextContent('Quadro9');
+  });
+
+  it('o número do Quadro fica vermelho só com pedido atrasado', async () => {
+    const api = boardNightApi();
+    await open(api);
+    expect(within(tab('Quadro')).getByText('9')).toHaveAttribute('data-late');
+  });
+
+  it('sem atraso o número do Quadro não fica vermelho', async () => {
+    const api = boardNightApi();
+    api.orders = [nightOrder(1, 2, {})];
+    await open(api);
+    expect(within(tab('Quadro')).getByText('1')).not.toHaveAttribute(
+      'data-late',
+    );
   });
 
   it('o link de gasto abre em Gastos', async () => {

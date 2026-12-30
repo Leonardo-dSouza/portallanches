@@ -13,8 +13,12 @@ import {
 
 const AUTO_PRINT_KEY = 'portallanches.caixa.imprimir-ao-salvar';
 
-const open = (api = new FakeApiClient()) =>
-  renderCashier(api, undefined, undefined, '/caixa', 'board');
+/** O Caixa abre no Quadro (2026-12-29); aqui o assunto é a comanda. */
+async function open(api = new FakeApiClient()) {
+  await renderCashier(api, undefined, undefined, '/caixa', 'board');
+  await userEvent.click(screen.getByRole('tab', { name: 'Novo pedido' }));
+  return api;
+}
 const group = (name: string) => within(screen.getByRole('group', { name }));
 const pickCategory = (name: string) =>
   userEvent.click(group('Categorias').getByRole('button', { name }));

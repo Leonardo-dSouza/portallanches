@@ -1,6 +1,7 @@
 import {
   addDays,
   formatDate,
+  formatDayMonth,
   parseDateKey,
   toDateKey,
   weekdayName,
@@ -90,6 +91,11 @@ export function monthGrid(cursor: MonthCursor): string[][] {
 /** @example formatShortDate('2026-10-07') // 'qua, 07/10/2026' */
 export function formatShortDate(key: string): string {
   return `${SHORT_WEEKDAYS[dateOf(key).getDay()]}, ${formatDate(key)}`;
+}
+
+/** Sem o ano, onde falta largura. @example formatShortDay('2026-10-07') // 'qua, 07/10' */
+export function formatShortDay(key: string): string {
+  return `${SHORT_WEEKDAYS[dateOf(key).getDay()]}, ${formatDayMonth(key)}`;
 }
 
 /** Nome do dia para o leitor de tela. @example dayLabel('2026-10-07') // 'quarta, 7 de outubro de 2026' */

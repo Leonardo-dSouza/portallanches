@@ -1,3 +1,9 @@
+import {
+  SquareKanban,
+  SquarePen,
+  TableProperties,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { TabBar } from '../../components/TabBar';
 import type { TabId } from '../CashTabs';
@@ -6,21 +12,24 @@ import type { LastStep } from './use-board-actions';
 /** As abas do layout novo: Pedidos vira três (Quadro e Lista separados em 2026-12-28). */
 export type BoardTabId = 'new' | 'board' | 'list' | Exclude<TabId, 'orders'>;
 
-const LABELS: Record<BoardTabId, string> = {
-  new: 'Novo pedido',
-  board: 'Quadro',
-  list: 'Lista',
-  expenses: 'Gastos',
-  staff: 'Consumo',
-  fiado: 'Fiado',
-  report: 'Relatório',
-};
+/** O Quadro vem primeiro (2026-12-29); só as três abas de pedido, as da noite toda, têm ícone. */
+const TABS: { id: BoardTabId; label: string; icon?: LucideIcon }[] = [
+  { id: 'board', label: 'Quadro', icon: SquareKanban },
+  { id: 'new', label: 'Novo pedido', icon: SquarePen },
+  { id: 'list', label: 'Lista', icon: TableProperties },
+  { id: 'expenses', label: 'Gastos' },
+  { id: 'staff', label: 'Consumo' },
+  { id: 'fiado', label: 'Fiado' },
+  { id: 'report', label: 'Relatório' },
+];
 
 interface BoardTabsProps {
   active: BoardTabId;
   /** A noite fechada não tem Quadro: nada mais anda, só a Lista. */
   closed: boolean;
   counts: Partial<Record<BoardTabId, number>>;
+  /** Há pedido atrasado: o número do Quadro fica vermelho. */
+  late?: boolean;
   onSelect(tab: BoardTabId): void;
   /** As teclas do canto direito, que mudam com a aba. */
   children?: ReactNode;
@@ -28,14 +37,12 @@ interface BoardTabsProps {
 
 /** @example <BoardTabs active="board" closed={false} counts={{ board: 9 }} onSelect={setTab} /> */
 export function BoardTabs(props: BoardTabsProps) {
-  const { active, closed, counts, onSelect, children } = props;
-  const ids = (Object.keys(LABELS) as BoardTabId[]).filter(
-    (id) => !(closed && id === 'board'),
-  );
-  const tabs = ids.map((id) => ({
-    id,
-    label: LABELS[id],
-    count: counts[id],
+  const { active, closed, counts, late, onSelect, children } = props;
+  const shown = TABS.filter(({ id }) => !(closed && id === 'board'));
+  const tabs = shown.map((tab) => ({
+    ...tab,
+    count: counts[tab.id],
+    late: tab.id === 'board' && late,
   }));
   return (
     <div className="board-tabs">

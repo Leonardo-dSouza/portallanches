@@ -25,10 +25,14 @@ class CanceledElsewhereApi extends FakeApiClient {
   }
 }
 
-const open = (api = boardNightApi(), printer = new FakeReceiptPrinter()) =>
-  renderCashier(api, printer, undefined, '/caixa', 'board');
 const goTo = (name: string) =>
   userEvent.click(screen.getByRole('tab', { name }));
+/** O Caixa abre no Quadro (2026-12-29); aqui o assunto é a comanda. */
+async function open(api = boardNightApi(), printer = new FakeReceiptPrinter()) {
+  await renderCashier(api, printer, undefined, '/caixa', 'board');
+  await goTo('Novo pedido');
+  return api;
+}
 const isOn = (name: string) =>
   expect(screen.getByRole('tab', { name })).toHaveAttribute(
     'aria-selected',
@@ -175,16 +179,17 @@ describe('Novo pedido: a comanda guardada', () => {
     api.closedNights = ['2026-09-22'];
     await open(api);
     expect(screen.queryByLabelText('Qtd')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Em preparo/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Atrasado/ })).toBeNull();
   });
 });
 
 describe('Novo pedido: contadores', () => {
-  it('Em preparo, Atrasado e A pagar abrem o Quadro, mesmo com a aba na Lista', async () => {
+  it('Atrasado e A pagar abrem o Quadro, mesmo com a aba na Lista', async () => {
     await open();
-    expect(screen.getByRole('button', { name: 'Em preparo 9' })).toBeVisible();
+    // O "Em preparo" saiu (2026-12-29): a aba Quadro já diz o número.
+    expect(screen.queryByRole('button', { name: /^Em preparo/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'A pagar 2' })).toBeVisible();
-    for (const name of [/^Em preparo/, /^Atrasado/, /^A pagar/]) {
+    for (const name of [/^Atrasado/, /^A pagar/]) {
       await goTo('Lista');
       await goTo('Novo pedido');
       await userEvent.click(screen.getByRole('button', { name }));
@@ -216,11 +221,12 @@ describe('Novo pedido: contadores', () => {
     expect(screen.getByRole('button', { name: 'A pagar 3' })).toBeVisible();
     await goTo('Gastos');
     // 39,20 e 34,10 do balcão mais os 26,00 que faltam do fiado.
-    expect(
-      screen.getByRole('button', { name: 'A pagar: 3 · R$ 99,30' }),
-    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'A pagar 3' })).toHaveAttribute(
+      'title',
+      'R$ 99,30 a receber. Abrir o quadro',
+    );
     await goTo('Lista');
-    expect(screen.queryByRole('button', { name: /^A pagar:/ })).toBeNull();
+    // `getByRole` falha com dois: só o filtro, sem o contador do topo.
     expect(screen.getByRole('button', { name: /^A pagar ?3$/ })).toBeVisible();
   });
 

@@ -5,6 +5,8 @@ export interface TabItem<Id extends string> {
   label: string;
   /** Contagem opcional; fica `aria-hidden` para o nome acessível da aba ser só o rótulo. */
   count?: number;
+  /** A contagem fica vermelha (o Quadro com pedido atrasado, 2026-12-29). */
+  late?: boolean;
   /** Ícone opcional antes do rótulo (as abas grandes de Compras). */
   icon?: LucideIcon;
 }
@@ -37,7 +39,7 @@ export function TabBar<Id extends string>({
 }: TabBarProps<Id>) {
   return (
     <nav className={VARIANT_CLASS[variant]} role="tablist">
-      {tabs.map(({ id, label, count, icon: Icon }) => (
+      {tabs.map(({ id, label, count, late, icon: Icon }) => (
         <button
           key={id}
           type="button"
@@ -48,7 +50,11 @@ export function TabBar<Id extends string>({
           {Icon && <Icon aria-hidden />}
           {label}
           {count !== undefined && (
-            <span className="tab-count" aria-hidden="true">
+            <span
+              className="tab-count"
+              data-late={late || undefined}
+              aria-hidden="true"
+            >
               {count}
             </span>
           )}
