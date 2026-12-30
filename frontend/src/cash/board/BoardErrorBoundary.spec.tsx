@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiContext } from '../../api/api-context';
 import { CashLayoutProvider } from '../../cash-layout/CashLayoutProvider';
 import { useCashLayout } from '../../cash-layout/cash-layout-context';
-import { LayoutSwitch } from '../../cash-layout/LayoutSwitch';
 import { FakeApiClient } from '../../test-support/fake-api-client';
 import { click } from '../../test-support/render-cashier';
 import { BoardErrorBoundary } from './BoardErrorBoundary';
@@ -30,12 +29,11 @@ function Night({ board }: { board: FakeBoardScreen }) {
   );
 }
 
-async function openBoard(board = new FakeBoardScreen()) {
+function openBoard(board = new FakeBoardScreen()) {
   render(
     <ApiContext.Provider value={new FakeApiClient()}>
       <MemoryRouter initialEntries={['/caixa']}>
         <CashLayoutProvider>
-          <LayoutSwitch />
           <Routes>
             <Route path="/caixa" element={<Night board={board} />} />
           </Routes>
@@ -43,12 +41,10 @@ async function openBoard(board = new FakeBoardScreen()) {
       </MemoryRouter>
     </ApiContext.Provider>,
   );
-  await click('Layout novo');
   return board;
 }
 
 beforeEach(() => {
-  localStorage.clear();
   // O React escreve no console o erro que a barreira segura.
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -58,8 +54,8 @@ afterEach(() => {
 });
 
 describe('BoardErrorBoundary', () => {
-  it('mostra "A tela nova teve um erro" e o aviso de que o lançamento pela metade não foi salvo', async () => {
-    await openBoard();
+  it('mostra "A tela nova teve um erro" e o aviso de que o lançamento pela metade não foi salvo', () => {
+    openBoard();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'A tela nova teve um erro',
     );
@@ -68,20 +64,18 @@ describe('BoardErrorBoundary', () => {
     );
   });
 
-  it('"Voltar ao layout antigo" abre o antigo funcionando, e a tecla do cabeçalho também volta', async () => {
-    await openBoard();
-    await click('Voltar ao layout antigo');
-    expect(screen.getByText('layout antigo de pé')).toBeInTheDocument();
-    await click('Layout novo');
-    await click('Layout antigo');
+  it('"Usar o layout antigo por agora" abre o antigo funcionando', async () => {
+    openBoard();
+    await click('Usar o layout antigo por agora');
     expect(screen.getByText('layout antigo de pé')).toBeInTheDocument();
   });
 
-  it('voltar ao layout novo tenta desenhar de novo', async () => {
-    const board = await openBoard();
-    await click('Voltar ao layout antigo');
+  it('abrir a página de novo tenta desenhar o Quadro outra vez', async () => {
+    const board = openBoard();
+    await click('Usar o layout antigo por agora');
+    cleanup();
     board.broken = false;
-    await click('Layout novo');
+    openBoard(board);
     expect(screen.getByText('quadro desenhado')).toBeInTheDocument();
   });
 });

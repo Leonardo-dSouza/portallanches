@@ -37,7 +37,7 @@ export function OrderWaitLimitsSetting({
         <Check aria-hidden />
         Salvar limites
       </button>
-      <p className="hint">Vale para o Quadro do layout novo.</p>
+      <p className="hint">Vale para o Quadro do Caixa.</p>
       {message && (
         <p className="hint" role="status">
           {message}

@@ -23,11 +23,3 @@
 .settings-user {
   @apply m-0 truncate px-3 pt-1.5 pb-1 text-[0.8125rem] text-muted;
 }
-/* O Sair separado do resto: errar o clique nele derruba a sessão no meio de um pedido. */
-.settings-panel > .settings-item + .settings-item {
-  @apply relative mt-[0.8125rem];
-}
-.settings-panel > .settings-item + .settings-item::before {
-  content: '';
-  @apply absolute inset-x-0 top-[-0.4375rem] border-t border-line;
-}

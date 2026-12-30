@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { UserRole } from '../api/types';
-import { writeCashLayout } from '../cash-layout/cash-layout-choice';
 import { CashLayoutProvider } from '../cash-layout/CashLayoutProvider';
 import { FakeAuth } from '../test-support/FakeAuth';
 import { click } from '../test-support/render-cashier';
+import { narrowWindow } from '../test-support/render-cashier-app';
 import { ShellCorner } from './ShellCorner';
 
 function renderCorner(role: UserRole, target: 'caixa' | 'estoque') {
@@ -19,10 +19,7 @@ function renderCorner(role: UserRole, target: 'caixa' | 'estoque') {
   );
 }
 
-beforeEach(() => {
-  localStorage.clear();
-  writeCashLayout(localStorage, 'board');
-});
+afterEach(() => vi.unstubAllGlobals());
 
 describe('ShellCorner', () => {
   it.each([
@@ -47,8 +44,8 @@ describe('ShellCorner', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('no layout antigo o canto não aparece', () => {
-    writeCashLayout(localStorage, 'classic');
+  it('na janela estreita o canto não aparece', () => {
+    narrowWindow();
     renderCorner('CAIXA', 'caixa');
     expect(screen.queryByRole('link')).toBeNull();
   });

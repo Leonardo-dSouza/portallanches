@@ -2,7 +2,6 @@ import { LogOut } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth/auth-context';
 import { useDismiss } from '../calendar/use-dismiss';
-import { LayoutSwitch } from '../cash-layout/LayoutSwitch';
 import { GearSixIcon } from './phosphor-icons';
 
 function LogoutItem() {
@@ -21,8 +20,8 @@ function LogoutItem() {
 }
 
 /**
- * A tecla de configurações do cabeçalho (2026-12-29): junta o que se usa pouco, trocar o layout do
- * Caixa e sair da conta. `children` entra em cima (quem está logado, onde não há barra).
+ * A tecla de configurações do cabeçalho (2026-12-29): o que se usa pouco, hoje só sair da conta.
+ * `children` entra em cima (quem está logado, onde não há barra).
  *
  * @example <SettingsMenu />
  */
@@ -53,7 +52,6 @@ export function SettingsMenu({ children }: { children?: ReactNode }) {
       {open && (
         <div className="settings-panel" id={panelId}>
           {children}
-          <LayoutSwitch onSwitched={() => close(true)} />
           <LogoutItem />
         </div>
       )}

@@ -59,7 +59,7 @@ describe('OrderWaitLimitsSetting', () => {
     await openSetting();
     expect(lateField()).toHaveValue('50');
     expect(
-      screen.getByText('Vale para o Quadro do layout novo.'),
+      screen.getByText('Vale para o Quadro do Caixa.'),
     ).toBeInTheDocument();
   });
 

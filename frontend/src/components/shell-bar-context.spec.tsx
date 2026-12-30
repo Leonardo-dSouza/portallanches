@@ -1,12 +1,11 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { HttpMethod } from '../api/api-client';
-import { writeCashLayout } from '../cash-layout/cash-layout-choice';
 import { FakeApiClient } from '../test-support/fake-api-client';
 import {
   APP_NIGHT,
   renderCashierApp,
-  switchLayout,
+  reopenCashierApp,
 } from '../test-support/render-cashier-app';
 
 /** Só a barra de cima diz quem está logado sem abrir a engrenagem. */
@@ -31,7 +30,6 @@ class SlowNightApi extends FakeApiClient {
 
 /** Do Estoque para o Caixa já no layout novo, com a noite ainda carregando. */
 async function openLoadingNight() {
-  writeCashLayout(localStorage, 'board');
   const api = new SlowNightApi();
   await renderCashierApp(api, '/estoque', /Estoque/);
   await userEvent.click(screen.getByRole('link', { name: 'Caixa' }));
@@ -39,26 +37,23 @@ async function openLoadingNight() {
 }
 
 beforeEach(() => {
-  localStorage.clear();
   vi.useFakeTimers({ toFake: ['Date'], now: APP_NIGHT });
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('useOwnShellBar', () => {
-  it('no layout novo a barra de cima sai; no antigo ela volta', async () => {
-    await renderCashierApp();
-    expect(topBar()).toBeInTheDocument();
-    await switchLayout('Layout novo');
+  it('no PC a barra de cima sai para o caixa; na janela estreita ela fica', async () => {
+    const api = await renderCashierApp();
     expect(topBar()).toBeNull();
-    await switchLayout('Layout antigo');
+    await reopenCashierApp(api, 'estreita');
     expect(topBar()).toBeInTheDocument();
   });
 
   it('a tecla alterna Caixa e Estoque, sem a barra em nenhuma das duas', async () => {
     await renderCashierApp();
-    await switchLayout('Layout novo');
     await userEvent.click(screen.getByRole('link', { name: 'Estoque' }));
     expect(
       await screen.findByRole('heading', { name: 'Estoque' }),
@@ -73,7 +68,6 @@ describe('useOwnShellBar', () => {
     const api = new FakeApiClient();
     api.role = 'ADMIN';
     await renderCashierApp(api);
-    await switchLayout('Layout novo');
     expect(await screen.findByRole('tab', { name: /^Quadro/ })).toBeVisible();
     expect(topBar()).toHaveTextContent('Fulano · Administrador');
     // Um Estoque só: o da barra, sem o do canto.

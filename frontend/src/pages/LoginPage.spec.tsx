@@ -39,6 +39,12 @@ function renderApp(api: FakeApiClient, storage: TokenStorage, path = '/') {
   );
 }
 
+/** O Caixa carregado e a engrenagem aberta: é nela que o caixa vê quem é e sai (2026-12-29). */
+async function openSettings() {
+  await screen.findByRole('tab', { name: /^Quadro/ });
+  await userEvent.click(screen.getByRole('button', { name: 'Configurações' }));
+}
+
 describe('login', () => {
   it('sem sessão, redireciona a rota protegida para o login', () => {
     renderApp(new FakeApiClient(), new FakeTokenStorage());
@@ -51,7 +57,8 @@ describe('login', () => {
     await userEvent.type(screen.getByLabelText('Usuário'), 'maria');
     await userEvent.type(screen.getByLabelText('Senha'), 'segredo1');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-    expect(await screen.findByText('Maria · Caixa')).toBeInTheDocument();
+    await openSettings();
+    expect(screen.getByText('Maria · Caixa')).toBeInTheDocument();
     expect(storage.token).toBe('t1');
   });
 
@@ -74,9 +81,7 @@ describe('login', () => {
     await userEvent.type(screen.getByLabelText('Usuário'), 'maria');
     await userEvent.type(screen.getByLabelText('Senha'), 'segredo1');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Configurações' }),
-    );
+    await openSettings();
     await userEvent.click(screen.getByRole('button', { name: 'Sair' }));
     expect(
       await screen.findByRole('button', { name: 'Entrar' }),

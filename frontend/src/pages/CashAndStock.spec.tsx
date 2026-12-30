@@ -1,14 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Order, UserRole } from '../api/types';
-import type { CashLayout } from '../cash-layout/cash-layout-choice';
-import { writeCashLayout } from '../cash-layout/cash-layout-choice';
+import type { CashLayout } from '../cash-layout/cash-layout-context';
 import {
   BOARD_NOW,
   boardNightApi,
   nightOrder,
 } from '../test-support/board-night';
-import { renderCashierApp } from '../test-support/render-cashier-app';
+import {
+  narrowWindow,
+  renderCashierApp,
+} from '../test-support/render-cashier-app';
 
 const tab = (name: RegExp) => screen.getByRole('tab', { name });
 const saladLine = () =>
@@ -19,7 +21,7 @@ async function openNewOrder(
   role: UserRole = 'CAIXA',
   layout: CashLayout = 'board',
 ) {
-  writeCashLayout(localStorage, layout);
+  if (layout === 'classic') narrowWindow();
   const api = boardNightApi();
   api.role = role;
   await renderCashierApp(api);
@@ -48,11 +50,11 @@ async function backToCash() {
 }
 
 beforeEach(() => {
-  localStorage.clear();
   vi.useFakeTimers({ toFake: ['Date'], now: BOARD_NOW });
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('Caixa guardado atrás do Estoque', () => {
@@ -103,7 +105,6 @@ describe('Caixa guardado atrás do Estoque', () => {
   it('na volta a espera dos pedidos já está na hora certa', async () => {
     const api = boardNightApi();
     api.orders = [nightOrder(1, 2, {})];
-    writeCashLayout(localStorage, 'board');
     await renderCashierApp(api);
     const card = () => screen.getByRole('article', { name: 'Pedido #1' });
     expect(card()).toHaveTextContent('2 min');

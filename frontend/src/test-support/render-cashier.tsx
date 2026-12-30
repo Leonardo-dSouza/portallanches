@@ -6,8 +6,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { ApiContext } from '../api/api-context';
 import type { Product } from '../api/types';
 import { CashierPage } from '../pages/CashierPage';
-import type { CashLayout } from '../cash-layout/cash-layout-choice';
-import { CashLayoutContext } from '../cash-layout/cash-layout-context';
+import {
+  CashLayoutContext,
+  type CashLayout,
+} from '../cash-layout/cash-layout-context';
 import { FakeAuth } from './FakeAuth';
 import { FakeCashLayout } from './fake-cash-layout';
 import { FakeApiClient } from './fake-api-client';
@@ -73,7 +75,7 @@ export async function renderCashier(
   textExport: TextExport = new FakeTextExport(),
   /** Rota inicial, ex. o link do "Preço a conferir" (`/caixa?data=…&gasto=…`). */
   route = '/caixa',
-  /** Sem ele, o Caixa abre como sempre foi (o contexto nem é montado). */
+  /** Sem ele, o Caixa abre no layout do celular (o contexto nem é montado). */
   layout: CashLayout = 'classic',
 ) {
   if (api.products.length === 0) api.products = MENU;
