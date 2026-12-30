@@ -78,10 +78,10 @@ export class SendReplyService {
   }
 
   /**
-   * Resposta da nota: com os botões numa mensagem só, ou o texto antes e os botões numa curta. O menu do
-   * assistente continua valendo.
+   * Resposta da nota: a lista de itens, se houver, e depois o texto com os botões. O menu do assistente continua
+   * valendo.
    *
-   * @example await replies.sendInvoice(target, { text: 'Exemplo · 18/10 · …', buttons })
+   * @example await replies.sendInvoice(target, { note: '*Exemplo · 18/10 · …', text: '*Total: …', buttons })
    */
   sendInvoice(target: ReplyTarget, reply: InvoiceReply): Promise<void> {
     return this.sendWithButtons(target, reply, INVOICE_AFTER_TEXT);
@@ -109,12 +109,14 @@ export class SendReplyService {
 
   private async sendWithButtons(
     target: ReplyTarget,
-    { text, buttons }: InvoiceReply,
+    { note = '', text, buttons }: InvoiceReply,
     askedAfter: string,
   ): Promise<void> {
-    const count = textParts(text).length;
+    const noteParts = textParts(note);
+    const count = noteParts.length + textParts(text).length;
     const warning = await this.warningFor(count);
     const body = warning ? `${text}\n\n${warning}` : text;
+    for (const part of noteParts) await this.deliverText(target, part);
     const oneMessage =
       buttons.length > 0 && body.length <= BUTTONS_BODY_MAX_LENGTH;
     if (!oneMessage)

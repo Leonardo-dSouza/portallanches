@@ -29,6 +29,7 @@ describe('parseInvoiceCommand', () => {
     ['confirmar', { kind: 'confirm' }],
     ['cancelar', { kind: 'cancel' }],
     ['ajuda', { kind: 'help' }],
+    ['itens', { kind: 'listItems' }],
     [
       'desconto no item 12 3,60',
       { kind: 'discount', position: 12, amount: '3.60' },
@@ -112,6 +113,7 @@ describe('parseInvoiceCommand', () => {
     'dia 22/12 vendi quanto?',
     'tipo de gasto maior?',
     'tipos',
+    'itens mais vendidos',
     'fora o iFood, quanto vendi?',
     'sem estoque de quê?',
     'com estoque baixo tem o quê?',
@@ -126,27 +128,29 @@ describe('parseInvoiceCommand', () => {
 describe('GLOSSARY_TEXT', () => {
   const examples = [...GLOSSARY_TEXT.matchAll(/^• (.+?):/gm)].map((m) => m[1]);
 
-  it('é o texto aprovado pelo usuário', () => {
-    expect(GLOSSARY_TEXT).toBe(`Como lançar uma nota
-Mande a foto do QR Code do cupom. Confira o resumo e toque em Confirmar.
+  it('é o texto combinado', () => {
+    expect(GLOSSARY_TEXT).toBe(`*Nota fiscal*
+Mande a foto do QR Code do cupom, confira e toque em Confirmar.
 
-Para corrigir, use o número do item no resumo:
+*Corrigir a nota*
+Use o número do item. Para vários descontos, mande um por linha.
 • fora 4: o item 4 não é da lanchonete
 • dentro 4: o item 4 é da lanchonete
-• desconto 2 5,00: o item 2 teve R$ 5,00 de desconto
+• desconto 2 5,00: R$ 5,00 de desconto no item 2
 • desconto 2 0: tira o desconto do item 2
 • sem estoque 2: o item 2 não entra no estoque
 • com estoque 2: o item 2 volta a entrar
-• tipo: mostra os tipos de gasto; tipo 2 escolhe
-• dia 22/12: lança na noite de 22/12
+• tipo: mostra os tipos; tipo 2 escolhe
+• dia 22/12: muda a noite
+• itens: mostra a lista de novo
 • cancelar: desiste da nota
-Vários descontos de uma vez: mande um por linha, na mesma mensagem.
 
+*Perguntas*
 Qualquer outra mensagem é uma pergunta: "quanto vendi hoje?"`);
   });
 
   it('todo exemplo funciona como comando', () => {
-    expect(examples).toHaveLength(9);
+    expect(examples).toHaveLength(10);
     for (const example of [...examples, 'tipo 2'])
       expect(parseInvoiceCommand(example)).toMatchObject({
         kind: expect.not.stringMatching('incomplete'),

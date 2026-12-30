@@ -9,6 +9,9 @@ import { EDITS } from './typed-answer.js';
 const GREETING =
   /^(?:(?:menu|oi+|ol[aá]|bom dia|boa tarde|boa noite)[\s!.,]*)+$/i;
 const HELP = /^ajuda[\s!.]*$/i;
+/** Nota não é gasto escrito: a resposta é a mesma da linha "Nota fiscal". */
+const START_NOTE =
+  /^(?:(?:eu\s+)?quero\s+)?(?:lan[cç]ar|adicionar)\s+(?:(?:uma|a)\s+)?nota(?:\s+fiscal)?[\s!.]*$/i;
 
 /** O menu não pertence a um rascunho: a linha de um menu antigo continua valendo. */
 const NO_DRAFT = { id: 0, version: 0 };
@@ -59,22 +62,21 @@ export function menuReply(userName: string): ActionReply {
 }
 
 const HELP_TEXT = [
-  'Como lançar um gasto ou uma compra',
-  'Escreva do seu jeito, e eu pergunto o que faltar. Por exemplo:',
+  '*Gasto ou compra*',
+  'Escreva do seu jeito, e eu pergunto o que faltar:',
   'Você: comprei 6 cocas',
   'Eu: Quanto foi, qual tamanho e em qual lugar?',
   'Você: 60 reais, de 2L e no Mercado Exemplo',
   'Eu: Posso gravar e adicionar no estoque?',
   'Você: sim',
   '',
-  'Também dá para dizer tudo de uma vez:',
+  '*Tudo de uma vez*',
   '• gasto gelo 20 no Mercado Exemplo',
-  '• comprei 2 caixas de refrigerante 90 desconto 10',
   '• comprei 6 coca 2L por 60, 8 de 1L por 56 no Mercado Exemplo',
   '• paguei 80 conserto da chapa: 80 é o que saiu do bolso',
-  'Item com controle de estoque entra no saldo. Nada é gravado antes do seu sim ou do Confirmar.',
+  'Nada é gravado antes do seu sim ou do Confirmar.',
   '',
-  'Para corrigir antes de confirmar, toque em Corrigir ou escreva:',
+  '*Corrigir o gasto*',
   ...EDITS.map(({ example, meaning }) => `• ${example}: ${meaning}`),
   '• cancelar: desiste do gasto',
   '',
@@ -99,6 +101,7 @@ export function pageOf(
 ): { name: BotActionName; reply: ActionReply } | null {
   const typed = text.trim();
   if (GREETING.test(typed)) return { name: 'menu', reply: menuReply(userName) };
+  if (START_NOTE.test(typed)) return { name: 'menu', reply: MENU_PAGES.nota };
   if (HELP.test(typed)) return { name: 'help', reply: MENU_PAGES.ajuda };
   return null;
 }

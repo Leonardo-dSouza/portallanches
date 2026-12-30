@@ -47,7 +47,8 @@ import {
   type TypedLine,
 } from './domain/invoice-message.js';
 import { applyLines } from './domain/line-corrections.js';
-import { summaryText } from './domain/invoice-summary.js';
+import { changeLines } from './domain/change-lines.js';
+import { infoText, noteText } from './domain/invoice-summary.js';
 import {
   INVOICE_CHAT_LOG,
   type InvoiceChatLog,
@@ -223,9 +224,9 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     const choices = { ...start, itemDiscounts: [], excludedStock: [] };
     const result = await this.drafts.add(user.id, invoice, choices);
     if (result === 'already_open')
-      return prefixed(ALREADY_OPEN, await this.currentOr(user, CLOSED_INVOICE));
+      return prefixed(ALREADY_OPEN, await this.opened(user));
     const count = await this.drafts.openCount(user.id);
-    if (count === 1) return this.currentOr(user, CLOSED_INVOICE);
+    if (count === 1) return this.opened(user);
     return plainReply(
       `Nota de ${start.description} lida. Há ${count} na fila.`,
     );
@@ -244,6 +245,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
         return this.finish(user, draft, command.kind);
       case 'listTypes':
         return plainReply(typeListText(await this.entry.activeTypes()));
+      case 'listItems':
+        return plainReply(await this.itemsOf(draft));
       case 'incomplete':
         return plainReply(`Faltou completar. Exemplo: ${command.example}`);
       default:
@@ -277,7 +280,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       this.entry.activeTypes(),
     ]);
     const choices = change({ today, types });
-    return this.summaryOf(user, await this.drafts.saveChoices(draft, choices));
+    const saved = await this.drafts.saveChoices(draft, choices);
+    return this.summaryOf(user, saved, draft.choices);
   }
 
   private async confirm(
@@ -292,7 +296,7 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
         plainReply(typeListText(types)),
       );
     const claimed = await this.drafts.claim(draft.id, draft.version);
-    if (!claimed) return this.currentOr(user, CLOSED_INVOICE);
+    if (!claimed) return this.currentOr(user);
     const saved = await this.save(user, draft, expenseTypeId);
     return this.withNext(user, saved);
   }
@@ -386,7 +390,7 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     try {
       const next = await this.drafts.current(user.id);
       if (!next) return plainReply(text);
-      const reply = prefixed(text, await this.summaryOf(user, next));
+      const reply = prefixed(text, await this.withItems(user, next));
       this.nextShownAt.set(user.id, this.clock().getTime());
       return reply;
     } catch (error) {
@@ -409,17 +413,38 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     });
   }
 
-  private async currentOr(
-    user: SessionUser,
-    otherwise: string,
-  ): Promise<InvoiceReply> {
+  private async currentOr(user: SessionUser): Promise<InvoiceReply> {
     const draft = await this.drafts.current(user.id);
-    return draft ? this.summaryOf(user, draft) : plainReply(otherwise);
+    return draft ? this.summaryOf(user, draft) : plainReply(CLOSED_INVOICE);
   }
 
+  /** A nota que a pessoa acabou de mandar: a lista e as informações. */
+  private async opened(user: SessionUser): Promise<InvoiceReply> {
+    const draft = await this.drafts.current(user.id);
+    return draft ? this.withItems(user, draft) : plainReply(CLOSED_INVOICE);
+  }
+
+  private async withItems(
+    user: SessionUser,
+    draft: InvoiceDraft,
+  ): Promise<InvoiceReply> {
+    const [note, reply] = await Promise.all([
+      this.itemsOf(draft),
+      this.summaryOf(user, draft),
+    ]);
+    return { ...reply, note };
+  }
+
+  private async itemsOf(draft: InvoiceDraft): Promise<string> {
+    const { invoice, choices } = draft;
+    return noteText(draft, await this.entry.summarize(invoice, choices));
+  }
+
+  /** Só as informações, com os botões; depois de uma correção, começa pelo que mudou. */
   private async summaryOf(
     user: SessionUser,
     draft: InvoiceDraft,
+    before?: DraftChoices,
   ): Promise<InvoiceReply> {
     const [summary, types, today] = await Promise.all([
       this.entry.summarize(draft.invoice, draft.choices),
@@ -427,9 +452,16 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       this.today(user),
     ]);
     const type = types.find(({ id }) => id === draft.choices.expenseTypeId);
-    const context = { typeName: type?.name ?? null, today };
+    const typeName = type?.name ?? null;
+    const stockPositions = stockPositionsOf(
+      draft.choices,
+      summary.stockCandidates,
+    );
+    const changes = before
+      ? changeLines(before, draft.choices, { typeName, stockPositions })
+      : [];
     return {
-      text: summaryText(draft, summary, context),
+      text: infoText(draft, summary, { typeName, today }, changes),
       buttons: buttonsOf(draft),
     };
   }

@@ -19,7 +19,14 @@ export interface ExpenseCommand {
   day: SpokenDay | null;
 }
 
-const COMMAND = /^(gasto|gastei|paguei|comprei)(?![\p{L}\d])[\s:,]*/iu;
+/** "Quero lançar" virou o nome de um item em 2026-12-30: é o começo de um gasto, como a palavra "gasto". */
+const OPENING =
+  '(?:(?:eu\\s+)?quero\\s+)?(?:lan[cç]ar|adicionar)(?:\\s+(?:um|uma|o|a))?(?:\\s+(?:gasto|compra)(?:\\s+de)?)?';
+const COMMAND = new RegExp(
+  `^(?:gasto|gastei|paguei|comprei|${OPENING})(?![\\p{L}\\d])[\\s:,]*`,
+  'iu',
+);
+const ONLY_OPENING = new RegExp(`^${OPENING}[\\s.!]*$`, 'iu');
 /** "gasto do mês", "gasto total de hoje": é pergunta, e não lançamento. */
 const ABOUT_PERIOD =
   /^(?:(?:d[aeo]s?|n[ao]s?|total|m[eé]dio)\s+)*(?:hoje|ontem|noite|dia|semana|m[eê]s|ano|total|m[eé]dio)(?!\p{L})/iu;
@@ -100,6 +107,14 @@ function splitClause(after: string) {
   };
 }
 
+/**
+ * Só a vontade de lançar, sem dizer o quê.
+ *
+ * @example isOnlyOpening('Quero lançar') // true
+ */
+export const isOnlyOpening = (text: string): boolean =>
+  ONLY_OPENING.test(text.trim());
+
 /** "gasto do mês" e "gasto de ontem" pedem um número; "gastei ontem 35 no mercado" lança um. */
 const isAboutPeriod = (rest: string, hasDay: boolean): boolean =>
   ABOUT_PERIOD.test(rest.trim()) || (hasDay && tidy(rest) === '');
@@ -112,13 +127,14 @@ const isAboutPeriod = (rest: string, hasDay: boolean): boolean =>
 export function parseExpense(text: string): ExpenseCommand | null {
   const command = COMMAND.exec(text.trim());
   if (!command || QUESTION.test(text)) return null;
-  const { rest: body, day } = takeDay(text.trim().slice(command[0].length));
-  if (isAboutPeriod(body, day !== null)) return null;
-  const word = command[1].toLowerCase();
-  const isPurchase = word === 'comprei';
-  const { rest, discount } = takeDiscount(body);
+  const [opened] = command;
+  const body = isOnlyOpening(text) ? '' : text.trim().slice(opened.length);
+  const { rest: said, day } = takeDay(body);
+  if (isAboutPeriod(said, day !== null)) return null;
+  const isPurchase = /compr/i.test(opened);
+  const { rest, discount } = takeDiscount(said);
   const placed = takePlace(rest.trim(), isPurchase);
-  const amountIs = word === 'paguei' ? 'paid' : 'full';
+  const amountIs = /^paguei/i.test(opened) ? 'paid' : 'full';
   const { place } = placed;
   return {
     ...readItems(placed.rest.trim(), isPurchase),

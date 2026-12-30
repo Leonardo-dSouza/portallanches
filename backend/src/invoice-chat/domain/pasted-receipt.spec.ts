@@ -1,9 +1,10 @@
 import { looksLikePastedReceipt } from './pasted-receipt.js';
-import { RECEIPT } from './receipt.fixture.js';
+import { RECEIPT, WIDE_RECEIPT } from './receipt.fixture.js';
 
 describe('looksLikePastedReceipt', () => {
   it.each([
     ['com cabeçalho', RECEIPT],
+    ['com o valor longe do rótulo', WIDE_RECEIPT],
     ['com linhas em branco', RECEIPT.replaceAll('\n', '\n\n')],
     ['com CNPJ', 'Loja\nCNPJ 11.222.333/0001-81\nTotal: 1.035,90'],
     ['só itens e total', 'QUEIJO 20,00\nPRESUNTO 15,90\nTOTAL 35,90'],

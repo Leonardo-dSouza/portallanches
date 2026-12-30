@@ -44,9 +44,11 @@ async function readyToConfirm() {
 }
 
 describe('InvoiceChatService: abrir a nota', () => {
-  it('foto boa: resumo com Confirmar e Cancelar', async () => {
+  it('foto boa: a lista e, depois, as informações com Confirmar e Cancelar', async () => {
     const reply = await build().photo();
-    expect(reply.text).toContain('Exemplo · 18/10 · 3 itens · R$ 1.320,00');
+    expect(reply.note).toMatch(/^\*Exemplo · 18\/10 · 3 itens\*\n/);
+    expect(reply.note).toContain('*Entra no estoque*\n1) ');
+    expect(reply.text).toContain('*Total: R$ 1.320,00*');
     expect(reply.text).toContain('Noite: hoje (22/09)');
     expect(reply.buttons).toEqual([
       { id: 'nota:confirmar:1:1', title: 'Confirmar' },
@@ -113,7 +115,7 @@ describe('InvoiceChatService: abrir a nota', () => {
     const { photo, drafts } = build();
     const first = await photo();
     const again = await photo();
-    expect(again.text).toContain('já está aberta');
+    expect(again.note).toMatch(/^Essa nota já está aberta:\n\n\*Exemplo/);
     expect(again.buttons).toEqual(first.buttons);
     expect(drafts.rows).toHaveLength(1);
   });
@@ -138,7 +140,8 @@ describe('InvoiceChatService: fila', () => {
       text: 'Nota de Exemplo lida. Há 2 na fila.',
       buttons: [],
     });
-    expect((await say('tipo 2')).text).toBe(summary.text);
+    expect((await say('fora 2')).buttons[0].id).toBe('nota:confirmar:1:3');
+    expect(summary.text).toMatch(/^Tipo trocado para Mercado\n/);
   });
 
   it.each(['confirmar', 'cancelar'])(
@@ -147,7 +150,10 @@ describe('InvoiceChatService: fila', () => {
       const { secondPhoto, say } = await readyToConfirm();
       await secondPhoto();
       const reply = await say(command);
-      expect(reply.text).toContain('Exemplo · 18/10 · 3 itens');
+      expect(reply.note).toContain('Exemplo · 18/10 · 3 itens');
+      expect(reply.note).toMatch(
+        /^(Gasto #1 gravado|Nota de Exemplo cancelada)/,
+      );
       expect(reply.buttons[0].id).toBe('nota:confirmar:2:1');
     },
   );
@@ -183,18 +189,29 @@ describe('InvoiceChatService: comando repetido com fila', () => {
 });
 
 describe('InvoiceChatService: correções', () => {
-  it('cada correção devolve o resumo inteiro, com botões da versão nova', async () => {
+  it('cada correção devolve o que mudou e as informações, sem repetir a lista', async () => {
     const { say } = await readyToConfirm();
     const reply = await say('fora 2');
-    expect(reply.text).toContain('Fora da lanchonete: 2. REF COLA 350ML');
+    expect(reply.text).toMatch(/^Item 2: fora da lanchonete\n\n\*Total: /);
+    expect(reply.note).toBeUndefined();
     expect(reply.text).toContain('R$ 1.283,74');
     expect(reply.buttons[0].id).toBe('nota:confirmar:1:3');
   });
 
   it('item de fora sai do estoque e volta com dentro', async () => {
     const { say } = await readyToConfirm();
-    expect((await say('fora 1')).text).toContain('Estoque: nenhum item');
-    expect((await say('dentro 1')).text).toContain('Estoque: 1. Bacon');
+    await say('fora 1');
+    expect((await say('itens')).text).not.toContain('Entra no estoque');
+    await say('dentro 1');
+    expect((await say('itens')).text).toContain('*Entra no estoque*\n1) ');
+  });
+
+  it('"itens" mostra a lista de novo, sem mexer na nota', async () => {
+    const { say, drafts } = await readyToConfirm();
+    const reply = await say('Itens');
+    expect(reply.text).toMatch(/^\*Exemplo · 18\/10 · 3 itens\*/);
+    expect(reply.buttons).toEqual([]);
+    expect(drafts.rows[0].version).toBe(2);
   });
 
   it('comando inválido explica, e a nota não muda', async () => {
@@ -341,7 +358,9 @@ describe('InvoiceChatService: botões', () => {
     const { chat, say, summary, repo } = await readyToConfirm();
     const current = await say('fora 2');
     const reply = await chat.button(DONO, summary.buttons[0].id);
-    expect(reply.text).toContain(current.text);
+    expect(reply.text).toMatch(/^Esse botão era de um resumo antigo/);
+    expect(reply.text).toContain('*Total: R$ 1.283,74*');
+    expect(reply.note).toBeUndefined();
     expect(reply.buttons).toEqual(current.buttons);
     expect(repo.records).toEqual([]);
   });

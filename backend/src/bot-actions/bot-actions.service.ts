@@ -14,7 +14,7 @@ import type {
   MenuQuestion,
 } from './bot-actions.api.js';
 import { parseAction } from './domain/action-buttons.js';
-import { parseExpense } from './domain/expense-command.js';
+import { isOnlyOpening, parseExpense } from './domain/expense-command.js';
 import type { ActionDraft } from './domain/expense-draft.js';
 import { fixQuestion, plainReply } from './domain/expense-questions.js';
 import {
@@ -117,6 +117,9 @@ export class BotActionsService implements BotActions {
   ): Promise<ActionReply | null> {
     const { sparing } = moment;
     const waiting = waitingOf(open, this.clock());
+    const current = isOnlyOpening(text) && this.currentOf(open);
+    // "Quero lançar" no meio de um gasto pede para seguir com ele, e não é o nome do item nem um gasto novo.
+    if (current) return this.expenses.present(user, current, sparing);
     const command = parseExpense(text);
     if (command && !(isAsking(waiting) && isNameless(command)))
       return this.expenses.start(user, command, sparing);
@@ -126,6 +129,13 @@ export class BotActionsService implements BotActions {
     if (edit && open.length > 0)
       return this.edit(user, edit, { open, waiting, moment });
     return waiting && this.reply(user, text, { open, waiting, moment });
+  }
+
+  /** O gasto de que se fala: o que tem pergunta aberta, ou o do resumo que acabou de ser mostrado. */
+  private currentOf(open: ActionDraft[]): ActionDraft | null {
+    const now = this.clock();
+    const armed = open.find((draft) => isArmed(draft) && isWaiting(draft, now));
+    return waitingOf(open, now) ?? armed ?? null;
   }
 
   /** A resposta do que o bot perguntou; nulo se o texto não parece uma. */

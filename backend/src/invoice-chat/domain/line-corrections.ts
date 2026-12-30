@@ -21,9 +21,14 @@ interface EditLine {
 const quoted = (text: string): string => `"${text.slice(0, TYPED_MAX)}"`;
 
 const isEdit = (command: InvoiceCommand): command is DraftEdit =>
-  !['confirm', 'cancel', 'help', 'listTypes', 'incomplete'].includes(
-    command.kind,
-  );
+  ![
+    'confirm',
+    'cancel',
+    'help',
+    'listTypes',
+    'listItems',
+    'incomplete',
+  ].includes(command.kind);
 
 /** Confirmar junto com correções gravaria um resumo que a pessoa ainda não viu. */
 function editAt({ text, command }: TypedLine, index: number): EditLine {

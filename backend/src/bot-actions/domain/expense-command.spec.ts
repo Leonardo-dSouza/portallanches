@@ -61,6 +61,18 @@ describe('parseExpense', () => {
     ['comprei pão no Mercado Exemplo', ['pão', _, _, _, _, 'Mercado Exemplo']],
     ['gasto gelo 20 desconto 0', ['gelo', _, _, '20.00', _, _]],
     ['gasto', ['', _, _, _, _, _]],
+    ['Quero lançar', ['', _, _, _, _, _]],
+    ['quero lancar um gasto', ['', _, _, _, _, _]],
+    ['lançar', ['', _, _, _, _, _]],
+    ['Adicionar.', ['', _, _, _, _, _]],
+    [
+      'quero lançar gelo 20 no Mercado Exemplo',
+      ['gelo', _, _, '20.00', _, 'Mercado Exemplo'],
+    ],
+    [
+      'lançar uma compra de 6 coca 2L por 60',
+      ['coca 2L', '6', _, '60.00', _, _],
+    ],
   ])('%s', (text, expected) => {
     expect(read(text)).toEqual(expected);
   });
@@ -78,6 +90,8 @@ describe('parseExpense', () => {
     'qual gasto foi maior',
     'quanto gastei',
     'compreias 3',
+    'quero saber dos gastos',
+    'lançar quanto?',
     'pão 35',
   ])('"%s" não é lançamento', (text) => {
     expect(parseExpense(text)).toBeNull();

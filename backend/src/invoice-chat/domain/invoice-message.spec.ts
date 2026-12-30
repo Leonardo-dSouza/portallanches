@@ -76,6 +76,7 @@ describe('readInvoiceMessage: correção que não deu para entender', () => {
     'cem estoque 2',
     'sem estoqe',
     'confrmar',
+    'itens 4 e 5 sem desconto',
     'canclar',
   ])('%j', (text) => {
     expect(readInvoiceMessage(text)).toEqual({ kind: 'unclear' });

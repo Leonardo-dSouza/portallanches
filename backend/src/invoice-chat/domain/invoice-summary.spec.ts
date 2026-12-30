@@ -1,8 +1,9 @@
 import type { InvoiceEntrySummary } from '../../expenses/expenses.api.js';
 import type { NfceItem } from '../../nfce/nfce-invoice.js';
 import { choicesOf, sampleInvoice } from '../invoice-chat-fakes.fixture.js';
+import { changeLines } from './change-lines.js';
 import type { DraftChoices } from './draft-choices.js';
-import { summaryText } from './invoice-summary.js';
+import { infoText, noteText } from './invoice-summary.js';
 
 const TODAY = '2026-12-23';
 
@@ -16,7 +17,7 @@ const itemOf = (
   code: String(position),
   description,
   quantity,
-  unit: 'kg',
+  unit: 'KG',
   unitPrice: '1',
   total,
 });
@@ -29,6 +30,7 @@ const INVOICE = sampleInvoice({
     itemOf(2, 'Queijo prato', '2.5', '79.80'),
     itemOf(3, 'Coca 600', '12', '48.00'),
     itemOf(4, 'Pão de forma', '1', '1009.90'),
+    itemOf(5, 'Detergente', '2', '5.00'),
   ],
 });
 
@@ -45,80 +47,140 @@ const SUMMARY: InvoiceEntrySummary = {
   unlinkedPositions: [3],
 };
 
-const textOf = (
+const noteOf = (
   choices: Partial<DraftChoices> = {},
-  summary: Partial<InvoiceEntrySummary> = {},
-  typeName: string | null = 'Mercadoria',
   invoice = INVOICE,
+  summary: Partial<InvoiceEntrySummary> = {},
 ): string =>
-  summaryText(
+  noteText(
     { invoice, choices: choicesOf(choices) },
     { ...SUMMARY, ...summary },
-    { typeName, today: TODAY },
   );
 
-describe('summaryText', () => {
-  it('segue o modelo aprovado', () => {
-    expect(textOf({ outsidePositions: [4] }))
-      .toBe(`Assaí · 22/12 · 4 itens · R$ 1.376,01
+const infoOf = (
+  choices: Partial<DraftChoices> = {},
+  typeName: string | null = 'Mercadoria',
+  summary: Partial<InvoiceEntrySummary> = {},
+  changes: string[] = [],
+): string =>
+  infoText(
+    { invoice: INVOICE, choices: choicesOf(choices) },
+    { ...SUMMARY, ...summary },
+    { typeName, today: TODAY },
+    changes,
+  );
 
-1. Bacon 1 kg · 32,90
-2. Queijo prato 2,5 kg · 79,80
-3. Coca 600 12 kg · 48,00
-4. Pão de forma 1 kg · 1.009,90
+describe('noteText', () => {
+  it('agrupa os itens pelo destino, com o número da nota', () => {
+    expect(noteOf({ outsidePositions: [4] })).toBe(`*Assaí · 22/12 · 5 itens*
 
-Tipo: Mercadoria · Noite: hoje (23/12)
-Fora da lanchonete: 4. Pão de forma
-Estoque: 1. Bacon, 2. Queijo
-Sem ligação, não entra no estoque: 3. Coca 600
-⚠ Desconto de R$ 7,86 sem item
-Para corrigir, escreva ajuda.`);
+*Entra no estoque*
+1) 1 kg · Bacon · 32,90
+2) 2,5 kg · Queijo prato · 79,80
+
+*Só no gasto*
+5) 2 kg · Detergente · 5,00
+
+*Sem ligação*
+3) 12 kg · Coca 600 · 48,00
+
+*Fora da lanchonete*
+4) 1 kg · Pão de forma · 1.009,90`);
   });
 
-  it('desconto de item aparece na linha dele, e o aviso traz só a sobra', () => {
-    const text = textOf({ itemDiscounts: [{ position: 2, discount: '5.00' }] });
-    expect(text).toContain('2. Queijo prato 2,5 kg · 79,80 (desconto 5,00)');
-    expect(text).toContain('Desconto de R$ 2,86 sem item');
+  it('item tirado do estoque passa para "Só no gasto"', () => {
+    expect(noteOf({ excludedStock: [1, 2] })).toContain(
+      '*Só no gasto*\n1) 1 kg · Bacon · 32,90\n2) ',
+    );
+    expect(noteOf({ excludedStock: [1, 2] })).not.toContain('Entra no estoque');
   });
 
-  it('sem sobra de desconto não há aviso', () => {
-    const text = textOf({ itemDiscounts: [{ position: 2, discount: '7.86' }] });
-    expect(text).not.toContain('sem item');
-  });
-
-  it('sem tipo, pede para escolher', () => {
-    expect(textOf({}, {}, null)).toContain('Escolha o tipo');
-  });
-
-  it('noite diferente de hoje mostra só a data', () => {
-    expect(textOf({ businessDate: '2026-12-22' })).toContain('Noite: 22/12');
-  });
-
-  it('item tirado do estoque sai da lista; sem nenhum, diz que nada entra', () => {
-    expect(textOf({ excludedStock: [1] })).toContain('Estoque: 2. Queijo\n');
-    expect(textOf({ excludedStock: [1, 2] })).toContain(
-      'Estoque: nenhum item\n',
+  it('desconto do item aparece na linha dele', () => {
+    const itemDiscounts = [{ position: 2, discount: '5.00' }];
+    expect(noteOf({ itemDiscounts })).toContain(
+      '2) 2,5 kg · Queijo prato · 79,80 (desconto 5,00)',
     );
   });
 
-  it('sem item de fora nem sem ligação, as linhas não aparecem', () => {
-    const text = textOf({}, { unlinkedPositions: [] });
-    expect(text).not.toMatch(/Fora da lanchonete|Sem ligação/);
+  it('sinal de negrito no nome não muda a formatação', () => {
+    const items = [itemOf(1, '*OFERTA* PAO_DE_QUEIJO', '1', '9.90')];
+    expect(noteOf({}, { ...INVOICE, items })).toContain(
+      '1) 1 kg · OFERTA PAO DE QUEIJO · 9,90',
+    );
+  });
+
+  it('item no singular', () => {
+    const items = INVOICE.items.slice(0, 1);
+    expect(noteOf({}, { ...INVOICE, items })).toContain('· 1 item*');
   });
 
   it('nota de 60 itens: um item por linha, cortável entre linhas', () => {
     const items = Array.from({ length: 60 }, (_, index) =>
       itemOf(index + 1, 'Queijo prato', '1', '10.00'),
     );
-    const lines = textOf({}, {}, 'Mercadoria', { ...INVOICE, items }).split(
-      '\n',
-    );
-    expect(lines.filter((line) => /^\d+\. /.test(line))).toHaveLength(60);
-    expect(Math.max(...lines.map((line) => line.length))).toBeLessThan(200);
+    const lines = noteOf({}, { ...INVOICE, items }).split('\n');
+    expect(lines.filter((line) => /^\d+\) /.test(line))).toHaveLength(60);
+  });
+});
+
+describe('infoText', () => {
+  it('um dado por linha, em blocos', () => {
+    expect(infoOf()).toBe(`*Total: R$ 1.376,01*
+
+Tipo: Mercadoria
+Noite: hoje (23/12)
+
+⚠ Desconto de R$ 7,86 sem item
+⚠ 1 item sem ligação
+
+Para corrigir, escreva *ajuda*`);
   });
 
-  it('item no singular', () => {
-    const items = INVOICE.items.slice(0, 1);
-    expect(textOf({}, {}, null, { ...INVOICE, items })).toContain('· 1 item ·');
+  it('começa pelo que mudou', () => {
+    const text = infoOf({}, 'Mercadoria', {}, ['Item 1: desconto de 1,60']);
+    expect(text).toMatch(/^Item 1: desconto de 1,60\n\n\*Total: /);
+  });
+
+  it('sem avisos, o bloco some', () => {
+    const itemDiscounts = [{ position: 2, discount: '7.86' }];
+    const summary = { unlinkedPositions: [] };
+    expect(infoOf({ itemDiscounts }, 'Mercadoria', summary)).toContain(
+      'Noite: hoje (23/12)\n\nPara corrigir',
+    );
+  });
+
+  it('o aviso de desconto traz só a sobra', () => {
+    const itemDiscounts = [{ position: 2, discount: '5.00' }];
+    expect(infoOf({ itemDiscounts })).toContain('Desconto de R$ 2,86 sem item');
+  });
+
+  it('conta os itens sem ligação', () => {
+    const summary = { unlinkedPositions: [3, 5] };
+    expect(infoOf({}, 'Mercadoria', summary)).toContain(
+      '⚠ 2 itens sem ligação',
+    );
+  });
+
+  it('cabe com os botões mesmo no pior caso', () => {
+    const position = Array.from({ length: 60 }, (_, index) => index + 1);
+    const none = choicesOf();
+    const itemDiscounts = position.map((at) => ({
+      position: at,
+      discount: '100.00',
+    }));
+    const lines = changeLines(
+      none,
+      { ...none, itemDiscounts },
+      { typeName: 'M'.repeat(60), stockPositions: [] },
+    );
+    expect(infoOf({}, 'M'.repeat(60), {}, lines).length).toBeLessThan(700);
+  });
+
+  it('sem tipo, pede para escolher', () => {
+    expect(infoOf({}, null)).toContain('Tipo: falta escolher, escreva *tipo*');
+  });
+
+  it('noite diferente de hoje mostra só a data', () => {
+    expect(infoOf({ businessDate: '2026-12-22' })).toContain('Noite: 22/12\n');
   });
 });

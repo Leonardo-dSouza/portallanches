@@ -6,6 +6,7 @@ export type InvoiceCommand =
   | { kind: 'discount'; position: number; amount: string }
   | { kind: 'withoutStock' | 'withStock'; positions: number[] | 'all' }
   | { kind: 'listTypes' }
+  | { kind: 'listItems' }
   | { kind: 'type'; choice: number }
   | { kind: 'date'; day: number; month: number }
   | { kind: 'confirm' }

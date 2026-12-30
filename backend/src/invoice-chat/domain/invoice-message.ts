@@ -76,7 +76,10 @@ const USUAL_WORDS = ['fora', 'desconto'];
  * @example formatFor('fora cebola') // 'fora 4 (o item 4 não é da lanchonete)'
  */
 export function formatFor(text: string): string {
-  const opened = openingsOf(text).map(({ entry }) => entry);
+  // "itens 4 e 5 fora" não queria a lista de itens.
+  const opened = openingsOf(text)
+    .filter(({ entry, rest }) => entry.word !== 'itens' || rest === '')
+    .map(({ entry }) => entry);
   const usual = COMMANDS.filter(({ word }) => USUAL_WORDS.includes(word));
   return (opened.length > 0 ? opened : usual)
     .map(({ example, lines: [first] }) =>

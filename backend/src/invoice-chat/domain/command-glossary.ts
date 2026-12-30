@@ -45,7 +45,7 @@ const marksStock =
   };
 
 const wordOnly =
-  (kind: 'confirm' | 'cancel' | 'help') =>
+  (kind: 'confirm' | 'cancel' | 'help' | 'listItems') =>
   (rest: string): InvoiceCommand | null =>
     rest === '' ? { kind } : null;
 
@@ -89,7 +89,7 @@ export const COMMANDS: readonly CommandEntry[] = [
     lines: [
       {
         example: 'desconto 2 5,00',
-        meaning: 'o item 2 teve R$ 5,00 de desconto',
+        meaning: 'R$ 5,00 de desconto no item 2',
       },
       { example: 'desconto 2 0', meaning: 'tira o desconto do item 2' },
     ],
@@ -117,7 +117,7 @@ export const COMMANDS: readonly CommandEntry[] = [
     lines: [
       {
         example: 'tipo',
-        meaning: 'mostra os tipos de gasto; tipo 2 escolhe',
+        meaning: 'mostra os tipos; tipo 2 escolhe',
       },
     ],
     example: 'tipo 2',
@@ -125,9 +125,15 @@ export const COMMANDS: readonly CommandEntry[] = [
   },
   {
     word: 'dia',
-    lines: [{ example: 'dia 22/12', meaning: 'lança na noite de 22/12' }],
+    lines: [{ example: 'dia 22/12', meaning: 'muda a noite' }],
     example: 'dia 22/12',
     read: readDate,
+  },
+  {
+    word: 'itens',
+    lines: [{ example: 'itens', meaning: 'mostra a lista de novo' }],
+    example: 'itens',
+    read: wordOnly('listItems'),
   },
   {
     word: 'confirmar',
@@ -144,16 +150,17 @@ export const COMMANDS: readonly CommandEntry[] = [
   { word: 'ajuda', lines: [], example: 'ajuda', read: wordOnly('help') },
 ];
 
-/** Resposta fixa de "ajuda" (texto aprovado pelo usuário em 2026-12-23). */
+/** Resposta fixa de "ajuda" sobre a nota, em blocos (2026-12-30). */
 export const GLOSSARY_TEXT = [
-  'Como lançar uma nota',
-  'Mande a foto do QR Code do cupom. Confira o resumo e toque em Confirmar.',
+  '*Nota fiscal*',
+  'Mande a foto do QR Code do cupom, confira e toque em Confirmar.',
   '',
-  'Para corrigir, use o número do item no resumo:',
+  '*Corrigir a nota*',
+  'Use o número do item. Para vários descontos, mande um por linha.',
   ...COMMANDS.flatMap(({ lines }) =>
     lines.map(({ example, meaning }) => `• ${example}: ${meaning}`),
   ),
-  'Vários descontos de uma vez: mande um por linha, na mesma mensagem.',
   '',
+  '*Perguntas*',
   'Qualquer outra mensagem é uma pergunta: "quanto vendi hoje?"',
 ].join('\n');

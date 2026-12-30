@@ -11,6 +11,8 @@ export interface ChatButton {
 }
 
 export interface InvoiceReply {
+  /** A lista de itens, em mensagem própria antes do texto; ausente quando a pessoa já a viu. */
+  note?: string;
   text: string;
   /** Vazio: a resposta é só texto. */
   buttons: ChatButton[];

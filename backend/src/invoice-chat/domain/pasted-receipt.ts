@@ -5,6 +5,8 @@ import { QUESTION } from '../../common/question-words.js';
 
 const TOTAL = /(?<!\p{L})total(?!\p{L})[^\n\d]{0,20}\d[\d.]*,\d{2}(?!\d)/iu;
 const HEADER = /c[oó]d(?:igo|\.)?\s*[/|-]?\s*descri[cç][aã]o|(?<!\p{L})cnpj/iu;
+/** O cupom alinha o valor com muitos espaços: "TOTAL FINAL    R$                 35,90". */
+const WIDE_GAP = /[^\S\n]+/g;
 const MONEY_AT_END = /\d,\d{2}\s*$/;
 const MIN_LINES = 3;
 
@@ -15,9 +17,10 @@ const MIN_LINES = 3;
  * @example looksLikePastedReceipt('CODIGO/DESCRICAO\n001 QUEIJO 35,90\nTOTAL R$ 35,90') // true
  */
 export function looksLikePastedReceipt(text: string): boolean {
-  const lines = text.split('\n').filter((line) => line.trim() !== '');
-  if (lines.length < MIN_LINES || !TOTAL.test(text)) return false;
-  if (HEADER.test(text)) return true;
+  const tight = text.replace(WIDE_GAP, ' ');
+  const lines = tight.split('\n').filter((line) => line.trim() !== '');
+  if (lines.length < MIN_LINES || !TOTAL.test(tight)) return false;
+  if (HEADER.test(tight)) return true;
   const priced = lines.filter((line) => MONEY_AT_END.test(line));
   return priced.length >= MIN_LINES && !QUESTION.test(text);
 }

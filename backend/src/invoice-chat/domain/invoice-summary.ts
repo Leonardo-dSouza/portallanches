@@ -7,11 +7,15 @@ import { toBusinessDate } from '../../closing/business-date.js';
 import { formatCents, toCents } from '../../common/money.js';
 import type { InvoiceEntrySummary } from '../../expenses/expenses.api.js';
 import type { NfceInvoice, NfceItem } from '../../nfce/nfce-invoice.js';
+import { plainMoney } from './change-lines.js';
 import {
   stockPositionsOf,
   type DraftChoices,
-  type InvoiceDraft,
+  type NoteInChat,
 } from './draft-choices.js';
+
+// A nota em duas mensagens (pedido do usuário, 2026-12-30: "muito texto, e tudo junto, e fica mandando de novo"):
+// a lista vai uma vez; as informações vão com os botões e se repetem a cada correção.
 
 /** Nome do tipo escolhido (nulo: falta escolher) e a noite de hoje, para dizer "hoje". */
 export interface SummaryContext {
@@ -19,62 +23,103 @@ export interface SummaryContext {
   today: string;
 }
 
-/** Valor sem o "R$", como nas linhas dos itens. */
-const plainMoney = (money: string): string => brl(money).replace(/^R\$\s/, '');
+/** O nome vem do mercado: um "*" nele abriria negrito no meio da lista. */
+const unstyled = (name: string): string =>
+  name
+    .replace(/[*_~`]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Vazio some; os outros ficam separados por uma linha em branco. */
+const joinBlocks = (blocks: readonly string[][]): string =>
+  blocks
+    .filter((lines) => lines.length > 0)
+    .map((lines) => lines.join('\n'))
+    .join('\n\n');
 
 /**
- * Resumo da nota para conferir antes de gravar (modelo aprovado em 2026-12-23), um dado por linha para
- * poder ser cortado em várias mensagens.
+ * A primeira mensagem: os itens separados pelo destino, com o número que os comandos usam. Um item por linha, para
+ * poder ser cortada em várias mensagens.
  *
- * @example summaryText(draft, summary, { typeName: 'Mercadoria', today: '2026-12-23' })
+ * @example noteText(draft, summary) // '*Assaí · 30/12 · 19 itens*\n\n*Entra no estoque*\n1) 1 kg · Bacon · 32,90…'
  */
-export function summaryText(
-  draft: Pick<InvoiceDraft, 'invoice' | 'choices'>,
+export function noteText(
+  { invoice, choices }: NoteInChat,
   summary: InvoiceEntrySummary,
-  context: SummaryContext,
 ): string {
-  const { invoice, choices } = draft;
-  const { items } = invoice;
-  return [
-    titleLine(invoice, summary),
-    '',
-    ...items.map((item) => itemLine(item, choices)),
-    '',
-    choicesLine(choices, context),
-    ...itemsLine('Fora da lanchonete', items, choices.outsidePositions),
-    stockLine(choices, summary),
-    ...itemsLine(
-      'Sem ligação, não entra no estoque',
-      items,
-      summary.unlinkedPositions,
-    ),
-    ...looseDiscountLine(invoice.discount, choices),
-    'Para corrigir, escreva ajuda.',
-  ].join('\n');
+  const { outsidePositions } = choices;
+  const entering = stockPositionsOf(choices, summary.stockCandidates);
+  const groupOf = ({ position }: NfceItem): string => {
+    if (outsidePositions.includes(position)) return 'Fora da lanchonete';
+    if (entering.includes(position)) return 'Entra no estoque';
+    return summary.unlinkedPositions.includes(position)
+      ? 'Sem ligação'
+      : 'Só no gasto';
+  };
+  const groups = GROUPS.map((group) => {
+    const items = invoice.items.filter((item) => groupOf(item) === group);
+    const lines = items.map((item) => itemLine(item, choices));
+    return lines.length > 0 ? [`*${group}*`, ...lines] : [];
+  });
+  return joinBlocks([[titleLine(invoice, summary)], ...groups]);
 }
+
+const GROUPS = [
+  'Entra no estoque',
+  'Só no gasto',
+  'Sem ligação',
+  'Fora da lanchonete',
+];
+
+/**
+ * A segunda mensagem, que leva os botões: o que mudou, o total, as escolhas e os avisos. Cabe no limite de 1.024 da
+ * Meta para mensagem com botões.
+ *
+ * @example infoText(draft, summary, context, ['Item 11: desconto de 1,60'])
+ */
+export function infoText(
+  { invoice, choices }: NoteInChat,
+  { businessAmount, unlinkedPositions }: InvoiceEntrySummary,
+  { typeName, today }: SummaryContext,
+  changes: string[] = [],
+): string {
+  return joinBlocks([
+    changes,
+    [`*Total: ${brl(businessAmount)}*`],
+    [
+      `Tipo: ${typeName ?? 'falta escolher, escreva *tipo*'}`,
+      `Noite: ${nightLabel(choices.businessDate, today)}`,
+    ],
+    [
+      ...looseDiscountLine(invoice.discount, choices),
+      ...unlinkedLine(unlinkedPositions.length),
+    ],
+    ['Para corrigir, escreva *ajuda*'],
+  ]);
+}
+
+const itemCount = (count: number): string =>
+  count === 1 ? '1 item' : `${count} itens`;
 
 function titleLine(
   { items, issuedAt }: NfceInvoice,
-  { vendorName, businessAmount }: InvoiceEntrySummary,
+  { vendorName }: InvoiceEntrySummary,
 ): string {
-  const count = items.length === 1 ? '1 item' : `${items.length} itens`;
   const issued = dayMonth(toBusinessDate(issuedAt));
-  return [vendorName, issued, count, brl(businessAmount)].join(' · ');
+  const parts = [unstyled(vendorName), issued, itemCount(items.length)];
+  return `*${parts.join(' · ')}*`;
 }
 
-function choicesLine(
-  { businessDate }: DraftChoices,
-  { typeName, today }: SummaryContext,
-): string {
-  const type = typeName ? `Tipo: ${typeName}` : 'Escolha o tipo: escreva tipo';
-  return `${type} · Noite: ${nightLabel(businessDate, today)}`;
-}
-
+/**
+ * O Android transforma "510 12" e "1. 6" em telefone: a quantidade fica longe do número que termina a descrição, e o
+ * número do item leva parêntese.
+ */
 function itemLine(item: NfceItem, { itemDiscounts }: DraftChoices): string {
   const { position, description, quantity, unit, total } = item;
   const own = itemDiscounts.find((d) => d.position === position);
   const discount = own ? ` (desconto ${plainMoney(own.discount)})` : '';
-  return `${position}. ${description} ${formatQuantity(quantity)} ${unit} · ${plainMoney(total)}${discount}`;
+  const amount = `${formatQuantity(quantity)} ${unit.toLowerCase()}`;
+  return `${position}) ${amount} · ${unstyled(description)} · ${plainMoney(total)}${discount}`;
 }
 
 const nightLabel = (businessDate: string, today: string): string =>
@@ -82,28 +127,8 @@ const nightLabel = (businessDate: string, today: string): string =>
     ? `hoje (${dayMonth(businessDate)})`
     : dayMonth(businessDate);
 
-/** Nenhuma linha quando não há item. */
-function itemsLine(
-  label: string,
-  items: readonly NfceItem[],
-  positions: readonly number[],
-): string[] {
-  const named = items
-    .filter(({ position }) => positions.includes(position))
-    .map(({ position, description }) => `${position}. ${description}`);
-  return named.length > 0 ? [`${label}: ${named.join(', ')}`] : [];
-}
-
-function stockLine(
-  choices: DraftChoices,
-  { stockCandidates }: InvoiceEntrySummary,
-): string {
-  const entering = stockPositionsOf(choices, stockCandidates);
-  const named = stockCandidates
-    .filter(({ position }) => entering.includes(position))
-    .map(({ position, supplyName }) => `${position}. ${supplyName}`);
-  return `Estoque: ${named.join(', ') || 'nenhum item'}`;
-}
+const unlinkedLine = (count: number): string[] =>
+  count > 0 ? [`⚠ ${itemCount(count)} sem ligação`] : [];
 
 /** Desconto da nota que ninguém disse de qual item é. */
 function looseDiscountLine(

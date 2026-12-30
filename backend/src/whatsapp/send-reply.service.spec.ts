@@ -169,6 +169,29 @@ describe('SendReplyService: nota', () => {
     expect(target.sentCount).toBe(2);
   });
 
+  it('a lista vai antes, e o texto com os botões depois; as duas contam', async () => {
+    const { replies, sender, target } = setup([], 799);
+    const reply = { note: 'Lista', text: 'Total', buttons: BUTTONS };
+    await replies.sendInvoice(target, reply);
+    expect(sender.sent).toEqual([
+      { to: OWNER_PHONE, body: 'Lista' },
+      {
+        to: OWNER_PHONE,
+        body: expect.stringMatching(/^Total\n\nAviso: /),
+        buttons: BUTTONS,
+      },
+    ]);
+    expect(target.sentCount).toBe(2);
+  });
+
+  it('lista que não saiu: os botões também não vão', async () => {
+    const failure = new SendFailure('final', 'meta_131047', true);
+    const { replies, sender, target } = setup([failure]);
+    const reply = { note: 'Lista', text: 'Total', buttons: BUTTONS };
+    await expect(replies.sendInvoice(target, reply)).rejects.toBe(failure);
+    expect(sender.sent).toEqual([]);
+  });
+
   it('sem botões: só texto', async () => {
     const { replies, sender, target } = setup();
     await replies.sendInvoice(target, { text: 'Gravado.', buttons: [] });

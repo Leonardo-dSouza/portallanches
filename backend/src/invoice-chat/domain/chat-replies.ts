@@ -55,11 +55,11 @@ export const plainReply = (text: string): InvoiceReply => ({
   buttons: [],
 });
 
-/** Um texto antes de outra resposta, que mantém os botões. */
-export const prefixed = (text: string, reply: InvoiceReply): InvoiceReply => ({
-  ...reply,
-  text: `${text}\n\n${reply.text}`,
-});
+/** Um texto antes de outra resposta, que mantém os botões. Com a lista, ele abre a primeira mensagem. */
+export const prefixed = (text: string, reply: InvoiceReply): InvoiceReply =>
+  reply.note === undefined
+    ? { ...reply, text: `${text}\n\n${reply.text}` }
+    : { ...reply, note: `${text}\n\n${reply.note}` };
 
 /**
  * Para a correção fora do formato, com nota aberta.

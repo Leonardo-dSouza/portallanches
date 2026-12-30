@@ -68,6 +68,44 @@ describe('menu', () => {
   });
 });
 
+describe('"quero lançar" (uso real de 2026-12-30)', () => {
+  it.each(['Quero lançar', 'lancar', 'adicionar', 'quero lançar um gasto'])(
+    '"%s" abre um gasto',
+    async (text) => {
+      const chat = new ChatScene();
+      expect(await chat.say(text)).toBe(
+        'O que foi, quanto e de onde? Exemplo: gelo 20 no Mercado Exemplo',
+      );
+    },
+  );
+
+  it('com um gasto em pergunta, repete a pergunta e guarda o valor', async () => {
+    const chat = new ChatScene();
+    const asked = await chat.say('gastei 35,90 no Mercado Exemplo');
+    expect(await chat.say('Quero lançar')).toBe(asked);
+    await chat.say('queijo');
+    const summary = await chat.tap('1.');
+    expect(summary).toContain('Queijo · Mercado Exemplo');
+    expect(summary).toContain('35,90');
+  });
+
+  it('com o resumo na tela, mostra o resumo e não grava', async () => {
+    const chat = new ChatScene();
+    await chat.say('gasto gelo 20 no Mercado Exemplo');
+    const summary = await chat.tap('1.');
+    expect(await chat.say('adicionar')).toBe(summary);
+    expect(chat.entry.created).toEqual([]);
+    expect(await chat.say('sim')).toContain('gravado');
+  });
+
+  it('nota não vira item: pede a foto', async () => {
+    const chat = new ChatScene();
+    expect(await chat.say('quero lançar uma nota')).toBe(
+      'Mande a foto do QR Code do cupom.',
+    );
+  });
+});
+
 describe('ajuda', () => {
   it('traz os lançamentos, todas as correções e a ajuda das notas', async () => {
     const chat = new ChatScene();

@@ -54,6 +54,10 @@ describe('InvoiceChatService: várias correções numa mensagem', () => {
       'Desconto no itens 13 6,24\nDesconto no item 12 3,60\nDesconto no item 11 1,60\n\nDesconto no item 2 1,68',
     );
     expect(reply.buttons[0].id).toBe('nota:confirmar:1:2');
+    expect(reply.text).toMatch(
+      /^Item 2: desconto de 1,68\nItem 11: desconto de 1,60\n/,
+    );
+    expect(reply.note).toBeUndefined();
     expect(drafts.rows[0].choices.itemDiscounts).toEqual([
       { position: 13, discount: '6.24' },
       { position: 12, discount: '3.60' },
@@ -94,11 +98,11 @@ describe('InvoiceChatService: várias correções numa mensagem', () => {
   it.each([
     [
       'desconto 1 1,00\n\ndesconto 2',
-      'Nada mudou na nota. Não entendi a linha 2: "desconto 2".\nFormato certo: desconto 2 5,00 (o item 2 teve R$ 5,00 de desconto).\nCorrija e mande todas as linhas de novo.',
+      'Nada mudou na nota. Não entendi a linha 2: "desconto 2".\nFormato certo: desconto 2 5,00 (R$ 5,00 de desconto no item 2).\nCorrija e mande todas as linhas de novo.',
     ],
     [
       'fora 2\ncebola',
-      'Nada mudou na nota. Não entendi a linha 2: "cebola".\nFormato certo: fora 4 (o item 4 não é da lanchonete) ou desconto 2 5,00 (o item 2 teve R$ 5,00 de desconto).\nCorrija e mande todas as linhas de novo.',
+      'Nada mudou na nota. Não entendi a linha 2: "cebola".\nFormato certo: fora 4 (o item 4 não é da lanchonete) ou desconto 2 5,00 (R$ 5,00 de desconto no item 2).\nCorrija e mande todas as linhas de novo.',
     ],
     [
       'fora 2\nfora 9',
@@ -136,7 +140,7 @@ describe('InvoiceChatService: correção não entendida', () => {
   it.each([
     [
       'desconto 1,60 no item 11',
-      'desconto 2 5,00 (o item 2 teve R$ 5,00 de desconto)',
+      'desconto 2 5,00 (R$ 5,00 de desconto no item 2)',
     ],
     ['confrmar', 'confirmar'],
     [
