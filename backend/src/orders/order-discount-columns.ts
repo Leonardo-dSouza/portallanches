@@ -37,6 +37,13 @@ interface DiscountColumns {
   discountReason: string | null;
 }
 
+const NO_DISCOUNT: DiscountColumns = {
+  discount: '0.00',
+  ownDiscount: '0.00',
+  discountKind: null,
+  discountReason: null,
+};
+
 /**
  * As quatro colunas, sempre presentes: a edição que tira o desconto precisa zerar o que havia.
  *
@@ -45,10 +52,12 @@ interface DiscountColumns {
 export function orderDiscountColumns(
   discount: OrderDiscount | undefined,
 ): DiscountColumns {
+  if (!discount) return NO_DISCOUNT;
+  const { total, own, reason } = discount;
   return {
-    discount: discount?.total ?? '0.00',
-    ownDiscount: discount?.own?.amount ?? '0.00',
-    discountKind: discount?.own?.kind ?? null,
-    discountReason: discount?.reason ?? null,
+    discount: total,
+    ownDiscount: own?.amount ?? '0.00',
+    discountKind: own?.kind ?? null,
+    discountReason: reason,
   };
 }

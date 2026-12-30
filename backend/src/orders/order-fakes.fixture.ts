@@ -12,8 +12,13 @@ import type {
 import type { StockChange, SaleShortfall } from './orders.api.js';
 import { FakeManagerAuthorizer } from '../auth/auth-fakes.fixture.js';
 import { FixedSettings } from '../settings/settings-fakes.fixture.js';
+import type {
+  LastPaidPrice,
+  LastPaidPriceReader,
+} from '../purchases/purchases.api.js';
 import { CashierLockGuard } from './cashier-lock.guard.js';
 import type { DeliveryCodeSource } from './delivery-code.js';
+import { DiscountReleaseService } from './discount-release.service.js';
 import { OrderCancelService } from './order-cancel.service.js';
 import { OrderCashSettlementService } from './order-cash-settlement.service.js';
 import { OrderPaymentService } from './order-payment.service.js';
@@ -47,6 +52,17 @@ export class FixedDeliveryCodes implements DeliveryCodeSource {
       );
     this.drawn++;
     return code;
+  }
+}
+
+/** Último valor pago de cada insumo; anota o que foi lido (custo só sai depois do código). */
+export class FakeLastPaidPrices implements LastPaidPriceReader {
+  readonly paid = new Map<number, LastPaidPrice>();
+  readonly read: number[][] = [];
+
+  async lastPaid(supplyIds: number[]): Promise<Map<number, LastPaidPrice>> {
+    this.read.push(supplyIds);
+    return new Map([...this.paid].filter(([id]) => supplyIds.includes(id)));
   }
 }
 
@@ -274,6 +290,15 @@ export function build(now: Date | (() => Date) = EVENING) {
   const clock = typeof now === 'function' ? now : () => now;
   const lock = new CashierLockGuard(settings, manager, clock);
   const codes = new FixedDeliveryCodes();
+  const prices = new FakeLastPaidPrices();
+  const zone = 'America/Sao_Paulo';
+  const discounts = new DiscountReleaseService(
+    catalog,
+    prices,
+    manager,
+    clock,
+    zone,
+  );
   return {
     service: new OrderService(
       orders,
@@ -283,6 +308,7 @@ export function build(now: Date | (() => Date) = EVENING) {
       'America/Sao_Paulo',
       lock,
       codes,
+      discounts,
     ),
     statuses: new OrderStatusService(orders, closings, clock),
     cancels: new OrderCancelService(
@@ -306,5 +332,7 @@ export function build(now: Date | (() => Date) = EVENING) {
     settings,
     manager,
     codes,
+    prices,
+    discounts,
   };
 }

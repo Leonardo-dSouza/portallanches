@@ -1,6 +1,7 @@
 import { assertAddonsAllowed } from './order-addons.js';
 import { assertRequiredChoices } from './order-choices.js';
 import { productIdsOf, type OrderItemInput } from './order-item-input.js';
+import type { DiscountRequest } from './order-discount.js';
 import { flattenEntries } from './order-item-tree.js';
 import { priceOrderEntries, type OrderEntry } from './order-pricing.js';
 import type { OrderCatalog } from './orders.api.js';
@@ -12,6 +13,8 @@ import { withPriceList, type PriceList } from './price-list.js';
 /** Linhas com preço e CMV da época e o que elas tiram do estoque. */
 export interface PricedItems {
   items: OrderEntry[];
+  /** O desconto pedido para cada linha, na ordem de `items` (elas saem por categoria). */
+  discounts: DiscountRequest[];
   needs: SaleNeed[];
 }
 
@@ -38,5 +41,9 @@ export async function priceItemsForDay(
   assertRemovalsAllowed(input, byId, previous);
   const sorted = sortItemsByCategory(input, byId);
   const items = priceOrderEntries(sorted, byId, previous);
-  return { items, needs: saleNeeds(flattenEntries(items), byId) };
+  return {
+    items,
+    discounts: sorted.map((line) => line.discount),
+    needs: saleNeeds(flattenEntries(items), byId),
+  };
 }

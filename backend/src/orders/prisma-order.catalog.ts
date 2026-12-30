@@ -136,6 +136,15 @@ function saleComponentsOf(row: SaleProductRow): SaleComponent[] {
   );
 }
 
+const PAYMENT_METHOD_FIELDS = {
+  id: true,
+  active: true,
+  isCardTerminal: true,
+  isCash: true,
+  isFiado: true,
+  isIfood: true,
+} as const satisfies Prisma.PaymentMethodSelect;
+
 @Injectable()
 export class PrismaOrderCatalog implements OrderCatalog {
   constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
@@ -143,28 +152,22 @@ export class PrismaOrderCatalog implements OrderCatalog {
   findPaymentMethod(id: number): Promise<PaymentMethodEntry | null> {
     return this.prisma.paymentMethod.findUnique({
       where: { id },
-      select: {
-        id: true,
-        active: true,
-        isCardTerminal: true,
-        isCash: true,
-        isFiado: true,
-        isIfood: true,
-      },
+      select: PAYMENT_METHOD_FIELDS,
     });
   }
 
   findIfoodPaymentMethod(): Promise<PaymentMethodEntry | null> {
     return this.prisma.paymentMethod.findFirst({
       where: { isIfood: true },
-      select: {
-        id: true,
-        active: true,
-        isCardTerminal: true,
-        isCash: true,
-        isFiado: true,
-        isIfood: true,
-      },
+      select: PAYMENT_METHOD_FIELDS,
+    });
+  }
+
+  findCashPaymentMethod(): Promise<PaymentMethodEntry | null> {
+    return this.prisma.paymentMethod.findFirst({
+      where: { isCash: true, active: true },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      select: PAYMENT_METHOD_FIELDS,
     });
   }
 

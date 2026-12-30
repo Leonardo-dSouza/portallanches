@@ -1,5 +1,5 @@
 import type { OrderFiado } from './order-fiado.js';
-import type { OrderEntry, OrderLine } from './order-pricing.js';
+import type { GivenDiscount, OrderEntry, OrderLine } from './order-pricing.js';
 import type { OrderRecord, OrderSaveResponse } from './order-repository.js';
 
 /**
@@ -13,6 +13,8 @@ export interface OrderEntryView extends OrderLineView {
   /** O pão do artesanal (2026-11-08); null no item sem escolha e nos gravados antes. */
   choice: OrderLineView | null;
   addons: OrderLineView[];
+  /** O desconto do item (2026-12-30): é o que o cliente pagou a menos, não é custo. */
+  lineDiscount?: GivenDiscount;
 }
 
 /**
@@ -54,6 +56,7 @@ export function entryViews(entries: OrderEntry[]): OrderEntryView[] {
     note: entry.note,
     choice: entry.choice ? lineView(entry.choice) : null,
     addons: entry.addons.map(lineView),
+    ...(entry.lineDiscount && { lineDiscount: entry.lineDiscount }),
   }));
 }
 

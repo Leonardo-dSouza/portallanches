@@ -27,12 +27,15 @@ export function savedDiscountsFor(
   before: OrderEntry[],
 ): (SavedLineDiscount | null)[] {
   const pool = before.filter((saved) => saved.lineDiscount);
-  const found = entries.map((): SavedLineDiscount | null => null);
-  for (const match of [sameLine, sameProduct])
-    for (const [index, entry] of entries.entries())
-      if (keeps[index] && !found[index])
-        found[index] = takeFrom(pool, (saved) => match(saved, entry));
-  return found;
+  const search =
+    (match: Match) => (found: SavedLineDiscount | null, index: number) =>
+      found || !keeps[index]
+        ? found
+        : takeFrom(pool, (saved) => match(saved, entries[index]));
+  return entries
+    .map((): SavedLineDiscount | null => null)
+    .map(search(sameLine))
+    .map(search(sameProduct));
 }
 
 function takeFrom(

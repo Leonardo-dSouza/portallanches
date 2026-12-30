@@ -46,6 +46,8 @@ export interface OrderCatalog {
   findPaymentMethod(id: number): Promise<PaymentMethodEntry | null>;
   /** A forma do iFood (`is_ifood`, criada pela migração de 2026-11-23); null se sumiu. */
   findIfoodPaymentMethod(): Promise<PaymentMethodEntry | null>;
+  /** A forma Dinheiro ativa (2026-12-30): onde fica o pedido de R$ 0,00; null se não há. */
+  findCashPaymentMethod(): Promise<PaymentMethodEntry | null>;
   /** Comissão do iFood das configurações ('28' sem valor gravado), copiada no pedido IFOOD. */
   findIfoodCommissionPercent(): Promise<string>;
   findDeliveryZone(id: number): Promise<DeliveryZoneEntry | null>;

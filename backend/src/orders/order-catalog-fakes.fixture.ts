@@ -32,6 +32,13 @@ export class FakeOrderCatalog implements OrderCatalog {
     return this.findPaymentMethod(8);
   }
 
+  /** A forma Dinheiro (2); o teste desliga para ver o erro. */
+  cashActive = true;
+
+  async findCashPaymentMethod(): Promise<PaymentMethodEntry | null> {
+    return this.cashActive ? this.findPaymentMethod(2) : null;
+  }
+
   /** Comissão do iFood nas configurações; o teste troca para ver a cópia no pedido. */
   ifoodCommissionPercent = '28';
 

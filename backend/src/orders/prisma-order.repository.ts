@@ -71,7 +71,21 @@ function deliveryFieldsOf(row: OrderRow): DeliveryFields {
   };
 }
 
-function toRecord(row: OrderRow): OrderRecord {
+type IdentityFields = Pick<
+  OrderRecord,
+  | 'id'
+  | 'closingId'
+  | 'dayNumber'
+  | 'status'
+  | 'createdById'
+  | 'createdAt'
+  | 'statusChangedAt'
+  | 'canceledAt'
+  | 'cancelReason'
+>;
+
+/** Quem é o pedido e em que pé está: número, autor, horas, andamento e cancelamento. */
+function identityOf(row: OrderRow): IdentityFields {
   return {
     id: row.id,
     closingId: row.closingId,
@@ -82,6 +96,12 @@ function toRecord(row: OrderRow): OrderRecord {
     statusChangedAt: row.statusChangedAt,
     canceledAt: row.canceledAt,
     cancelReason: row.cancelReason,
+  };
+}
+
+function toRecord(row: OrderRow): OrderRecord {
+  return {
+    ...identityOf(row),
     amount: row.amount.toFixed(2),
     items: toEntries(row.items),
     paymentParts: row.paymentParts.map(toPaymentPart),

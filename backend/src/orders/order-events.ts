@@ -1,4 +1,5 @@
 import type { UserRole } from '../auth/session-user.js';
+import type { OrderDiscount } from './order-discount.js';
 import type { PaymentMode } from './order-input.js';
 import type { OrderEntry } from './order-pricing.js';
 import type { OrderStatus } from './order-status.js';
@@ -14,6 +15,8 @@ export interface OrderSnapshot {
   items: string;
   /** Partes do pagamento quando dividido (card 2, 2026-11-08); omitido quando uma forma só. */
   paymentParts?: PaymentPart[];
+  /** A soma dos descontos e o motivo (2026-12-30); omitido sem desconto. */
+  discount?: Pick<OrderDiscount, 'total' | 'reason'>;
 }
 
 /** Um recebimento de fiado no histórico do pedido (2026-10-25): quanto, como e em que noite. */
@@ -74,6 +77,13 @@ export interface OrderEventRecord {
   details: OrderEventDetails;
 }
 
+/** O desconto próprio do item, para o histórico dizer de quem foi o brinde. */
+function discountLabel({ lineDiscount }: OrderEntry): string[] {
+  if (!lineDiscount) return [];
+  if (lineDiscount.kind === 'GIFT') return ['brinde'];
+  return [`desconto de R$ ${lineDiscount.amount.replace('.', ',')}`];
+}
+
 function entryText(entry: OrderEntry): string {
   const extras = [
     // O pão vem primeiro e sem "+", como na tela (2026-11-08).
@@ -81,6 +91,7 @@ function entryText(entry: OrderEntry): string {
     ...entry.addons.map((addon) => `+${addon.quantity} ${addon.productName}`),
     ...removalLabels(entry.removals.map((removal) => removal.supplyName)),
     ...(entry.note ? [entry.note] : []),
+    ...discountLabel(entry),
   ];
   const base = `${entry.quantity}× ${entry.productName}`;
   return extras.length > 0 ? `${base} (${extras.join(', ')})` : base;
@@ -107,34 +118,42 @@ export function snapshotOf(order: {
   paymentMode: PaymentMode | null;
   items: OrderEntry[];
   paymentParts?: PaymentPart[];
+  discount?: OrderDiscount;
 }): OrderSnapshot {
   // Só o dividido guarda as partes: os eventos de uma forma ficam como sempre foram.
   const parts = isSplitPayment(order)
     ? { paymentParts: order.paymentParts }
     : {};
+  const { discount } = order;
   return {
     amount: order.amount,
     paymentMethodId: order.paymentMethodId,
     paymentMode: order.paymentMode,
     items: describeEntries(order.items),
     ...parts,
+    ...(discount && {
+      discount: { total: discount.total, reason: discount.reason },
+    }),
   };
 }
 
 type SnapshotSource = Parameters<typeof snapshotOf>[0];
 
 /**
- * Evento de criação do pedido, com o retrato do que foi lançado.
+ * Evento de criação do pedido, com o retrato do que foi lançado e, no desconto, quem liberou.
  *
  * @example createdOrderEvent(1, data).details.kind // 'CREATED'
  */
 export function createdOrderEvent(
   userId: number,
   order: SnapshotSource,
+  managerId: number | null = null,
 ): OrderEventInput {
   return {
     userId,
-    managerAuthorized: false,
+    ...(managerId === null
+      ? { managerAuthorized: false }
+      : managerFieldsOf(managerId)),
     details: { kind: 'CREATED', order: snapshotOf(order) },
   };
 }

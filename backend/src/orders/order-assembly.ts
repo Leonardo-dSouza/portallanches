@@ -1,6 +1,7 @@
 // Montagem do pedido a partir do corpo, da forma conferida e da entrega (saiu do OrderService em
 // 2026-12-13 para o serviço ficar com a orquestração).
 import { UnprocessableEntityException } from '@nestjs/common';
+import type { OrderDiscount } from './order-discount.js';
 import type { OrderInput } from './order-input.js';
 import type { OrderEntry } from './order-pricing.js';
 import type { OrderData, OrderRecord } from './order-repository.js';
@@ -36,6 +37,7 @@ export type DeliveryData = Omit<
   | 'ifoodCode'
   | 'ifoodCommissionPercent'
   | 'prepaid'
+  | 'discount'
 >;
 
 /**
@@ -62,8 +64,8 @@ export interface ResolveContext {
   status: OrderStatus;
   previous?: OrderEntry[];
   previousCode?: string | null;
-  /** O pedido em edição: o tipo (a lista de preços) e a comissão do iFood da época. */
-  before?: Pick<OrderRecord, 'type' | 'ifoodCommissionPercent'>;
+  /** O pedido em edição: o tipo (a lista de preços), a comissão do iFood da época e o desconto. */
+  before?: Pick<OrderRecord, 'type' | 'ifoodCommissionPercent' | 'discount'>;
 }
 
 /** A forma do pedido já conferida, com a comissão do iFood da época (null fora do iFood). */
@@ -109,6 +111,8 @@ export interface PricedOrder {
   items: OrderEntry[];
   delivery: DeliveryData;
   status: OrderStatus;
+  /** Ausente = pedido sem desconto. */
+  discount?: OrderDiscount;
 }
 
 /**
@@ -139,6 +143,8 @@ export function orderDataOf(
     ifoodCode,
     ifoodCommissionPercent: paid.commission,
     ...priced.delivery,
+    // Sempre presente: a edição que tira o desconto precisa apagar o salvo.
+    discount: priced.discount,
   };
 }
 
@@ -151,7 +157,12 @@ export function orderDataOf(
 export function editContextOf(
   order: Pick<
     OrderRecord,
-    'status' | 'items' | 'deliveryCode' | 'type' | 'ifoodCommissionPercent'
+    | 'status'
+    | 'items'
+    | 'deliveryCode'
+    | 'type'
+    | 'ifoodCommissionPercent'
+    | 'discount'
   >,
   businessDate: string,
   type: OrderInput['type'],

@@ -6,7 +6,11 @@ import {
   spreadCents,
   type DiscountChoice,
 } from './discount-math.js';
-import { keptCents, savedDiscountsFor } from './kept-discounts.js';
+import {
+  keptCents,
+  savedDiscountsFor,
+  type SavedLineDiscount,
+} from './kept-discounts.js';
 import { entryLines } from './order-item-tree.js';
 import type { GivenDiscount, OrderEntry, OrderLine } from './order-pricing.js';
 
@@ -54,22 +58,33 @@ const grossOf = (entry: OrderEntry) => sumOf(entryLines(entry).map(lineCents));
 /** Desconto que encolheu até zero some, junto com o tipo. */
 const orNone = (given: Given): Given | null => (given.cents > 0 ? given : null);
 
+/** O desconto escolhido agora para um item. */
+function newLineGiven(entry: OrderEntry, choice: DiscountChoice): Given {
+  const name = `"${entry.productName}"`;
+  const gross = grossOf(entry);
+  const target = { name, gross, quantity: entry.quantity, fee: 0 };
+  return { kind: choice.kind, cents: discountCents(choice, target) };
+}
+
+/** O desconto salvo do item, que nunca passa do valor de hoje da linha. */
+function keptLineGiven(
+  entry: OrderEntry,
+  saved: SavedLineDiscount | null,
+): Given | null {
+  if (!saved) return null;
+  const kept = keptCents(saved.given, entry.quantity, saved.quantity);
+  const cents = Math.min(kept, grossOf(entry));
+  return orNone({ kind: saved.given.kind, cents });
+}
+
 function lineGivens(input: DiscountInput): (Given | null)[] {
   const { entries, requests } = input;
   const keeps = requests.map((request) => request === undefined);
   const saved = savedDiscountsFor(entries, keeps, input.before?.items ?? []);
   return entries.map((entry, index) => {
     const request = requests[index];
-    const gross = grossOf(entry);
-    if (request) {
-      const name = `"${entry.productName}"`;
-      const target = { name, gross, quantity: entry.quantity, fee: 0 };
-      return { kind: request.kind, cents: discountCents(request, target) };
-    }
-    const before = saved[index];
-    if (!before) return null;
-    const kept = keptCents(before.given, entry.quantity, before.quantity);
-    return orNone({ kind: before.given.kind, cents: Math.min(kept, gross) });
+    if (request) return newLineGiven(entry, request);
+    return keptLineGiven(entry, saved[index]);
   });
 }
 
@@ -121,6 +136,10 @@ const toGiven = ({ kind, cents }: Given): GivenDiscount => ({
   amount: formatCents(cents),
 });
 
+/** O motivo que veio no corpo ou, sem o campo, o salvo. */
+const reasonOf = ({ reason, before }: DiscountInput): string | null =>
+  reason === undefined ? (before?.discount?.reason ?? null) : reason;
+
 /**
  * Aplica os descontos ao pedido. O do item inclui o pão e os adicionais dele; o do pedido é
  * calculado por último e repartido pelas linhas, para os rankings somarem o que foi cobrado.
@@ -133,16 +152,16 @@ export function applyDiscounts(input: DiscountInput): DiscountedOrder {
     (entry, index) => grossOf(entry) - (lines[index]?.cents ?? 0),
   );
   const order = orderGiven(input, sumOf(nets));
-  const total = sumOf(lines.map((l) => l?.cents ?? 0)) + (order?.cents ?? 0);
+  const orderCents = order?.cents ?? 0;
+  const total = sumOf(input.entries.map(grossOf)) - sumOf(nets) + orderCents;
   if (total === 0) return { items: input.entries };
-  const shares = spreadCents(order?.cents ?? 0, nets);
-  const savedReason = input.before?.discount?.reason ?? null;
+  const shares = spreadCents(orderCents, nets);
   return {
     items: input.entries.map((e, i) => discounted(e, lines[i], shares[i])),
     discount: {
       total: formatCents(total),
       own: order && toGiven(order),
-      reason: input.reason === undefined ? savedReason : input.reason,
+      reason: reasonOf(input),
     },
   };
 }

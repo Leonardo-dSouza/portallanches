@@ -12,6 +12,8 @@ import {
   deliveryCodeFor,
   type DeliveryCodeSource,
 } from './delivery-code.js';
+import { DiscountReleaseService } from './discount-release.service.js';
+import { discountedOrder, freeOrderInCash } from './discounted-order.js';
 import { findUncanceledOrder } from './editable-order.js';
 import { findViewableOrder } from './viewable-order.js';
 import { isSensitiveEdit } from './order-lock.js';
@@ -72,6 +74,8 @@ export class OrderService {
     @Inject(BUSINESS_TIMEZONE) private readonly timeZone: string,
     @Inject(CashierLockGuard) private readonly lock: CashierLockGuard,
     @Inject(DELIVERY_CODE_SOURCE) private readonly codes: DeliveryCodeSource,
+    @Inject(DiscountReleaseService)
+    private readonly discounts: DiscountReleaseService,
   ) {}
 
   /**
@@ -93,14 +97,11 @@ export class OrderService {
       businessDate: closing.businessDate,
       status: initialStatus(live),
     });
+    const approval = await this.discounts.approve(user, input, body);
     const stock = stockChangeFor(live, user.id, needs);
-    const event = createdOrderEvent(user.id, data);
-    const saved = await this.orders.create(
-      closing.id,
-      user.id,
-      data,
-      stock,
-      event,
+    const event = createdOrderEvent(user.id, data, approval.managerId);
+    const saved = await approval.spend(() =>
+      this.orders.create(closing.id, user.id, data, stock, event),
     );
     return this.attachFiado({ ...saved, live });
   }
@@ -144,14 +145,26 @@ export class OrderService {
       editContextOf(order, closing.businessDate, input.type),
     );
     const { data, reverted } = this.withAddedStatus(order, resolved.data, live);
-    const managerId = isSensitiveEdit(order, data)
-      ? await this.lock.authorize(user, order, body)
-      : null;
+    const approval = await this.discounts.approve(user, input, body);
     const stock = stockChangeFor(live, user.id, resolved.needs);
     const edit = { before: order, after: data, reverted };
-    const events = editEventsOf(user.id, managerId, edit);
-    const saved = await this.orders.update(order.id, data, stock, events);
+    const saved = await approval.spend(async () => {
+      const managerId =
+        approval.managerId ?? (await this.unlockEdit(user, edit, body));
+      const events = editEventsOf(user.id, managerId, edit);
+      return this.orders.update(order.id, data, stock, events);
+    });
     return this.attachFiado({ ...saved, live });
+  }
+
+  /** A trava do caixa na edição que mexe no dinheiro; quem já liberou o desconto liberou a edição. */
+  private async unlockEdit(
+    user: SessionUser,
+    { before, after }: { before: OrderRecord; after: OrderData },
+    body: unknown,
+  ): Promise<number | null> {
+    if (!isSensitiveEdit(before, after)) return null;
+    return this.lock.authorize(user, before, body);
   }
 
   /**
@@ -207,17 +220,24 @@ export class OrderService {
     input: OrderInput,
     context: ResolveContext,
   ): Promise<{ data: OrderData; needs: SaleNeed[] }> {
-    const paid = await this.resolvePaidWith(input, context);
+    const chosen = await this.resolvePaidWith(input, context);
     const delivery = await this.resolveDelivery(
       input,
       context.previousCode ?? null,
     );
-    const { items, needs } = await this.priceItems(input, context);
-    const amount = orderAmount(flattenEntries(items), delivery.deliveryFee);
+    const lines = await this.priceItems(input, context);
+    const { deliveryFee } = delivery;
+    const order = discountedOrder(input, lines, context, deliveryFee);
+    const amount = orderAmount(flattenEntries(order.items), deliveryFee);
+    const { discount } = order;
+    const paid = await freeOrderInCash(this.catalog, chosen, {
+      amount,
+      discount,
+    });
     await assertPaymentCovers(this.catalog, paid.input, paid.method, amount);
     assertPrepaid(input.prepaid, paid.method, paid.input);
-    const priced = { amount, items, delivery, status: context.status };
-    return { data: orderDataOf(input, paid, priced), needs };
+    const priced = { amount, ...order, delivery, status: context.status };
+    return { data: orderDataOf(input, paid, priced), needs: lines.needs };
   }
 
   /** Linhas com o preço do dia do fechamento; as da edição guardam o da época (ver keptForPriceList). */
