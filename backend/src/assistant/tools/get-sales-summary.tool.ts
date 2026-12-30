@@ -44,9 +44,12 @@ export type SalesSummaryOutput = {
     }[];
     withoutMethod: { orders: number; total: string };
   };
+  /** Pedidos com desconto e a soma (2026-12-30), já fora do faturamento. */
+  discounts: { orders: number; total: string };
 };
 
-type PaymentFields = 'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod';
+type PaymentFields =
+  'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod' | 'discounts';
 
 type SalesFields = 'elapsedTo' | 'totals' | 'previous' | 'changes';
 
@@ -77,6 +80,7 @@ function summaryView(
     changePercent: changesView(changes),
     ifood: ifoodView(cash.ifood),
     payments: paymentsView(cash),
+    discounts: { orders: cash.discounts.count, total: cash.discounts.total },
   };
 }
 

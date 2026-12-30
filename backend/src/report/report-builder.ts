@@ -58,6 +58,8 @@ export interface ClosingReport {
   withoutPaymentMethod: { count: number; total: string };
   /** Contas A pagar da noite (card 8, 2026-11-08): fora do faturamento até receber. */
   openAccounts: { count: number; total: string };
+  /** Pedidos com desconto (2026-12-30) e a soma, que já está fora do faturamento. */
+  discounts: { count: number; total: string };
   delivery: { count: number; feesTotal: string };
   /** Custo do motoboy = diária do dia + soma das taxas de entrega. */
   motoboy: { dailyRate: string; deliveryFees: string; totalCost: string };
@@ -155,6 +157,21 @@ export function ordersSummary(
   };
 }
 
+/**
+ * Quantos pedidos tiveram desconto e a soma (card 23): explica a diferença para o preço cheio. Quem
+ * chama já tirou os cancelados.
+ *
+ * @example discountsSummary([{ discount: '22.00' }, {}]) // { count: 1, total: '22.00' }
+ */
+export function discountsSummary(
+  orders: Pick<ReportOrderRow, 'discount'>[],
+): ClosingReport['discounts'] {
+  const given = orders
+    .flatMap(({ discount }) => (discount ? [discount] : []))
+    .filter((discount) => toCents(discount) > 0);
+  return { count: given.length, total: formatCents(sumCents(given)) };
+}
+
 /** Os cancelados à parte, na ordem do número do dia. */
 function canceledSummary(orders: ReportOrderRow[]): ClosingReport['canceled'] {
   const lines = orders.flatMap((o) =>
@@ -207,6 +224,7 @@ function orderSummaries(
   | 'splitOrdersCount'
   | 'withoutPaymentMethod'
   | 'openAccounts'
+  | 'discounts'
 > {
   return {
     orders: ordersSummary(orders),
@@ -214,6 +232,7 @@ function orderSummaries(
     splitOrdersCount: countSplitOrders(orders, paymentMethods),
     withoutPaymentMethod: withoutPaymentMethodSummary(orders),
     openAccounts: ordersSummary(orders.filter(isOpenAccount)),
+    discounts: discountsSummary(orders),
   };
 }
 

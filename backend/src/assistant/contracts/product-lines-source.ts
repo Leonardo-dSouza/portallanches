@@ -9,6 +9,8 @@ export type ProductLine = {
   productId: number;
   quantity: number;
   unitPrice: string;
+  /** Desconto da linha inteira (2026-12-30); ausente = nenhum. */
+  discount?: string;
   channel: SalesChannel;
 };
 

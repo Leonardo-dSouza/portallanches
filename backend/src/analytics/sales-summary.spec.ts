@@ -131,3 +131,22 @@ describe('salesChanges', () => {
     });
   });
 });
+
+describe('salesTotals com brinde (card 23, 2026-12-30)', () => {
+  it('só o pedido de R$ 0,00 sai do ticket; ele conta nos pedidos', () => {
+    const orders = [
+      analyticsOrder('30.00'),
+      analyticsOrder('0.50'),
+      analyticsOrder('0.00', { discount: '22.00' }),
+    ];
+    expect(salesTotals(orders, NO_FIADO)).toMatchObject({
+      orders: 3,
+      averageTicket: '15.25',
+    });
+  });
+
+  it('noite só de brinde: ticket zero, sem dividir por zero', () => {
+    const gift = analyticsOrder('0.00', { discount: '22.00' });
+    expect(salesTotals([gift], NO_FIADO).averageTicket).toBe('0.00');
+  });
+});

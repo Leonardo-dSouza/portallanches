@@ -19,6 +19,7 @@ describe('linhas públicas do relatório da noite', () => {
       paymentMode: null,
       deliveryFee: null,
       paymentParts: [],
+      discount: '5.50',
       ifoodCommissionPercent: null,
     });
     expect(orders[1]).toMatchObject({

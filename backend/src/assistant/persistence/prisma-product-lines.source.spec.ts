@@ -25,18 +25,21 @@ class FakeProductLinesPrisma {
           productId: 1,
           quantity: 2,
           unitPrice: decimal('7.00'),
+          discount: decimal('0.00'),
           order: { type: 'COUNTER' },
         },
         {
           productId: 1,
           quantity: 1,
           unitPrice: decimal('9.90'),
+          discount: decimal('0.00'),
           order: { type: 'IFOOD' },
         },
         {
           productId: 1,
           quantity: 1,
           unitPrice: decimal('7.00'),
+          discount: decimal('0.00'),
           order: { type: null },
         },
       ];
@@ -86,9 +89,27 @@ describe('PrismaProductLinesSource', () => {
     const lines = await source.lines('2026-11-01', '2026-11-30', [1, 14]);
 
     expect(lines).toEqual([
-      { productId: 1, quantity: 2, unitPrice: '7.00', channel: 'STORE' },
-      { productId: 1, quantity: 1, unitPrice: '9.90', channel: 'IFOOD' },
-      { productId: 1, quantity: 1, unitPrice: '7.00', channel: 'STORE' },
+      {
+        productId: 1,
+        quantity: 2,
+        unitPrice: '7.00',
+        discount: '0.00',
+        channel: 'STORE',
+      },
+      {
+        productId: 1,
+        quantity: 1,
+        unitPrice: '9.90',
+        discount: '0.00',
+        channel: 'IFOOD',
+      },
+      {
+        productId: 1,
+        quantity: 1,
+        unitPrice: '7.00',
+        discount: '0.00',
+        channel: 'STORE',
+      },
     ]);
     expect(prisma.queries.items[0]).toMatchObject({
       where: {

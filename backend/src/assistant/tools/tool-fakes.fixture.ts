@@ -174,6 +174,7 @@ const PERIOD_TOTALS = {
     },
   ],
   withoutPaymentMethod: { count: 2, total: '50.00' },
+  discounts: { count: 3, total: '61.06' },
   motoboy: {
     dailyRates: '300.00',
     deliveryFees: '200.00',
@@ -183,7 +184,7 @@ const PERIOD_TOTALS = {
 
 /** `PeriodReportService.forRange`: iFood, formas de pagamento e motoboy do período. */
 export class FakePeriodReports implements PeriodTotalsReader<
-  'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod' | 'motoboy'
+  'ifood' | 'byPaymentMethod' | 'withoutPaymentMethod' | 'motoboy' | 'discounts'
 > {
   async forRange(from: string, to: string) {
     return { from, to, totals: PERIOD_TOTALS };

@@ -4,6 +4,7 @@ import type { ClosingRecord } from '../closing/closing.api.js';
 import {
   buildClosingReport,
   deliverySummary,
+  discountsSummary,
   ordersSummary,
   sumCents,
   sumDeliveryFeesCents,
@@ -31,6 +32,8 @@ export interface PeriodTotals {
   /** `dailyRates` = soma das diárias dos dias com fechamento no período. */
   motoboy: { dailyRates: string; deliveryFees: string; totalCost: string };
   expenses: ClosingReport['expenses'];
+  /** Descontos dados no período (2026-12-30), como no relatório do dia. */
+  discounts: ClosingReport['discounts'];
   /** iFood à parte (2026-11-23), como no relatório do dia. */
   ifood: ClosingReport['ifood'];
 }
@@ -89,6 +92,7 @@ function periodTotals(input: PeriodInput, days: ClosingReport[]): PeriodTotals {
       count: expenseAmounts.length,
       total: formatCents(sumCents(expenseAmounts)),
     },
+    discounts: discountsSummary(orders),
     ifood: ifoodSummary(ifood),
   };
 }

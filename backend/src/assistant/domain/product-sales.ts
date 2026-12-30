@@ -1,4 +1,5 @@
 import { formatCents, toCents } from '../../common/money.js';
+import { lineNetCents } from '../../orders/order-pricing.js';
 import type {
   ComboLine,
   ItemRef,
@@ -43,7 +44,7 @@ function ifoodOf(
   return sumOf(
     sold.map((line) => ({
       quantity: line.quantity,
-      revenue: formatCents(line.quantity * toCents(line.unitPrice)),
+      revenue: formatCents(lineNetCents(line)),
     })),
   );
 }

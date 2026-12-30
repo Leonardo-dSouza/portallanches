@@ -24,6 +24,7 @@ const FULL_REPORT: ClosingReport = {
   ],
   withoutPaymentMethod: { count: 0, total: '0.00' },
   openAccounts: { count: 0, total: '0.00' },
+  discounts: { count: 1, total: '7.00' },
   delivery: { count: 3, feesTotal: '15.00' },
   motoboy: { dailyRate: '40.00', deliveryFees: '15.00', totalCost: '55.00' },
   expenses: { count: 1, total: '20.00' },
@@ -115,5 +116,15 @@ describe('report-view (reportFor)', () => {
     const open = reportFor(CAIXA, FULL_REPORT);
     const closed = reportFor(CAIXA, { ...FULL_REPORT, status: 'CLOSED' });
     expect([open.ifood, closed.ifood]).toEqual([{ count: 1 }, { count: 1 }]);
+  });
+});
+
+describe('reportFor: descontos (card 23)', () => {
+  it('o caixa vê a soma mesmo com a noite aberta', () => {
+    const cashier = { id: 2, name: 'caixa', role: 'CAIXA' } as const;
+    expect(reportFor(cashier, FULL_REPORT).discounts).toEqual({
+      count: 1,
+      total: '7.00',
+    });
   });
 });

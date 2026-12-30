@@ -29,6 +29,7 @@ export class PrismaPeriodReportSource implements PeriodReportSource {
       paymentMode: row.paymentMode,
       deliveryFee: row.deliveryFee?.toFixed(2) ?? null,
       paymentParts: row.paymentParts.map(toPaymentPart),
+      discount: row.discount.toFixed(2),
       ifoodCommissionPercent: row.ifoodCommissionPercent?.toFixed(2) ?? null,
     }));
   }

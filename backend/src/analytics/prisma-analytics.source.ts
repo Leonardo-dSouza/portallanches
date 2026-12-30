@@ -19,6 +19,7 @@ import type {
 const ORDER_SELECT = {
   closingId: true,
   amount: true,
+  discount: true,
   type: true,
   paymentMethodId: true,
   paymentMode: true,
@@ -38,6 +39,7 @@ const ORDER_SELECT = {
       categoryName: true,
       quantity: true,
       unitPrice: true,
+      discount: true,
     },
   },
 } as const satisfies Prisma.OrderSelect;
@@ -47,6 +49,7 @@ type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_SELECT }>;
 const toAnalyticsOrder = (row: OrderRow): AnalyticsOrderRow => ({
   closingId: row.closingId,
   amount: row.amount.toFixed(2),
+  discount: row.discount.toFixed(2),
   type: row.type,
   paymentMethodId: row.paymentMethodId,
   paymentMode: row.paymentMode,
@@ -58,6 +61,7 @@ const toAnalyticsOrder = (row: OrderRow): AnalyticsOrderRow => ({
   items: row.items.map((item) => ({
     ...item,
     unitPrice: item.unitPrice.toFixed(2),
+    discount: item.discount.toFixed(2),
   })),
 });
 

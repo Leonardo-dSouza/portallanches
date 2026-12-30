@@ -94,6 +94,7 @@ export const salesSummaryOutput: z.ZodType<SalesSummaryOutput> = z.strictObject(
       ),
       withoutMethod: z.strictObject({ orders: z.int(), total: moneySchema }),
     }),
+    discounts: z.strictObject({ orders: z.int(), total: moneySchema }),
   },
 );
 

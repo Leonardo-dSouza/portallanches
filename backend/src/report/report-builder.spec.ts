@@ -453,3 +453,29 @@ describe('buildClosingReport com pagamento dividido (card 2, 2026-11-08)', () =>
     });
   });
 });
+
+describe('buildClosingReport com desconto (card 23, 2026-12-30)', () => {
+  it('conta os pedidos com desconto e soma, sem os cancelados', () => {
+    const { discounts, revenue } = report({
+      orders: [
+        order('32.94', 1, { discount: '61.06' }),
+        order('0.00', 2, { discount: '7.00' }),
+        order('30.00', 1, { discount: '0.00' }),
+        order('10.00', 1, {
+          discount: '5.00',
+          canceled: { dayNumber: 4, reason: 'desistiu' },
+        }),
+      ],
+    });
+    expect(discounts).toEqual({ count: 2, total: '68.06' });
+    expect(revenue).toBe('62.94');
+  });
+
+  it('o brinde de R$ 0,00 não fica A pagar nem mexe na gaveta', () => {
+    const gift = order('0.00', 2, { discount: '7.00' });
+    const plain = report();
+    const withGift = report({ orders: [...ORDERS, gift] });
+    expect(withGift.openAccounts.count).toBe(0);
+    expect(withGift.revenue).toBe(plain.revenue);
+  });
+});

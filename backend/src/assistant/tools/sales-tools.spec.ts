@@ -67,6 +67,17 @@ describe('ferramentas de vendas e gastos', () => {
     });
   });
 
+  it('get_sales_summary: quanto foi dado de desconto (card 23)', async () => {
+    const tool = new GetSalesSummaryTool(
+      new FakeAnalytics(),
+      new FakePeriodReports(),
+      firstSale,
+      today,
+    );
+    const output = await tool.handle(callWith(thisMonth));
+    expect(output.discounts).toEqual({ orders: 3, total: '61.06' });
+  });
+
   it('get_sales_by_weekday: dia da semana pelo nome', async () => {
     const tool = new GetSalesByWeekdayTool(
       new FakeAnalytics(),

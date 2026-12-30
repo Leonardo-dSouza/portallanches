@@ -12,6 +12,8 @@ export interface AnalyticsItemRow {
   categoryName: string;
   quantity: number;
   unitPrice: string;
+  /** Desconto da linha inteira (2026-12-30); ausente = nenhum. */
+  discount?: string;
 }
 
 /** Pedido com o que a análise precisa além dos totais: bairro, cliente e itens. */

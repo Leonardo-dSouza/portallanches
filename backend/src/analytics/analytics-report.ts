@@ -4,7 +4,11 @@ import type {
   ReportPaymentMethodRow,
 } from '../report/report.api.js';
 import type { PaymentMethodTotal } from '../report/report-builder.js';
-import { withoutPaymentMethodSummary } from '../report/report-builder.js';
+import {
+  discountsSummary,
+  withoutPaymentMethodSummary,
+  type ClosingReport,
+} from '../report/report-builder.js';
 import { cashByPaymentMethod, countSplitOrders } from '../report/revenue.js';
 import type {
   AnalyticsExpenseRow,
@@ -92,6 +96,8 @@ export interface AnalyticsReport {
   staffConsumption: StaffConsumptionSummary;
   /** Pedidos divididos pagos na hora e não cancelados no recorte (card 2, 2026-11-08). */
   splitOrdersCount: number;
+  /** Descontos dados no período (2026-12-30), já fora do faturamento e dos rankings. */
+  discounts: ClosingReport['discounts'];
   /** Gastos por tipo (2026-12-17), à parte das vendas. */
   expenses: ExpenseSummary;
 }
@@ -158,6 +164,7 @@ export function buildAnalyticsReport(input: AnalyticsInput): AnalyticsReport {
       RANKING_LIMIT,
     ),
     splitOrdersCount: countSplitOrders(input.orders, methods),
+    discounts: discountsSummary(input.orders),
     expenses: expenseSummary(input.expenses),
   };
 }

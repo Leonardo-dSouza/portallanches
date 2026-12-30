@@ -33,6 +33,7 @@ const orderRow = (fields: Record<string, unknown>) => ({
   type: 'COUNTER',
   paymentMode: null,
   deliveryFee: null,
+  discount: decimal('0'),
   paymentParts: [],
   ifoodCommissionPercent: null,
   canceledAt: null,
@@ -42,7 +43,12 @@ const orderRow = (fields: Record<string, unknown>) => ({
 
 /** Balcão no dinheiro, entrega dividida e um iFood cancelado. */
 export const NIGHT_ORDERS = [
-  orderRow({ dayNumber: 1, amount: decimal('30'), paymentMethodId: 1 }),
+  orderRow({
+    dayNumber: 1,
+    amount: decimal('30'),
+    discount: decimal('5.5'),
+    paymentMethodId: 1,
+  }),
   orderRow({
     dayNumber: 2,
     type: 'DELIVERY',

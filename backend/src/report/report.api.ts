@@ -18,6 +18,8 @@ export interface ReportOrderRow {
   deliveryFee: string | null;
   /** Partes do pagamento quando dividido (card 2, 2026-11-08); vazio sem divisão. */
   paymentParts?: ReportPaymentPartRow[];
+  /** Soma dos descontos do pedido (2026-12-30), já fora do `amount`; ausente = nenhum. */
+  discount?: string;
   /** Comissão do iFood copiada no pedido IFOOD (2026-11-23); ausente/null nos outros. */
   ifoodCommissionPercent?: string | null;
   /**

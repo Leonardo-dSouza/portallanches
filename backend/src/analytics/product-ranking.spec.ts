@@ -137,3 +137,20 @@ describe('itemsSummary', () => {
     });
   });
 });
+
+describe('rankings com desconto (card 23)', () => {
+  const gift = analyticsOrder('17.80', {
+    items: [
+      soldItem(9, 'X Salada', { quantity: 1, unitPrice: '17.80' }),
+      soldItem(9, 'X Salada', { unitPrice: '17.80', discount: '17.80' }),
+    ],
+  });
+
+  it('o brinde conta na quantidade e não no faturamento', () => {
+    expect(topProducts([gift], 10)[0]).toMatchObject({
+      quantity: 2,
+      revenue: '17.80',
+    });
+    expect(salesByCategory([gift], CATEGORY_ORDER)[0].revenue).toBe('17.80');
+  });
+});

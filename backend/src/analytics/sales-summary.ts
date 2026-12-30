@@ -15,7 +15,7 @@ export interface SalesTotals {
   orders: number;
   /** Por recebimento (2026-11-01): `report/revenue.ts`. */
   revenue: string;
-  /** Pago na hora ÷ pedidos sem fiado, arredondado ao centavo; '0.00' sem pedidos. */
+  /** Pago na hora ÷ pedidos sem fiado e sem os de R$ 0,00, arredondado ao centavo; '0.00' sem pedidos. */
   averageTicket: string;
   counter: number;
   deliveries: number;
@@ -30,10 +30,14 @@ export interface SalesChanges {
   deliveries: string | null;
 }
 
-/** O ticket vale só para o pago na hora: um recebimento de fiado não é um pedido da noite. */
+/**
+ * O ticket vale só para o pago na hora: um recebimento de fiado não é um pedido da noite. O pedido
+ * de R$ 0,00 (só brinde) também fica fora; nenhum outro sai (decisão do usuário, 2026-12-30).
+ */
 function averageTicketCents(paid: ReportOrderRow[]): number {
-  if (paid.length === 0) return 0;
-  return Math.round(sumCents(paid.map((o) => o.amount)) / paid.length);
+  const amounts = paid.map((o) => o.amount).filter((a) => toCents(a) > 0);
+  if (amounts.length === 0) return 0;
+  return Math.round(sumCents(amounts) / amounts.length);
 }
 
 /**

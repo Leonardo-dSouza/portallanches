@@ -111,3 +111,19 @@ describe('productSales', () => {
     expect(result.inCombos[0].quantity).toBe(3);
   });
 });
+
+describe('productSales com desconto (card 23)', () => {
+  it('o iFood soma o que foi cobrado, como as linhas da loja', () => {
+    const discounted = {
+      ...line(X_SALADA.id, 2, 'IFOOD', '20.00'),
+      discount: '5.00',
+    };
+    const result = productSales({
+      matches: [X_SALADA],
+      storeRows: [],
+      lines: [discounted],
+      bundles: [],
+    });
+    expect(result.ifood).toEqual({ quantity: 2, revenue: '35.00' });
+  });
+});

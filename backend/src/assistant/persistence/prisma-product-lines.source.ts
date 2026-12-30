@@ -18,6 +18,7 @@ type ItemRow = {
   productId: number;
   quantity: number;
   unitPrice: { toString(): string };
+  discount: { toString(): string };
   order: { type: string | null };
 };
 
@@ -25,6 +26,7 @@ const toProductLine = (row: ItemRow): ProductLine => ({
   productId: row.productId,
   quantity: row.quantity,
   unitPrice: row.unitPrice.toString(),
+  discount: row.discount.toString(),
   // Pedido importado da planilha sem tipo era do balcão ou da entrega (o iFood veio depois, em 23/11).
   channel: row.order.type === 'IFOOD' ? 'IFOOD' : 'STORE',
 });
@@ -66,6 +68,7 @@ export class PrismaProductLinesSource
         productId: true,
         quantity: true,
         unitPrice: true,
+        discount: true,
         order: { select: { type: true } },
       },
     });

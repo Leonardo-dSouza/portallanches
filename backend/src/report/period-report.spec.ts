@@ -174,6 +174,7 @@ describe('PeriodReportService', () => {
         totalCost: '85.00',
       },
       expenses: { count: 2, total: '12.10' },
+      discounts: { count: 0, total: '0.00' },
       ifood: { count: 0, gross: '0.00', commission: '0.00', net: '0.00' },
     });
   });

@@ -7,7 +7,7 @@ export const TOOL_TEXTS: Record<string, ToolText> = {
   get_sales_summary: {
     label: 'Vendas do período',
     description:
-      'Faturamento, pedidos, ticket médio, balcão e entregas de um período, comparados com o período anterior (variação em %), e o iFood à parte (bruto, comissão e líquido). Balcão e entrega não incluem o iFood. Traz também o que entrou por forma de pagamento (payments: dinheiro, Pix, maquininha separada em crédito, débito e PIX), como no Relatório do período; essa soma inclui o fiado recebido e pode passar do faturamento. Use para "quanto entrou em dinheiro".',
+      'Faturamento, pedidos, ticket médio, balcão e entregas de um período, comparados com o período anterior (variação em %), e o iFood à parte (bruto, comissão e líquido). Balcão e entrega não incluem o iFood. Traz também o que entrou por forma de pagamento (payments: dinheiro, Pix, maquininha separada em crédito, débito e PIX), como no Relatório do período; essa soma inclui o fiado recebido e pode passar do faturamento. Use para "quanto entrou em dinheiro". discounts é o que foi dado de desconto, preço de custo e brinde (quantos pedidos e a soma), já fora do faturamento; use para "quanto dei de desconto".',
   },
   get_sales_by_weekday: {
     label: 'Vendas por dia da semana',

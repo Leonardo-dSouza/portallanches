@@ -1,4 +1,5 @@
-import { formatCents, toCents } from '../common/money.js';
+import { formatCents } from '../common/money.js';
+import { lineNetCents } from '../orders/order-pricing.js';
 import type {
   AnalyticsItemRow,
   AnalyticsOrderRow,
@@ -25,16 +26,13 @@ export interface CategorySales {
 const itemsOf = (orders: AnalyticsOrderRow[]): AnalyticsItemRow[] =>
   orders.flatMap((order) => order.items);
 
-const itemCents = (item: AnalyticsItemRow): number =>
-  item.quantity * toCents(item.unitPrice);
-
 interface Tally {
   quantity: number;
   cents: number;
   last: AnalyticsItemRow;
 }
 
-/** Quantidade e faturamento (centavos) por chave, guardando a última linha vista. */
+/** Quantidade (o brinde conta) e o que foi cobrado (centavos, sem o desconto) por chave, guardando a última linha vista. */
 function tallyBy(
   items: AnalyticsItemRow[],
   keyOf: (item: AnalyticsItemRow) => string | number,
@@ -44,7 +42,7 @@ function tallyBy(
     const current = tallies.get(keyOf(item));
     tallies.set(keyOf(item), {
       quantity: (current?.quantity ?? 0) + item.quantity,
-      cents: (current?.cents ?? 0) + itemCents(item),
+      cents: (current?.cents ?? 0) + lineNetCents(item),
       last: item,
     });
   }
