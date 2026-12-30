@@ -1,7 +1,11 @@
 import type { OrderEntry } from './order-pricing.js';
 
-/** Produto, pão, adicionais por unidade, retiradas e observação: o que faz duas linhas iguais. */
-function entryKey(entry: OrderEntry): string {
+/**
+ * Produto, pão, adicionais por unidade, retiradas e observação: o que faz duas linhas iguais.
+ *
+ * @example entryKey(xSaladaComBacon) // '9||33x1||'
+ */
+export function entryKey(entry: OrderEntry): string {
   const addons = entry.addons
     .map(
       (addon) => `${addon.productId}x${addon.quantity / (entry.quantity || 1)}`,

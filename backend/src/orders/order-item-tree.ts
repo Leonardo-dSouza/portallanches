@@ -1,4 +1,4 @@
-import type { OrderEntry, OrderLine } from './order-pricing.js';
+import type { GivenDiscount, OrderEntry, OrderLine } from './order-pricing.js';
 
 /**
  * Linha como está no banco: com o id e o item pai (adicional ou escolha) ou a observação (item).
@@ -9,6 +9,8 @@ export interface StoredItem extends OrderLine {
   parentItemId: number | null;
   note: string | null;
   isChoice: boolean;
+  /** O desconto próprio do item (2026-12-30); ausente no adicional e no item sem desconto. */
+  lineDiscount?: GivenDiscount;
 }
 
 const toLine = ({
@@ -16,6 +18,7 @@ const toLine = ({
   parentItemId: _parent,
   note: _note,
   isChoice: _choice,
+  lineDiscount: _lineDiscount,
   ...line
 }: StoredItem): OrderLine => line;
 
@@ -27,6 +30,7 @@ function entryOf(parent: StoredItem, rows: StoredItem[]): OrderEntry {
     note: parent.note,
     choice: choice ? toLine(choice) : null,
     addons: children.filter((child) => !child.isChoice).map(toLine),
+    ...(parent.lineDiscount && { lineDiscount: parent.lineDiscount }),
   };
 }
 
@@ -53,7 +57,8 @@ export function flattenEntries(entries: OrderEntry[]): OrderLine[] {
 }
 
 /**
- * O item, a escolha e os adicionais de uma linha, soltos e sem a observação.
+ * O item, a escolha e os adicionais de uma linha, soltos e sem a observação; o `discount` de cada
+ * uma vai junto (é o que ela deixou de cobrar).
  *
  * @example entryLines(xSaladaBrioche).map((l) => l.productName) // ['X Salada', 'Pão Brioche']
  */
@@ -61,6 +66,7 @@ export function entryLines({
   note: _note,
   choice,
   addons,
+  lineDiscount: _lineDiscount,
   ...line
 }: OrderEntry): OrderLine[] {
   return [line, ...(choice ? [choice] : []), ...addons];

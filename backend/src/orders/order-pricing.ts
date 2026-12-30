@@ -5,6 +5,7 @@ import {
 import { formatCents, toCents } from '../common/money.js';
 import { computeCmv, type CostedComponent } from '../products/cmv.js';
 import type { SaleRemovable } from '../products/removable-supplies.js';
+import type { DiscountKind } from './discount-math.js';
 import type { OrderItemInput } from './order-item-input.js';
 import { entryLines } from './order-item-tree.js';
 
@@ -74,6 +75,17 @@ export interface OrderLine {
   cmvComplete: boolean;
   /** Vazio no adicional e no item sem retirada. */
   removals: OrderRemoval[];
+  /**
+   * Desconto da linha inteira (2026-12-30): o do item mais a parte dela no desconto do pedido.
+   * Ausente = sem desconto. O `unitPrice` continua o normal.
+   */
+  discount?: string;
+}
+
+/** Um desconto dado, já em reais: o próprio do item (com o pão e os adicionais) ou o do pedido. */
+export interface GivenDiscount {
+  kind: DiscountKind;
+  amount: string;
 }
 
 /**
@@ -84,6 +96,8 @@ export interface OrderEntry extends OrderLine {
   note: string | null;
   choice: OrderLine | null;
   addons: OrderLine[];
+  /** O desconto próprio do item, sem a parte do pedido; ausente = nenhum. */
+  lineDiscount?: GivenDiscount;
 }
 
 function sellable(product: SaleProduct | undefined, id: number): SaleProduct {
@@ -162,6 +176,9 @@ function priceLine(
       note: _note,
       choice: _choice,
       addons: _addons,
+      // O desconto não acompanha o preço da época: `applyDiscounts` refaz a conta na edição.
+      lineDiscount: _lineDiscount,
+      discount: _discount,
       ...line
     } = before as OrderEntry;
     return { ...line, quantity, removals: [] };
@@ -246,15 +263,25 @@ export function priceOrderEntries(
 }
 
 /**
- * Valor do pedido = soma dos itens + taxa de entrega (o que o cliente pagou; é o que bate com o
+ * O que a linha cobra, em centavos: preço normal × quantidade − desconto.
+ *
+ * @example lineNetCents({ quantity: 6, unitPrice: '12.00', discount: '39.06' }) // 3294
+ */
+export function lineNetCents(
+  line: Pick<OrderLine, 'quantity' | 'unitPrice' | 'discount'>,
+): number {
+  return (
+    line.quantity * toCents(line.unitPrice) - toCents(line.discount ?? '0')
+  );
+}
+
+/**
+ * Valor do pedido = soma dos itens − descontos + taxa de entrega (o que o cliente pagou; é o que bate com o
  * PIX e o dinheiro do caixa). Em centavos inteiros, sem float.
  *
  * @example orderAmount(lines, '4.50') // '64.90'
  */
 export function orderAmount(lines: OrderLine[], deliveryFee: string): string {
-  const items = lines.reduce(
-    (sum, line) => sum + line.quantity * toCents(line.unitPrice),
-    0,
-  );
+  const items = lines.reduce((sum, line) => sum + lineNetCents(line), 0);
   return formatCents(items + toCents(deliveryFee));
 }
