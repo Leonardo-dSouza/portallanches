@@ -1,98 +1,6 @@
 /* Layout novo do Caixa (2026-12-23). Tudo sob `.board-screen`: o layout antigo não pode mudar por
    causa deste arquivo. */
 
-/* ---- Moldura: abas à esquerda, teclas da aba à direita ---- */
-/* Em tela estreita com tudo aberto (outra noite, 1024 px) o canto desce para uma segunda linha em
-   vez de passar da borda. */
-.board-screen .board-tabs {
-  @apply mb-2.5 flex flex-wrap items-center gap-2;
-}
-/* As abas de pedido são teclas, e a aberta fica mostarda (opção A, escolhida pelo dono em
-   2026-12-29): só com o risco embaixo não se via qual estava aberta. */
-.board-screen .board-tabs .tabs {
-  @apply mb-0 min-w-0 items-center gap-1.5 border-b-0;
-}
-.board-screen .board-tabs .tabs button {
-  @apply mb-0 h-9 rounded-[0.625rem] border-0 px-[0.6rem] py-0 whitespace-nowrap text-ink;
-}
-/* Quadro, Novo pedido e Lista, as da noite toda, são as que têm ícone. */
-.board-screen .board-tabs .tabs button:has(> svg) {
-  @apply h-10 border border-line-strong bg-surface px-[0.85rem] text-[0.9375rem] font-[650];
-  box-shadow: inset 0 -2px 0 var(--border-strong);
-}
-.board-screen .board-tabs .tabs button:has(> svg) + button:not(:has(> svg)) {
-  @apply ml-2;
-}
-.board-screen .board-tabs .tabs button svg {
-  @apply size-[1.1rem] shrink-0;
-}
-.board-screen .board-tabs .tabs button:hover:not([aria-selected='true']) {
-  @apply bg-sunken;
-}
-.board-screen .board-tabs .tabs button[aria-selected='true'] {
-  @apply border border-brand-edge bg-brand text-on-brand;
-  box-shadow: inset 0 -2px 0 var(--brand-edge);
-}
-.board-screen .board-tabs .tab-count {
-  @apply bg-sunken px-[0.45rem] py-0 text-[0.8125rem] leading-[1.35rem] font-bold text-ink tabular-nums;
-}
-.board-screen .board-tabs .tabs button[aria-selected='true'] .tab-count {
-  @apply bg-surface text-ink;
-}
-.board-screen .board-tabs .tabs button .tab-count[data-late] {
-  @apply bg-danger text-surface;
-}
-.board-screen .board-tabs-side {
-  @apply ml-auto flex shrink-0 items-center gap-2;
-}
-
-/* No PC do caixa (1024 a 1199 px) as teclas apertam para o canto caber na mesma linha. */
-@media (max-width: 74.99rem) {
-  .board-screen .board-tabs .tabs {
-    @apply gap-1;
-  }
-  .board-screen .board-tabs .tabs button {
-    @apply px-2;
-  }
-  .board-screen .board-tabs .tabs button:has(> svg) {
-    @apply px-[0.65rem];
-  }
-}
-
-/* ---- A noite e o Atualizar no canto (topo A, 2026-12-29) ---- */
-.board-screen .night-keys {
-  @apply flex items-center gap-1;
-}
-.board-screen .night-keys .button {
-  @apply h-8 px-2.5 text-[0.8125rem];
-}
-.board-screen .night-keys .night-refresh {
-  @apply w-8 px-0;
-}
-.board-screen .night-keys .date-field-button,
-.board-screen .night-label {
-  @apply inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-surface px-2.5 text-[0.8125rem] font-medium whitespace-nowrap text-ink tabular-nums;
-}
-/* O ponto da situação no lugar do ícone de calendário: a seta já diz que a tecla abre. */
-.board-screen .night-keys .date-field-button > svg:first-child {
-  @apply hidden;
-}
-.board-screen .night-keys .date-field-button::before,
-.board-screen .night-label::before {
-  content: '';
-  @apply size-2 rounded-full bg-muted;
-}
-.board-screen .night-keys[data-status='OPEN'] .date-field-button::before,
-.board-screen .night-keys[data-status='OPEN'] .night-label::before {
-  @apply bg-success;
-}
-.board-screen .night-keys[data-other-night] .date-field-button,
-.board-screen .night-keys[data-other-night] .night-label {
-  @apply border-brand-edge bg-brand-soft;
-}
-.board-screen .night-keys .date-popover {
-  @apply right-0 left-auto;
-}
 .board-screen .board-undo {
   @apply inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-muted;
 }
@@ -242,7 +150,9 @@
 .board-screen .board-card:hover {
   @apply border-line-strong;
 }
+/* A faixa muda de cor com a espera, sem salto (2026-12-29). */
 .board-screen .board-card-head {
+  @apply transition-[background-color,border-color,color] duration-300 ease-out;
   @apply flex items-center gap-[7px] border-b border-line px-[9px] py-px whitespace-nowrap;
 }
 .board-screen .board-card-head strong {
@@ -303,7 +213,19 @@
   .board-screen .board-column-head h2 {
     @apply text-base;
   }
+  /* O ícone encolhe em vez de sumir (2026-12-29): o dono quer a casinha no Balcão. */
+  .board-screen .board-column-head h2,
+  .board-screen .board-column-head h2 button {
+    @apply gap-1;
+  }
   .board-screen .board-column-head h2 svg {
+    @apply size-4 shrink-0;
+  }
+}
+/* Em 1024 px com atraso, o "1 atrasado" passava 10 px da coluna: sai a contagem, que a aba Quadro já
+   soma, e ficam a casinha e o atraso. */
+@container (max-width: 14.75rem) {
+  .board-screen .board-column-head:has(.board-late) > span {
     @apply hidden;
   }
 }

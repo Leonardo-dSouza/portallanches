@@ -15,9 +15,6 @@
 }
 
 /* Botões: ver `buttons.css`. */
-.shell-nav svg {
-  @apply size-4 shrink-0;
-}
 /* Ações da linha: as teclas pequenas cabem sem a tabela de insumos rolar em 1440 px. */
 .table td.row-actions {
   @apply space-x-1 pr-2 pl-2 whitespace-nowrap;
@@ -33,15 +30,6 @@
 .brand {
   @apply flex items-center gap-2 font-display text-xl font-extrabold tracking-tight text-ink;
 }
-.shell-nav a {
-  @apply inline-flex items-center gap-2 px-3.5 py-2;
-}
-.shell-nav a:hover:not([aria-current='page']) {
-  @apply bg-sunken text-ink;
-}
-.shell-nav a[aria-current='page'] {
-  @apply bg-ink text-surface;
-}
 /* Nome comprido encurta com reticências (2026-12-29): em 1366 px ele quebrava em duas linhas e a
    barra crescia 8 px. */
 .shell-user {
@@ -50,21 +38,30 @@
 .shell-user strong {
   @apply font-semibold text-ink;
 }
-/* PC do caixa em 1024×768 com zoom de 90% (2026-12-17): abaixo de 1280 px o cabeçalho passava
-   da tela, o Sair sumia e a página rolava de lado. Os links ficam mais justos em toda largura (acima
-   de 1366 px o cabeçalho não passa de 72rem, e o nome do admin saía cortado). */
+/* Barra de 45 px só com texto na letra da marca e risco mostarda na tela aberta (opção 4, escolhida
+   pelo dono em 2026-12-29); os ícones ficam para a barra de baixo do celular. Sem eles os 7 links do
+   admin cabem desde 1024×768 com zoom de 90%, o PC do caixa (2026-12-17). */
 @media (min-width: 48rem) {
   .shell-header {
-    @apply gap-4;
+    @apply min-h-[2.8125rem] gap-4 py-0;
   }
   .shell-nav {
-    @apply gap-0.5;
+    @apply gap-0.5 self-stretch;
   }
   .shell-nav a {
-    @apply px-2.5;
+    @apply inline-flex items-center rounded-none border-b-4 border-transparent px-[0.7rem] py-0 pt-1 font-display text-[1.02rem] font-[650] text-ink;
   }
-  .shell-header .button {
-    @apply px-2.5;
+  .shell-nav a:hover:not([aria-current='page']) {
+    @apply border-line-strong;
+  }
+  .shell-nav a[aria-current='page'] {
+    @apply border-brand bg-transparent text-ink;
+  }
+  .shell-nav svg {
+    @apply hidden;
+  }
+  .settings-menu > .button {
+    @apply h-8 px-2.5;
   }
 }
 /* O nome da marca sai da vista até 1365 px: em 1280 px o cabeçalho cheio também passava 11 px. */
@@ -73,9 +70,8 @@
     @apply sr-only;
   }
 }
-/* Entre 768 e 1023 px nem os 7 links com ícone cabem: só o texto, e o usuário só no `title`. */
+/* Entre 768 e 1023 px não cabe o nome do usuário: ele fica no `title` do Sair. */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
-  .shell-nav svg,
   .shell-user {
     @apply hidden;
   }

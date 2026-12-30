@@ -14,7 +14,7 @@
 
 /* Faixa de filtros: fica presa logo abaixo do cabeçalho do app ao rolar. */
 .menu-toolbar {
-  @apply sticky top-[4.15rem] z-[5] -mx-1 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 bg-bg/95 px-1 py-3 backdrop-blur;
+  @apply sticky top-[4.15rem] z-[5] md:top-[2.8125rem] -mx-1 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 bg-bg/95 px-1 py-3 backdrop-blur;
 }
 .menu-search {
   @apply relative flex items-center;

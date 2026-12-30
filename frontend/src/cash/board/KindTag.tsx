@@ -1,11 +1,16 @@
-import { Motorbike, Smartphone, Store, type LucideIcon } from 'lucide-react';
 import type { OrderType } from '../../api/types';
+import {
+  DeviceMobileIcon,
+  MopedIcon,
+  StorefrontIcon,
+  type AppIcon,
+} from '../../components/phosphor-icons';
 import { ORDER_TYPE_LABEL } from '../order-type-label';
 
-const KIND_ICON: Readonly<Record<OrderType, LucideIcon>> = {
-  COUNTER: Store,
-  DELIVERY: Motorbike,
-  IFOOD: Smartphone,
+const KIND_ICON: Readonly<Record<OrderType, AppIcon>> = {
+  COUNTER: StorefrontIcon,
+  DELIVERY: MopedIcon,
+  IFOOD: DeviceMobileIcon,
 };
 
 /**

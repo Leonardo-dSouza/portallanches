@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import type { AppIcon } from './phosphor-icons';
 
 export interface TabItem<Id extends string> {
   id: Id;
@@ -8,7 +8,7 @@ export interface TabItem<Id extends string> {
   /** A contagem fica vermelha (o Quadro com pedido atrasado, 2026-12-29). */
   late?: boolean;
   /** Ícone opcional antes do rótulo (as abas grandes de Compras). */
-  icon?: LucideIcon;
+  icon?: AppIcon;
 }
 
 /**

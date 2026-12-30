@@ -1,18 +1,19 @@
-import type { LucideIcon } from 'lucide-react';
 import { useRef } from 'react';
 import type { Order, OrderWaitLimits } from '../../api/types';
+import type { AppIcon } from '../../components/phosphor-icons';
 import type { CashDay } from '../use-cash-day';
 import { boardCounts } from './board-columns';
 import type { BoardKeys } from './board-keys';
 import { BoardCard } from './BoardCard';
 import { ColumnTitle } from './ColumnRail';
 import { HiddenOrdersBar } from './HiddenOrdersBar';
+import { useCardMotion } from './use-card-motion';
 import { useHiddenOrders } from './use-hidden-orders';
 import { waitLevel } from './wait-level';
 
 interface BoardColumnProps {
   title: string;
-  Icon: LucideIcon;
+  Icon: AppIcon;
   /** Dois cartões por linha com 4 ou mais (Entrega, a maioria dos pedidos) ou sempre um. */
   wide?: boolean;
   /** A frase da coluna sem pedido. */
@@ -45,11 +46,28 @@ function ColumnHead(props: BoardColumnProps) {
   );
 }
 
+type ColumnCardsProps = Pick<
+  BoardColumnProps,
+  'orders' | 'day' | 'now' | 'limits' | 'keys'
+>;
+
+function ColumnCards({ orders, ...shared }: ColumnCardsProps) {
+  const grid = useRef<HTMLDivElement>(null);
+  useCardMotion(grid);
+  return (
+    <div className="board-cards" ref={grid}>
+      {orders.map((order) => (
+        <BoardCard key={order.id} order={order} {...shared} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * Uma coluna de pedidos em preparo, do mais antigo ao mais novo, com a faixa do que a rolagem
  * escondeu em cima e embaixo.
  *
- * @example <BoardColumn title="Entrega" Icon={Motorbike} wide orders={columns.delivery} … />
+ * @example <BoardColumn title="Entrega" Icon={MopedIcon} wide orders={columns.delivery} … />
  */
 export function BoardColumn(props: BoardColumnProps) {
   const { title, wide, empty, orders, day, now, limits, keys } = props;
@@ -76,11 +94,7 @@ export function BoardColumn(props: BoardColumnProps) {
       <HiddenOrdersBar side="above" hidden={hidden} onReveal={toTop} />
       <div className="board-column-scroll" ref={list}>
         {orders.length === 0 && <p className="board-empty">{empty}</p>}
-        <div className="board-cards">
-          {orders.map((order) => (
-            <BoardCard key={order.id} {...{ order, day, now, limits, keys }} />
-          ))}
-        </div>
+        <ColumnCards {...{ orders, day, now, limits, keys }} />
       </div>
       <HiddenOrdersBar
         side="below"

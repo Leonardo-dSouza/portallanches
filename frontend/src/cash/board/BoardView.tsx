@@ -1,5 +1,5 @@
-import { Motorbike, Store } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { MopedIcon, StorefrontIcon } from '../../components/phosphor-icons';
 import { useAppSettings } from '../../settings/app-settings-context';
 import type { CashDay } from '../use-cash-day';
 import { boardColumns } from './board-columns';
@@ -38,8 +38,8 @@ function useWidthChange(layout: string, onChange: () => void): void {
 }
 
 const PREPARING = [
-  { id: 'delivery', title: 'Entrega', Icon: Motorbike, wide: true },
-  { id: 'counter', title: 'Balcão e iFood', Icon: Store, wide: false },
+  { id: 'delivery', title: 'Entrega', Icon: MopedIcon, wide: true },
+  { id: 'counter', title: 'Balcão e iFood', Icon: StorefrontIcon, wide: false },
 ] as const;
 
 const EMPTY_COLUMN = {

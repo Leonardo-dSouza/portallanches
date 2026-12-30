@@ -1,10 +1,10 @@
-import {
-  SquareKanban,
-  SquarePen,
-  TableProperties,
-  type LucideIcon,
-} from 'lucide-react';
 import type { ReactNode } from 'react';
+import {
+  KanbanIcon,
+  ListBulletsIcon,
+  NotePencilIcon,
+  type AppIcon,
+} from '../../components/phosphor-icons';
 import { TabBar } from '../../components/TabBar';
 import type { TabId } from '../CashTabs';
 import type { LastStep } from './use-board-actions';
@@ -13,10 +13,10 @@ import type { LastStep } from './use-board-actions';
 export type BoardTabId = 'new' | 'board' | 'list' | Exclude<TabId, 'orders'>;
 
 /** O Quadro vem primeiro (2026-12-29); só as três abas de pedido, as da noite toda, têm ícone. */
-const TABS: { id: BoardTabId; label: string; icon?: LucideIcon }[] = [
-  { id: 'board', label: 'Quadro', icon: SquareKanban },
-  { id: 'new', label: 'Novo pedido', icon: SquarePen },
-  { id: 'list', label: 'Lista', icon: TableProperties },
+const TABS: { id: BoardTabId; label: string; icon?: AppIcon }[] = [
+  { id: 'board', label: 'Quadro', icon: KanbanIcon },
+  { id: 'new', label: 'Novo pedido', icon: NotePencilIcon },
+  { id: 'list', label: 'Lista', icon: ListBulletsIcon },
   { id: 'expenses', label: 'Gastos' },
   { id: 'staff', label: 'Consumo' },
   { id: 'fiado', label: 'Fiado' },

@@ -1,8 +1,9 @@
-import { LogOut, Settings } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useAuth } from '../auth/auth-context';
 import { useDismiss } from '../calendar/use-dismiss';
 import { LayoutSwitch } from '../cash-layout/LayoutSwitch';
+import { GearSixIcon } from './phosphor-icons';
 
 function LogoutItem() {
   const { user, logout } = useAuth();
@@ -47,7 +48,7 @@ export function SettingsMenu() {
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((current) => !current)}
       >
-        <Settings aria-hidden />
+        <GearSixIcon aria-hidden />
         <span className="sr-only">Configurações</span>
       </button>
       {open && (

@@ -1,14 +1,12 @@
-import {
-  Check,
-  HandCoins,
-  ListPlus,
-  Motorbike,
-  Store,
-  type LucideIcon,
-} from 'lucide-react';
+import { Check, HandCoins, ListPlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { centsToMoney, formatMoney } from '../../api/money';
 import type { Order } from '../../api/types';
+import {
+  MopedIcon,
+  StorefrontIcon,
+  type AppIcon,
+} from '../../components/phosphor-icons';
 import { openUnlessButton } from '../row-click';
 import type { CashDay } from '../use-cash-day';
 import type { BoardKeys } from './board-keys';
@@ -139,7 +137,7 @@ function CourierDue({ debt, day, keys }: DueItemProps & { debt: CourierDebt }) {
 
 function DueSection(props: {
   title: string;
-  Icon: LucideIcon;
+  Icon: AppIcon;
   count: number;
   children: ReactNode;
 }) {
@@ -210,14 +208,18 @@ export function ReceivablesColumn(props: ReceivablesColumnProps) {
       </div>
       <div className="board-column-scroll board-dues">
         {nothing && <p className="board-empty">Nada a receber agora.</p>}
-        <DueSection title="No balcão" Icon={Store} count={due.counter.length}>
+        <DueSection
+          title="No balcão"
+          Icon={StorefrontIcon}
+          count={due.counter.length}
+        >
           {due.counter.map((order) => (
             <CounterDue key={order.id} {...{ order, day, keys }} />
           ))}
         </DueSection>
         <DueSection
           title="Com o motoboy"
-          Icon={Motorbike}
+          Icon={MopedIcon}
           count={due.courier.length}
         >
           {due.courier.map((debt) => (

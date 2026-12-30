@@ -468,20 +468,6 @@
    cortado sem jeito de alcançar. Menos espaço no cabeçalho, no título do caixa, nas abas e entre os
    campos da comanda. No fim do arquivo para vencer `polish.css` e as regras acima. */
 @media (min-width: 64rem) and (max-height: 50rem) {
-  /* Barra de cima com 45 px (2026-12-29, era 57): cada linha a menos é mais pedido à vista. */
-  .shell-header {
-    @apply py-1.5;
-  }
-  .shell-nav a {
-    @apply py-1.5;
-  }
-  .settings-menu > .button {
-    @apply h-8;
-  }
-  /* A faixa de filtros do Cardápio encosta na barra, que ficou mais baixa. */
-  .menu-toolbar {
-    @apply top-[2.8125rem];
-  }
   .shell-main:has(.cash-screen) {
     @apply pt-3;
   }
