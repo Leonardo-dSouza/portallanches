@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import { QUESTION } from '../../common/question-words.js';
 import { TYPED_MONEY, typedMoney } from '../../common/typed-money.js';
 import type { AskedField, ExpenseDetails } from './expense-draft.js';
 import { AMOUNT_TEXT, DISCOUNT_TEXT } from './expense-questions.js';
-import { QUESTION } from './expense-command.js';
 import { sumOf } from './item-list.js';
 import { nightOfDay, takeDay } from './spoken-day.js';
 

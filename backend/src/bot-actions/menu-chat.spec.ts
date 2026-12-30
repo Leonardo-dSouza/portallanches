@@ -1,3 +1,4 @@
+import { PASTED_RECEIPT } from '../invoice-chat/domain/chat-replies.js';
 import { GLOSSARY_TEXT } from '../invoice-chat/domain/command-glossary.js';
 import { EDITS, parseEdit } from './domain/typed-answer.js';
 import { ChatScene, USER } from './expense-chat-fakes.fixture.js';
@@ -88,6 +89,17 @@ describe('ajuda', () => {
       'Posso gravar e adicionar no estoque?',
     );
     expect(await chat.say('sim')).toContain('gravado');
+  });
+
+  it('o exemplo da resposta ao cupom colado abre um gasto', async () => {
+    const chat = new ChatScene();
+    const example = PASTED_RECEIPT.split('\n').at(-1) ?? '';
+    expect(example).toMatch(/^gastei /);
+    expect(await chat.say(example)).toBe('O que foi?');
+    await chat.say('queijo');
+    const summary = await chat.tap('1.');
+    expect(summary).toContain('Mercado Exemplo');
+    expect(summary).toContain('35,90');
   });
 
   it('todo exemplo da ajuda é um comando que funciona', () => {

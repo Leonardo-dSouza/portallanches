@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   HttpException,
   Inject,
@@ -25,22 +24,29 @@ import {
   NEXT_UNSEEN,
   NO_OPEN_INVOICE,
   OLD_BUTTON,
+  PASTED_RECEIPT,
   parseButton,
   plainReply,
   prefixed,
   savedText,
   typeListText,
+  unclearText,
 } from './domain/chat-replies.js';
 import { GLOSSARY_TEXT } from './domain/command-glossary.js';
 import {
   applyCommand,
   stockPositionsOf,
+  type DraftChoices,
+  type EditContext,
   type InvoiceDraft,
 } from './domain/draft-choices.js';
+import type { InvoiceCommand } from './domain/invoice-command.js';
 import {
-  parseInvoiceCommand,
-  type InvoiceCommand,
-} from './domain/invoice-command.js';
+  formatFor,
+  readInvoiceMessage,
+  type TypedLine,
+} from './domain/invoice-message.js';
+import { applyLines } from './domain/line-corrections.js';
 import { summaryText } from './domain/invoice-summary.js';
 import {
   INVOICE_CHAT_LOG,
@@ -111,9 +117,51 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     return this.answered(user, 'text', async () => {
       const invoice = await this.intake.fromText(text, onWaiting);
       if (invoice) return this.open(user, invoice);
-      const command = parseInvoiceCommand(text);
-      return command && this.obey(user, command);
+      return this.typed(user, text);
     });
+  }
+
+  /** Nulo: é pergunta ao assistente. */
+  private async typed(
+    user: SessionUser,
+    text: string,
+  ): Promise<InvoiceReply | null> {
+    const message = readInvoiceMessage(text);
+    switch (message?.kind) {
+      case 'receipt':
+        return plainReply(PASTED_RECEIPT);
+      case 'command':
+        return this.obey(user, message.command);
+      case 'lines':
+        return this.obeyLines(user, message.lines);
+      case 'unclear':
+        return this.explain(user, text);
+      case undefined:
+        return null;
+    }
+  }
+
+  /** Sem nota aberta, um texto só parecido com correção é pergunta ao assistente. */
+  private async explain(
+    user: SessionUser,
+    text: string,
+  ): Promise<InvoiceReply | null> {
+    const draft = await this.drafts.current(user.id);
+    return draft && plainReply(unclearText(formatFor(text)));
+  }
+
+  /** Todas as linhas valem juntas, com um resumo e uma versão nova só. */
+  private async obeyLines(
+    user: SessionUser,
+    lines: readonly TypedLine[],
+  ): Promise<InvoiceReply | null> {
+    const draft = await this.drafts.current(user.id);
+    if (draft)
+      return this.correct(user, draft, (context) =>
+        applyLines(draft, lines, context),
+      );
+    const isOnlyCommands = lines.every(({ command }) => command !== null);
+    return isOnlyCommands ? plainReply(NO_OPEN_INVOICE) : null;
   }
 
   /**
@@ -199,7 +247,9 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       case 'incomplete':
         return plainReply(`Faltou completar. Exemplo: ${command.example}`);
       default:
-        return this.correct(user, draft, command);
+        return this.correct(user, draft, (context) =>
+          applyCommand(draft, command, context),
+        );
     }
   }
 
@@ -220,28 +270,14 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
   private async correct(
     user: SessionUser,
     draft: InvoiceDraft,
-    command: Exclude<
-      InvoiceCommand,
-      { kind: 'help' | 'confirm' | 'cancel' | 'listTypes' | 'incomplete' }
-    >,
+    change: (context: EditContext) => DraftChoices,
   ): Promise<InvoiceReply> {
-    const choices =
-      command.kind === 'type'
-        ? {
-            ...draft.choices,
-            expenseTypeId: await this.typeAt(command.choice),
-          }
-        : applyCommand(draft, command, await this.today(user));
+    const [today, types] = await Promise.all([
+      this.today(user),
+      this.entry.activeTypes(),
+    ]);
+    const choices = change({ today, types });
     return this.summaryOf(user, await this.drafts.saveChoices(draft, choices));
-  }
-
-  private async typeAt(choice: number): Promise<number> {
-    const types = await this.entry.activeTypes();
-    const type = types.at(choice - 1);
-    if (choice > 0 && type) return type.id;
-    throw new BadRequestException(
-      `Tipo de gasto que não existe: recebido ${choice}, esperado de 1 a ${types.length}. Escreva tipo para ver a lista`,
-    );
   }
 
   private async confirm(

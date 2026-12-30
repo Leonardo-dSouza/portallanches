@@ -11,6 +11,7 @@ import {
 } from './draft-choices.js';
 
 const TODAY = '2026-12-23';
+const TYPES = [{ id: 7 }, { id: 3 }];
 
 const applied = (
   command: DraftEdit,
@@ -20,7 +21,7 @@ const applied = (
   applyCommand(
     { invoice: sampleInvoice(), choices: choicesOf(start) },
     command,
-    today,
+    { today, types: TYPES },
   );
 
 describe('applyCommand: itens de fora', () => {
@@ -82,6 +83,18 @@ describe('applyCommand: desconto', () => {
     const command = { kind: 'discount', position, amount } as const;
     expect(() => applied(command)).toThrow(BadRequestException);
     expect(() => applied(command)).toThrow(message);
+  });
+});
+
+describe('applyCommand: tipo', () => {
+  it('escolhe pelo número na lista', () => {
+    expect(applied({ kind: 'type', choice: 1 }).expenseTypeId).toBe(7);
+  });
+
+  it.each([0, 3])('número %i fora da lista: 400', (choice) => {
+    expect(() => applied({ kind: 'type', choice })).toThrow(
+      `recebido ${choice}, esperado de 1 a 2`,
+    );
   });
 });
 

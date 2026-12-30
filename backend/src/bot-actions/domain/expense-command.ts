@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { QUESTION } from '../../common/question-words.js';
 import { TYPED_MONEY, typedMoney } from '../../common/typed-money.js';
 import { readItems, type PricedItem } from './item-list.js';
 import { takeDay, type SpokenDay } from './spoken-day.js';
@@ -19,9 +20,6 @@ export interface ExpenseCommand {
 }
 
 const COMMAND = /^(gasto|gastei|paguei|comprei)(?![\p{L}\d])[\s:,]*/iu;
-/** Palavra de pergunta, mesmo sem o "?", que quase ninguém escreve no celular. */
-export const QUESTION =
-  /\?|(?<!\p{L})(?:quanto|quantos|quanta|quantas|qual|quais)(?!\p{L})/iu;
 /** "gasto do mês", "gasto total de hoje": é pergunta, e não lançamento. */
 const ABOUT_PERIOD =
   /^(?:(?:d[aeo]s?|n[ao]s?|total|m[eé]dio)\s+)*(?:hoje|ontem|noite|dia|semana|m[eê]s|ano|total|m[eé]dio)(?!\p{L})/iu;

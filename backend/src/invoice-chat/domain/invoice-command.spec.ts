@@ -29,6 +29,24 @@ describe('parseInvoiceCommand', () => {
     ['confirmar', { kind: 'confirm' }],
     ['cancelar', { kind: 'cancel' }],
     ['ajuda', { kind: 'help' }],
+    [
+      'desconto no item 12 3,60',
+      { kind: 'discount', position: 12, amount: '3.60' },
+    ],
+    [
+      'desconto no itens 13 6,24',
+      { kind: 'discount', position: 13, amount: '6.24' },
+    ],
+    [
+      'desconto do item 2 R$ 5',
+      { kind: 'discount', position: 2, amount: '5.00' },
+    ],
+    ['fora o item 4', { kind: 'outside', positions: [4] }],
+    ['fora os itens 4 e 5', { kind: 'outside', positions: [4, 5] }],
+    ['dentro item 4', { kind: 'inside', positions: [4] }],
+    ['sem estoque no item 2', { kind: 'withoutStock', positions: [2] }],
+    ['com estoque do 2', { kind: 'withStock', positions: [2] }],
+    ['fora4', { kind: 'outside', positions: [4] }],
   ])('%s', (text, command) => {
     expect(parseInvoiceCommand(text)).toEqual(command);
   });
@@ -44,7 +62,37 @@ describe('parseInvoiceCommand', () => {
   );
 
   it.each([
+    ['trocada', 'descknto 2 5,00', 'discount'],
+    ['faltando', 'descoto 2 5,00', 'discount'],
+    ['sobrando', 'forra 4', 'outside'],
+    ['invertida', 'dentor o item 4', 'inside'],
+    ['em comando de duas palavras', 'sem estoqe 2', 'withoutStock'],
+    ['no espaço', 'semestoque 2', 'withoutStock'],
+    ['em tipo', 'tpio 2', 'type'],
+    ['em dia', 'dai 22/12', 'date'],
+  ])('uma letra %s: %s', (_case, text, kind) => {
+    expect(parseInvoiceCommand(text)).toMatchObject({ kind });
+  });
+
+  it.each([
+    'confrmar',
+    'confirma',
+    'canclar',
+    'cancela',
+    'ajud',
+    'sem estoqe',
+    'descknto 2',
+    'descknto total do mês?',
+    'dexcknto 2 5,00',
+    // A uma letra de "sem" e de "com", que fazem o contrário um do outro.
+    'cem estoque 2',
+  ])('%j não vira comando', (text) => {
+    expect(parseInvoiceCommand(text)).toBeNull();
+  });
+
+  it.each([
     ['fora', 'fora 4'],
+    ['desconto no item 12', 'desconto 2 5,00'],
     ['desconto', 'desconto 2 5,00'],
     ['desconto 2', 'desconto 2 5,00'],
     ['desconto 2 5,00 3', 'desconto 2 5,00'],
@@ -92,6 +140,7 @@ Para corrigir, use o número do item no resumo:
 • tipo: mostra os tipos de gasto; tipo 2 escolhe
 • dia 22/12: lança na noite de 22/12
 • cancelar: desiste da nota
+Vários descontos de uma vez: mande um por linha, na mesma mensagem.
 
 Qualquer outra mensagem é uma pergunta: "quanto vendi hoje?"`);
   });

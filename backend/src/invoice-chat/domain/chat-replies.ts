@@ -13,6 +13,10 @@ export const NEXT_UNSEEN =
 export const ALL_OUTSIDE =
   'Da última vez, todos os itens desta nota ficaram fora da lanchonete. Se algum for da lanchonete, lance pelo Caixa.';
 
+/** O exemplo é um comando de gasto que funciona: ver bot-actions/domain/expense-command.ts. */
+export const PASTED_RECEIPT =
+  'Isso parece um cupom colado. Ainda não lanço nota por texto, e nada foi gravado.\n\nMande a foto do QR Code do cupom ou escreva o gasto, como:\ngastei 35,90 no Mercado Exemplo';
+
 const BUTTON_ID = /^nota:(confirmar|cancelar):(\d{1,9}):(\d{1,9})$/;
 
 /** O toque num botão: a ação e o resumo em que ele estava. */
@@ -56,6 +60,14 @@ export const prefixed = (text: string, reply: InvoiceReply): InvoiceReply => ({
   ...reply,
   text: `${text}\n\n${reply.text}`,
 });
+
+/**
+ * Para a correção fora do formato, com nota aberta.
+ *
+ * @example unclearText('fora 4 (o item 4 não é da lanchonete)') // 'Não entendi, e a nota não mudou.\nFormato certo: …'
+ */
+export const unclearText = (format: string): string =>
+  `Não entendi, e a nota não mudou.\nFormato certo: ${format}.\nPara várias correções, mande uma por linha. Se era uma pergunta, termine com "?".`;
 
 /**
  * @example typeListText([{ name: 'Gás' }]) // 'Tipos de gasto:\n1. Gás\n…'

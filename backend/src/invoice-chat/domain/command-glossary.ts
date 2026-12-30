@@ -17,6 +17,8 @@ export interface CommandEntry {
   word: string;
   /** Linhas dele na ajuda; confirmar e ajuda não têm. */
   lines: readonly GlossaryLine[];
+  /** Fala de itens pelo número: aceita "no item" antes dele. */
+  aboutItems?: true;
   /** Formato certo, para quem mandou incompleto. */
   example: string;
   /** Lê o que vem depois da palavra; nulo se não servir. */
@@ -69,18 +71,21 @@ function readDate(rest: string): InvoiceCommand | null {
 export const COMMANDS: readonly CommandEntry[] = [
   {
     word: 'fora',
+    aboutItems: true,
     lines: [{ example: 'fora 4', meaning: 'o item 4 não é da lanchonete' }],
     example: 'fora 4',
     read: marksItems('outside'),
   },
   {
     word: 'dentro',
+    aboutItems: true,
     lines: [{ example: 'dentro 4', meaning: 'o item 4 é da lanchonete' }],
     example: 'dentro 4',
     read: marksItems('inside'),
   },
   {
     word: 'desconto',
+    aboutItems: true,
     lines: [
       {
         example: 'desconto 2 5,00',
@@ -93,6 +98,7 @@ export const COMMANDS: readonly CommandEntry[] = [
   },
   {
     word: 'sem estoque',
+    aboutItems: true,
     lines: [
       { example: 'sem estoque 2', meaning: 'o item 2 não entra no estoque' },
     ],
@@ -101,6 +107,7 @@ export const COMMANDS: readonly CommandEntry[] = [
   },
   {
     word: 'com estoque',
+    aboutItems: true,
     lines: [{ example: 'com estoque 2', meaning: 'o item 2 volta a entrar' }],
     example: 'com estoque 2',
     read: marksStock('withStock'),
@@ -146,6 +153,7 @@ export const GLOSSARY_TEXT = [
   ...COMMANDS.flatMap(({ lines }) =>
     lines.map(({ example, meaning }) => `• ${example}: ${meaning}`),
   ),
+  'Vários descontos de uma vez: mande um por linha, na mesma mensagem.',
   '',
   'Qualquer outra mensagem é uma pergunta: "quanto vendi hoje?"',
 ].join('\n');

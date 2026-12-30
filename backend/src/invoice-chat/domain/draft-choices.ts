@@ -30,38 +30,65 @@ export interface InvoiceDraft {
   version: number;
 }
 
-/** Correções que dependem só da nota. O tipo fica com o serviço, que tem a lista deles. */
+/** Os comandos que mudam as escolhas. */
 export type DraftEdit = Extract<
   InvoiceCommand,
   {
     kind:
-      'outside' | 'inside' | 'discount' | 'withoutStock' | 'withStock' | 'date';
+      | 'outside'
+      | 'inside'
+      | 'discount'
+      | 'withoutStock'
+      | 'withStock'
+      | 'type'
+      | 'date';
   }
 >;
 
-type NoteInChat = Pick<InvoiceDraft, 'invoice' | 'choices'>;
+/** O que a correção precisa e não está na nota: a noite de hoje e os tipos ativos, na ordem da lista. */
+export interface EditContext {
+  today: string;
+  types: readonly { id: number }[];
+}
+
+export type NoteInChat = Pick<InvoiceDraft, 'invoice' | 'choices'>;
 
 /**
  * As escolhas depois da correção. Lança 400 com o recebido e o esperado em item que não existe,
- * desconto maior que o permitido ou dia que não existe; 422 com a nota inteira de fora.
+ * desconto maior que o permitido, tipo ou dia que não existe; 422 com a nota inteira de fora.
  *
- * @example applyCommand(draft, { kind: 'outside', positions: [4] }, '2026-12-23').outsidePositions // [4]
+ * @example applyCommand(draft, { kind: 'outside', positions: [4] }, { today, types }).outsidePositions // [4]
  */
 export function applyCommand(
+  note: NoteInChat,
+  command: DraftEdit,
+  context: EditContext,
+): DraftChoices {
+  return checkedChoices(note.invoice, changedChoices(note, command, context));
+}
+
+/**
+ * As escolhas com a correção, ainda sem as regras que olham a nota inteira (`checkedChoices`).
+ *
+ * @example changedChoices(draft, { kind: 'type', choice: 2 }, { today, types }).expenseTypeId // types[1].id
+ */
+export function changedChoices(
   { invoice, choices }: NoteInChat,
   command: DraftEdit,
-  today: string,
+  { today, types }: EditContext,
 ): DraftChoices {
   if (command.kind === 'date')
     return { ...choices, businessDate: chosenDate(command, today) };
+  if (command.kind === 'type')
+    return { ...choices, expenseTypeId: typeAt(command.choice, types) };
   if (command.kind === 'discount') {
     assertItemsExist([command.position], invoice);
-    return checked(invoice, withDiscount(choices, command));
+    return withDiscount(choices, command);
   }
   const all = invoice.items.map((item) => item.position);
   const positions = command.positions === 'all' ? all : command.positions;
   assertItemsExist(positions, invoice);
-  return checked(invoice, withMarks(choices, command.kind, positions));
+  return withMarks(choices, command.kind, positions);
 }
 
 /**
@@ -118,8 +145,15 @@ function withDiscount(
   return { ...choices, itemDiscounts };
 }
 
-/** As mesmas regras do Caixa: desconto até o do item e o da nota, e nunca a nota inteira de fora. */
-function checked(invoice: NfceInvoice, choices: DraftChoices): DraftChoices {
+/**
+ * As mesmas regras do Caixa: desconto até o do item e o da nota, e nunca a nota inteira de fora.
+ *
+ * @example checkedChoices(invoice, choices) // as mesmas escolhas, ou 4xx com o motivo
+ */
+export function checkedChoices(
+  invoice: NfceInvoice,
+  choices: DraftChoices,
+): DraftChoices {
   checkedBusinessDiscount(
     withItemDiscounts(invoice.items, choices.itemDiscounts),
     choices.outsidePositions,
@@ -133,6 +167,14 @@ function assertItemsExist(positions: number[], { items }: NfceInvoice): void {
   if (unknown === undefined) return;
   throw new BadRequestException(
     `Item ${unknown} não existe na nota (itens 1 a ${items.length})`,
+  );
+}
+
+function typeAt(choice: number, types: EditContext['types']): number {
+  const type = types.at(choice - 1);
+  if (choice > 0 && type) return type.id;
+  throw new BadRequestException(
+    `Tipo de gasto que não existe: recebido ${choice}, esperado de 1 a ${types.length}. Escreva tipo para ver a lista`,
   );
 }
 
