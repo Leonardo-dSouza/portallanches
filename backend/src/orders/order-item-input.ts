@@ -103,6 +103,20 @@ function parseRemovedSupplies(raw: unknown, field: string): number[] {
 const parseChoice = (raw: unknown, field: string): number | null =>
   isAbsent(raw) ? null : parseId(raw, field);
 
+/** O desconto do item e, quando ela mantém o salvo, a posição da linha no pedido salvo. */
+function parseLineDiscount(
+  fields: Record<string, unknown>,
+  where: string,
+): Pick<OrderItemInput, 'discount' | 'savedLine'> {
+  const { discount, savedLine } = fields;
+  return {
+    ...parseItemDiscount(discount, `${where}.discount`),
+    ...(!isAbsent(savedLine) && {
+      savedLine: parseId(savedLine, `${where}.savedLine`),
+    }),
+  };
+}
+
 function parseOrderItem(raw: unknown, index: number): OrderItemInput {
   const where = `items[${index}]`;
   const fields = parseObject(raw, where);
@@ -123,10 +137,7 @@ function parseOrderItem(raw: unknown, index: number): OrderItemInput {
     choiceProductId,
     addons,
     removedSupplyIds,
-    ...parseItemDiscount(fields.discount, `${where}.discount`),
-    ...(!isAbsent(fields.savedLine) && {
-      savedLine: parseId(fields.savedLine, `${where}.savedLine`),
-    }),
+    ...parseLineDiscount(fields, where),
   };
 }
 
