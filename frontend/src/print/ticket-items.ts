@@ -9,7 +9,7 @@ import { comboPartsOf } from '../cash/combo-contents';
 import { abbreviate } from './abbreviate';
 import type { TicketSettings } from './ticket-settings';
 
-/** Adicional na comanda impressa: "+2 LC" (o total do item), unitário e total. */
+/** Adicional na comanda impressa: "+1 LC" (por unidade), unitário e total. */
 export interface TicketAddonLine {
   key: string;
   label: string;
@@ -59,19 +59,22 @@ function titleOf(row: ItemTreeRow, ticket: TicketSettings): string {
 }
 
 /**
- * O adicional com o total de todos os itens da linha (2026-12-17; antes, no lanche, valia por 1
- * lanche). Desde 2026-12-23 o rótulo também leva a quantidade de todos: 3 lanches com 2 ovos cada
- * saem "+6 ovo" (pedido do usuário; antes, "+2 ovo", a quantidade por lanche).
+ * O adicional com a quantidade de cada lanche e o valor da linha toda: 3 lanches com 2 ovos cada
+ * saem "+2 ovo", 2,50 e 15,00. De 2026-12-23 a 2026-12-29 saía "+6 ovo", e a chapa lia "+2 Hamb"
+ * em 2 lanches como o hambúrguer que cada um já leva. No combo segue a quantidade de todos, como o
+ * conteúdo dele logo acima ("10 X Salada" em 5 Combo 2).
  */
 function addonLines(
   row: ItemTreeRow,
   ticket: TicketSettings,
+  bundle: TicketBundle,
 ): TicketAddonLine[] {
+  const isCombo = bundle.main.length + bundle.rest.length > 0;
   return row.addons.map((addon) => {
     const quantity = addon.perUnit * row.quantity;
     return {
       key: addon.key,
-      label: `+${quantity} ${abbreviate(addon.name, ticket.ticketAbbreviations)}`,
+      label: `+${isCombo ? quantity : addon.perUnit} ${abbreviate(addon.name, ticket.ticketAbbreviations)}`,
       quantity,
       unitPrice: addon.unitPrice,
       total: addon.total,
@@ -159,8 +162,8 @@ function ticketItemOf(
   ticket: TicketSettings,
   menu: SaleMenuItem[],
 ): TicketItem {
-  const addons = addonLines(row, ticket);
   const bundle = bundleTextOf(row, ticket, menu);
+  const addons = addonLines(row, ticket, bundle);
   return {
     ...ticketItemText(row, ticket, addons, bundle),
     ...ticketItemPrice(row, bundle),
