@@ -196,6 +196,15 @@ function afterSaved(ctx: OrderFormContext, saved: SavedOrder): void {
   printAfterSave(ctx, saved);
 }
 
+const givesDiscount = ({ input }: OrderRequest): boolean =>
+  Boolean(input.discount) || input.items.some((item) => Boolean(item.discount));
+
+/** O que o código do gerente libera ao salvar; com desconto, a liberação da janela venceu. */
+function managerReason(ctx: OrderFormContext, request: OrderRequest): string {
+  if (givesDiscount(request)) return 'Salvar com desconto';
+  return `Salvar o #${ctx.targetOrder?.dayNumber}: baixa o valor ou troca a forma de pagamento`;
+}
+
 async function saveRequest(
   ctx: OrderFormContext,
   request: OrderRequest,
@@ -215,10 +224,7 @@ async function saveRequest(
     }
   };
   // Fora da trava, baixar o valor ou trocar a forma pede a senha do admin (2026-10-15).
-  await ctx.retry.run(
-    persist,
-    `Salvar o #${ctx.targetOrder?.dayNumber}: baixa o valor ou troca a forma de pagamento`,
-  );
+  await ctx.retry.run(persist, managerReason(ctx, request));
 }
 
 async function saveResolved(

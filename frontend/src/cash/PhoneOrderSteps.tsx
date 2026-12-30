@@ -111,7 +111,11 @@ function PhoneBuildScreen(props: PhoneBuildProps) {
         onCategoryChange={props.onCategoryChange}
         onPick={(item) => form.items.pick(item)}
       />
-      <ComandaBar lines={form.items.lines} onOpenClose={onGoToClose} />
+      <ComandaBar
+        lines={form.items.lines}
+        discount={form.values.discount}
+        onOpenClose={onGoToClose}
+      />
     </>
   );
 }

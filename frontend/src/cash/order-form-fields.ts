@@ -3,7 +3,9 @@
 import { flushSync } from 'react-dom';
 import { errorMessage } from '../api/error-message';
 import type { DeliveryZone, OrderType, PaymentMethod } from '../api/types';
+import { withoutDiscounts } from './line-merge';
 import { menuForType, repricedLines, samePriceList } from './menu-price-list';
+import { draftTotals, isFreeOrder } from './order-discount-totals';
 import type { OrderFormContext } from './order-form-submit';
 import {
   findZone,
@@ -17,7 +19,9 @@ import type { OrderFormState } from './use-order-form';
 function repriceFor(ctx: OrderFormContext, next: OrderType): void {
   if (samePriceList(ctx.values.type, next)) return;
   const menu = menuForType(ctx.args.menu, next);
-  ctx.items.reset(repricedLines(ctx.items.lines, menu));
+  const lines = repricedLines(ctx.items.lines, menu);
+  // O iFood não tem desconto: a API recusaria o pedido.
+  ctx.items.reset(next === 'IFOOD' ? withoutDiscounts(lines) : lines);
 }
 
 /** Trocar a forma de pagamento põe o PAGO padrão dela. */
@@ -165,6 +169,8 @@ type OrderPanels = Pick<
   | 'homonym'
   | 'stockOut'
   | 'split'
+  | 'totals'
+  | 'free'
 >;
 
 /**
@@ -184,5 +190,7 @@ export function orderPanelsOf(ctx: OrderFormContext): OrderPanels {
     homonym: ctx.homonym,
     stockOut: ctx.stockOut.stockOut,
     split: ctx.split,
+    totals: draftTotals(ctx.values, ctx.allLines),
+    free: isFreeOrder(ctx.values, ctx.allLines),
   };
 }

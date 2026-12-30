@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { StockOutItem } from '../api/types';
 import { choicePreview } from './choice-prompt';
+import type { DraftDiscount } from './draft-discount';
 import { parseItemCommand } from './item-command';
 import type { EnterResult } from './item-enter';
 import { previewOf, type ItemPreview } from './item-preview';
@@ -55,6 +56,8 @@ export interface OrderItemsState {
   toggleRemoval(lineId: number, choice: RemovalChoice): void;
   /** Desfaz a saída de uma linha do pedido salvo (edição). */
   restoreLine(line: DraftLine): void;
+  /** Dá, troca ou tira (null) o desconto de um item, juntando as linhas iguais a ele. */
+  setDiscount(lineId: number, discount: DraftDiscount | null): void;
   /** Escolhe a opção `index` (tecla 1 = 0) na pergunta aberta; falso se não há essa opção. */
   choose(index: number): boolean;
   /** Põe ou troca a escolha de uma linha (painel F4). */

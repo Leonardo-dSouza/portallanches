@@ -17,7 +17,15 @@ import {
 } from './customer-draft';
 import { itemsRequestOf, NO_ITEMS_ERROR } from './item-request';
 import { toNeighborhoodKey } from './neighborhood-key';
-import { previewTotalCents, type DraftLine } from './order-lines';
+import { orderDiscountFields } from './discount-request';
+import {
+  discountProblem,
+  draftTotals,
+  NO_DISCOUNT,
+  savedOrderDiscount,
+  type FormDiscount,
+} from './order-discount-totals';
+import type { DraftLine } from './order-lines';
 import { isFiadoChoice, OPEN_ACCOUNT, SPLIT } from './payment-choice';
 import { prepaidAllowed } from './prepaid';
 import {
@@ -56,6 +64,8 @@ export interface OrderFormValues extends CustomerFields {
   ifoodCode: string;
   /** Entrega marcada como já paga (2026-11-25: motoboy não cobra). */
   prepaid: boolean;
+  /** Desconto do pedido todo, motivo e liberação (card 23); ausente = nunca aberto. */
+  discount?: FormDiscount;
 }
 
 export interface NewZone {
@@ -137,6 +147,11 @@ function typedMoneyFields(
   };
 }
 
+function savedDiscountField(order: Order): Pick<OrderFormValues, 'discount'> {
+  const discount = savedOrderDiscount(order);
+  return discount ? { discount } : {};
+}
+
 /** Preenche o formulário com um pedido existente, para edição. */
 export function formValuesOf(
   order: Order,
@@ -157,6 +172,7 @@ export function formValuesOf(
       : [],
     ifoodCode: order.ifoodCode ?? '',
     prepaid: order.prepaid ?? false,
+    ...savedDiscountField(order),
     ...customerFormFields(order),
     ...typedMoneyFields(order),
   };
@@ -245,7 +261,16 @@ function withOrderType(
 ): OrderFormValues {
   const prepaid = type === 'DELIVERY' ? values.prepaid : false;
   if (type === 'IFOOD')
-    return { ...values, ...NO_PAYMENT, type, prepaid: false };
+    return {
+      ...values,
+      ...NO_PAYMENT,
+      type,
+      prepaid: false,
+      // O iFood não tem desconto (a API recusa).
+      ...(values.discount && {
+        discount: { ...NO_DISCOUNT, saved: values.discount.saved },
+      }),
+    };
   const leavesOpen =
     type === 'DELIVERY' && values.paymentMethodId === OPEN_ACCOUNT;
   return {
@@ -355,26 +380,26 @@ function baseOrderInput(
 ): OrderInput {
   const fiado = isFiadoChoice(values.paymentMethodId, methods);
   return {
-    items: itemsRequestOf(lines),
+    items: itemsRequestOf(lines, values.discount?.saved),
     type: values.type,
     ...(values.type === 'COUNTER' && { diningOption: values.diningOption }),
     ...paymentFields(values),
     ...(fiado && values.fiadoDueDate && { fiadoDueDate: values.fiadoDueDate }),
+    ...orderDiscountFields(values.discount),
   };
 }
 
 /**
- * O total da comanda agora (itens + taxa da entrega), em centavos: o que a tela mostra e o que
+ * O total da comanda agora (itens − descontos + taxa da entrega), em centavos: o que a tela mostra e o que
  * as partes do pagamento dividido têm de somar.
  *
  * @example formTotalCents({ type: 'DELIVERY', fee: '4,50', … }, lines) // 6490
  */
 export function formTotalCents(
-  values: Pick<OrderFormValues, 'type' | 'fee'>,
+  values: Pick<OrderFormValues, 'type' | 'fee' | 'discount'>,
   lines: DraftLine[],
 ): number {
-  const fee = values.type === 'DELIVERY' ? (toApiMoney(values.fee) ?? '') : '';
-  return previewTotalCents(lines, fee);
+  return draftTotals(values, lines).totalCents;
 }
 
 /** As partes do Dividir (card 2) conferidas antes de enviar; null fora do Dividir. */
@@ -409,6 +434,8 @@ export function buildOrderRequest(
 ): BuildResult {
   if (lines.length === 0) return fail(NO_ITEMS_ERROR);
   if (values.type === 'IFOOD') return ifoodRequest(values, lines);
+  const refused = discountProblem(values, lines);
+  if (refused) return fail(refused);
   if (!values.paymentMethodId)
     return fail('Escolha a forma de pagamento (teclas 1 a 4)');
   const problem = splitProblem(values, lines, methods);
@@ -434,10 +461,11 @@ function ifoodRequest(
   const counterName = values.counterName.trim();
   const ifoodCode = values.ifoodCode.trim();
   const input: OrderInput = {
-    items: itemsRequestOf(lines),
+    items: itemsRequestOf(lines, values.discount?.saved),
     type: 'IFOOD',
     ...(counterName && { counterName }),
     ...(ifoodCode && { ifoodCode }),
+    ...orderDiscountFields(values.discount),
   };
   return {
     ok: true,

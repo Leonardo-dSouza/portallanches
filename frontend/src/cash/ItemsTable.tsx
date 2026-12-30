@@ -18,6 +18,17 @@ function ComboRows({ items }: { items: SaleBundleItem[] }) {
   ));
 }
 
+/** A observação ou o desconto do item, na largura toda; vazio não aparece. */
+function NoteRow({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <tr className="items-table-detail items-table-note">
+      <td />
+      <td colSpan={3}>{text}</td>
+    </tr>
+  );
+}
+
 interface ItemRowsProps {
   row: ItemTreeRow;
   mark: string;
@@ -72,12 +83,8 @@ function ItemRows({ row, mark, combo }: ItemRowsProps) {
       <ComboRows items={combo.main} />
       <LancheDetails row={row} />
       <ComboRows items={combo.rest} />
-      {row.note && (
-        <tr className="items-table-detail items-table-note">
-          <td />
-          <td colSpan={3}>{row.note}</td>
-        </tr>
-      )}
+      <NoteRow text={row.note} />
+      <NoteRow text={row.discountNote} />
     </>
   );
 }

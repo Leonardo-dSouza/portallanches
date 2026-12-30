@@ -11,6 +11,7 @@ import type {
   Expense,
   ExpenseType,
   MotoboyRate,
+  ProductCost,
   StockItem,
   Supply,
   SupplySection,
@@ -208,6 +209,8 @@ export class FakeApiClient
   stockItems: StockItem[] = [];
   stockMovementsReports = new Map<number, SupplyMovementsReport>();
   orders: Order[] = [];
+  productCosts: ProductCost[] = [];
+  discountReleases: string[] = [];
   expenses: Expense[] = [];
   expenseEvents: Record<number, ExpenseEvent[]> = {};
   invoicePreviews: Record<string, InvoicePreview | ApiError> = {};

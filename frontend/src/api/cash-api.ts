@@ -24,6 +24,7 @@ import type {
 import { fiadoCalls, type FiadoCalls } from './fiado-api';
 import type { ExpenseEvent } from './expense-event-types';
 import type { OrderEvent } from './order-event-types';
+import type { DiscountRelease, DiscountReleaseInput } from './order-types';
 import type {
   SavedStaffConsumption,
   StaffConsumption,
@@ -54,6 +55,11 @@ export interface CashApi extends FiadoCalls {
   listOrders(): Promise<Order[]>;
   /** O pedido salvo vem com o que o saldo do sistema não cobriu (o caixa avisa). */
   saveOrder(id: number | null, input: OrderInput): Promise<SavedOrder>;
+  /**
+   * Libera os descontos da comanda aberta (card 23, 2026-12-30) e traz o último valor pago: 403
+   * `MANAGER_REQUIRED` para o caixa sem o código nem uma liberação ainda válida.
+   */
+  releaseDiscount(input: DiscountReleaseInput): Promise<DiscountRelease>;
   /**
    * Cancelar no lugar de apagar (2026-10-15): motivo obrigatório; fora da trava do caixa, a API
    * pede a senha do admin (403 `MANAGER_REQUIRED`).
@@ -151,6 +157,7 @@ type OrderCalls = Pick<
   CashApi,
   | 'listOrders'
   | 'saveOrder'
+  | 'releaseDiscount'
   | 'payOrder'
   | 'cancelOrder'
   | 'restoreOrder'
@@ -165,6 +172,8 @@ function orderCalls(api: ApiClient, date: string | null): OrderCalls {
   return {
     listOrders: () => api.request('GET', withDate('/orders/today', date)),
     saveOrder: (id, input) => saveOnNight(api, date)('/orders', id, input),
+    releaseDiscount: (input) =>
+      api.request('POST', '/orders/discount-release', input),
     payOrder: (id, input) =>
       api.request('POST', `/orders/${id}/payment`, input),
     cancelOrder: (id, reason, managerPassword) =>

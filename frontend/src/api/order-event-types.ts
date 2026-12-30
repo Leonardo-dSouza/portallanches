@@ -10,6 +10,8 @@ export interface OrderSnapshot {
   items: string;
   /** Partes do pagamento dividido (card 2, 2026-11-08; ausente em eventos antigos). */
   paymentParts?: PaymentPart[];
+  /** Descontos do pedido (card 23, 2026-12-30); ausente = nenhum. */
+  discount?: { total: string; reason: string | null };
 }
 
 /** Um recebimento de fiado no histórico (2026-10-25): quanto, como e em que noite entrou. */

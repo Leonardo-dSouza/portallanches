@@ -9,7 +9,11 @@ import {
 } from '../test-support/order-menu';
 import { setChoice } from './line-choice';
 import { changeAddon, setNote } from './line-addons';
-import { mergeIdenticalLines } from './line-merge';
+import {
+  mergeIdenticalLines,
+  setLineDiscount,
+  withoutDiscounts,
+} from './line-merge';
 import { addLine, type DraftLine } from './order-lines';
 
 const summary = (lines: DraftLine[]) =>
@@ -89,5 +93,31 @@ describe('mergeIdenticalLines: pão (2026-11-08)', () => {
       ['Pão Brioche', 2],
       ['Pão Gergelim', 1],
     ]);
+  });
+});
+
+describe('desconto na linha (card 23)', () => {
+  const GIFT = { from: 'typed', kind: 'GIFT', value: null } as const;
+  const threeClicks = () =>
+    addLine(addLine(addLine([], COCA, 1), X_SALADA, 1), COCA, 1);
+
+  it('dar o desconto junta os cliques iguais num item só', () => {
+    const lines = setLineDiscount(threeClicks(), 1, GIFT);
+    expect(lines.map((l) => [l.name, l.quantity, l.discount])).toEqual([
+      [COCA.name, 2, GIFT],
+      [X_SALADA.name, 1, undefined],
+    ]);
+  });
+
+  it('o item igual lançado depois fica em outra linha, pelo preço cheio', () => {
+    const lines = addLine(setLineDiscount(threeClicks(), 1, GIFT), COCA, 1);
+    expect(mergeIdenticalLines(lines)).toHaveLength(3);
+  });
+
+  it('tirar mexe só no item escolhido; linha que não existe não muda nada', () => {
+    const lines = setLineDiscount(threeClicks(), 1, GIFT);
+    expect(setLineDiscount(lines, 1, null)[0].discount).toBeUndefined();
+    expect(setLineDiscount(lines, 99, null)).toBe(lines);
+    expect(withoutDiscounts(lines).some((l) => l.discount)).toBe(false);
   });
 });

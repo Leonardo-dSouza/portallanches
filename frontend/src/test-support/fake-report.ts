@@ -66,6 +66,14 @@ const canceledLines = (orders: Order[]) =>
     }))
     .sort((a, b) => a.dayNumber - b.dayNumber);
 
+const discountsSummary = (orders: Order[]) => {
+  const given = orders.flatMap((o) => (o.discount ? [o.discount.total] : []));
+  return {
+    count: given.length,
+    total: sum(given.map((amount) => ({ amount }))),
+  };
+};
+
 /**
  * Relatório do dia como o backend: os cancelados (2026-10-15) ficam fora do total e vêm à parte.
  *
@@ -90,6 +98,7 @@ export function fakeDayReport(source: FakeReportSource): ClosingReport {
     byPaymentMethod: source.reportPayments,
     withoutPaymentMethod: { count: 0, total: '0.00' },
     openAccounts: openAccountsSummary(active),
+    discounts: discountsSummary(active),
     delivery: { count: 0, feesTotal: '0.00' },
     motoboy: {
       dailyRate: motoboyRate,

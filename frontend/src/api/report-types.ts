@@ -135,6 +135,8 @@ export interface ClosingReport {
    * Só no dia aberto; no fechado não existem contas abertas.
    */
   openAccounts?: { count: number; total: Money };
+  /** Pedidos com desconto e a soma (card 23, 2026-12-30); ausente na API de antes. */
+  discounts?: { count: number; total: Money };
   delivery: { count: number; feesTotal: Money };
   motoboy: { dailyRate: Money; deliveryFees: Money; totalCost: Money };
   expenses: { count: number; total: Money };
@@ -166,6 +168,7 @@ export interface PeriodTotals {
   delivery: ClosingReport['delivery'];
   motoboy: { dailyRates: Money; deliveryFees: Money; totalCost: Money };
   expenses: ClosingReport['expenses'];
+  discounts?: ClosingReport['discounts'];
   /** iFood à parte (2026-11-23), como no relatório do dia. */
   ifood?: IfoodReport;
 }

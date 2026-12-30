@@ -12,6 +12,7 @@ import {
   firstPendingChoice,
   setChoice,
 } from './line-choice';
+import { setLineDiscount } from './line-merge';
 import { toggleRemoval } from './line-removals';
 import type { MenuItem } from './menu-lookup';
 import {
@@ -254,6 +255,7 @@ type LineActions = Pick<
   | 'setNote'
   | 'toggleRemoval'
   | 'restoreLine'
+  | 'setDiscount'
   | 'confirmPendingAdd'
   | 'reset'
 >;
@@ -273,6 +275,8 @@ export function lineActionsOf(ctx: ItemsContext): LineActions {
     toggleRemoval: (lineId, choice) =>
       setLines((current) => toggleRemoval(current, lineId, choice)),
     restoreLine: (line) => restoreLineChecked(ctx, line),
+    setDiscount: (lineId, discount) =>
+      setLines((current) => setLineDiscount(current, lineId, discount)),
     confirmPendingAdd: (pending) => confirmPendingAdd(ctx, pending),
     reset: (next) => {
       setLines(next);

@@ -35,10 +35,15 @@ import {
   formValuesOf,
   type OrderFormValues,
 } from './order-form-values';
+import { withFreePayment, type DraftTotals } from './order-discount-totals';
 import { linesOfOrder, type DraftLine } from './order-lines';
 import { isFiadoChoice } from './payment-choice';
 import { snapStreet } from './street-key';
 import { fillZoneFromStreet } from './street-zone';
+import {
+  useDiscountWindow,
+  type DiscountWindow,
+} from './discount/use-discount-window';
 import { useCustomerLookup } from './use-customer-lookup';
 import {
   useHomonymQuestion,
@@ -136,6 +141,12 @@ export interface OrderFormState {
   stockOut: OrderStockOutState | null;
   /** O pagamento dividido (card 2, 2026-11-08). */
   split: SplitFormState;
+  /** Itens, desconto, taxa e total de agora (card 23, 2026-12-30). */
+  totals: DraftTotals;
+  /** Tudo de brinde (R$ 0,00): a tela esconde o pagamento e o pedido vai em Dinheiro. */
+  free: boolean;
+  /** A janela de desconto. */
+  discountWindow: DiscountWindow;
 }
 
 function modeOf(
@@ -235,13 +246,13 @@ function useOrderMessages(): Pick<
 function useOrderFormContext(args: UseOrderFormArgs): OrderFormContext {
   const target = useOrderTarget(args.editing, args.adding);
   const { targetOrder } = target;
-  const [values, setValues] = useState(() =>
+  const [typedValues, setValues] = useState(() =>
     targetOrder ? formValuesOf(targetOrder, args.zones) : EMPTY_ORDER_FORM,
   );
   const messages = useOrderMessages();
   const comanda = useComanda(
     args,
-    values.type,
+    typedValues.type,
     target.savedLines,
     messages.setError,
   );
@@ -249,6 +260,7 @@ function useOrderFormContext(args: UseOrderFormArgs): OrderFormContext {
   const known = targetOrder && customerOfOrder(targetOrder);
   const customer = useCustomerLookup(args.cash, args.zones, setValues, known);
   const allLines = [...target.baseLines, ...comanda.items.lines];
+  const values = withFreePayment(typedValues, allLines, args.methods);
   const total = formTotalCents(values, allLines);
   const split = useSplitPayment(setValues, args.adding ?? null, total);
   const fiado = isFiadoChoice(values.paymentMethodId, args.methods);
@@ -281,11 +293,13 @@ function useStreetFields(
 export function useOrderForm(args: UseOrderFormArgs): OrderFormState {
   const ctx = useOrderFormContext(args);
   const streets = useStreetFields(ctx);
+  const discountWindow = useDiscountWindow(ctx);
   return {
     ...orderViewOf(ctx),
     ...orderPanelsOf(ctx),
     ...fieldActionsOf(ctx),
     ...streets,
+    discountWindow,
     submit: () => submitOrder(ctx),
     clearAll: () => clearAll(ctx),
   };

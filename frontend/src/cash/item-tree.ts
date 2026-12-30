@@ -1,6 +1,8 @@
-import { multiplyMoney } from '../api/money';
+import { moneyToCents, multiplyMoney } from '../api/money';
 import type { OrderItem } from '../api/types';
 import { isArtisanal } from './artisanal';
+import { discountNote } from './discount/discount-labels';
+import { lineDiscountCents } from './order-discount-totals';
 import type { DraftLine } from './order-lines';
 import { removalLabels } from './removal-labels';
 
@@ -48,6 +50,8 @@ export interface ItemTreeRow {
   removals: string[];
   /** Observação para a comanda; '' = nenhuma. */
   note: string;
+  /** "Brinde −R$ 22,00" (card 23), só na tela: no papel sai uma linha com a soma. */
+  discountNote?: string;
 }
 
 /** O que a árvore precisa de um item, gravado ou ainda na comanda. */
@@ -68,6 +72,7 @@ interface RowSource {
     perUnit: number;
   }[];
   removals: { name: string }[];
+  discountNote?: string;
 }
 
 /**
@@ -118,7 +123,19 @@ function rowOf(source: RowSource): ItemTreeRow {
     })),
     removals: removalLabels(source.removals.map((removal) => removal.name)),
     note: source.note,
+    ...(source.discountNote && { discountNote: source.discountNote }),
   };
+}
+
+const savedDiscountNote = ({ lineDiscount }: OrderItem): string | undefined =>
+  lineDiscount &&
+  discountNote(lineDiscount.kind, moneyToCents(lineDiscount.amount));
+
+function draftDiscountNote(line: DraftLine): string | undefined {
+  const cents = lineDiscountCents(line);
+  return line.discount && cents > 0
+    ? discountNote(line.discount.kind, cents)
+    : undefined;
 }
 
 /**
@@ -144,6 +161,7 @@ export function treeOfOrderItems(items: OrderItem[]): ItemTreeRow[] {
         perUnit: addon.quantity / item.quantity,
       })),
       removals: item.removals.map((removal) => ({ name: removal.supplyName })),
+      discountNote: savedDiscountNote(item),
     }),
   );
 }
@@ -166,6 +184,7 @@ export function treeOfDraft(lines: DraftLine[]): ItemTreeRow[] {
         ...addon,
         perUnit: addon.quantity,
       })),
+      discountNote: draftDiscountNote(line),
     }),
   );
 }

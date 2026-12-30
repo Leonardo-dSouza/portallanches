@@ -62,16 +62,20 @@ export function priceFakeItems(
 }
 
 /**
- * Soma dos itens e dos adicionais + taxa, em centavos (o mesmo cálculo do backend).
+ * Soma dos itens e dos adicionais − desconto + taxa, em centavos (o mesmo cálculo do backend).
  *
  * @example fakeOrderAmount(items, '3.00') // '38.60'
  */
-export function fakeOrderAmount(items: OrderItem[], fee: string): string {
+export function fakeOrderAmount(
+  items: OrderItem[],
+  fee: string,
+  discount = '0.00',
+): string {
   const cents = (money: string) => Math.round(Number(money) * 100);
   const lines = items.flatMap((item) => [item, ...item.addons]);
   const total = lines.reduce(
     (sum, line) => sum + line.quantity * cents(line.unitPrice),
-    cents(fee),
+    cents(fee) - cents(discount),
   );
   return (total / 100).toFixed(2);
 }

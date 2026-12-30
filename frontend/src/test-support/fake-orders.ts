@@ -8,6 +8,7 @@ import type {
   PaymentMethod,
   PaymentPart,
   Product,
+  ProductCost,
   StockOutItem,
   StockShortfall,
   UserRole,
@@ -15,6 +16,11 @@ import type {
 import { ApiError, type HttpMethod } from '../api/api-client';
 import type { OrderEvent } from '../api/order-event-types';
 import { fakeCancelRoute } from './fake-order-cancel';
+import {
+  applyFakeDiscounts,
+  fakeDiscountRelease,
+  requireFakeRelease,
+} from './fake-order-discount';
 import { requireFakeManager } from './fake-manager';
 import { fakeOrderAmount, priceFakeItems } from './fake-order-pricing';
 import { savedInto } from './fake-lists';
@@ -45,6 +51,10 @@ export interface FakeOrderStore extends FakeOrderSources {
   /** Pedidos de outras noites que o `GET /orders/:id` acha (o fiado da aba Fiado). */
   pastOrders: Order[];
   takeId(): number;
+  /** Último valor pago dos produtos revendidos, só na liberação do desconto. */
+  productCosts: ProductCost[];
+  /** As liberações de desconto abertas (card 23). */
+  discountReleases: string[];
 }
 
 type Body = Record<string, unknown>;
@@ -113,14 +123,28 @@ export function fakeOrderFrom(
   body: Body,
   identity: OrderIdentity,
   sources: FakeOrderSources,
+  before?: Order,
 ): Order {
-  const items = priceFakeItems(
+  const delivery = fakeDeliveryOf(body, sources);
+  const priced = priceFakeItems(
     sources.products,
     body.items as OrderItemInput[],
   );
-  const delivery = fakeDeliveryOf(body, sources);
-  const amount = fakeOrderAmount(items, delivery.deliveryFee);
-  const { counterName, ...fields } = body;
+  const { items, discount } = applyFakeDiscounts(
+    priced,
+    body,
+    delivery.deliveryFee,
+    before,
+  );
+  const amount = fakeOrderAmount(items, delivery.deliveryFee, discount?.total);
+  const {
+    counterName,
+    discount: _discount,
+    discountReason: _reason,
+    discountReleaseId: _releaseId,
+    managerPassword: _password,
+    ...fields
+  } = body;
   return {
     ...identity,
     ...fields,
@@ -129,6 +153,7 @@ export function fakeOrderFrom(
     prepaid: Boolean(body.prepaid),
     items,
     amount,
+    ...(discount && { discount }),
     diningOption: fakeDiningOption(body),
     ...delivery,
     ...fakeCustomerOf(body, sources, counterName),
@@ -230,6 +255,7 @@ function saveOrder(
   const previous = store.orders.find((o) => o.id === id);
   if (method === 'PUT' && store.editNeedsManager)
     requireFakeManager(store.role, body);
+  requireFakeRelease(store, body);
   if (store.stockOutItems.length > 0) {
     const details = store.stockOutItems
       .map(
@@ -244,7 +270,7 @@ function saveOrder(
     });
   }
   const identity = method === 'PUT' && previous ? previous : newIdentity(store);
-  const order = fakeOrderFrom(body, identity, store);
+  const order = fakeOrderFrom(body, identity, store, previous);
   store.orders = savedInto(store.orders, order, method);
   return {
     ...order,
@@ -355,6 +381,8 @@ export function fakeOrderRoute(
   id: number,
   body: Body,
 ): unknown {
+  if (path === '/orders/discount-release')
+    return fakeDiscountRelease(store, body);
   const status = STATUS_ROUTE.exec(path);
   if (status) return stepStatus(store, Number(status[1]), status[2], body);
   const cancel = CANCEL_ROUTE.exec(path);

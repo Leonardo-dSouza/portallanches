@@ -272,7 +272,7 @@
   @apply col-span-2 mt-0;
 }
 .board-screen .desk-ticket .order-total-label {
-  @apply text-sm;
+  @apply col-start-1 text-sm;
 }
 /* Sem os ícones e sem a tecla do Limpar: "Salvar e imprimir" cabe com o atalho ao lado. */
 .board-screen .desk-ticket .order-form-actions svg,

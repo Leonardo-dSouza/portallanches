@@ -1,0 +1,76 @@
+/* ---- Janela de desconto (card 23, 2026-12-30) ----
+   Duas colunas: à esquerda onde o desconto cai e a conta; à direita como ele é. Com muitos itens,
+   só a lista da esquerda rola: a conta e o Concluir ficam à vista em 1024×643. */
+
+.dialog.discount-dialog {
+  width: min(54rem, calc(100vw - 2rem));
+}
+.discount-columns {
+  @apply grid grid-cols-1 gap-6 md:grid-cols-2;
+}
+.discount-where,
+.discount-how {
+  @apply flex min-w-0 flex-col gap-3;
+}
+.discount-where h3,
+.discount-how h3 {
+  @apply text-sm font-semibold text-muted;
+}
+.discount-how .hint {
+  @apply m-0;
+}
+.discount-targets {
+  @apply m-0 flex list-none flex-col gap-1.5 overflow-y-auto p-0 pb-0.5;
+  max-height: min(18rem, 40dvh);
+}
+/* Nome e valor na 1ª linha; o desconto do item embaixo do nome. */
+.discount-target {
+  @apply grid h-auto min-h-[2.875rem] w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0 py-1.5 text-left;
+}
+.discount-target-name {
+  @apply truncate font-semibold;
+}
+.discount-target-value {
+  @apply tabular-nums;
+}
+.discount-target-note {
+  @apply col-span-2 text-xs tabular-nums;
+}
+.discount-result {
+  @apply m-0 mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 rounded-control bg-sunken px-4 py-3 text-sm;
+}
+.discount-result dt {
+  @apply truncate text-muted;
+}
+.discount-result dd {
+  @apply m-0 text-right font-medium tabular-nums;
+}
+.discount-result s {
+  @apply font-normal text-muted;
+}
+.discount-result .discount-result-total {
+  @apply mt-1 text-ink;
+}
+.discount-result dd.discount-result-total {
+  @apply font-display text-2xl font-extrabold;
+}
+.discount-kinds {
+  @apply grid grid-cols-2 gap-2;
+}
+.discount-kinds .toggle-key {
+  @apply h-14 text-base;
+}
+.discount-choice-keys {
+  @apply flex gap-2;
+}
+.discount-choice-keys .button {
+  @apply flex-1;
+}
+
+/* A tecla ao lado do Total: baixa, para não aumentar o pé da comanda. */
+.order-discount-key {
+  @apply ml-2 h-7 align-middle font-medium;
+}
+.order-line-discount {
+  @apply font-medium text-ink;
+}

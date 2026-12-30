@@ -7,7 +7,7 @@ export type LineMark =
   | { kind: 'changed' }
   | null;
 
-/** Pão, adicionais, retiradas e observação: o que faz a linha ser "a mesma" de antes. */
+/** Pão, adicionais, retiradas, observação e desconto: o que faz a linha ser "a mesma" de antes. */
 function detailsKey(line: DraftLine): string {
   const addons = line.addons
     .map((addon) => `${addon.productId}x${addon.quantity}`)
@@ -15,7 +15,8 @@ function detailsKey(line: DraftLine): string {
     .join(',');
   const removals = line.removals.map((removal) => removal.supplyId).sort();
   const choice = line.choice?.productId ?? '';
-  return `${choice}|${addons}|${removals.join(',')}|${line.note.trim()}`;
+  const discount = JSON.stringify(line.discount ?? null);
+  return `${choice}|${addons}|${removals.join(',')}|${line.note.trim()}|${discount}`;
 }
 
 /**

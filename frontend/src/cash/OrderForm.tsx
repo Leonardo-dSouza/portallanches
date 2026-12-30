@@ -4,6 +4,7 @@ import type { Order } from '../api/types';
 import { Clock, Printer } from 'lucide-react';
 import { SwitchField } from '../components/SwitchField';
 import { ManagerAuthDialog } from '../manager/ManagerAuthDialog';
+import { DiscountDialog } from './discount/DiscountDialog';
 import { HomonymAddressDialog } from './HomonymAddressDialog';
 import { StockOutDialog } from './StockOutDialog';
 import { ItemTree } from './ItemTree';
@@ -36,7 +37,7 @@ export interface OrderFormViewProps extends OrderFormProps {
 }
 
 /**
- * As janelas da comanda: senha do admin, homônimo e falta de estoque.
+ * As janelas da comanda: desconto, senha do admin, homônimo e falta de estoque.
  *
  * @example <OrderFormDialogs form={form} stock={stock} />
  */
@@ -51,6 +52,7 @@ export function OrderFormDialogs({
     <>
       {/* Fora do <form>: o submit da janela não pode virar o "Salvar" da comanda. As teclas
         1 e 2 da janela do homônimo também não podem virar formas de pagamento. */}
+      <DiscountDialog form={form} />
       <ManagerAuthDialog retry={form.retry} />
       <HomonymAddressDialog question={form.homonym} />
       {form.stockOut && (
@@ -145,6 +147,7 @@ function OrderFormFooter(props: OrderFormViewProps) {
         adding={adding}
         clear={clear}
         onCancelEdit={props.onCancelEdit}
+        withDiscountKey
       />
     </>
   );
@@ -205,7 +208,7 @@ function DeskOrderForm(props: OrderFormViewProps) {
         <OldOrderHint editing={props.editing} />
         <OrderItemsEntry
           {...props}
-          onDone={adding || isIfood ? submitNow : focusPayment}
+          onDone={adding || isIfood || form.free ? submitNow : focusPayment}
         />
         {!adding && !isIfood && (
           <OrderFormPayment

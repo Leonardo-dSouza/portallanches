@@ -110,4 +110,6 @@ export interface AnalyticsReport {
   staffConsumption: StaffConsumptionSummary;
   /** Gastos por tipo (2026-12-17), à parte das vendas. */
   expenses: ExpenseSummary;
+  /** Descontos do período (card 23, 2026-12-30); ausente na API de antes. */
+  discounts?: { count: number; total: Money };
 }

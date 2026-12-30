@@ -38,6 +38,7 @@ class FakeOrderItems implements OrderItemsState {
     this.removalsToggled.push({ lineId, choice });
   };
   restoreLine = () => {};
+  setDiscount = () => {};
   confirmPendingAdd = () => {};
   clearInput = () => {};
   choose = () => false;

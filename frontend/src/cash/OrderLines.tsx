@@ -78,6 +78,11 @@ function LineDetails({
       ))}
       <ComboLines items={combo.rest} />
       {row.note && <span className="order-line-note">{row.note}</span>}
+      {row.discountNote && (
+        <span className="order-line-note order-line-discount">
+          {row.discountNote}
+        </span>
+      )}
     </>
   );
 }

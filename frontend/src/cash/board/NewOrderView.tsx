@@ -64,7 +64,7 @@ function MenuSide({ setup, adding }: NewOrderViewProps) {
   // O cardápio pode mudar com a tela aberta: a categoria que saiu dá lugar à primeira.
   const active =
     chosen && categories.includes(chosen) ? chosen : (categories[0] ?? '');
-  const savesOnDone = adding || form.values.type === 'IFOOD';
+  const savesOnDone = adding || form.free || form.values.type === 'IFOOD';
   const done = () =>
     savesOnDone ? void form.submit() : focusChoice(refs.payment.current);
   return (
@@ -163,6 +163,7 @@ function TicketFoot(props: NewOrderViewProps) {
         clear={setup.clear}
         onCancelEdit={props.onCancelEdit}
         saveLabel={setup.autoPrint ? 'Salvar e imprimir' : undefined}
+        withDiscountKey
       />
     </div>
   );

@@ -58,6 +58,8 @@ function OrderPaymentKeys(props: OrderFormPaymentProps) {
  */
 export function OrderFormPayment(props: OrderFormPaymentProps) {
   const { form, day, editing, refs } = props;
+  if (form.free)
+    return <p className="hint">Brinde: nada a receber neste pedido.</p>;
   return (
     <>
       <OrderPaymentKeys {...props} />

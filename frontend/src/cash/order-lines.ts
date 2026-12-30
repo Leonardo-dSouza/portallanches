@@ -1,5 +1,6 @@
 import { moneyToCents } from '../api/money';
 import type { OrderItem, SaleRemovable } from '../api/types';
+import type { DraftDiscount } from './draft-discount';
 import type { MenuItem } from './menu-lookup';
 
 /** Adicional na linha, com a quantidade por unidade do item (2× X Salada + bacon = 2 bacon). */
@@ -39,6 +40,8 @@ export interface DraftLine {
    * com o que era. O `id` não serve: uma linha nova pode reaproveitar o de uma que saiu.
    */
   savedId?: number;
+  /** O desconto do item inteiro (card 23, 2026-12-30); ausente = nenhum. */
+  discount?: DraftDiscount;
 }
 
 export const MAX_LINE_QUANTITY = 99;
@@ -165,6 +168,13 @@ function addonsPerUnit(item: OrderItem): DraftLine['addons'] {
   }));
 }
 
+/** O desconto gravado do item, congelado sobre a quantidade que ele tinha. */
+function savedLineDiscount(item: OrderItem): Pick<DraftLine, 'discount'> {
+  const { lineDiscount, quantity } = item;
+  if (!lineDiscount) return {};
+  return { discount: { from: 'saved', ...lineDiscount, base: quantity } };
+}
+
 /** Uma linha gravada virando linha da comanda; o adicional volta a ser por unidade do lanche. */
 function draftLineOf(item: OrderItem, index: number): DraftLine {
   return {
@@ -187,6 +197,7 @@ function draftLineOf(item: OrderItem, index: number): DraftLine {
       supplyId,
       name: supplyName,
     })),
+    ...savedLineDiscount(item),
   };
 }
 

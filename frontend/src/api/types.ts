@@ -1,5 +1,10 @@
 import type { OrderFiado } from './fiado-types';
-import type { OrderItem, OrderItemInput } from './order-types';
+import type {
+  DiscountChoiceInput,
+  OrderDiscount,
+  OrderItem,
+  OrderItemInput,
+} from './order-types';
 export type {
   InvoiceStockCandidate,
   InvoiceStockChoice,
@@ -106,10 +111,14 @@ export type {
 
 // Linhas do pedido (com adicionais e observação) ficam em order-types.ts; reexportadas aqui.
 export type {
+  DiscountChoiceInput,
+  DiscountKind,
+  GivenDiscount,
   OrderItem,
   OrderItemInput,
   OrderRemoval,
   OrderItemLine,
+  ProductCost,
 } from './order-types';
 
 // Movimentações do estoque em stock-movement-types.ts (2026-11-08); reexportadas aqui.
@@ -185,6 +194,8 @@ export interface Order {
   paymentParts: PaymentPart[];
   /** Entrega já paga pelo cliente (2026-11-25: só na entrega; avisa o motoboy para não cobrar). */
   prepaid: boolean;
+  /** Descontos do pedido (2026-12-30), já fora do `amount`; ausente = nenhum. */
+  discount?: OrderDiscount;
 }
 
 /** O preço não vai no corpo: a API usa o do cadastro (o caixa não altera preço). */
@@ -222,6 +233,11 @@ export interface OrderInput {
   managerPassword?: string;
   /** Entrega já paga pelo cliente (2026-11-25: recusado fora da entrega). */
   prepaid?: boolean;
+  /** Desconto no pedido todo: ausente mantém o salvo, null tira, a escolha troca. */
+  discount?: DiscountChoiceInput | null;
+  discountReason?: string | null;
+  /** A liberação do gerente (`POST /orders/discount-release`). */
+  discountReleaseId?: string;
 }
 
 /**

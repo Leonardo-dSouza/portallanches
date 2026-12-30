@@ -13,6 +13,8 @@ interface OrderFormClosingProps {
   onCancelEdit(): void;
   /** O texto do Salvar no pedido novo ("Salvar e imprimir" no layout novo). */
   saveLabel?: string;
+  /** A tecla Desconto ao lado do Total (só no PC). */
+  withDiscountKey?: boolean;
 }
 
 /** O fim da comanda no PC e no celular: totais, aviso, erro e os botões Salvar/Limpar. */
@@ -23,10 +25,15 @@ export function OrderFormClosing({
   clear,
   onCancelEdit,
   saveLabel,
+  withDiscountKey,
 }: OrderFormClosingProps) {
   return (
     <>
-      <OrderTotals form={form} editing={adding ?? editing} />
+      <OrderTotals
+        form={form}
+        editing={adding ?? editing}
+        withDiscountKey={withDiscountKey}
+      />
       {form.notice && (
         <p className="form-notice" role="status">
           {form.notice}

@@ -123,6 +123,7 @@ function OrderLinesHarness({
     },
     toggleRemoval: () => {},
     restoreLine: () => {},
+    setDiscount: () => {},
     choose: () => false,
     chooseFor: (lineId, option) => {
       setLines((prev) =>

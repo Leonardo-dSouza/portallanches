@@ -40,3 +40,12 @@ describe('ComandaBar', () => {
     expect(onOpenClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ComandaBar com desconto (card 23)', () => {
+  it('mostra o total já com o desconto do pedido em edição', () => {
+    const gift = { from: 'saved', kind: 'GIFT', amount: '17.80', base: 1 };
+    const lines = [{ ...line(), discount: gift } as DraftLine, line(2)];
+    render(<ComandaBar lines={lines} onOpenClose={vi.fn()} />);
+    expect(screen.getByRole('button')).toHaveTextContent('R$ 35,60');
+  });
+});
