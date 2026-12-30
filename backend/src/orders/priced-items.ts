@@ -15,6 +15,8 @@ export interface PricedItems {
   items: OrderEntry[];
   /** O desconto pedido para cada linha, na ordem de `items` (elas saem por categoria). */
   discounts: DiscountRequest[];
+  /** A posição de cada linha no pedido salvo, na mesma ordem; ausente = não veio. */
+  savedLines: (number | undefined)[];
   needs: SaleNeed[];
 }
 
@@ -44,6 +46,7 @@ export async function priceItemsForDay(
   return {
     items,
     discounts: sorted.map((line) => line.discount),
+    savedLines: sorted.map((line) => line.savedLine),
     needs: saleNeeds(flattenEntries(items), byId),
   };
 }

@@ -73,3 +73,17 @@ describe('itemsRequestOf: pão (2026-11-08)', () => {
     expect(itemsRequestOf([line(1)])[0]).not.toHaveProperty('choiceProductId');
   });
 });
+
+describe('itemsRequestOf: desconto salvo', () => {
+  it('a linha que mantém o desconto diz qual era no pedido salvo', () => {
+    const saved = { from: 'saved', kind: 'COST', amount: '2.71', base: 1 };
+    const kept = line(2, {
+      savedId: 2,
+      discount: saved as DraftLine['discount'],
+    });
+    expect(itemsRequestOf([kept, line(3, { savedId: 3 })], true)).toEqual([
+      { productId: 1, quantity: 1, savedLine: 2 },
+      { productId: 1, quantity: 1, discount: null },
+    ]);
+  });
+});

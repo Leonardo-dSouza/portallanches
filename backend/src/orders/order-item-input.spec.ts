@@ -157,3 +157,18 @@ describe('parseOrderItems: escolha obrigatória (2026-11-08)', () => {
     expect(productIdsOf(items)).toEqual([29, 67]);
   });
 });
+
+describe('parseOrderItems: a linha salva', () => {
+  const beer = { productId: 61, quantity: 1 };
+
+  it('aceita a posição e fica sem ela quando não vem', () => {
+    const items = parseOrderItems([{ ...beer, savedLine: 2 }, beer]);
+    expect(items.map((item) => item.savedLine)).toEqual([2, undefined]);
+  });
+
+  it('recusa posição que não é inteiro positivo', () => {
+    expect(() => parseOrderItems([{ ...beer, savedLine: 0 }])).toThrow(
+      /items\[0\]\.savedLine/,
+    );
+  });
+});

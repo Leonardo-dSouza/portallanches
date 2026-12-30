@@ -224,4 +224,40 @@ describe('OrderService: editar pedido com desconto', () => {
     const body = { ...ifood, items: none, discount: null };
     expect((await service.replace(ADMIN, id, body)).amount).toBe('63.00');
   });
+
+  // Revisão do card 23: sem dizer qual linha era, a que ficou herdava o desconto da que saiu.
+  describe('duas linhas do mesmo produto com descontos diferentes', () => {
+    const one = (over: Record<string, unknown>) => ({
+      productId: 61,
+      quantity: 1,
+      ...over,
+    });
+    async function giftAndCost() {
+      const fakes = build();
+      const items = [one({ discount: GIFT }), one({ discount: COST })];
+      const { id } = await fakes.service.create(ADMIN, counter(items));
+      return { ...fakes, id };
+    }
+
+    it('tirar o brinde deixa a outra a preço de custo', async () => {
+      const { service, id } = await giftAndCost();
+      const body = counter([one({ savedLine: 2 })]);
+      const saved = await service.replace(CAIXA, id, body);
+      expect(saved.items[0].lineDiscount).toEqual({
+        kind: 'COST',
+        amount: '2.71',
+      });
+    });
+
+    it('trocar o desconto de uma não mexe no da outra', async () => {
+      const { service, id } = await giftAndCost();
+      const ten = { kind: 'PERCENT', value: 10 };
+      const body = counter([one({ discount: ten }), one({ savedLine: 2 })]);
+      const saved = await service.replace(ADMIN, id, body);
+      expect(saved.items.map((item) => item.lineDiscount?.kind)).toEqual([
+        'PERCENT',
+        'COST',
+      ]);
+    });
+  });
 });

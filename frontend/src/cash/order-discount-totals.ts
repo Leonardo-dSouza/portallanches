@@ -103,7 +103,7 @@ const refusedText = (name: string, base: DiscountedBase) =>
 /**
  * O desconto escolhido que a comanda de agora não aceita mais; null = tudo certo.
  *
- * @example discountProblem(fecharPor50, linhasDe40Reais) // 'O desconto em o pedido todo não diminui…'
+ * @example discountProblem(fecharPor50, linhasDe40Reais) // 'O desconto em todo o pedido não diminui…'
  */
 export function discountProblem(
   values: PricedValues,

@@ -22,6 +22,7 @@ function toItemInput(line: DraftLine, savedDiscount: boolean): OrderItemInput {
     ...(addons.length > 0 && { addons }),
     ...(removedSupplyIds.length > 0 && { removedSupplyIds }),
     ...discountField(line.discount, savedDiscount),
+    ...(line.discount?.from === 'saved' && { savedLine: line.savedId }),
   };
 }
 

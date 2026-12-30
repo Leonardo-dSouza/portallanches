@@ -96,4 +96,6 @@ export interface OrderItemInput {
   removedSupplyIds?: number[];
   /** Ausente mantém o salvo, null tira, a escolha troca. */
   discount?: DiscountChoiceInput | null;
+  /** A posição (de 1) no pedido salvo da linha que mantém o desconto: diz qual é o dela. */
+  savedLine?: number;
 }

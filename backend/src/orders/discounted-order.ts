@@ -16,13 +16,14 @@ import type { PricedItems } from './priced-items.js';
  */
 export function discountedOrder(
   input: OrderInput,
-  priced: Pick<PricedItems, 'items' | 'discounts'>,
+  priced: Pick<PricedItems, 'items' | 'discounts' | 'savedLines'>,
   context: ResolveContext,
   deliveryFee: string,
 ): DiscountedOrder {
   const result = applyDiscounts({
     entries: priced.items,
     requests: priced.discounts,
+    savedLines: priced.savedLines,
     order: input.discount,
     reason: input.discountReason,
     deliveryFee,

@@ -8,45 +8,64 @@ export interface SavedLineDiscount {
   quantity: number;
 }
 
-type Match = (saved: OrderEntry, entry: OrderEntry) => boolean;
+/** Uma linha da edição; `keeps` = não disse nada sobre desconto. */
+export interface EditedLine {
+  entry: OrderEntry;
+  keeps: boolean;
+  /** A posição (de 1) dela no pedido salvo, quando a tela sabe. */
+  savedLine?: number;
+}
 
-const sameLine: Match = (saved, entry) => entryKey(saved) === entryKey(entry);
-const sameProduct: Match = (saved, entry) =>
-  saved.productId === entry.productId;
+interface SavedLine {
+  entry: OrderEntry;
+  position: number;
+}
+
+type Match = (saved: SavedLine, line: EditedLine) => boolean;
+
+const sameProduct: Match = (saved, { entry }) =>
+  saved.entry.productId === entry.productId;
+const samePosition: Match = (saved, line) =>
+  saved.position === line.savedLine && sameProduct(saved, line);
+const sameLine: Match = (saved, { entry }) =>
+  entryKey(saved.entry) === entryKey(entry);
 
 /**
  * O desconto salvo de cada linha da edição que não disse nada sobre desconto (null = nenhum).
- * Cada salvo vale para uma linha só: primeiro a linha idêntica, depois a do mesmo produto, porque
- * mudar a observação não tira o brinde.
+ * Cada salvo vale para uma linha só: primeiro a que a tela apontou (duas linhas do mesmo produto
+ * podem ter descontos diferentes), depois a idêntica e por fim a do mesmo produto, porque mudar a
+ * observação não tira o brinde.
  *
- * @example savedDiscountsFor([acaiSemGranola], [true], [acaiDeBrinde])[0]?.given.kind // 'GIFT'
+ * @example savedDiscountsFor([{ entry: acaiSemGranola, keeps: true }], [acaiDeBrinde])[0]?.given.kind // 'GIFT'
  */
 export function savedDiscountsFor(
-  entries: OrderEntry[],
-  keeps: boolean[],
+  lines: EditedLine[],
   before: OrderEntry[],
 ): (SavedLineDiscount | null)[] {
-  const pool = before.filter((saved) => saved.lineDiscount);
+  const pool = before
+    .map((entry, index) => ({ entry, position: index + 1 }))
+    .filter(({ entry }) => entry.lineDiscount);
   const search =
     (match: Match) => (found: SavedLineDiscount | null, index: number) =>
-      found || !keeps[index]
+      found || !lines[index].keeps
         ? found
-        : takeFrom(pool, (saved) => match(saved, entries[index]));
-  return entries
+        : takeFrom(pool, (saved) => match(saved, lines[index]));
+  return lines
     .map((): SavedLineDiscount | null => null)
+    .map(search(samePosition))
     .map(search(sameLine))
     .map(search(sameProduct));
 }
 
 function takeFrom(
-  pool: OrderEntry[],
-  matches: (saved: OrderEntry) => boolean,
+  pool: SavedLine[],
+  matches: (saved: SavedLine) => boolean,
 ): SavedLineDiscount | null {
   const at = pool.findIndex(matches);
   if (at < 0) return null;
-  const [saved] = pool.splice(at, 1);
-  if (!saved.lineDiscount) return null;
-  return { given: saved.lineDiscount, quantity: saved.quantity };
+  const [{ entry }] = pool.splice(at, 1);
+  if (!entry.lineDiscount) return null;
+  return { given: entry.lineDiscount, quantity: entry.quantity };
 }
 
 /**

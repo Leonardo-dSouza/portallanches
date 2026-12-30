@@ -35,6 +35,8 @@ export interface DiscountInput {
   entries: OrderEntry[];
   /** Um pedido de desconto por linha, na mesma ordem. */
   requests: DiscountRequest[];
+  /** A posição (de 1) de cada linha no pedido salvo, na mesma ordem; ausente = não se sabe. */
+  savedLines?: (number | undefined)[];
   order: DiscountRequest;
   /** Ausente mantém o motivo salvo. */
   reason: string | null | undefined;
@@ -79,8 +81,12 @@ function keptLineGiven(
 
 function lineGivens(input: DiscountInput): (Given | null)[] {
   const { entries, requests } = input;
-  const keeps = requests.map((request) => request === undefined);
-  const saved = savedDiscountsFor(entries, keeps, input.before?.items ?? []);
+  const asked = entries.map((entry, index) => ({
+    entry,
+    keeps: requests[index] === undefined,
+    savedLine: input.savedLines?.[index],
+  }));
+  const saved = savedDiscountsFor(asked, input.before?.items ?? []);
   return entries.map((entry, index) => {
     const request = requests[index];
     if (request) return newLineGiven(entry, request);

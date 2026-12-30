@@ -38,6 +38,11 @@ export interface OrderItemInput extends ProductLineInput {
   removedSupplyIds: number[];
   /** Desconto do item (2026-12-30): ausente mantém o salvo, null tira. */
   discount?: DiscountRequest;
+  /**
+   * Na edição, a posição (de 1) que a linha tinha no pedido salvo: com duas linhas do mesmo produto
+   * e descontos diferentes, diz qual desconto é o dela. Ausente = procura a linha igual.
+   */
+  savedLine?: number;
 }
 
 const isAbsent = (value: unknown) => value === undefined || value === null;
@@ -119,6 +124,9 @@ function parseOrderItem(raw: unknown, index: number): OrderItemInput {
     addons,
     removedSupplyIds,
     ...parseItemDiscount(fields.discount, `${where}.discount`),
+    ...(!isAbsent(fields.savedLine) && {
+      savedLine: parseId(fields.savedLine, `${where}.savedLine`),
+    }),
   };
 }
 
