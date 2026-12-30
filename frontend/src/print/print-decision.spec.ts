@@ -2,6 +2,7 @@ import type { SavedOrder } from '../api/types';
 import { orderFixture } from '../test-support/order-fixture';
 import { storedItem, storedLine } from '../test-support/order-menu';
 import { receiptAfterSave } from './print-decision';
+import { fullReceipt } from './receipt-model';
 import { DEFAULT_TICKET_SETTINGS } from './ticket-settings';
 
 const DAY = {
@@ -32,25 +33,19 @@ describe('receiptAfterSave', () => {
     expect(receiptAfterSave(saved({ live: false }), null, DAY)).toBeNull();
   });
 
-  it('edição que acrescenta itens: a comanda inteira com ALTERADO (2026-10-15)', () => {
+  it('edição que mexe nos itens: a comanda inteira de novo, sem faixa nem marca (2026-12-29)', () => {
     const editing = orderFixture({ items: [SALADA] });
-    const receipt = receiptAfterSave(
-      saved({ items: [SALADA, COCA] }),
-      editing,
-      DAY,
+    const after = saved({ items: [SALADA, COCA] });
+    expect(receiptAfterSave(after, editing, DAY)).toEqual(
+      fullReceipt(after, DAY),
     );
-    expect(receipt?.kind).toBe('changed');
-    expect(receipt?.items.map((item) => item.newMark)).toEqual([
-      undefined,
-      'NOVO',
-    ]);
   });
 
   it('edição que só tira um item também imprime (a chapa precisa saber)', () => {
     const editing = orderFixture({ items: [SALADA, COCA] });
     const receipt = receiptAfterSave(saved({ items: [SALADA] }), editing, DAY);
-    expect(receipt?.kind).toBe('changed');
-    expect(receipt?.removed).toHaveLength(1);
+    expect(receipt?.kind).toBe('full');
+    expect(receipt?.items.map((item) => item.title)).toEqual(['1 X Salada']);
   });
 
   it('edição sem item novo (ex.: receber a conta aberta) não imprime', () => {

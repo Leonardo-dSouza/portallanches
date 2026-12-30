@@ -7,16 +7,6 @@ interface ItemRowsProps {
   prices: boolean;
 }
 
-/** O nome no papel e, no ALTERADO, a marca do que é novo. */
-function ItemTitle({ item }: { item: TicketItem }) {
-  return (
-    <>
-      {item.title}
-      {item.newMark && <strong className="ticket-new"> {item.newMark}</strong>}
-    </>
-  );
-}
-
 /** O que uma linha com valor precisa: a quantidade decide se o unitário aparece. */
 type PricedLine = Pick<TicketItem, 'quantity' | 'unitPrice' | 'total'>;
 
@@ -100,9 +90,8 @@ const TITLE_CHARS_BESIDE_PRICES = 21;
  * e o nome que ainda quebra se resolve com abreviação em Cadastros > Comanda.
  */
 function pricesBelowName(item: TicketItem, prices: boolean): boolean {
-  const title = item.newMark ? `${item.title} ${item.newMark}` : item.title;
   return (
-    prices && item.quantity > 1 && title.length > TITLE_CHARS_BESIDE_PRICES
+    prices && item.quantity > 1 && item.title.length > TITLE_CHARS_BESIDE_PRICES
   );
 }
 
@@ -117,9 +106,7 @@ function ItemRows({ item, prices }: ItemRowsProps) {
   return (
     <tbody className={item.layout === 'lanche' ? 'ticket-lanche' : undefined}>
       <tr className="ticket-item-title">
-        <td colSpan={below ? 3 : labelSpan(item, prices)}>
-          <ItemTitle item={item} />
-        </td>
+        <td colSpan={below ? 3 : labelSpan(item, prices)}>{item.title}</td>
         {!below && <PriceCells line={item} prices={prices} />}
       </tr>
       {below && (

@@ -3,7 +3,6 @@ import { itemsChanged } from './added-items';
 import type { ReceiptPrinter } from './receipt-printer';
 import {
   addedReceipt,
-  changedReceipt,
   fullReceipt,
   type ReceiptContext,
   type ReceiptModel,
@@ -11,8 +10,8 @@ import {
 
 /**
  * O que imprimir depois de salvar: só na noite em andamento; o pedido novo sai inteiro; a
- * edição que mexe nos itens sai inteira de novo com "ALTERADO" (2026-10-15, no lugar da
- * ADIÇÃO); o modo acrescentar usa o "ADIÇÃO" (2026-11-08); trocar só pagamento ou endereço
+ * edição que mexe nos itens sai inteira de novo, igual à primeira (o "ALTERADO" de 2026-10-15
+ * saiu em 2026-12-29); o modo acrescentar usa o "ADIÇÃO" (2026-11-08); trocar só pagamento ou endereço
  * não imprime.
  *
  * @example receiptAfterSave(saved, null, day)?.kind // 'full'
@@ -27,7 +26,7 @@ export function receiptAfterSave(
   if (!before) return fullReceipt(saved, day);
   if (!itemsChanged(before.items, saved.items)) return null;
   if (mode === 'add') return addedReceipt(saved, before.items, day);
-  return changedReceipt(saved, before.items, day);
+  return fullReceipt(saved, day);
 }
 
 /**

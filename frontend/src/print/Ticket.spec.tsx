@@ -3,7 +3,6 @@ import { storedItem, storedLine, X_SALADA } from '../test-support/order-menu';
 import { orderFixture } from '../test-support/order-fixture';
 import {
   addedReceipt,
-  changedReceipt,
   fullReceipt,
   staffConsumptionReceipt,
 } from './receipt-model';
@@ -63,13 +62,9 @@ describe('Ticket: código de entrega', () => {
     render(<Ticket receipt={fullReceipt(order, COLINAS_DAY)} />);
     const code = screen.getByText('4827');
     expect(code).toHaveClass('ticket-code');
-    expect(code.previousElementSibling).toHaveTextContent('Colinas 1');
-  });
-
-  it('o ALTERADO sai com o mesmo código', () => {
-    const order = orderFixture({ ...COLINAS_ORDER, deliveryCode: '4827' });
-    render(<Ticket receipt={changedReceipt(order, [], COLINAS_DAY)} />);
-    expect(screen.getByText('4827')).toHaveClass('ticket-code');
+    expect(code.previousElementSibling).toHaveTextContent(
+      /^Bairro: Colinas 1$/,
+    );
   });
 
   it('entrega sem código não deixa espaço vazio', () => {
@@ -208,24 +203,6 @@ describe('Ticket', () => {
     ]);
   });
 
-  it('o NOVO do ALTERADO conta no limite do título, porque vai na mesma linha (2026-12-17)', () => {
-    const calafrango = storedItem(
-      storedLine('X Calafrango Salada', 'Tradicional', 2, '26.00', 9),
-    );
-    render(
-      <Ticket
-        receipt={changedReceipt(orderFixture({ items: [calafrango] }), [], DAY)}
-      />,
-    );
-    const [title, values] = screen.getAllByRole('row').map((row) =>
-      within(row)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent),
-    );
-    expect(title).toEqual(['2 X Calafrango Salada NOVO']);
-    expect(values).toEqual(['26,00', '', '52,00']);
-  });
-
   it('bebida com 2 ou mais segue numa linha, com o unitário e o total (2026-12-17)', () => {
     const skol = storedItem(storedLine('Skol Lata', 'Cervejas', 2, '5.50'));
     render(
@@ -331,25 +308,6 @@ describe('Ticket', () => {
     const addon = screen.getByText(/Mousse de Maracujá/).closest('tr');
     expect(addon).toHaveClass('ticket-item-addon');
     expect(addon?.closest('tbody')).not.toHaveClass('ticket-lanche');
-  });
-
-  it('o ALTERADO avisa no topo, marca o novo e lista o que saiu (2026-10-15)', () => {
-    const coca = storedItem(
-      storedLine('Coca Cola 600ml', 'Refrigerantes', 1, '7.00'),
-    );
-    render(
-      <Ticket
-        receipt={changedReceipt(
-          orderFixture({ dayNumber: 7, items: [coca] }),
-          [SALADA],
-          DAY,
-        )}
-      />,
-    );
-    expect(screen.getByText('PEDIDO ALTERADO')).toBeInTheDocument();
-    expect(screen.getByText('NOVO')).toBeInTheDocument();
-    expect(screen.getByText(/^SAIU: 2 X Salada/)).toBeInTheDocument();
-    expect(screen.getAllByRole('term').length).toBeGreaterThan(0);
   });
 
   it('consumo interno: a faixa CONSUMO INTERNO, para quem e os itens sem nenhum preço', () => {

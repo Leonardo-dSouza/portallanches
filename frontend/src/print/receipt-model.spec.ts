@@ -3,7 +3,6 @@ import { orderFixture } from '../test-support/order-fixture';
 import { storedItem, storedLine } from '../test-support/order-menu';
 import {
   addedReceipt,
-  changedReceipt,
   fullReceipt,
   staffConsumptionReceipt,
 } from './receipt-model';
@@ -61,7 +60,7 @@ describe('fullReceipt', () => {
       time: '20:41',
       kindLabel: 'Entrega',
       name: 'Ana',
-      address: ['Rua A, 123 - Centro', 'Ref.: casa azul'],
+      address: ['Rua A, 123', 'Bairro: Centro', 'Ref.: casa azul'],
       totals: [
         { label: 'Itens', value: 'R$ 35,60' },
         { label: 'Taxa', value: 'R$ 5,00' },
@@ -146,43 +145,6 @@ describe('fullReceipt', () => {
   });
 });
 
-describe('changedReceipt (2026-10-15, no lugar da ADIÇÃO)', () => {
-  const COCA = {
-    ...storedItem(storedLine('Coca Cola 600ml', 'Refrigerantes', 1, '7.00')),
-    productId: 60,
-  };
-  const THREE = storedItem(storedLine('X Salada', 'Tradicional', 3, '17.80'));
-
-  it('a comanda inteira, com o que é novo marcado e o que saiu no fim', () => {
-    const receipt = changedReceipt(
-      orderFixture({ dayNumber: 7, items: [THREE] }),
-      [SALADA, COCA],
-      DAY,
-    );
-    expect(receipt).toMatchObject({ kind: 'changed', number: '#7' });
-    expect(receipt.items.map((item) => [item.title, item.newMark])).toEqual([
-      ['3 X Salada', '+1 NOVO'],
-    ]);
-    expect(receipt.removed.map((item) => item.title)).toEqual([
-      '1 Coca Cola 600ml',
-    ]);
-    expect(receipt.totals.length).toBeGreaterThan(0);
-  });
-
-  it('linha inteira nova sai "NOVO"', () => {
-    const receipt = changedReceipt(
-      orderFixture({ items: [SALADA, COCA] }),
-      [SALADA],
-      DAY,
-    );
-    expect(receipt.items.map((item) => item.newMark)).toEqual([
-      undefined,
-      'NOVO',
-    ]);
-    expect(receipt.removed).toEqual([]);
-  });
-});
-
 describe('código de entrega na comanda (2026-11-21)', () => {
   it('a entrega leva o código do pedido; a ADIÇÃO também', () => {
     const order = orderFixture({
@@ -227,7 +189,6 @@ describe('staffConsumptionReceipt', () => {
       deliveryCode: null,
       totals: [],
       payment: [],
-      removed: [],
       showPrices: false,
     });
     expect(receipt.items.map((item) => item.title)).toEqual(['2 X Salada']);
@@ -288,13 +249,12 @@ describe('addedReceipt (card 8, 2026-11-08)', () => {
       time: '20:41',
       kindLabel: 'Entrega',
       name: 'Lucas',
-      address: ['Rua B, 456 - Centro'],
+      address: ['Rua B, 456', 'Bairro: Centro'],
       totals: [
         { label: 'Itens', value: 'R$ 60,40' },
         { label: 'Taxa', value: 'R$ 5,00' },
         { label: 'Total', value: 'R$ 65,40' },
       ],
-      removed: [],
       showPrices: true,
     });
     // Só o que foi acrescentado: 1 X Salada a mais e 1 Coca
@@ -304,12 +264,12 @@ describe('addedReceipt (card 8, 2026-11-08)', () => {
     ]);
   });
 
-  it('comanda de alteração da entrega paga também diz "Pago" ao lado da forma', () => {
-    const altered = changedReceipt(
+  it('a ADIÇÃO da entrega paga também diz "Pago" ao lado da forma', () => {
+    const added = addedReceipt(
       orderFixture({ type: 'DELIVERY', prepaid: true, paymentMethodId: 2 }),
       [],
       DAY,
     );
-    expect(altered.payment).toEqual(['Dinheiro · Pago']);
+    expect(added.payment).toEqual(['Dinheiro · Pago']);
   });
 });

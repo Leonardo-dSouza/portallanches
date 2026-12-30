@@ -59,7 +59,7 @@ describe('addedItems', () => {
 });
 
 describe('addedItems: retirada', () => {
-  it('o mesmo lanche sem o ovo conta como item novo na comanda ALTERADO', () => {
+  it('o mesmo lanche sem o ovo conta como item novo', () => {
     const plain = storedItem(line('X Egg', 1));
     const noEgg = { ...plain, removals: [{ supplyId: 3, supplyName: 'Ovo' }] };
     expect(addedItems([plain], [noEgg])).toHaveLength(1);
@@ -67,7 +67,7 @@ describe('addedItems: retirada', () => {
 });
 
 describe('addedItems: pão (2026-11-08)', () => {
-  it('trocar o pão conta como item novo (a comanda ALTERADO mostra)', () => {
+  it('trocar o pão conta como item novo', () => {
     const withBun = (productId: number) => ({
       ...storedItem(line('X Salada', 1)),
       choice: { ...storedLine('Pão', 'Pão', 1, '0.00'), productId },

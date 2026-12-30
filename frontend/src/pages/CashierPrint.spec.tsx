@@ -49,7 +49,7 @@ describe('CashierPage: comanda impressa (2026-10-10)', () => {
     expect(localStorage.getItem(AUTO_PRINT_KEY)).toBe('sim');
   });
 
-  it('editar acrescentando um item imprime a comanda inteira com ALTERADO (2026-10-15)', async () => {
+  it('editar acrescentando um item imprime a comanda inteira de novo, sem marca (2026-12-29)', async () => {
     localStorage.setItem(AUTO_PRINT_KEY, 'sim');
     const printer = new FakeReceiptPrinter();
     await renderCashier(apiWithOrder(), printer);
@@ -63,12 +63,10 @@ describe('CashierPage: comanda impressa (2026-10-10)', () => {
     );
     await screen.findByText('1× Coca Cola 600ml');
     expect(printer.printed).toHaveLength(1);
-    expect(printer.printed[0].kind).toBe('changed');
-    expect(
-      printer.printed[0].items.map((item) => [item.title, item.newMark]),
-    ).toEqual([
-      ['1 X Salada', undefined],
-      ['1 Coca Cola 600ml', 'NOVO'],
+    expect(printer.printed[0].kind).toBe('full');
+    expect(printer.printed[0].items.map((item) => item.title)).toEqual([
+      '1 X Salada',
+      '1 Coca Cola 600ml',
     ]);
   });
 
@@ -87,9 +85,9 @@ describe('CashierPage: comanda impressa (2026-10-10)', () => {
     await screen.findByText('1× Coca Cola 600ml');
     expect(printer.printed).toHaveLength(1);
     expect(printer.printed[0].kind).toBe('added');
-    expect(
-      printer.printed[0].items.map((item) => [item.title, item.newMark]),
-    ).toEqual([['1 Coca Cola 600ml', undefined]]);
+    expect(printer.printed[0].items.map((item) => item.title)).toEqual([
+      '1 Coca Cola 600ml',
+    ]);
   });
 
   it('a comanda sai com a marca e as abreviações de Cadastros → Comanda', async () => {

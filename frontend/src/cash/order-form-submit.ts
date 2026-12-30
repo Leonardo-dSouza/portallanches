@@ -106,7 +106,7 @@ async function customerToSave(
   }
 }
 
-/** Pedido novo inteiro, ou a comanda ALTERADO da edição (ver `receiptAfterSave`); erro vira aviso. */
+/** Pedido novo inteiro, ou de novo na edição que mexe nos itens (ver `receiptAfterSave`); erro vira aviso. */
 function printAfterSave(ctx: OrderFormContext, saved: SavedOrder): void {
   const { args } = ctx;
   if (!args.autoPrint) return;

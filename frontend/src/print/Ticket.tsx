@@ -1,10 +1,9 @@
 import type { ReceiptModel } from './receipt-model';
 import { TicketItems } from './TicketItems';
 
-// Faixa invertida no topo: a chapa vê de longe que é a mesma comanda alterada (2026-10-15),
-// uma adição de itens (2026-11-08) ou que é a comida da equipe (2026-10-23).
+// Faixa invertida no topo: a chapa vê de longe que é uma adição de itens (2026-11-08) ou a comida
+// da equipe (2026-10-23). O PEDIDO ALTERADO (2026-10-15) saiu em 2026-12-29: ninguém usava.
 const ALERTS: Partial<Record<ReceiptModel['kind'], string>> = {
-  changed: 'PEDIDO ALTERADO',
   staff: 'CONSUMO INTERNO',
   added: 'ADIÇÃO',
 };
@@ -47,18 +46,6 @@ function TicketDining({ receipt }: { receipt: ReceiptModel }) {
   );
 }
 
-/** O que saiu na edição, riscado no fim dos itens: a chapa não faz. */
-function TicketRemoved({ receipt }: { receipt: ReceiptModel }) {
-  if (receipt.removed.length === 0) return null;
-  return (
-    <section className="ticket-block ticket-removed">
-      {receipt.removed.map((item) => (
-        <p key={item.key}>SAIU: {item.title}</p>
-      ))}
-    </section>
-  );
-}
-
 function TicketFoot({ receipt }: { receipt: ReceiptModel }) {
   if (receipt.totals.length === 0) return null;
   return (
@@ -91,7 +78,6 @@ export function Ticket({ receipt }: { receipt: ReceiptModel }) {
       <section className="ticket-block">
         <TicketItems items={receipt.items} prices={receipt.showPrices} />
       </section>
-      <TicketRemoved receipt={receipt} />
       <TicketDining receipt={receipt} />
       <TicketFoot receipt={receipt} />
     </article>

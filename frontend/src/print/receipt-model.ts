@@ -19,7 +19,7 @@ import { isOpenAccount } from '../cash/order-filters';
 import { formatOrderTime } from '../cash/order-time';
 import { ORDER_TYPE_LABEL } from '../cash/order-type-label';
 import { describePaymentPart, isSplitOrder } from '../cash/split-payment';
-import { addedItems, addedQuantities } from './added-items';
+import { addedItems } from './added-items';
 import { ticketItemsOf, type TicketItem } from './ticket-items';
 import type { TicketSettings } from './ticket-settings';
 
@@ -39,12 +39,12 @@ export interface ReceiptTotal {
 
 /**
  * Cupom da térmica (58 mm nas decisões de 2026-10-10; 80 mm desde 2026-12-17): a comanda
- * inteira; na edição que mexe nos itens, a comanda inteira de novo com "ALTERADO" (2026-10-15, no lugar da ADIÇÃO); a comanda
+ * inteira, também na edição que mexe nos itens (sem o "ALTERADO" desde 2026-12-29); a comanda
  * de acréscimo só com os novos e "ADIÇÃO" (2026-11-08); o consumo interno marcado e sem preços
  * (2026-10-23).
  */
 export interface ReceiptModel {
-  kind: 'full' | 'changed' | 'staff' | 'added';
+  kind: 'full' | 'staff' | 'added';
   number: string;
   time: string;
   kindLabel: string;
@@ -59,8 +59,6 @@ export interface ReceiptModel {
   items: TicketItem[];
   totals: ReceiptTotal[];
   payment: string[];
-  /** Só no ALTERADO: o que saiu do pedido, para a chapa não fazer. */
-  removed: TicketItem[];
   /** Falso no consumo interno: a equipe não paga, o papel leva só os itens. */
   showPrices: boolean;
 }
@@ -92,7 +90,8 @@ function filledLines(lines: (string | null | undefined)[]): string[] {
 
 /**
  * Endereço da entrega; sem o telefone desde 2026-11-21 (quase não era usado, pedido do usuário).
- * Desde 2026-12-17 (80 mm) rua, número e bairro saem numa linha só e a referência embaixo.
+ * Desde 2026-12-29 o bairro tem linha própria, com "Bairro:" na frente: na linha da rua (de
+ * 2026-12-17), "Santa Inês 2" quebrava e o "2" ficava sozinho embaixo.
  */
 function addressLines(order: Order, day: ReceiptContext): string[] {
   if (order.type !== 'DELIVERY') return [];
@@ -100,13 +99,14 @@ function addressLines(order: Order, day: ReceiptContext): string[] {
     order.customerStreet ?? '',
     order.customerNumber,
   );
-  const place = filledLines([
-    street,
-    describeOrder(order, day).neighborhood,
-  ]).join(' - ');
+  const { neighborhood } = describeOrder(order, day);
   const reference =
     order.customerReference && `Ref.: ${order.customerReference}`;
-  return filledLines([place, reference]);
+  return filledLines([
+    street,
+    neighborhood && `Bairro: ${neighborhood}`,
+    reference,
+  ]);
 }
 
 function totals(order: Order): ReceiptTotal[] {
@@ -188,7 +188,6 @@ export function fullReceipt(order: Order, day: ReceiptContext): ReceiptModel {
     items: ticketItemsOf(treeOfOrderItems(order.items), day.ticket, day.menu),
     totals: totals(order),
     payment: payment(order, day),
-    removed: [],
     showPrices: true,
   };
 }
@@ -216,43 +215,13 @@ export function staffConsumptionReceipt(
     items: ticketItemsOf(treeOfOrderItems(consumption.items), ticket, menu),
     totals: [],
     payment: [],
-    removed: [],
     showPrices: false,
   };
 }
 
-/** "NOVO" quando a linha inteira é nova; "+1 NOVO" quando só parte dela. */
-function newMarkOf(added: number, quantity: number): string | undefined {
-  if (added === 0) return undefined;
-  return added === quantity ? 'NOVO' : `+${added} NOVO`;
-}
-
-/**
- * A comanda inteira da edição que mexeu nos itens (pedido do usuário, 2026-10-15: "não ficou
- * legal essa impressão de Adicionado, tem que ir o pedido completo"): os itens novos marcados e,
- * no fim, o que saiu.
- *
- * @example changedReceipt(depois, antes.items, day).removed[0].title // '1 Coca Cola 600ml'
- */
-export function changedReceipt(
-  order: Order,
-  before: OrderItem[],
-  day: ReceiptContext,
-): ReceiptModel {
-  const full = fullReceipt(order, day);
-  const added = addedQuantities(before, order.items);
-  const items = full.items.map((item, index) => ({
-    ...item,
-    newMark: newMarkOf(added[index], order.items[index].quantity),
-  }));
-  const gone = addedItems(order.items, before);
-  const removed = ticketItemsOf(treeOfOrderItems(gone), day.ticket, day.menu);
-  return { ...full, kind: 'changed', items, removed };
-}
-
 /**
  * A comanda de acréscimo (card 8, 2026-11-08): "ADIÇÃO" no topo, só os itens acrescentados,
- * sem a lista de removidos, e o total novo do pedido.
+ * e o total novo do pedido.
  *
  * @example addedReceipt(depois, antes.items, day).kind // 'added'
  */
@@ -264,5 +233,5 @@ export function addedReceipt(
   const full = fullReceipt(order, day);
   const extras = addedItems(before, order.items);
   const items = ticketItemsOf(treeOfOrderItems(extras), day.ticket, day.menu);
-  return { ...full, kind: 'added', items, removed: [] };
+  return { ...full, kind: 'added', items };
 }

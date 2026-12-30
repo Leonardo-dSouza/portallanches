@@ -40,10 +40,7 @@ function withQuantity(item: OrderItem, quantity: number): OrderItem {
  *
  * @example addedQuantities([2× X Salada], [3× X Salada, 1× Coca]) // [1, 1]
  */
-export function addedQuantities(
-  before: OrderItem[],
-  after: OrderItem[],
-): number[] {
+function addedQuantities(before: OrderItem[], after: OrderItem[]): number[] {
   const remaining = quantitiesByKey(before);
   return after.map((item) => {
     const key = itemKey(item);
@@ -72,7 +69,7 @@ export function addedItems(
 
 /**
  * Se a edição mexeu nos itens (acrescentou ou tirou): só então a comanda sai de novo
- * (2026-10-15: inteira, com "ALTERADO"; trocar só pagamento ou endereço não imprime).
+ * (inteira, desde 2026-10-15; trocar só pagamento ou endereço não imprime).
  *
  * @example itemsChanged(antes.items, depois.items) // true
  */
