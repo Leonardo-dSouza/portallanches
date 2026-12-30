@@ -14,7 +14,7 @@ const DISCOUNT_PART = /^desconto R\$/;
 const partOf = (text: string, max: number): string =>
   text.replaceAll('·', '-').slice(0, max).trim();
 
-const capitalized = (text: string): string =>
+export const capitalized = (text: string): string =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
 /**

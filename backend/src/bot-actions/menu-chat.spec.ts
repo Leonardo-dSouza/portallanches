@@ -1,13 +1,13 @@
 import { GLOSSARY_TEXT } from '../invoice-chat/domain/command-glossary.js';
 import { EDITS, parseEdit } from './domain/typed-answer.js';
-import { ChatScene } from './expense-chat-fakes.fixture.js';
+import { ChatScene, USER } from './expense-chat-fakes.fixture.js';
 
 describe('menu', () => {
   it.each(['menu', 'Oi', 'olá!', 'Bom dia', 'oi, boa noite'])(
     '"%s" abre o menu',
     async (text) => {
       const chat = new ChatScene();
-      expect(await chat.say(text)).toBe('Oi! O que você quer fazer?');
+      expect(await chat.say(text)).toBe('Oi, Ana! O que você quer fazer?');
       expect(chat.titles()).toEqual([
         'Gasto ou compra',
         'Nota fiscal',
@@ -19,6 +19,16 @@ describe('menu', () => {
       expect(chat.logged.at(-1)).toMatchObject({ action: 'menu' });
     },
   );
+
+  it.each([
+    ['joão pedro', 'Oi, João! O que você quer fazer?'],
+    ['  érica  ', 'Oi, Érica! O que você quer fazer?'],
+    ['', 'Oi! O que você quer fazer?'],
+    ['   ', 'Oi! O que você quer fazer?'],
+  ])('login "%s" recebe "%s"', async (name, greeting) => {
+    const chat = new ChatScene();
+    expect(await chat.say('oi', { ...USER, name })).toBe(greeting);
+  });
 
   it('saudação com pergunta vai ao assistente', async () => {
     const chat = new ChatScene();
@@ -51,7 +61,9 @@ describe('menu', () => {
 
   it('linha de um menu que não existe mais abre o atual', async () => {
     const chat = new ChatScene();
-    expect(await chat.press('acao:menu:0:0:antiga')).toContain('O que você');
+    expect(await chat.press('acao:menu:0:0:antiga')).toBe(
+      'Oi, Ana! O que você quer fazer?',
+    );
   });
 });
 

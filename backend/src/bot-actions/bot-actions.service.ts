@@ -20,7 +20,7 @@ import { fixQuestion, plainReply } from './domain/expense-questions.js';
 import {
   MENU_PAGES,
   MENU_QUESTIONS,
-  MENU_REPLY,
+  menuReply,
   pageOf,
 } from './domain/menu.js';
 import { isNameless } from './domain/new-expense.js';
@@ -97,7 +97,7 @@ export class BotActionsService implements BotActions {
     text: string,
     moment: ChatMoment,
   ): Promise<ActionReply | null> {
-    const page = pageOf(text);
+    const page = pageOf(text, user.name);
     const action = page?.name ?? 'expense';
     const asked: Asked = { action, step: 'text' };
     return this.answered(user, asked, async () => {
@@ -205,7 +205,7 @@ export class BotActionsService implements BotActions {
     return this.answered(user, asked, async () =>
       value === 'gasto'
         ? this.expenses.begin(user, sparing)
-        : (MENU_PAGES[value] ?? MENU_REPLY),
+        : (MENU_PAGES[value] ?? menuReply(user.name)),
     );
   }
 

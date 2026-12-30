@@ -3,6 +3,7 @@ import type { BotActionName } from '../bot-action-log.js';
 import type { ActionChoice, ActionReply } from '../bot-actions.api.js';
 import { actionId } from './action-buttons.js';
 import { plainReply } from './expense-questions.js';
+import { capitalized } from './expense-text.js';
 import { EDITS } from './typed-answer.js';
 
 const GREETING =
@@ -24,8 +25,7 @@ export const MENU_QUESTIONS: Readonly<Record<string, string>> = {
   estoque: 'O que está com estoque baixo?',
 };
 
-export const MENU_REPLY: ActionReply = {
-  text: 'Oi! O que você quer fazer?',
+const MENU: Omit<ActionReply, 'text'> = {
   buttons: [],
   list: {
     button: 'Abrir menu',
@@ -46,6 +46,17 @@ export const MENU_REPLY: ActionReply = {
     ],
   },
 };
+
+/**
+ * O menu, com o primeiro nome de quem chamou; a maiúscula é nossa porque há logins em minúscula.
+ *
+ * @example menuReply('ana souza').text // 'Oi, Ana! O que você quer fazer?'
+ */
+export function menuReply(userName: string): ActionReply {
+  const [firstName] = userName.trim().split(/\s+/);
+  const greeting = firstName ? `Oi, ${capitalized(firstName)}!` : 'Oi!';
+  return { ...MENU, text: `${greeting} O que você quer fazer?` };
+}
 
 const HELP_TEXT = [
   'Como lançar um gasto ou uma compra',
@@ -79,14 +90,15 @@ export const MENU_PAGES: Readonly<Record<string, ActionReply>> = {
 /**
  * Menu ou ajuda pedidos por escrito; nulo se o texto é outra coisa.
  *
- * @example pageOf('Bom dia!')?.name // 'menu'
- * @example pageOf('oi, quanto vendi?') // null
+ * @example pageOf('Bom dia!', 'ana')?.name // 'menu'
+ * @example pageOf('oi, quanto vendi?', 'ana') // null
  */
 export function pageOf(
   text: string,
+  userName: string,
 ): { name: BotActionName; reply: ActionReply } | null {
   const typed = text.trim();
-  if (GREETING.test(typed)) return { name: 'menu', reply: MENU_REPLY };
+  if (GREETING.test(typed)) return { name: 'menu', reply: menuReply(userName) };
   if (HELP.test(typed)) return { name: 'help', reply: MENU_PAGES.ajuda };
   return null;
 }
