@@ -8,6 +8,10 @@ import {
 } from '../common/input-parsers.js';
 import { parseMoney } from '../common/money.js';
 import { parseBusinessDate } from '../closing/business-date.js';
+import {
+  parseOrderDiscount,
+  type OrderDiscountInput,
+} from './discount-input.js';
 import { parseOrderItems, type OrderItemInput } from './order-item-input.js';
 import { parseSplitChoice, type PaymentPart } from './payment-parts.js';
 import { describeReceived } from '../common/received-value.js';
@@ -31,7 +35,7 @@ const MAX_COUNTER_NAME_LENGTH = 40;
 const MAX_IFOOD_CODE_LENGTH = 10;
 
 /** Corpo de pedido já validado (formato, não regras que dependem do banco). */
-export interface OrderInput {
+export interface OrderInput extends OrderDiscountInput {
   items: OrderItemInput[];
   type: OrderType;
   /** Null = conta aberta no balcão (paga no fim; decisão do usuário, 2026-10-10). */
@@ -245,6 +249,7 @@ export function parseOrderInput(body: unknown): OrderInput {
       : parseDeliveryFields(fields)),
     fiadoDueDate: parseFiadoDueDate(fields.fiadoDueDate),
     ifoodCode: null,
+    ...parseOrderDiscount(fields),
   };
   assertOpenAccount(input);
   return input;
@@ -288,5 +293,7 @@ function parseIfoodInput(fields: Record<string, unknown>): OrderInput {
     fiadoDueDate: null,
     ifoodCode: parseIfoodCode(fields.ifoodCode),
     prepaid: false,
+    // Só para o null tirar o salvo na troca para iFood; desconto novo é recusado ao salvar.
+    ...parseOrderDiscount(fields),
   };
 }

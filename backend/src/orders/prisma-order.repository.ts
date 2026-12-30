@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { fromDbDate, toDbDate } from '../common/db-date.js';
 import { DATABASE_CLIENT } from '../prisma/prisma.service.js';
+import {
+  orderDiscountColumns,
+  orderDiscountOf,
+} from './order-discount-columns.js';
 import type { OrderEventInput, OrderEventRecord } from './order-events.js';
 import type { FiadoLedgerRow } from './order-fiado.js';
 import { readFiadoLedger } from './prisma-fiado-ledger.js';
@@ -90,13 +94,18 @@ function toRecord(row: OrderRow): OrderRecord {
     ifoodCode: row.ifoodCode,
     ifoodCommissionPercent: row.ifoodCommissionPercent?.toFixed(2) ?? null,
     prepaid: row.prepaid,
+    ...orderDiscountOf(row),
   };
 }
 
 /** Colunas do pedido: a previsão do fiado vai como `DATE` (meia-noite UTC). */
 function orderColumns(fields: Omit<OrderData, 'items' | 'paymentParts'>) {
-  const { fiadoDueDate, ...rest } = fields;
-  return { ...rest, fiadoDueDate: fiadoDueDate && toDbDate(fiadoDueDate) };
+  const { fiadoDueDate, discount, ...rest } = fields;
+  return {
+    ...rest,
+    ...orderDiscountColumns(discount),
+    fiadoDueDate: fiadoDueDate && toDbDate(fiadoDueDate),
+  };
 }
 
 /**

@@ -3,13 +3,33 @@
 // de pedido. Só leitura e formato de dados: gravar pedido continua interno (prisma-order.repository.ts).
 import { fromDbDate } from '../common/db-date.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
+import type { DiscountKind } from './discount-math.js';
 import type { PaymentMode } from './order-input.js';
 import { nestItems, type StoredItem } from './order-item-tree.js';
 import type { OrderEntry, OrderLine, OrderRemoval } from './order-pricing.js';
 import type { PaymentPart } from './payment-parts.js';
 
+type OrderItemRow = Prisma.OrderItemGetPayload<object>;
+/** Só o pedido tem desconto (2026-12-30): o consumo interno já sai pelo custo. */
+type DiscountColumn = 'discount' | 'ownDiscount' | 'discountKind';
+
 // Linha do pedido ou do consumo interno: as duas tabelas têm o mesmo formato, só muda o dono.
-type ItemRow = Omit<Prisma.OrderItemGetPayload<object>, 'orderId'>;
+type ItemRow = Omit<OrderItemRow, 'orderId' | DiscountColumn> &
+  Partial<Pick<OrderItemRow, DiscountColumn>>;
+
+type StoredDiscount = Pick<StoredItem, 'discount' | 'lineDiscount'>;
+
+/** O desconto da linha; os campos ficam ausentes quando ela não tem nenhum. */
+function storedDiscountOf(item: ItemRow): StoredDiscount {
+  const { discount, ownDiscount, discountKind } = item;
+  return {
+    ...(discount?.gt(0) && { discount: discount.toFixed(2) }),
+    ...(discountKind &&
+      ownDiscount && {
+        lineDiscount: { kind: discountKind, amount: ownDiscount.toFixed(2) },
+      }),
+  };
+}
 
 const toStored = (item: ItemRow): StoredItem => ({
   id: item.id,
@@ -26,6 +46,7 @@ const toStored = (item: ItemRow): StoredItem => ({
   cmvComplete: item.cmvComplete,
   // A coluna JSON só recebe o que `priceOrderEntries` montou.
   removals: item.removals as OrderRemoval[],
+  ...storedDiscountOf(item),
 });
 
 /**
@@ -45,6 +66,8 @@ export type NestedItemData<Owner> = OrderLine &
   Owner & {
     note: string | null;
     addons: { create: ChildItemData<Owner>[] };
+    ownDiscount?: string;
+    discountKind?: DiscountKind;
   };
 
 /**
@@ -54,7 +77,7 @@ export type NestedItemData<Owner> = OrderLine &
  * @example nestedItemData(entry, { orderId: 7 }).addons.create[0].orderId // 7
  */
 export function nestedItemData<Owner extends Record<string, number>>(
-  { choice, addons, ...line }: OrderEntry,
+  { choice, addons, lineDiscount, ...line }: OrderEntry,
   owner: Owner,
 ): NestedItemData<Owner> {
   const chosen = choice ? [{ ...choice, ...owner, isChoice: true }] : [];
@@ -63,7 +86,15 @@ export function nestedItemData<Owner extends Record<string, number>>(
     ...owner,
     isChoice: false,
   }));
-  return { ...line, ...owner, addons: { create: [...chosen, ...extras] } };
+  return {
+    ...line,
+    ...owner,
+    ...(lineDiscount && {
+      ownDiscount: lineDiscount.amount,
+      discountKind: lineDiscount.kind,
+    }),
+    addons: { create: [...chosen, ...extras] },
+  };
 }
 
 /**

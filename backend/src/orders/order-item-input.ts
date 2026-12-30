@@ -11,6 +11,8 @@ import {
   type ProductLineInput,
 } from '../common/product-lines.js';
 import { describeReceived } from '../common/received-value.js';
+import { parseItemDiscount } from './discount-input.js';
+import type { DiscountRequest } from './order-discount.js';
 
 const MAX_ORDER_LINES = 50;
 const MAX_ADDONS_PER_LINE = 10;
@@ -34,6 +36,8 @@ export interface OrderItemInput extends ProductLineInput {
   addons: OrderAddonInput[];
   /** Insumos tirados do lanche em todas as unidades da linha; não mudam o preço (2026-10-30). */
   removedSupplyIds: number[];
+  /** Desconto do item (2026-12-30): ausente mantém o salvo, null tira. */
+  discount?: DiscountRequest;
 }
 
 const isAbsent = (value: unknown) => value === undefined || value === null;
@@ -51,10 +55,11 @@ function parseAddon(raw: unknown, where: string, parentQuantity: number) {
     fields.note,
     fields.removedSupplyIds,
     fields.choiceProductId,
+    fields.discount,
   ];
   if (extras.some((extra) => extra !== undefined))
     throw new BadRequestException(
-      `Campo "${where}" inválido: adicional não leva adicionais, observação, retirada nem escolha`,
+      `Campo "${where}" inválido: adicional não leva adicionais, observação, retirada nem escolha, nem desconto (o do item já inclui os adicionais)`,
     );
   const addon = parseProductLine(fields, where);
   if (addon.quantity * parentQuantity <= MAX_ROW_QUANTITY) return addon;
@@ -107,7 +112,14 @@ function parseOrderItem(raw: unknown, index: number): OrderItemInput {
     fields.choiceProductId,
     `${where}.choiceProductId`,
   );
-  return { ...line, note, choiceProductId, addons, removedSupplyIds };
+  return {
+    ...line,
+    note,
+    choiceProductId,
+    addons,
+    removedSupplyIds,
+    ...parseItemDiscount(fields.discount, `${where}.discount`),
+  };
 }
 
 /**

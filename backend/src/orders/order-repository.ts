@@ -1,5 +1,6 @@
 import type { OrderEventInput, OrderEventRecord } from './order-events.js';
 import type { FiadoLedgerReader } from './order-fiado.js';
+import type { OrderDiscount } from './order-discount.js';
 import type { DiningOption, OrderType, PaymentMode } from './order-input.js';
 import type { OrderEntry } from './order-pricing.js';
 import type { OrderStatus } from './order-status.js';
@@ -18,7 +19,7 @@ export interface OrderCustomerSnapshot {
   customerReference: string | null;
 }
 
-/** Pedido pronto para gravar: taxa já resolvida e sempre presente; `amount` = itens + taxa. */
+/** Pedido pronto para gravar: taxa já resolvida e sempre presente; `amount` = itens − descontos + taxa. */
 export interface OrderData extends OrderCustomerSnapshot {
   amount: string;
   /**
@@ -58,6 +59,8 @@ export interface OrderData extends OrderCustomerSnapshot {
   ifoodCommissionPercent: string | null;
   /** Entrega já paga (2026-11-25): só informa o motoboy; nenhum total lê. */
   prepaid: boolean;
+  /** Descontos (2026-12-30), já fora do `amount`; ausente = pedido sem desconto. */
+  discount?: OrderDiscount;
 }
 
 /**
