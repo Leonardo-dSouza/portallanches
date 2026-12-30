@@ -120,15 +120,10 @@ export function useCashDay(cash: CashApi): CashDayState {
   const [day, setDay] = useState<CashDay | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reload = useLatestDayReload(cash, setDay, setError);
+  // Também na volta do Estoque: pelo `reload`, a resposta atrasada não cobre a de um pedido salvo
+  // logo em seguida, e o erro antigo sai da tela.
   useEffect(() => {
-    let active = true;
-    loadCashDay(cash).then(
-      (loaded) => active && setDay(loaded),
-      (failure) => active && setError(errorMessage(failure)),
-    );
-    return () => {
-      active = false;
-    };
-  }, [cash]);
+    void reload();
+  }, [reload]);
   return { day, error, reload };
 }

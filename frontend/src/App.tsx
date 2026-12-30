@@ -2,8 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { RequireAdmin } from './components/RequireAdmin';
 import { RequireAuth } from './components/RequireAuth';
-import { CashierPage } from './pages/CashierPage';
-import { StockPage } from './pages/StockPage';
+import { CashAndStock } from './pages/CashAndStock';
 import { CatalogPage } from './pages/CatalogPage';
 import { HistoryRedirect } from './pages/HistoryRedirect';
 import { AnalyticsPage } from './pages/AnalyticsPage';
@@ -19,8 +18,10 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route path="/" element={<Navigate to="/caixa" replace />} />
-          <Route path="/caixa" element={<CashierPage />} />
-          <Route path="/estoque" element={<StockPage />} />
+          <Route element={<CashAndStock />}>
+            <Route path="/caixa" />
+            <Route path="/estoque" />
+          </Route>
           <Route element={<RequireAdmin />}>
             {/* O Histórico virou a aba Noites da Análise (2026-10-11). */}
             <Route path="/historico" element={<HistoryRedirect />} />

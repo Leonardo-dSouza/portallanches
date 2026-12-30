@@ -16,7 +16,8 @@ interface CashierPageProps {
  */
 export function CashierPage({ today }: CashierPageProps) {
   const [params] = useSearchParams();
-  const [todayKey] = useState(() => today ?? toDateKey(new Date()));
+  // A cada desenho: o Caixa guardado atrás do Estoque passaria o dia com a data de ontem.
+  const todayKey = today ?? toDateKey(new Date());
   // `?data=&gasto=` vem do "Preço a conferir" de Compras (2026-12-04): abre a noite e o gasto.
   const [linked] = useState(() => linkedExpense(params, todayKey));
   const [date, setDate] = useState<string | null>(linked.date);

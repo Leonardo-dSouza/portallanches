@@ -9,7 +9,10 @@ import { useEffect, useState } from 'react';
 export function useNow(intervalMs = 30_000): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), intervalMs);
+    const tick = () => setNow(new Date());
+    // Na volta do Estoque a hora era a de quando o caixa saiu, e o atraso demorava a aparecer.
+    tick();
+    const timer = setInterval(tick, intervalMs);
     return () => clearInterval(timer);
   }, [intervalMs]);
   return now;

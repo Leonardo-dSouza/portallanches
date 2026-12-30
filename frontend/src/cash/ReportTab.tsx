@@ -82,9 +82,13 @@ function ReportBody({ cash, day, onChanged, onClosed }: ReportTabProps) {
   const [report, setReport] = useState<ClosingReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    cash
-      .reportToday()
-      .then(setReport, (failure) => setError(errorMessage(failure)));
+    cash.reportToday().then(
+      (loaded) => {
+        setReport(loaded);
+        setError(null);
+      },
+      (failure) => setError(errorMessage(failure)),
+    );
   }, [cash, day]);
   if (error)
     return (

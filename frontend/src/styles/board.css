@@ -14,10 +14,11 @@
 }
 
 /* ---- Quadro: a tela inteira, sem rolar a página; cada coluna rola sozinha ---- */
-.shell:has(.board-screen[data-fill]) {
+/* Com o Estoque aberto (`.stock-top`), o Caixa guardado segue na página, escondido. */
+.shell:has(.board-screen[data-fill]):not(:has(.stock-top)) {
   @apply flex h-dvh flex-col;
 }
-.shell-main:has(.board-screen[data-fill]) {
+.shell-main:has(.board-screen[data-fill]):not(:has(.stock-top)) {
   @apply min-h-0 w-full flex-1 pb-3;
 }
 .board-screen[data-fill] {
