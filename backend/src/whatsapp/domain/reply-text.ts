@@ -31,9 +31,17 @@ function hardCutAt(text: string, limit: number): number {
   return /[\uD800-\uDBFF]/.test(text[limit - 1]) ? limit - 1 : limit;
 }
 
+/** O fim da última linha que cabe. Uma linha em itálico completa a de cima (o item da nota), e as duas vão juntas. */
+function lastLineEnd(text: string, limit: number): number {
+  const lineEnd = text.lastIndexOf('\n', limit);
+  if (lineEnd <= 0 || text[lineEnd + 1] !== '_') return lineEnd;
+  const before = text.lastIndexOf('\n', lineEnd - 1);
+  return before > 0 ? before : lineEnd;
+}
+
 function cutAtLine(text: string, limit: number): Cut {
   if (text.length <= limit) return { head: text, rest: '' };
-  const lineEnd = text.lastIndexOf('\n', limit);
+  const lineEnd = lastLineEnd(text, limit);
   if (lineEnd <= 0) {
     const at = hardCutAt(text, limit);
     return { head: text.slice(0, at), rest: text.slice(at) };

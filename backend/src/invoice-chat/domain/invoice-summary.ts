@@ -38,10 +38,10 @@ const joinBlocks = (blocks: readonly string[][]): string =>
     .join('\n\n');
 
 /**
- * A primeira mensagem: os itens separados pelo destino, com o número que os comandos usam. Um item por linha, para
- * poder ser cortada em várias mensagens.
+ * A primeira mensagem: os itens separados pelo destino, com o número que os comandos usam. O que entra no estoque
+ * leva o nome do insumo e, embaixo, a descrição do cupom: é onde a pessoa vê uma ligação errada antes de confirmar.
  *
- * @example noteText(draft, summary) // '*Assaí · 30/12 · 19 itens*\n\n*Entra no estoque*\n1) 1 kg · Bacon · 32,90…'
+ * @example noteText(draft, summary) // '*Assaí · 30/12 · 19 itens*\n\n*Entra no estoque*\n1) 1 kg · Bacon · 32,90\n_BACON FAT_…'
  */
 export function noteText(
   { invoice, choices }: NoteInChat,
@@ -51,21 +51,26 @@ export function noteText(
   const entering = stockPositionsOf(choices, summary.stockCandidates);
   const groupOf = ({ position }: NfceItem): string => {
     if (outsidePositions.includes(position)) return 'Fora da lanchonete';
-    if (entering.includes(position)) return 'Entra no estoque';
+    if (entering.includes(position)) return STOCK_GROUP;
     return summary.unlinkedPositions.includes(position)
       ? 'Sem ligação'
       : 'Só no gasto';
   };
   const groups = GROUPS.map((group) => {
     const items = invoice.items.filter((item) => groupOf(item) === group);
-    const lines = items.map((item) => itemLine(item, choices));
+    const lines = items.flatMap((item) =>
+      group === STOCK_GROUP
+        ? stockLines(item, choices, summary)
+        : [itemLine(item, item.description, choices)],
+    );
     return lines.length > 0 ? [`*${group}*`, ...lines] : [];
   });
   return joinBlocks([[titleLine(invoice, summary)], ...groups]);
 }
 
+const STOCK_GROUP = 'Entra no estoque';
 const GROUPS = [
-  'Entra no estoque',
+  STOCK_GROUP,
   'Só no gasto',
   'Sem ligação',
   'Fora da lanchonete',
@@ -114,12 +119,30 @@ function titleLine(
  * O Android transforma "510 12" e "1. 6" em telefone: a quantidade fica longe do número que termina a descrição, e o
  * número do item leva parêntese.
  */
-function itemLine(item: NfceItem, { itemDiscounts }: DraftChoices): string {
-  const { position, description, quantity, unit, total } = item;
+function itemLine(
+  item: NfceItem,
+  name: string,
+  { itemDiscounts }: DraftChoices,
+): string {
+  const { position, quantity, unit, total } = item;
   const own = itemDiscounts.find((d) => d.position === position);
   const discount = own ? ` (desconto ${plainMoney(own.discount)})` : '';
   const amount = `${formatQuantity(quantity)} ${unit.toLowerCase()}`;
-  return `${position}) ${amount} · ${unstyled(description)} · ${plainMoney(total)}${discount}`;
+  return `${position}) ${amount} · ${unstyled(name)} · ${plainMoney(total)}${discount}`;
+}
+
+/** A linha em itálico completa a de cima: o corte em várias mensagens não separa as duas (reply-text.ts do WhatsApp). */
+function stockLines(
+  item: NfceItem,
+  choices: DraftChoices,
+  { stockCandidates }: InvoiceEntrySummary,
+): string[] {
+  const linked = stockCandidates.find((c) => c.position === item.position);
+  const description = unstyled(item.description);
+  return [
+    itemLine(item, linked?.supplyName ?? item.description, choices),
+    ...(description ? [`_${description}_`] : []),
+  ];
 }
 
 const nightLabel = (businessDate: string, today: string): string =>

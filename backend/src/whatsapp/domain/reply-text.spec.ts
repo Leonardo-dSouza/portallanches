@@ -37,6 +37,20 @@ describe('textParts', () => {
     expect(parts.every((part) => part.length <= MESSAGE_MAX_LENGTH)).toBe(true);
     expect(parts.join('\n')).toBe(text);
   });
+
+  it('o corte não separa o item da descrição em itálico, em nenhuma posição', () => {
+    const item = '12) 1 un · Ovo · 11,90\n_OVO BCO EXTRA 20UN_\n';
+    for (let shift = 1; shift <= item.length; shift++) {
+      const text = `${'x'.repeat(shift)}\n${item.repeat(200)}`.trimEnd();
+      const parts = textParts(text);
+      expect(parts.length).toBeGreaterThan(1);
+      expect(parts.every((part) => !part.startsWith('_'))).toBe(true);
+      expect(Math.max(...parts.map((part) => part.length))).toBeLessThanOrEqual(
+        MESSAGE_MAX_LENGTH,
+      );
+      expect(parts.join('\n')).toBe(text);
+    }
+  });
 });
 
 describe('replyMessages', () => {

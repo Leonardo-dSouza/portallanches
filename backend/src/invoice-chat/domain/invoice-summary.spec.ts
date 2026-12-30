@@ -26,7 +26,7 @@ const INVOICE = sampleInvoice({
   issuedAt: new Date('2026-12-22T20:14:11.000Z'),
   discount: '7.86',
   items: [
-    itemOf(1, 'Bacon', '1', '32.90'),
+    itemOf(1, 'BACON FAT EXEMPLO', '1', '32.90'),
     itemOf(2, 'Queijo prato', '2.5', '79.80'),
     itemOf(3, 'Coca 600', '12', '48.00'),
     itemOf(4, 'Pão de forma', '1', '1009.90'),
@@ -76,7 +76,9 @@ describe('noteText', () => {
 
 *Entra no estoque*
 1) 1 kg · Bacon · 32,90
-2) 2,5 kg · Queijo prato · 79,80
+_BACON FAT EXEMPLO_
+2) 2,5 kg · Queijo · 79,80
+_Queijo prato_
 
 *Só no gasto*
 5) 2 kg · Detergente · 5,00
@@ -90,7 +92,7 @@ describe('noteText', () => {
 
   it('item tirado do estoque passa para "Só no gasto"', () => {
     expect(noteOf({ excludedStock: [1, 2] })).toContain(
-      '*Só no gasto*\n1) 1 kg · Bacon · 32,90\n2) ',
+      '*Só no gasto*\n1) 1 kg · BACON FAT EXEMPLO · 32,90\n2) ',
     );
     expect(noteOf({ excludedStock: [1, 2] })).not.toContain('Entra no estoque');
   });
@@ -98,15 +100,22 @@ describe('noteText', () => {
   it('desconto do item aparece na linha dele', () => {
     const itemDiscounts = [{ position: 2, discount: '5.00' }];
     expect(noteOf({ itemDiscounts })).toContain(
-      '2) 2,5 kg · Queijo prato · 79,80 (desconto 5,00)',
+      '2) 2,5 kg · Queijo · 79,80 (desconto 5,00)\n_Queijo prato_',
     );
   });
 
-  it('sinal de negrito no nome não muda a formatação', () => {
-    const items = [itemOf(1, '*OFERTA* PAO_DE_QUEIJO', '1', '9.90')];
-    expect(noteOf({}, { ...INVOICE, items })).toContain(
-      '1) 1 kg · OFERTA PAO DE QUEIJO · 9,90',
+  it('"*" e "_" no nome não mudam a formatação', () => {
+    const items = [1, 3].map((position) =>
+      itemOf(position, '*OFERTA* _PAO_DE_QUEIJO_', '1', '9.90'),
     );
+    const text = noteOf({}, { ...INVOICE, items });
+    expect(text).toContain('1) 1 kg · Bacon · 9,90\n_OFERTA PAO DE QUEIJO_\n');
+    expect(text).toContain('3) 1 kg · OFERTA PAO DE QUEIJO · 9,90');
+  });
+
+  it('descrição só de sinais: fica o insumo, sem itálico vazio', () => {
+    const items = [itemOf(1, '***', '1', '9.90')];
+    expect(noteOf({}, { ...INVOICE, items })).toMatch(/· Bacon · 9,90$/);
   });
 
   it('item no singular', () => {
