@@ -15,11 +15,21 @@ import {
 import { prepaidByDefault } from './prepaid';
 import type { OrderFormState } from './use-order-form';
 
+const IFOOD_DROPPED_DISCOUNTS =
+  'O iFood não aceita desconto: os descontos desta comanda saíram.';
+
+/** Os itens ficam e os descontos saem: sem o aviso, o total subia sem explicação. */
+function warnDroppedDiscounts(ctx: OrderFormContext): void {
+  if (draftTotals(ctx.values, ctx.allLines).discountCents === 0) return;
+  ctx.setNotice(IFOOD_DROPPED_DISCOUNTS);
+}
+
 /** Entre listas de preço (iFood ⇄ balcão/entrega), as linhas digitadas vão para o preço novo. */
 function repriceFor(ctx: OrderFormContext, next: OrderType): void {
   if (samePriceList(ctx.values.type, next)) return;
   const menu = menuForType(ctx.args.menu, next);
   const lines = repricedLines(ctx.items.lines, menu);
+  if (next === 'IFOOD') warnDroppedDiscounts(ctx);
   // O iFood não tem desconto: a API recusaria o pedido.
   ctx.items.reset(next === 'IFOOD' ? withoutDiscounts(lines) : lines);
 }

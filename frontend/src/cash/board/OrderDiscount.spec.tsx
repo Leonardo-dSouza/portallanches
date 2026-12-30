@@ -151,6 +151,25 @@ describe('Desconto na comanda (card 23)', () => {
     expect(screen.getByRole('button', { name: 'Desconto' })).toBeVisible();
     await userEvent.click(screen.getByLabelText(/iFood/));
     expect(screen.queryByRole('button', { name: 'Desconto' })).toBeNull();
+    expect(screen.queryByText(/iFood não aceita desconto/)).toBeNull();
+  });
+
+  // Prova no navegador (2026-12-30): os descontos sumiam sem dizer nada.
+  it('trocar para iFood avisa que os descontos saíram e mantém os itens', async () => {
+    const api = apiFor('ADMIN');
+    api.products = MENU.map((item) => ({ ...item, ifoodPrice: '20.00' }));
+    await openTicket(api);
+    await click('Desconto');
+    await inDialog('Brinde');
+    await inDialog('Aplicar');
+    await inDialog('Concluir');
+    await userEvent.click(screen.getByLabelText(/iFood/));
+    expect(
+      screen.getByText(
+        'O iFood não aceita desconto: os descontos desta comanda saíram.',
+      ),
+    ).toBeVisible();
+    expect(total()).toBe('R$ 60,00');
   });
 });
 
