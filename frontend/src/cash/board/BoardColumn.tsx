@@ -49,7 +49,7 @@ function ColumnHead(props: BoardColumnProps) {
  * Uma coluna de pedidos em preparo, do mais antigo ao mais novo, com a faixa do que a rolagem
  * escondeu em cima e embaixo.
  *
- * @example <BoardColumn title="Entrega" Icon={Truck} wide orders={columns.delivery} … />
+ * @example <BoardColumn title="Entrega" Icon={Motorbike} wide orders={columns.delivery} … />
  */
 export function BoardColumn(props: BoardColumnProps) {
   const { title, wide, empty, orders, day, now, limits, keys } = props;

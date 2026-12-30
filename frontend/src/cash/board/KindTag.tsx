@@ -1,10 +1,10 @@
-import { Smartphone, Store, Truck, type LucideIcon } from 'lucide-react';
+import { Motorbike, Smartphone, Store, type LucideIcon } from 'lucide-react';
 import type { OrderType } from '../../api/types';
 import { ORDER_TYPE_LABEL } from '../order-type-label';
 
 const KIND_ICON: Readonly<Record<OrderType, LucideIcon>> = {
   COUNTER: Store,
-  DELIVERY: Truck,
+  DELIVERY: Motorbike,
   IFOOD: Smartphone,
 };
 

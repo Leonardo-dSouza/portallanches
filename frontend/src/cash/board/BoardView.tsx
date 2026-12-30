@@ -1,4 +1,4 @@
-import { Store, Truck } from 'lucide-react';
+import { Motorbike, Store } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useAppSettings } from '../../settings/app-settings-context';
 import type { CashDay } from '../use-cash-day';
@@ -38,7 +38,7 @@ function useWidthChange(layout: string, onChange: () => void): void {
 }
 
 const PREPARING = [
-  { id: 'delivery', title: 'Entrega', Icon: Truck, wide: true },
+  { id: 'delivery', title: 'Entrega', Icon: Motorbike, wide: true },
   { id: 'counter', title: 'Balcão e iFood', Icon: Store, wide: false },
 ] as const;
 

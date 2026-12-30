@@ -2,8 +2,8 @@ import {
   Check,
   HandCoins,
   ListPlus,
+  Motorbike,
   Store,
-  Truck,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -217,7 +217,7 @@ export function ReceivablesColumn(props: ReceivablesColumnProps) {
         </DueSection>
         <DueSection
           title="Com o motoboy"
-          Icon={Truck}
+          Icon={Motorbike}
           count={due.courier.length}
         >
           {due.courier.map((debt) => (
