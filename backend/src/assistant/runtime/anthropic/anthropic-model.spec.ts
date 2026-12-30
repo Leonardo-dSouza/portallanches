@@ -169,6 +169,23 @@ describe('AnthropicModel', () => {
     expect((await turn.step(options(true))).stop).toBe(expected);
   });
 
+  it('stop_reason schema_enforcement_failed: descarta a resposta e as chamadas, vira falha do provedor', async () => {
+    const { turn, options } = turnWith([
+      {
+        content: [text('pela metade'), TOOL_USE],
+        stopReason: 'schema_enforcement_failed',
+      },
+    ]);
+
+    const failure = await turn.step(options(true)).catch((e: unknown) => e);
+
+    expect(failure).toBeInstanceOf(ModelError);
+    expect(failure).toMatchObject({
+      code: 'PROVIDER_UNAVAILABLE',
+      detail: 'stop_reason=schema_enforcement_failed',
+    });
+  });
+
   it.each([
     [429, 'rate_limit_error', 'PROVIDER_LIMIT'],
     [402, 'billing_error', 'PROVIDER_NO_CREDIT'],

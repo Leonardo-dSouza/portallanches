@@ -1,10 +1,11 @@
-// Conversões entre a porta `AssistantModel` e o formato da Messages API (SDK 1.20.0, skill claude-api).
+// Conversões entre a porta `AssistantModel` e o formato da Messages API (SDK 1.25.0, skill claude-api).
 import type Anthropic from '@anthropic-ai/sdk';
-import type {
-  ChatMessage,
-  ModelRequest,
-  ModelToolResult,
-  StepStop,
+import {
+  ModelError,
+  type ChatMessage,
+  type ModelRequest,
+  type ModelToolResult,
+  type StepStop,
 } from '../../contracts/assistant-model.js';
 import type { ToolDefinition } from '../../contracts/assistant-tool.js';
 import type { TokenUsage } from '../../contracts/token-usage.js';
@@ -58,7 +59,10 @@ export function toToolResults(
   };
 }
 
-const STOPS: Record<Anthropic.StopReason, StepStop> = {
+/** Parada em que a API manda descartar a resposta inteira, sem rodar as ferramentas dela. */
+type DiscardedStop = 'schema_enforcement_failed';
+
+const STOPS: Record<Exclude<Anthropic.StopReason, DiscardedStop>, StepStop> = {
   end_turn: 'end',
   stop_sequence: 'end',
   pause_turn: 'end',
@@ -68,8 +72,18 @@ const STOPS: Record<Anthropic.StopReason, StepStop> = {
   refusal: 'refusal',
 };
 
+/**
+ * `schema_enforcement_failed` (SDK 1.24.0): a saída não bateu com o esquema. Só vem com `strict` ou formato de
+ * saída, que não usamos, em modelos depois do Claude 5.5; se vier, é falha do provedor, nunca resposta.
+ *
+ * @example toStepStop('end_turn') // 'end'
+ */
 export function toStepStop(reason: Anthropic.StopReason | null): StepStop {
-  return reason === null ? 'end' : STOPS[reason];
+  if (reason === null) return 'end';
+  if (reason === 'schema_enforcement_failed') {
+    throw new ModelError('PROVIDER_UNAVAILABLE', `stop_reason=${reason}`);
+  }
+  return STOPS[reason];
 }
 
 export function toTokenUsage(usage: Anthropic.Usage): TokenUsage {
