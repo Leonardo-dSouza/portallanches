@@ -29,6 +29,8 @@ describe('parseInvoiceCommand', () => {
     ['confirmar', { kind: 'confirm' }],
     ['cancelar', { kind: 'cancel' }],
     ['ajuda', { kind: 'help' }],
+    ['ligar', { kind: 'link', position: null }],
+    ['ligar o item 4', { kind: 'link', position: 4 }],
     ['itens', { kind: 'listItems' }],
     [
       'desconto no item 12 3,60',
@@ -137,6 +139,7 @@ Use o número do item. Vários descontos: um por linha.
 *fora 4*: o item 4 não é da lanchonete
 *desconto 2 5,00*: R$ 5,00 de desconto no item 2
 *sem estoque 2*: o item 2 não entra no estoque
+*ligar 4*: diz qual insumo é o item 4
 *tipo*: mostra os tipos; tipo 2 escolhe
 *dia 22/12*: muda a noite
 *itens*: mostra a lista de novo
@@ -148,7 +151,7 @@ Tudo certo? Escreva *confirmar*.`);
   });
 
   it('todo exemplo funciona como comando', () => {
-    expect(examples).toHaveLength(11);
+    expect(examples).toHaveLength(12);
     for (const example of [...examples, 'tipo 2'])
       expect(parseInvoiceCommand(example)).toMatchObject({
         kind: expect.not.stringMatching('incomplete'),

@@ -44,12 +44,21 @@ const LINK = z.object({
   replaces: z.number().int().nullable(),
 });
 
+const LINKING = z.object({
+  queue: z.array(POSITION),
+  done: z.array(POSITION),
+  supplyId: z.number().int().nullable(),
+  until: z.iso.datetime(),
+});
+
 const CHOICES = z.object({
   outsidePositions: z.array(POSITION),
   itemDiscounts: z.array(z.object({ position: POSITION, discount: MONEY })),
   excludedStock: z.array(POSITION),
   // Com valor padrão: a nota aberta na versão anterior continua valendo.
   links: z.array(LINK).default([]),
+  skippedCodes: z.array(z.string()).default([]),
+  linking: LINKING.nullable().default(null),
   expenseTypeId: z.number().int().nullable(),
   description: z.string(),
   businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

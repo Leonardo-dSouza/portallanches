@@ -8,6 +8,8 @@ export type InvoiceCommand =
   | { kind: 'listTypes' }
   | { kind: 'listItems' }
   | { kind: 'type'; choice: number }
+  /** Sem posição: todos os que faltam. */
+  | { kind: 'link'; position: number | null }
   | { kind: 'date'; day: number; month: number }
   | { kind: 'confirm' }
   | { kind: 'cancel' }

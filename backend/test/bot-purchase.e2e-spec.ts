@@ -4,6 +4,7 @@ import {
   BOT_ACTIONS,
   type ActionReply,
   type BotActions,
+  type ChatMoment,
 } from '../src/bot-actions/bot-actions.api.js';
 import { BotActionsModule } from '../src/bot-actions/bot-actions.module.js';
 import { ExpenseService } from '../src/expenses/expense.service.js';
@@ -16,7 +17,11 @@ import { StockService } from '../src/stock/stock.service.js';
 // memória. Só roda num banco próprio, com "provas" no nome, porque apaga e cria dados:
 //   DATABASE_URL=…/portallanches_bot_provas npx vitest run --config vitest.config.e2e.ts test/bot-purchase.e2e-spec.ts
 const PROOF_DATABASE = /\/[^/?]*provas(?:\?|$)/;
-const MOMENT = { openInvoices: 0, sparing: false };
+const MOMENT: ChatMoment = {
+  openInvoices: 0,
+  invoiceAskedUntil: null,
+  sparing: false,
+};
 const ONE_ITEM =
   'comprei 2 caixas refrigerante prova 2 l 90 no Mercado Exemplo desconto 10';
 

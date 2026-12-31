@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { packageGuesses, suggestSupplies } from './supply-suggestion.js';
+import {
+  packageGuesses,
+  suggestSupplies,
+  suppliesNamed,
+} from './supply-suggestion.js';
 
 const supply = (id: number, name: string, knownAs: string[] = []) => ({
   id,
@@ -44,6 +48,26 @@ describe('suggestSupplies', () => {
   it('empate fica na ordem recebida', () => {
     const twins = [supply(9, 'Gelo'), supply(8, 'Gelo')];
     expect(suggestSupplies('GELO', twins, 2)).toEqual([9, 8]);
+  });
+});
+
+describe('suppliesNamed', () => {
+  const named = (text: string) => suppliesNamed(text, CATALOG);
+
+  it('nome exato vem sozinho, sem ligar para acento, maiúscula e espaço no tamanho', () => {
+    expect(named('AGUA COM GAS 500 ML')).toEqual([5]);
+    expect(named('queijo')).toEqual([7]);
+  });
+
+  it('parte do nome traz todos os que servem', () => {
+    expect(named('copo')).toEqual([1, 2]);
+    expect(named('água')).toEqual([5, 6]);
+  });
+
+  it('"com" não vira "sem", e palavra a mais não serve', () => {
+    expect(named('agua com gas')).toEqual([5]);
+    expect(named('copo azul')).toEqual([]);
+    expect(named('...')).toEqual([]);
   });
 });
 

@@ -146,7 +146,12 @@ describe('PrismaInvoiceDraftRepository', () => {
 
   it('nota aberta na versão anterior, sem as ligações, continua valendo', async () => {
     const { drafts, table } = await withDraft();
-    const { links: _links, ...old } = choicesOf();
+    const {
+      links: _links,
+      skippedCodes: _skips,
+      linking: _linking,
+      ...old
+    } = choicesOf();
     table.rows[0].choices = old;
     expect((await drafts.current(1))?.choices).toEqual(choicesOf());
   });

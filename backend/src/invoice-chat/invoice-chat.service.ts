@@ -17,6 +17,7 @@ import {
   ALREADY_OPEN,
   CLOSED_INVOICE,
   FAILED_INVOICE,
+  LINK_CHANGED,
   NEXT_UNSEEN,
   NO_OPEN_INVOICE,
   OLD_BUTTON,
@@ -49,6 +50,8 @@ import {
 import type { InvoiceChat, InvoiceReply } from './invoice-chat.api.js';
 import { InvoiceIntakeService } from './invoice-intake.service.js';
 import { InvoiceViewService } from './invoice-view.service.js';
+import { LinkChatService } from './link-chat.service.js';
+import { LinkItemsService } from './link-items.service.js';
 import {
   INVOICE_DRAFTS,
   type InvoiceDraftRepository,
@@ -74,6 +77,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     @Inject(INVOICE_DRAFTS) private readonly drafts: InvoiceDraftRepository,
     @Inject(InvoiceViewService) private readonly view: InvoiceViewService,
     @Inject(SaveInvoiceService) private readonly saver: SaveInvoiceService,
+    @Inject(LinkItemsService) private readonly links: LinkItemsService,
+    @Inject(LinkChatService) private readonly linkChat: LinkChatService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(INVOICE_CHAT_LOG) private readonly log: InvoiceChatLog,
   ) {}
@@ -123,6 +128,11 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     text: string,
   ): Promise<InvoiceReply | null> {
     const message = readInvoiceMessage(text);
+    // Com a pergunta da ligação aberta, o que não é comando pode ser o nome do insumo.
+    if (!message || message.kind === 'unclear') {
+      const linked = await this.linkChat.typed(user, text);
+      if (linked) return linked;
+    }
     switch (message?.kind) {
       case 'receipt':
         return plainReply(PASTED_RECEIPT);
@@ -171,10 +181,11 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       const isCurrent =
         pressed.draftId === draft.id && pressed.version === draft.version;
       if (!isCurrent)
-        return prefixed(OLD_BUTTON, await this.view.summaryOf(user, draft));
-      return pressed.action === 'confirmar'
-        ? this.confirm(user, draft)
-        : this.cancel(user, draft);
+        return prefixed(OLD_BUTTON, await this.linkChat.present(user, draft));
+      if (pressed.action === 'confirmar') return this.confirm(user, draft);
+      return pressed.action === 'cancelar'
+        ? this.cancel(user, draft)
+        : this.linkChat.press(user, draft, pressed);
     });
   }
 
@@ -183,6 +194,13 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
    */
   openCount({ id }: SessionUser): Promise<number> {
     return this.drafts.openCount(id);
+  }
+
+  /**
+   * @example await chat.askingUntil(user) // '2026-12-31T18:10:00.000Z', ou null sem pergunta
+   */
+  askingUntil(user: SessionUser): Promise<string | null> {
+    return this.linkChat.askingUntil(user);
   }
 
   /** Só o motivo de um 4xx chega à pessoa; o resto pode trazer dado do banco e vira texto fixo. */
@@ -221,6 +239,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       itemDiscounts: [],
       excludedStock: [],
       links: [],
+      skippedCodes: await this.links.skippedCodes(invoice),
+      linking: null,
     };
     const result = await this.drafts.add(user.id, invoice, choices);
     if (result === 'already_open')
@@ -247,6 +267,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
         return plainReply(typeListText(await this.entry.activeTypes()));
       case 'listItems':
         return plainReply(await this.view.itemsOf(draft));
+      case 'link':
+        return this.linkChat.start(user, draft, command.position);
       case 'incomplete':
         return plainReply(`Faltou completar. Exemplo: ${command.example}`);
       default:
@@ -279,7 +301,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       this.view.today(user),
       this.entry.activeTypes(),
     ]);
-    const choices = change({ today, types });
+    // A correção mostra o resumo de novo: as perguntas de ligação voltam pelo botão dele.
+    const choices = { ...change({ today, types }), linking: null };
     const saved = await this.drafts.saveChoices(draft, choices);
     return this.view.summaryOf(user, saved, draft.choices);
   }
@@ -295,10 +318,22 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
         'Falta escolher o tipo antes de confirmar.',
         plainReply(typeListText(types)),
       );
+    const current = await this.links.withoutStale(draft);
+    if (current) return this.showChanged(user, draft, current);
     const claimed = await this.drafts.claim(draft.id, draft.version);
     if (!claimed) return this.currentOr(user);
     const saved = await this.saver.save(user, draft, expenseTypeId);
     return this.withNext(user, saved);
+  }
+
+  /** Alguém ligou um item em Compras durante a conversa: vale o de lá, e a pessoa confere de novo. */
+  private async showChanged(
+    user: SessionUser,
+    draft: InvoiceDraft,
+    choices: DraftChoices,
+  ): Promise<InvoiceReply> {
+    const saved = await this.drafts.saveChoices(draft, choices);
+    return prefixed(LINK_CHANGED, await this.view.withItems(user, saved));
   }
 
   private async cancel(
@@ -346,7 +381,7 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
   private async currentOr(user: SessionUser): Promise<InvoiceReply> {
     const draft = await this.drafts.current(user.id);
     return draft
-      ? this.view.summaryOf(user, draft)
+      ? this.linkChat.present(user, draft)
       : plainReply(CLOSED_INVOICE);
   }
 

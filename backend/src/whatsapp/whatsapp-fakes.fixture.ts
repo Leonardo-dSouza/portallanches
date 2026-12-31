@@ -249,9 +249,14 @@ export class FakeInvoiceChat implements InvoiceChat {
   /** A SEFAZ caiu na primeira tentativa. */
   waits = false;
   open = 0;
+  askedUntil: string | null = null;
 
   async openCount(): Promise<number> {
     return this.open;
+  }
+
+  async askingUntil(): Promise<string | null> {
+    return this.askedUntil;
   }
 
   async photo(

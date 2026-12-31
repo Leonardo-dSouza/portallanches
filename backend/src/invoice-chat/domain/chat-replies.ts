@@ -8,6 +8,8 @@ export const FAILED_INVOICE =
   'Não consegui tratar a nota agora. Tente de novo daqui a pouco.';
 export const OLD_BUTTON = 'Esse botão era de um resumo antigo. O atual é este:';
 export const ALREADY_OPEN = 'Essa nota já está aberta:';
+export const LINK_CHANGED =
+  'Um item foi ligado em Compras durante a conversa, e vale o que está lá. Nada foi gravado, confira de novo:';
 export const NEXT_UNSEEN =
   'Esta é a próxima nota. Confira antes de confirmar ou cancelar:';
 export const ALL_OUTSIDE =
@@ -17,36 +19,71 @@ export const ALL_OUTSIDE =
 export const PASTED_RECEIPT =
   'Isso parece um cupom colado. Ainda não lanço nota por texto, e nada foi gravado.\n\nMande a foto do QR Code do cupom ou escreva o gasto, como:\ngastei 35,90 no Mercado Exemplo';
 
-const BUTTON_ID = /^nota:(confirmar|cancelar):(\d{1,9}):(\d{1,9})$/;
+const ACTIONS = [
+  'confirmar',
+  'cancelar',
+  'ligar',
+  'insumo',
+  'embalagem',
+  'pular',
+  'fora',
+  'parar',
+] as const;
 
-/** O toque num botão: a ação e o resumo em que ele estava. */
+export type InvoiceButtonAction = (typeof ACTIONS)[number];
+
+const BUTTON_ID = new RegExp(
+  `^nota:(${ACTIONS.join('|')}):(\\d{1,9}):(\\d{1,9})(?::([\\d.]{1,12}))?$`,
+);
+
+/** O toque num botão ou numa linha de lista: a ação e o resumo em que ele estava. */
 export interface PressedButton {
-  action: 'confirmar' | 'cancelar';
+  action: InvoiceButtonAction;
   draftId: number;
   version: number;
+  /** O insumo ou a quantidade escolhida; vazio nas outras ações. */
+  value: string;
 }
 
 /**
- * @example parseButton('nota:confirmar:5:2') // { action: 'confirmar', draftId: 5, version: 2 }
+ * @example parseButton('nota:insumo:5:2:31') // { action: 'insumo', draftId: 5, version: 2, value: '31' }
  */
 export function parseButton(id: string): PressedButton | null {
   const match = BUTTON_ID.exec(id);
   if (!match) return null;
-  const [, action, draftId, version] = match;
+  const [, action, draftId, version, value = ''] = match;
   return {
-    action: action as PressedButton['action'],
+    action: action as InvoiceButtonAction,
     draftId: Number(draftId),
     version: Number(version),
+    value,
   };
 }
 
-/** Os dois botões do resumo, presos à versão dele. */
-export const buttonsOf = ({
-  id,
-  version,
-}: InvoiceDraft): InvoiceReply['buttons'] => [
-  { id: `nota:confirmar:${id}:${version}`, title: 'Confirmar' },
-  { id: `nota:cancelar:${id}:${version}`, title: 'Cancelar' },
+/**
+ * @example invoiceButtonId({ id: 5, version: 2 }, 'insumo', '31') // 'nota:insumo:5:2:31'
+ */
+export const invoiceButtonId = (
+  { id, version }: Pick<InvoiceDraft, 'id' | 'version'>,
+  action: InvoiceButtonAction,
+  value = '',
+): string => `nota:${action}:${id}:${version}${value ? `:${value}` : ''}`;
+
+/** Os botões do resumo, presos à versão dele; "Ligar itens" só com o que ligar. */
+export const buttonsOf = (
+  draft: InvoiceDraft,
+  linkable: number,
+): InvoiceReply['buttons'] => [
+  { id: invoiceButtonId(draft, 'confirmar'), title: 'Confirmar' },
+  ...(linkable > 0
+    ? [
+        {
+          id: invoiceButtonId(draft, 'ligar'),
+          title: `Ligar itens (${linkable})`,
+        },
+      ]
+    : []),
+  { id: invoiceButtonId(draft, 'cancelar'), title: 'Cancelar' },
 ];
 
 /** Resposta só de texto. */
@@ -83,13 +120,20 @@ export function typeListText(types: readonly { name: string }[]): string {
 }
 
 /**
+ * `leftUnlinked`: itens que faltavam quando a pessoa confirmou no meio da ligação.
+ *
  * @example savedText({ id: 152, amount: '370.50' }, ['Bacon']) // 'Gasto #152 gravado: R$ 370,50. Estoque: Bacon.'
  */
 export function savedText(
   expense: { id: number; amount: string },
   supplies: readonly string[],
+  leftUnlinked = 0,
 ): string {
   const names = [...new Set(supplies)].join(', ');
   const stock = names ? `Estoque: ${names}.` : 'Nada entrou no estoque.';
-  return `Gasto #${expense.id} gravado: ${brl(expense.amount)}. ${stock}`;
+  const left =
+    leftUnlinked === 1
+      ? ' 1 item ficou sem ligação.'
+      : ` ${leftUnlinked} itens ficaram sem ligação.`;
+  return `Gasto #${expense.id} gravado: ${brl(expense.amount)}. ${stock}${leftUnlinked > 0 ? left : ''}`;
 }

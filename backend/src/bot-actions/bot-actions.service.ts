@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
+import { isAnswer } from '../common/short-answer.js';
 import { CLOCK, type Clock } from '../common/clock.js';
 import {
   BOT_ACTION_LOG,
@@ -26,7 +27,7 @@ import {
 } from './domain/menu.js';
 import { isNameless } from './domain/new-expense.js';
 import { yesOrNo } from './domain/yes-no.js';
-import { isAnswer, parseEdit, type TypedEdit } from './domain/typed-answer.js';
+import { parseEdit, type TypedEdit } from './domain/typed-answer.js';
 import { ExpenseChatService } from './expense-chat.service.js';
 import {
   ACTION_DRAFTS,
@@ -70,6 +71,15 @@ function waitingOf(open: ActionDraft[], now: Date): ActionDraft | null {
     null,
   );
 }
+
+/** Entre a pergunta do lançamento e a da nota, o texto responde à última feita: as duas esperam o mesmo tempo. */
+const lastAsked = (
+  waiting: ActionDraft | null,
+  { invoiceAskedUntil }: ChatMoment,
+): ActionDraft | null =>
+  (waiting?.details.asked?.until ?? '') > (invoiceAskedUntil ?? '')
+    ? waiting
+    : null;
 
 /** Quem responde em até 4 linhas curtas; mais do que isso é texto colado, e fica como veio. */
 function inOneLine(text: string): string {
@@ -122,7 +132,7 @@ export class BotActionsService implements BotActions {
     { open, moment }: Omit<OpenChat, 'waiting'>,
   ): Promise<ActionReply | null> {
     const { sparing } = moment;
-    const waiting = waitingOf(open, this.clock());
+    const waiting = lastAsked(waitingOf(open, this.clock()), moment);
     const current = isOnlyOpening(text) && this.currentOf(open);
     // "Quero lançar" no meio de um gasto pede para seguir com ele, e não é o nome do item nem um gasto novo.
     if (current) return this.expenses.present(user, current, sparing);

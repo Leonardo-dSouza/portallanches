@@ -17,6 +17,14 @@ import type { InvoiceChatLogEntry } from './invoice-chat-log.js';
 import { InvoiceChatService } from './invoice-chat.service.js';
 import { InvoiceIntakeService } from './invoice-intake.service.js';
 import { InvoiceViewService } from './invoice-view.service.js';
+import type { InvoiceSupplyLink } from '../purchases/invoice-stock-entry.js';
+import type {
+  InvoiceLinking,
+  ItemLinkDecisions,
+  LinkableSupply,
+} from '../purchases/purchases.api.js';
+import { LinkChatService } from './link-chat.service.js';
+import { LinkItemsService } from './link-items.service.js';
 import { SaveInvoiceService } from './save-invoice.service.js';
 import type { InvoiceDraftRepository } from './persistence/invoice-draft-repository.js';
 import type { QrReader } from './qr/qr-reader.js';
@@ -41,6 +49,8 @@ export const choicesOf = (
   itemDiscounts: [],
   excludedStock: [],
   links: [],
+  skippedCodes: [],
+  linking: null,
   expenseTypeId: 3,
   description: 'Mercado Exemplo',
   businessDate: '2026-12-23',
@@ -138,6 +148,63 @@ export class FakeInvoiceDrafts implements InvoiceDraftRepository {
   }
 }
 
+export const supplyOf = (
+  id: number,
+  name: string,
+  change: Partial<LinkableSupply> = {},
+): LinkableSupply => ({
+  id,
+  name,
+  countUnit: 'un',
+  deductOnSale: true,
+  knownAs: [],
+  packages: [],
+  ...change,
+});
+
+/** Ligações em memória, na mesma lista que os gastos leem: gravada, ela vale na próxima nota. */
+export class FakeInvoiceLinking implements InvoiceLinking {
+  supplies = [
+    supplyOf(10, 'Bacon', { countUnit: 'kg' }),
+    supplyOf(31, 'Refrigerante cola 2L', {
+      packages: [{ name: 'Fardo', quantity: '6' }],
+    }),
+    supplyOf(32, 'Refrigerante cola lata'),
+    supplyOf(33, 'Caixa térmica', { deductOnSale: false }),
+    supplyOf(34, 'Queijo prato', { countUnit: 'kg' }),
+  ];
+  readonly skips = new Set<string>();
+
+  constructor(
+    private readonly links: (InvoiceSupplyLink & { cnpjRoot: string })[],
+  ) {}
+
+  async linkableSupplies() {
+    return this.supplies;
+  }
+
+  async storedLinks(cnpjRoot: string, codes: string[]) {
+    return this.links.filter(
+      (link) => link.cnpjRoot === cnpjRoot && codes.includes(link.code),
+    );
+  }
+
+  async skippedCodes(_cnpjRoot: string, codes: string[]) {
+    return codes.filter((code) => this.skips.has(code));
+  }
+
+  async saveAll(_tx: unknown, decisions: ItemLinkDecisions): Promise<void> {
+    const { cnpjRoot, links, skippedCodes } = decisions;
+    for (const { productName: _name, replaces: _old, ...link } of links) {
+      const at = this.links.findIndex(({ code }) => code === link.code);
+      if (at >= 0) this.links.splice(at, 1);
+      this.links.push({ ...link, cnpjRoot });
+      this.skips.delete(link.code);
+    }
+    for (const code of skippedCodes) this.skips.add(code);
+  }
+}
+
 /** Bacon (item 1) ligado a insumo com estoque no mercado da nota de exemplo. */
 const BACON_LINK = {
   cnpjRoot: '11222333',
@@ -178,14 +245,19 @@ export function buildInvoiceChat() {
   );
   const intake = new InvoiceIntakeService(qr, patient, entry);
   const log: InvoiceChatLogEntry[] = [];
+  const linking = new FakeInvoiceLinking(repo.stockLinks);
+  const links = new LinkItemsService(linking, clock);
+  const view = new InvoiceViewService(entry, closings);
   const chat = new InvoiceChatService(
     intake,
     entry,
     drafts,
-    new InvoiceViewService(entry, closings),
-    new SaveInvoiceService(entry, drafts),
+    view,
+    new SaveInvoiceService(entry, drafts, links),
+    links,
+    new LinkChatService(drafts, links, view, clock),
     clock,
     (e) => log.push(e),
   );
-  return { chat, repo, pages, entry, drafts, qr, log, time };
+  return { chat, repo, pages, entry, drafts, qr, log, time, linking };
 }

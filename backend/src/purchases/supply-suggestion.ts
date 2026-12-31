@@ -101,6 +101,38 @@ export function suggestSupplies(
     .map(({ id }) => id);
 }
 
+const JOINERS = new Set(['de', 'da', 'do']);
+
+const nameWords = (text: string): string[] =>
+  plain(text)
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word !== '' && !JOINERS.has(word));
+
+/**
+ * Os insumos que a pessoa pode ter escrito: todas as palavras dela estão no nome. O nome exato vem sozinho. "com" e
+ * "sem" contam aqui: água com gás não é água sem gás.
+ *
+ * @example suppliesNamed('coca 2 litros', [{ id: 5, name: 'Coca 2L' }]) // [5]
+ */
+export function suppliesNamed(
+  text: string,
+  supplies: readonly Pick<KnownSupply, 'id' | 'name'>[],
+): number[] {
+  const typed = nameWords(text);
+  if (typed.length === 0) return [];
+  const named = supplies.map(({ id, name }) => ({
+    id,
+    words: nameWords(name),
+  }));
+  const exact = named.find(({ words }) => words.join(' ') === typed.join(' '));
+  if (exact) return [exact.id];
+  return named
+    .filter(({ words }) =>
+      typed.every((word) => words.some((other) => isSameWord(word, other))),
+    )
+    .map(({ id }) => id);
+}
+
 const COUNT = /(\d{1,4})\s*(?:unidades?|unid|und|un)(?![a-z])/;
 const PACK_OF = /(?<![a-z])c\/\s*(\d{1,4})(?![\d.,]|\s*(?:ml|l|kg|g)(?![a-z]))/;
 const MEASURES: Readonly<Record<string, { whole: RegExp; small: RegExp }>> = {

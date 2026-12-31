@@ -17,11 +17,26 @@ export interface DraftChoices {
   excludedStock: number[];
   /** Ligações escolhidas na conversa; gravadas só no Confirmar, junto com o gasto. */
   links: ChosenLink[];
+  /** Códigos que a pessoa mandou não ligar nesta loja, agora ou em outra nota. */
+  skippedCodes: string[];
+  /** Nulo: nenhuma pergunta de ligação aberta. */
+  linking: LinkingStep | null;
   /** Nulo: mercado novo, ainda sem tipo escolhido. */
   expenseTypeId: number | null;
   description: string;
   /** Noite do gasto, fixada na leitura: passar da meia-noite não muda o dia calado. */
   businessDate: string;
+}
+
+/** Perguntas de ligação em andamento, uma por item. */
+export interface LinkingStep {
+  /** Itens que faltam; o primeiro é o da pergunta atual. */
+  queue: number[];
+  done: number[];
+  /** Nulo: pergunta o insumo. Escolhido, pergunta quanto vem em cada unidade. */
+  supplyId: number | null;
+  /** Até quando um texto escrito vale como resposta. */
+  until: string;
 }
 
 /** Nota lida, à espera da confirmação. */

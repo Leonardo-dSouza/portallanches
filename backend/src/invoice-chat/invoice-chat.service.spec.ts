@@ -44,7 +44,7 @@ async function readyToConfirm() {
 }
 
 describe('InvoiceChatService: abrir a nota', () => {
-  it('foto boa: a lista e, depois, as informações com Confirmar e Cancelar', async () => {
+  it('foto boa: a lista e, depois, as informações com os três botões', async () => {
     const reply = await build().photo();
     expect(reply.note).toMatch(/^\*Exemplo · 18\/10 · 3 itens\*\n/);
     expect(reply.note).toContain('*Entra no estoque*\n1) ');
@@ -52,6 +52,7 @@ describe('InvoiceChatService: abrir a nota', () => {
     expect(reply.text).toContain('Noite: hoje (22/09)');
     expect(reply.buttons).toEqual([
       { id: 'nota:confirmar:1:1', title: 'Confirmar' },
+      { id: 'nota:ligar:1:1', title: 'Ligar itens (2)' },
       { id: 'nota:cancelar:1:1', title: 'Cancelar' },
     ]);
   });
@@ -388,7 +389,7 @@ describe('InvoiceChatService: botões', () => {
 
   it('Cancelar apaga a nota', async () => {
     const { chat, summary, drafts } = await readyToConfirm();
-    const reply = await chat.button(DONO, summary.buttons[1].id);
+    const reply = await chat.button(DONO, summary.buttons[2].id);
     expect(reply.text).toBe('Nota de Exemplo cancelada.');
     expect(drafts.rows).toEqual([]);
   });

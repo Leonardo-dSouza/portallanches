@@ -78,13 +78,13 @@ export class SendReplyService {
   }
 
   /**
-   * Resposta da nota: a lista de itens, se houver, e depois o texto com os botões. O menu do assistente continua
+   * Resposta da nota: a lista de itens, se houver, e depois o texto com os botões ou a lista de escolhas. O menu do assistente continua
    * valendo.
    *
    * @example await replies.sendInvoice(target, { note: '*Exemplo · 18/10 · …', text: '*Total: …', buttons })
    */
   sendInvoice(target: ReplyTarget, reply: InvoiceReply): Promise<void> {
-    return this.sendWithButtons(target, reply, INVOICE_AFTER_TEXT);
+    return this.sendReply(target, reply, INVOICE_AFTER_TEXT);
   }
 
   /**
@@ -92,19 +92,27 @@ export class SendReplyService {
    *
    * @example await replies.sendAction(target, { text: 'Qual item é?', buttons: [], list })
    */
-  async sendAction(target: ReplyTarget, reply: ActionReply): Promise<void> {
-    const { text, list } = reply;
-    if (!list) return this.sendWithButtons(target, reply, ACTION_AFTER_TEXT);
-    const warning = await this.warningFor(1);
-    const body = warning ? `${text}\n\n${warning}` : text;
-    await this.deliver(target, () =>
-      this.sender.sendList(target.phone, body, list),
-    );
+  sendAction(target: ReplyTarget, reply: ActionReply): Promise<void> {
+    return this.sendReply(target, reply, ACTION_AFTER_TEXT);
   }
 
   /** Quanto resta das mensagens grátis do mês. */
   async allowance(): Promise<Allowance> {
     return allowanceOf(await this.sentThisMonth());
+  }
+
+  private async sendReply(
+    target: ReplyTarget,
+    reply: InvoiceReply,
+    askedAfter: string,
+  ): Promise<void> {
+    const { text, list } = reply;
+    if (!list) return this.sendWithButtons(target, reply, askedAfter);
+    const warning = await this.warningFor(1);
+    const body = warning ? `${text}\n\n${warning}` : text;
+    await this.deliver(target, () =>
+      this.sender.sendList(target.phone, body, list),
+    );
   }
 
   private async sendWithButtons(

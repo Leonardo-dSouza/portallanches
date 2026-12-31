@@ -28,9 +28,6 @@ const ACTION_ID = new RegExp(
   `^${ACTION_PREFIX}(${VERBS.join('|')}):(\\d{1,9}):(\\d{1,9})(?::(.{0,200}))?$`,
   'u',
 );
-const TITLE_MAX = 24;
-const BUTTON_MAX = 20;
-const DESCRIPTION_MAX = 72;
 
 type DraftRef = Pick<ActionDraft, 'id' | 'version'>;
 
@@ -58,24 +55,6 @@ export function parseAction(id: string): PressedAction | null {
     value,
   };
 }
-
-const cut = (text: string, max: number): string =>
-  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
-
-/** Linha de lista; o nome que não cabe no título vai inteiro na descrição. */
-export function listRow(id: string, name: string): ActionChoice {
-  const title = cut(name, TITLE_MAX);
-  if (title === name) return { id, title };
-  return { id, title, description: cut(name, DESCRIPTION_MAX) };
-}
-
-/**
- * @example choiceButton('acao:lugar:5:2:Mercado', 'Mercado') // { id: 'acao:lugar:5:2:Mercado', title: 'Mercado' }
- */
-export const choiceButton = (id: string, title: string): ActionChoice => ({
-  id,
-  title: cut(title, BUTTON_MAX),
-});
 
 /** Os três botões do resumo, presos à versão dele. */
 export const summaryButtons = (draft: DraftRef): ActionChoice[] => [

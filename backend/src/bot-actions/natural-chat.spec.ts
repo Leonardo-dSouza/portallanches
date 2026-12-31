@@ -328,3 +328,28 @@ describe('do menu e do começo em branco', () => {
     expect(await chat.say('6 coca 2l no mercado exemplo')).toBe(SUMMARY);
   });
 });
+
+describe('pergunta da nota e do lançamento abertas juntas', () => {
+  const asking = async () => {
+    const chat = new ChatScene();
+    chat.moment.openInvoices = 1;
+    expect(await chat.say('gasto gelo 20')).toContain('lugar');
+    return chat;
+  };
+
+  it('a nota perguntou por último: o nome do insumo não vira lugar', async () => {
+    const chat = await asking();
+    chat.moment.invoiceAskedUntil = new Date(
+      chat.now.getTime() + 11 * 60 * 1000,
+    ).toISOString();
+    expect(await chat.say('água com gás')).toBe('');
+  });
+
+  it('o lançamento perguntou por último: a resposta é dele', async () => {
+    const chat = await asking();
+    chat.moment.invoiceAskedUntil = new Date(
+      chat.now.getTime() + 5 * 60 * 1000,
+    ).toISOString();
+    expect(await chat.say('Mercado Exemplo')).not.toBe('');
+  });
+});

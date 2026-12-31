@@ -46,6 +46,7 @@ export class ActionMessageService {
     }
     const moment = {
       openInvoices: await this.invoices.openCount(user),
+      invoiceAskedUntil: await this.invoices.askingUntil(user),
       sparing: (await this.replies.allowance()) !== 'free',
     };
     return buttonId === null

@@ -69,6 +69,12 @@ function readDate(rest: string): InvoiceCommand | null {
   return { kind: 'date', day: Number(match[1]), month: Number(match[2]) };
 }
 
+function readLink(rest: string): InvoiceCommand | null {
+  if (rest === '') return { kind: 'link', position: null };
+  if (!/^\d{1,3}$/.test(rest)) return null;
+  return { kind: 'link', position: Number(rest) };
+}
+
 /** Os comandos da nota, na ordem da ajuda. */
 export const COMMANDS: readonly CommandEntry[] = [
   {
@@ -129,6 +135,13 @@ export const COMMANDS: readonly CommandEntry[] = [
     ],
     example: 'com estoque 2',
     read: marksStock('withStock'),
+  },
+  {
+    word: 'ligar',
+    aboutItems: true,
+    lines: [{ example: 'ligar 4', meaning: 'diz qual insumo é o item 4' }],
+    example: 'ligar 4',
+    read: readLink,
   },
   {
     word: 'tipo',

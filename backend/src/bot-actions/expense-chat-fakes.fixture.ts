@@ -10,7 +10,11 @@ import type {
 } from '../expenses/expenses.api.js';
 import type { StockBalanceReader } from '../stock/stock.api.js';
 import type { BotActionLogEntry } from './bot-action-log.js';
-import type { ActionChoice, ActionReply } from './bot-actions.api.js';
+import type {
+  ActionChoice,
+  ActionReply,
+  ChatMoment,
+} from './bot-actions.api.js';
 import { FakeActionDrafts } from './bot-actions-fakes.fixture.js';
 import { BotActionsService } from './bot-actions.service.js';
 import { DraftLinesService } from './draft-lines.service.js';
@@ -144,7 +148,11 @@ class FakeStockBalance implements StockBalanceReader {
   }
 }
 
-const MOMENT = { openInvoices: 0, sparing: false };
+const MOMENT: ChatMoment = {
+  openInvoices: 0,
+  invoiceAskedUntil: null,
+  sparing: false,
+};
 
 /** A conversa inteira montada, com atalhos para falar e tocar como a pessoa. */
 export class ChatScene {

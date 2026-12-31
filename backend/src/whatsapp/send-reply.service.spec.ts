@@ -192,6 +192,24 @@ describe('SendReplyService: nota', () => {
     expect(sender.sent).toEqual([]);
   });
 
+  it('pergunta com lista: uma mensagem só, com o aviso da cota dentro', async () => {
+    const { replies, sender, target } = setup([], 800);
+    const list = {
+      button: 'Escolher insumo',
+      sections: [{ rows: [{ id: 'nota:insumo:1:2:31', title: 'Gelo' }] }],
+    };
+    const reply = { text: 'Qual é o insumo?', buttons: [], list };
+    await replies.sendInvoice(target, reply);
+    expect(sender.sent).toEqual([
+      {
+        to: OWNER_PHONE,
+        body: expect.stringMatching(/^Qual é o insumo\?\n\nAviso: /),
+        list,
+      },
+    ]);
+    expect(target.sentCount).toBe(1);
+  });
+
   it('sem botões: só texto', async () => {
     const { replies, sender, target } = setup();
     await replies.sendInvoice(target, { text: 'Gravado.', buttons: [] });

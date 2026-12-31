@@ -27,6 +27,7 @@ const isEdit = (command: InvoiceCommand): command is DraftEdit =>
     'help',
     'listTypes',
     'listItems',
+    'link',
     'incomplete',
   ].includes(command.kind);
 

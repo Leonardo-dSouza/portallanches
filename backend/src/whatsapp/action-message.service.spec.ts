@@ -224,7 +224,9 @@ describe('freio da cota', () => {
     const { actions, invoices, receive } = setup(sent);
     invoices.open = 1;
     await receive({ buttonId: 'acao:confirmar:1:1' });
-    expect(actions.moments).toEqual([{ openInvoices: 1, sparing }]);
+    expect(actions.moments).toEqual([
+      { openInvoices: 1, invoiceAskedUntil: null, sparing },
+    ]);
   });
 
   it('com 980, nem o Confirmar é processado; cada pessoa é avisada uma vez', async () => {

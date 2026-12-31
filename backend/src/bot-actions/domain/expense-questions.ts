@@ -1,6 +1,7 @@
 import type { ActionChoice, ActionReply } from '../bot-actions.api.js';
 import type { ControlledSupply } from '../../expenses/expenses.api.js';
-import { actionId, choiceButton, listRow } from './action-buttons.js';
+import { choiceButton, listRow } from '../../common/chat-choice.js';
+import { actionId } from './action-buttons.js';
 import type { ActionDraft, AskedField } from './expense-draft.js';
 import { needsLineAmounts } from './expense-money.js';
 

@@ -24,7 +24,7 @@ export interface SummaryContext {
 }
 
 /** O nome vem do mercado: um "*" nele abriria negrito no meio da lista. */
-const unstyled = (name: string): string =>
+export const unstyled = (name: string): string =>
   name
     .replace(/[*_~`]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -97,7 +97,7 @@ export function infoText(
     ],
     [
       ...looseDiscountLine(invoice.discount, choices),
-      ...unlinkedLine(unlinkedPositions.length),
+      ...unlinkedLine({ invoice, choices }, unlinkedPositions),
     ],
     ['Para corrigir, escreva *ajuda*'],
   ]);
@@ -150,8 +150,18 @@ const nightLabel = (businessDate: string, today: string): string =>
     ? `hoje (${dayMonth(businessDate)})`
     : dayMonth(businessDate);
 
-const unlinkedLine = (count: number): string[] =>
-  count > 0 ? [`⚠ ${itemCount(count)} sem ligação`] : [];
+/** O que a pessoa mandou não ligar já está decidido: não é aviso. */
+function unlinkedLine(
+  { invoice, choices }: NoteInChat,
+  unlinkedPositions: readonly number[],
+): string[] {
+  const { length } = invoice.items.filter(
+    ({ position, code }) =>
+      unlinkedPositions.includes(position) &&
+      !choices.skippedCodes.includes(code),
+  );
+  return length > 0 ? [`⚠ ${itemCount(length)} sem ligação`] : [];
+}
 
 /** Desconto da nota que ninguém disse de qual item é. */
 function looseDiscountLine(
