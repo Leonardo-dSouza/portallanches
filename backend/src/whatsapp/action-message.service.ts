@@ -23,6 +23,13 @@ export class ActionMessageService {
   ) {}
 
   /**
+   * @example actionMessages.invoiceShown(message) // a próxima "ajuda" é a da nota
+   */
+  invoiceShown({ user }: ReceivedMessage): void {
+    this.actions.invoiceShown(user);
+  }
+
+  /**
    * Nulo: a mensagem não é de lançamento; segue para a nota e o assistente. Foto é sempre nota.
    *
    * @example await actionMessages.replyTo(message) // { text: 'Qual item é?', buttons: [], list }

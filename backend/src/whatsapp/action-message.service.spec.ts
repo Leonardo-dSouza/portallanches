@@ -48,6 +48,11 @@ class FakeBotActions implements BotActions {
   readonly pressed: string[] = [];
   readonly moments: ChatMoment[] = [];
   lookedAway = 0;
+  invoicesShown = 0;
+
+  invoiceShown(): void {
+    this.invoicesShown += 1;
+  }
 
   async lookAway(): Promise<void> {
     this.lookedAway += 1;
@@ -173,6 +178,7 @@ describe('mensagem de lançamento', () => {
     invoices.replies = [{ text: 'Resumo da nota', buttons: [] }];
     await receive({ text: 'fora 4' });
     expect(actions.texts).toEqual(['fora 4']);
+    expect(actions.invoicesShown).toBe(1);
     expect(sender.sent[0].body).toBe('Resumo da nota');
   });
 

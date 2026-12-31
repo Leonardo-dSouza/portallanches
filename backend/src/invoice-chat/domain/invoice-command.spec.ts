@@ -126,31 +126,29 @@ describe('parseInvoiceCommand', () => {
 });
 
 describe('GLOSSARY_TEXT', () => {
-  const examples = [...GLOSSARY_TEXT.matchAll(/^• (.+?):/gm)].map((m) => m[1]);
+  const examples = [...GLOSSARY_TEXT.matchAll(/\*([^*]*[a-z\d])\*/g)]
+    .map((m) => m[1])
+    .slice(1);
 
   it('é o texto combinado', () => {
-    expect(GLOSSARY_TEXT).toBe(`*Nota fiscal*
-Mande a foto do QR Code do cupom, confira e toque em Confirmar.
+    expect(GLOSSARY_TEXT).toBe(`*Corrigir a nota*
+Use o número do item. Vários descontos: um por linha.
 
-*Corrigir a nota*
-Use o número do item. Para vários descontos, mande um por linha.
-• fora 4: o item 4 não é da lanchonete
-• dentro 4: o item 4 é da lanchonete
-• desconto 2 5,00: R$ 5,00 de desconto no item 2
-• desconto 2 0: tira o desconto do item 2
-• sem estoque 2: o item 2 não entra no estoque
-• com estoque 2: o item 2 volta a entrar
-• tipo: mostra os tipos; tipo 2 escolhe
-• dia 22/12: muda a noite
-• itens: mostra a lista de novo
-• cancelar: desiste da nota
+*fora 4*: o item 4 não é da lanchonete
+*desconto 2 5,00*: R$ 5,00 de desconto no item 2
+*sem estoque 2*: o item 2 não entra no estoque
+*tipo*: mostra os tipos; tipo 2 escolhe
+*dia 22/12*: muda a noite
+*itens*: mostra a lista de novo
+*cancelar*: desiste da nota
 
-*Perguntas*
-Qualquer outra mensagem é uma pergunta: "quanto vendi hoje?"`);
+Desfazer: *dentro 4*, *desconto 2 0*, *com estoque 2*
+
+Tudo certo? Escreva *confirmar*.`);
   });
 
   it('todo exemplo funciona como comando', () => {
-    expect(examples).toHaveLength(10);
+    expect(examples).toHaveLength(11);
     for (const example of [...examples, 'tipo 2'])
       expect(parseInvoiceCommand(example)).toMatchObject({
         kind: expect.not.stringMatching('incomplete'),

@@ -17,6 +17,7 @@ import { parseAction } from './domain/action-buttons.js';
 import { isOnlyOpening, parseExpense } from './domain/expense-command.js';
 import type { ActionDraft } from './domain/expense-draft.js';
 import { fixQuestion, plainReply } from './domain/expense-questions.js';
+import { helpReply, helpTopicOf, type HelpTopic } from './domain/help.js';
 import {
   MENU_PAGES,
   MENU_QUESTIONS,
@@ -81,6 +82,9 @@ function inOneLine(text: string): string {
 /** Porta de entrada dos lançamentos: decide se a mensagem é daqui e a leva à conversa certa. */
 @Injectable()
 export class BotActionsService implements BotActions {
+  /** De que o bot falou por último a cada pessoa. Reiniciar esquece, e a ajuda volta a preferir a nota. */
+  private readonly latest = new Map<number, 'expense' | 'invoice'>();
+
   constructor(
     @Inject(ExpenseChatService) private readonly expenses: ExpenseChatService,
     @Inject(ACTION_DRAFTS) private readonly drafts: ActionDraftRepository,
@@ -98,13 +102,15 @@ export class BotActionsService implements BotActions {
     moment: ChatMoment,
   ): Promise<ActionReply | null> {
     const page = pageOf(text, user.name);
-    const action = page?.name ?? 'expense';
+    const topic = helpTopicOf(text);
+    const action = topic ? 'help' : (page?.name ?? 'expense');
     const asked: Asked = { action, step: 'text' };
     return this.answered(user, asked, async () => {
       const open = await this.drafts.listOpen(user.id);
       // Quem mostrar o resumo de novo volta a esperar o "sim".
       await this.disarm(open);
       if (page) return page.reply;
+      if (topic) return this.help(user, topic, { open, moment });
       return this.conversation(user, text, { open, moment });
     });
   }
@@ -179,6 +185,25 @@ export class BotActionsService implements BotActions {
     await this.disarm(await this.drafts.listOpen(user.id));
   }
 
+  /**
+   * @example actions.invoiceShown(user) // o próximo "ajuda" é o da nota
+   */
+  invoiceShown({ id }: SessionUser): void {
+    this.latest.set(id, 'invoice');
+  }
+
+  private help(
+    { id }: SessionUser,
+    topic: HelpTopic,
+    { open, moment }: Omit<OpenChat, 'waiting'>,
+  ): ActionReply {
+    return helpReply(topic, {
+      hasExpense: open.length > 0,
+      hasInvoice: moment.openInvoices > 0,
+      latest: this.latest.get(id) ?? 'invoice',
+    });
+  }
+
   private async disarm(open: ActionDraft[]): Promise<void> {
     for (const draft of open.filter(isArmed))
       await this.drafts.wait(draft, null);
@@ -190,12 +215,12 @@ export class BotActionsService implements BotActions {
   async button(
     user: SessionUser,
     id: string,
-    { sparing }: ChatMoment,
+    moment: ChatMoment,
   ): Promise<ActionReply | MenuQuestion> {
+    const { sparing } = moment;
     const pressed = parseAction(id);
     await this.lookAway(user);
-    if (pressed?.verb === 'menu')
-      return this.menu(user, pressed.value, sparing);
+    if (pressed?.verb === 'menu') return this.menu(user, pressed.value, moment);
     const step = pressed?.verb === 'confirmar' ? 'confirm' : 'button';
     return this.answered(user, { action: 'expense', step }, async () =>
       pressed
@@ -207,16 +232,20 @@ export class BotActionsService implements BotActions {
   private async menu(
     user: SessionUser,
     value: string,
-    sparing: boolean,
+    moment: ChatMoment,
   ): Promise<ActionReply | MenuQuestion> {
     const question = MENU_QUESTIONS[value];
     if (question) return { question };
     const asked: Asked = { action: 'menu', step: 'button' };
-    return this.answered(user, asked, async () =>
-      value === 'gasto'
-        ? this.expenses.begin(user, sparing)
-        : (MENU_PAGES[value] ?? menuReply(user.name)),
-    );
+    return this.answered(user, asked, async () => {
+      if (value === 'gasto') {
+        this.latest.set(user.id, 'expense');
+        return this.expenses.begin(user, moment.sparing);
+      }
+      if (value !== 'ajuda') return MENU_PAGES[value] ?? menuReply(user.name);
+      const open = await this.drafts.listOpen(user.id);
+      return this.help(user, 'open', { open, moment });
+    });
   }
 
   /** Escrito, só vale se não há dúvida de qual lançamento é: o que está em pergunta, ou o único aberto. */
@@ -255,9 +284,7 @@ export class BotActionsService implements BotActions {
         closed: new Date(startedAt - CLOSED_LIMIT_MS),
       });
       const answer = await reply();
-      const ms = this.clock().getTime() - startedAt;
-      if (answer)
-        this.log({ event: 'bot_action_answered', ...asked, userId, ms });
+      if (answer) this.answeredAs(asked, userId, startedAt);
       return answer;
     } catch (error) {
       if (error instanceof HttpException && error.getStatus() < 500)
@@ -266,5 +293,11 @@ export class BotActionsService implements BotActions {
       this.log({ event: 'bot_action_failed', ...asked, userId, error: name });
       return plainReply(FAILED);
     }
+  }
+
+  private answeredAs(asked: Asked, userId: number, startedAt: number): void {
+    if (asked.action === 'expense') this.latest.set(userId, 'expense');
+    const ms = this.clock().getTime() - startedAt;
+    this.log({ event: 'bot_action_answered', ...asked, userId, ms });
   }
 }

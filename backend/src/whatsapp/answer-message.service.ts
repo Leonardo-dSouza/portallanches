@@ -132,7 +132,10 @@ export class AnswerMessageService implements MessageIntake {
       return this.chat.ask(message.user, action.question);
     if (action) return { kind: 'action', action };
     const invoice = await this.invoices.replyTo(message);
-    if (invoice) return { kind: 'invoice', invoice };
+    if (invoice) {
+      this.actions?.invoiceShown(message);
+      return { kind: 'invoice', invoice };
+    }
     if (message.text === null) return noticeOf(ONLY_TEXT);
     const choice = MENU_CHOICE.exec(message.text.trim());
     const chosen = choice

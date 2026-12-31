@@ -34,6 +34,9 @@ const DESCRIPTION_MAX = 72;
 
 type DraftRef = Pick<ActionDraft, 'id' | 'version'>;
 
+/** O menu e a ajuda não pertencem a um rascunho: a linha de uma lista antiga continua valendo. */
+export const NO_DRAFT: DraftRef = { id: 0, version: 0 };
+
 export const actionId = (
   { id, version }: DraftRef,
   verb: ActionVerb,

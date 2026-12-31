@@ -10,6 +10,8 @@ const DAY_MONTH = /^(\d{1,2})\/(\d{1,2})$/;
 interface GlossaryLine {
   example: string;
   meaning: string;
+  /** Desfaz outro comando: na ajuda, só o exemplo, junto dos outros. */
+  undoes?: true;
 }
 
 export interface CommandEntry {
@@ -79,7 +81,13 @@ export const COMMANDS: readonly CommandEntry[] = [
   {
     word: 'dentro',
     aboutItems: true,
-    lines: [{ example: 'dentro 4', meaning: 'o item 4 é da lanchonete' }],
+    lines: [
+      {
+        example: 'dentro 4',
+        meaning: 'o item 4 é da lanchonete',
+        undoes: true,
+      },
+    ],
     example: 'dentro 4',
     read: marksItems('inside'),
   },
@@ -91,7 +99,11 @@ export const COMMANDS: readonly CommandEntry[] = [
         example: 'desconto 2 5,00',
         meaning: 'R$ 5,00 de desconto no item 2',
       },
-      { example: 'desconto 2 0', meaning: 'tira o desconto do item 2' },
+      {
+        example: 'desconto 2 0',
+        meaning: 'tira o desconto do item 2',
+        undoes: true,
+      },
     ],
     example: 'desconto 2 5,00',
     read: readDiscount,
@@ -108,7 +120,13 @@ export const COMMANDS: readonly CommandEntry[] = [
   {
     word: 'com estoque',
     aboutItems: true,
-    lines: [{ example: 'com estoque 2', meaning: 'o item 2 volta a entrar' }],
+    lines: [
+      {
+        example: 'com estoque 2',
+        meaning: 'o item 2 volta a entrar',
+        undoes: true,
+      },
+    ],
     example: 'com estoque 2',
     read: marksStock('withStock'),
   },
@@ -150,17 +168,19 @@ export const COMMANDS: readonly CommandEntry[] = [
   { word: 'ajuda', lines: [], example: 'ajuda', read: wordOnly('help') },
 ];
 
-/** Resposta fixa de "ajuda" sobre a nota, em blocos (2026-12-30). */
+const LINES = COMMANDS.flatMap(({ lines }) => lines);
+const UNDO = LINES.filter(({ undoes }) => undoes);
+
+/** Resposta fixa de "ajuda" com a nota aberta: cabe numa olhada no celular (2026-12-30). */
 export const GLOSSARY_TEXT = [
-  '*Nota fiscal*',
-  'Mande a foto do QR Code do cupom, confira e toque em Confirmar.',
-  '',
   '*Corrigir a nota*',
-  'Use o número do item. Para vários descontos, mande um por linha.',
-  ...COMMANDS.flatMap(({ lines }) =>
-    lines.map(({ example, meaning }) => `• ${example}: ${meaning}`),
+  'Use o número do item. Vários descontos: um por linha.',
+  '',
+  ...LINES.filter(({ undoes }) => !undoes).map(
+    ({ example, meaning }) => `*${example}*: ${meaning}`,
   ),
   '',
-  '*Perguntas*',
-  'Qualquer outra mensagem é uma pergunta: "quanto vendi hoje?"',
+  `Desfazer: ${UNDO.map(({ example }) => `*${example}*`).join(', ')}`,
+  '',
+  'Tudo certo? Escreva *confirmar*.',
 ].join('\n');

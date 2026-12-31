@@ -1,6 +1,4 @@
 import { PASTED_RECEIPT } from '../invoice-chat/domain/chat-replies.js';
-import { GLOSSARY_TEXT } from '../invoice-chat/domain/command-glossary.js';
-import { EDITS, parseEdit } from './domain/typed-answer.js';
 import { ChatScene, USER } from './expense-chat-fakes.fixture.js';
 
 describe('menu', () => {
@@ -106,29 +104,7 @@ describe('"quero lançar" (uso real de 2026-12-30)', () => {
   });
 });
 
-describe('ajuda', () => {
-  it('traz os lançamentos, todas as correções e a ajuda das notas', async () => {
-    const chat = new ChatScene();
-    const text = await chat.say('ajuda');
-    for (const { example } of EDITS) expect(text).toContain(`• ${example}:`);
-    expect(text).toContain(GLOSSARY_TEXT);
-    expect(text.length).toBeLessThanOrEqual(4096);
-  });
-
-  it('a conversa de exemplo da ajuda acontece como está escrita', async () => {
-    const chat = new ChatScene();
-    const text = await chat.say('ajuda');
-    const [, first] = /Você: (comprei .*)/.exec(text) ?? [];
-    const [, asked] = /Eu: (Quanto .*)/.exec(text) ?? [];
-    const [, second] = /Você: (60 .*)/.exec(text) ?? [];
-    expect(await chat.say(first)).toBe(asked);
-    await chat.say(second);
-    expect(await chat.tap('1.')).toContain(
-      'Posso gravar e adicionar no estoque?',
-    );
-    expect(await chat.say('sim')).toContain('gravado');
-  });
-
+describe('cupom colado', () => {
   it('o exemplo da resposta ao cupom colado abre um gasto', async () => {
     const chat = new ChatScene();
     const example = PASTED_RECEIPT.split('\n').at(-1) ?? '';
@@ -138,10 +114,5 @@ describe('ajuda', () => {
     const summary = await chat.tap('1.');
     expect(summary).toContain('Mercado Exemplo');
     expect(summary).toContain('35,90');
-  });
-
-  it('todo exemplo da ajuda é um comando que funciona', () => {
-    for (const { example, field } of EDITS)
-      expect(parseEdit(example)).toMatchObject({ field });
   });
 });

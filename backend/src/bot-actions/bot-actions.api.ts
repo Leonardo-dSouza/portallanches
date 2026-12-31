@@ -52,4 +52,6 @@ export interface BotActions {
   ): Promise<ActionReply | MenuQuestion>;
   /** A mensagem é de outro assunto (foto, nota): um "sim" depois dela não grava o lançamento aberto. */
   lookAway(user: SessionUser): Promise<void>;
+  /** O bot acabou de falar da nota: com um gasto aberto também, "ajuda" passa a ser a dela. */
+  invoiceShown(user: SessionUser): void;
 }
