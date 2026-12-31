@@ -4,6 +4,7 @@ import {
   INVOICE_EXPENSE_ENTRY,
   type InvoiceExpenseEntry,
 } from '../src/expenses/expenses.api.js';
+import { ExpenseService } from '../src/expenses/expense.service.js';
 import { ExpensesModule } from '../src/expenses/expenses.module.js';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 import {
@@ -112,6 +113,23 @@ describe('cupom sem nota fiscal', () => {
       ...OCTOBER,
     );
     expect(JSON.stringify(history)).toContain('"invoiceNumber":null');
+  });
+
+  it('editar o gasto no Caixa mantém o cupom e os itens', async () => {
+    await saveReceipt();
+    const { id } = await prisma.expense.findFirstOrThrow();
+    const expenses = app.get(ExpenseService, { strict: false });
+    await expenses.replace(user, id, {
+      expenseTypeId,
+      description: 'Mercado, corrigido',
+      amount: '10.00',
+    });
+    const kept = await prisma.purchaseInvoice.findFirstOrThrow({
+      include: { items: true, expense: true },
+    });
+    expect(kept.accessKey).toBeNull();
+    expect(kept.items).toHaveLength(sampleReceipt().items.length);
+    expect(kept.expense.description).toBe('Mercado, corrigido');
   });
 
   it.each(['access_key', 'number', 'series'])(
