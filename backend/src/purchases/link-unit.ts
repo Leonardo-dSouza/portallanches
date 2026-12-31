@@ -12,8 +12,15 @@ export interface LinePackage {
   label: string | null;
 }
 
-const sameUnit = (a: string, b: string): boolean =>
-  a.trim().toUpperCase() === b.trim().toUpperCase();
+/** Grafias da mesma unidade: a nota fiscal de uma loja diz "UNID" e o cupom dela "UN" (2026-12-30). */
+const SINGLE_UNITS = new Set(['UN', 'UND', 'UNID', 'UNIDADE']);
+
+const unitKey = (unit: string): string => {
+  const key = unit.trim().toUpperCase();
+  return SINGLE_UNITS.has(key) ? 'UN' : key;
+};
+
+const sameUnit = (a: string, b: string): boolean => unitKey(a) === unitKey(b);
 
 /**
  * Embalagem da ligação para uma linha da nota. O mesmo código pode vir como fardo (`1 FD`) ou
