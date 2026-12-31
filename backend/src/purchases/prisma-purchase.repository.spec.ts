@@ -84,6 +84,8 @@ class FakePrismaForPurchases {
     },
   };
 
+  readonly vendorItemSkip = { deleteMany: async () => ({ count: 0 }) };
+
   readonly supplyCostHistory = {
     findMany: async () => [],
   };

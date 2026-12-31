@@ -96,6 +96,7 @@ model User {
   expenseEvents        ExpenseEvent[]
   costChangeSets       CostChangeSet[]
   vendorItemLinks      VendorItemLink[]
+  vendorItemSkips      VendorItemSkip[]
   stockEnteredInvoices PurchaseInvoice[]       @relation("InvoiceStockEnteredBy")
   assistantChats       AssistantConversation[]
   assistantRuns        AssistantRun[]
@@ -380,6 +381,7 @@ model Vendor {
 
   invoices  PurchaseInvoice[]
   itemLinks VendorItemLink[]
+  itemSkips VendorItemSkip[]
 
   @@map("vendors")
 }
@@ -622,6 +624,21 @@ model VendorItemLink {
 
   @@unique([vendorId, code])
   @@map("vendor_item_links")
+}
+
+// "Não ligar" dito no bot (2026-12-30): lembrado por loja e código, até alguém ligar o item.
+model VendorItemSkip {
+  id          Int      @id @default(autoincrement())
+  vendorId    Int      @map("vendor_id")
+  code        String
+  createdById Int      @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  vendor    Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  createdBy User   @relation(fields: [createdById], references: [id])
+
+  @@unique([vendorId, code])
+  @@map("vendor_item_skips")
 }
 
 enum StockMovementKind {
