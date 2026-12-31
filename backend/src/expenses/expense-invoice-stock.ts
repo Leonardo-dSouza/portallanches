@@ -3,6 +3,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import {
   planExpenseInvoiceStock,
+  withChosenLinks,
   type InvoiceStockChoice,
   type InvoiceSupplyLink,
   type PlannedInvoiceStockLot,
@@ -75,7 +76,8 @@ export function withPaidUnitPrices<
 }
 
 /**
- * Lotes da nota de um gasto novo; escolher itens sem nota é 400.
+ * Lotes da nota de um gasto novo; escolher itens sem nota é 400. `chosenLinks`: as da conversa do bot, que só são
+ * gravadas junto com o gasto.
  *
  * @example await planNewInvoiceStock(repo, attached, [{ position: 2, expiresOn: null }])
  */
@@ -83,16 +85,19 @@ export async function planNewInvoiceStock(
   expenses: InvoiceStockLookup,
   invoice: AttachedInvoice | null,
   choices: InvoiceStockChoice[],
+  chosenLinks: readonly InvoiceSupplyLink[] = [],
 ): Promise<PlannedInvoiceStockLot[]> {
   if (choices.length === 0) return [];
   if (!invoice) throw withoutInvoice();
-  return planInvoiceLots(
-    expenses,
-    cnpjRootOf(invoice.invoice.issuerCnpj),
-    withPaidUnitPrices(invoice.invoice.items, invoice.itemDiscounts),
-    invoice.outsidePositions,
-    choices,
+  const items = withPaidUnitPrices(
+    invoice.invoice.items,
+    invoice.itemDiscounts,
   );
+  const cnpjRoot = cnpjRootOf(invoice.invoice.issuerCnpj);
+  const stored = await findStockLinksOf(expenses, cnpjRoot, items);
+  const links = withChosenLinks(stored, chosenLinks);
+  const { outsidePositions } = invoice;
+  return planExpenseInvoiceStock(items, outsidePositions, links, choices);
 }
 
 /**
@@ -113,13 +118,13 @@ export async function planUpdatedInvoiceStock(
   const target = await keptInvoiceStockTarget(expenses, existing, change);
   // Descontos digitados nesta mesma edição valem para o lote (ainda não estão gravados).
   const discounts = change.kind === 'keep' ? change.itemDiscounts : undefined;
-  return planInvoiceLots(
-    expenses,
-    target.cnpjRoot,
-    discounts ? withPaidUnitPrices(target.items, discounts) : target.items,
-    outsidePositions ?? outsidePositionsOf(target.items),
-    choices,
-  );
+  const { cnpjRoot } = target;
+  const items = discounts
+    ? withPaidUnitPrices(target.items, discounts)
+    : target.items;
+  const links = await findStockLinksOf(expenses, cnpjRoot, items);
+  const outside = outsidePositions ?? outsidePositionsOf(items);
+  return planExpenseInvoiceStock(items, outside, links, choices);
 }
 
 /** A nota mantida no gasto, ainda fora do estoque: 400 sem nota, 409 se já entrou. */
@@ -139,15 +144,4 @@ async function keptInvoiceStockTarget(
     );
   }
   return target;
-}
-
-async function planInvoiceLots(
-  expenses: InvoiceStockLookup,
-  cnpjRoot: string,
-  items: readonly StockInvoiceItem[],
-  outsidePositions: readonly number[],
-  choices: readonly InvoiceStockChoice[],
-): Promise<PlannedInvoiceStockLot[]> {
-  const links = await findStockLinksOf(expenses, cnpjRoot, items);
-  return planExpenseInvoiceStock(items, outsidePositions, links, choices);
 }

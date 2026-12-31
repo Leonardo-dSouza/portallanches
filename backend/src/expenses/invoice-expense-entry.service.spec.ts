@@ -76,6 +76,7 @@ function expenseOf(change: Partial<InvoiceExpense> = {}): InvoiceExpense {
     choices: {
       outsidePositions: [2],
       itemDiscounts: [{ position: 1, discount: '1.00' }],
+      links: [],
     },
     stockPositions: [1],
     businessDate: TODAY,
@@ -138,6 +139,95 @@ describe('InvoiceExpenseEntryService.create', () => {
   });
 });
 
+describe('InvoiceExpenseEntryService com ligações escolhidas na conversa', () => {
+  const chosen = (deductOnSale = true): InvoiceSupplyLink => {
+    const { cnpjRoot: _cnpjRoot, ...link } = linkOf('1003', 12, deductOnSale);
+    return { ...link, baseQuantity: '6', unit: 'UN' };
+  };
+  const invoice = (): NfceInvoice => {
+    const read = readInvoice();
+    const items = read.items.map((item) =>
+      item.position === 3 ? { ...item, code: '1003', unit: 'UN' } : item,
+    );
+    return { ...read, items };
+  };
+  const linkedExpense = (links: InvoiceSupplyLink[]) =>
+    expenseOf({
+      invoice: invoice(),
+      amount: '1320.00',
+      choices: { outsidePositions: [], itemDiscounts: [], links },
+      stockPositions: [3],
+    });
+
+  it('o resumo conta a escolhida como ligada, no lugar da gravada', async () => {
+    const { entry, repo } = build();
+    repo.stockLinks.push(linkOf('1003', 10, true));
+    const summary = await entry.summarize(invoice(), {
+      outsidePositions: [],
+      itemDiscounts: [],
+      links: [chosen()],
+    });
+    expect(summary.unlinkedPositions).toEqual([]);
+    const candidate = summary.stockCandidates.find((c) => c.position === 3);
+    expect(candidate).toMatchObject({ supplyId: 12, quantity: '6' });
+  });
+
+  it('o lote sai igual ao do Caixa com a mesma ligação já gravada', async () => {
+    const saved = build();
+    saved.repo.stockLinks.push({ ...chosen(), cnpjRoot: CNPJ_ROOT });
+    await saved.entry.create(ADMIN, linkedExpense([]));
+    const fromChat = build();
+    await fromChat.entry.create(ADMIN, linkedExpense([chosen()]));
+    expect(fromChat.repo.lots).toHaveLength(1);
+    expect(fromChat.repo.lots[0]).toMatchObject({
+      supplyId: 12,
+      quantity: '6',
+    });
+    expect(fromChat.repo.lots).toEqual(saved.repo.lots);
+  });
+
+  it('dois itens do mesmo código: uma ligação, dois lotes', async () => {
+    const { entry, repo } = build();
+    const read = invoice();
+    const items = read.items.map((item) =>
+      item.position === 2 ? { ...item, code: '1003', unit: 'UN' } : item,
+    );
+    await entry.create(ADMIN, {
+      ...linkedExpense([chosen()]),
+      invoice: { ...read, items },
+      stockPositions: [2, 3],
+    });
+    expect(repo.lots.map((lot) => lot.supplyId)).toEqual([12, 12]);
+  });
+
+  it('insumo sem controle fica ligado, mas não é candidato ao estoque', async () => {
+    const { entry } = build();
+    const { unlinkedPositions, stockCandidates } = await entry.summarize(
+      invoice(),
+      { outsidePositions: [], itemDiscounts: [], links: [chosen(false)] },
+    );
+    expect(unlinkedPositions).toEqual([]);
+    expect(stockCandidates.map((c) => c.position)).toEqual([1]);
+  });
+
+  it('o passo final roda na transação do gasto: se falhar, nada fica gravado', async () => {
+    const { entry, repo } = build();
+    const failing = entry.create(ADMIN, linkedExpense([chosen()]), async () => {
+      throw new ConflictException('código ligado a outro insumo');
+    });
+    await expect(failing).rejects.toThrow(ConflictException);
+    expect(repo.records).toEqual([]);
+    expect(repo.lots).toEqual([]);
+  });
+
+  it('cancelar o gasto estorna o lote da ligação feita na conversa', async () => {
+    const { entry, expenses, repo } = build();
+    const { id } = await entry.create(ADMIN, linkedExpense([chosen()]));
+    await expenses.cancel(ADMIN, id);
+    expect(repo.lots[0].remaining).toBe('0');
+  });
+});
+
 describe('InvoiceExpenseEntryService.assertUnused', () => {
   it('diz o gasto e a noite da nota já lançada; chave livre passa', async () => {
     const { entry } = build();
@@ -155,6 +245,7 @@ describe('InvoiceExpenseEntryService.summarize', () => {
     const summary = await entry.summarize(readInvoice(), {
       outsidePositions: [2],
       itemDiscounts: [{ position: 1, discount: '1.00' }],
+      links: [],
     });
     // 1.320,00 - (41,88 - (5,62 - 1,00)) = 1.282,74
     expect(summary.businessAmount).toBe('1282.74');
@@ -168,6 +259,7 @@ describe('InvoiceExpenseEntryService.summarize', () => {
     const summary = await entry.summarize(readInvoice(), {
       outsidePositions: [],
       itemDiscounts: [],
+      links: [],
     });
     expect(summary.businessAmount).toBe('1320.00');
     expect(summary.vendorName).toBe('Exemplo');
@@ -179,13 +271,14 @@ describe('InvoiceExpenseEntryService.summarize', () => {
       entry.summarize(readInvoice(), {
         outsidePositions: [1, 2, 3],
         itemDiscounts: [],
+        links: [],
       }),
     ).rejects.toThrow(UnprocessableEntityException);
   });
 
   it('sem ligação só o item da lanchonete sem insumo: nem o de fora, nem o ligado sem controle', async () => {
     const { entry } = build();
-    const none = { outsidePositions: [], itemDiscounts: [] };
+    const none = { outsidePositions: [], itemDiscounts: [], links: [] };
     const all = await entry.summarize(readInvoice(), none);
     expect(all.unlinkedPositions).toEqual([3]);
     const marked = await entry.summarize(readInvoice(), {

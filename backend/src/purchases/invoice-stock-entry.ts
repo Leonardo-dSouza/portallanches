@@ -15,6 +15,19 @@ export interface InvoiceSupplyLink {
   deductOnSale: boolean;
 }
 
+/**
+ * As ligações que valem para a nota em conversa: a escolhida agora ganha da gravada para o mesmo código.
+ *
+ * @example withChosenLinks(stored, [{ code: '1003', supplyId: 20, … }])
+ */
+export function withChosenLinks(
+  stored: readonly InvoiceSupplyLink[],
+  chosen: readonly InvoiceSupplyLink[],
+): InvoiceSupplyLink[] {
+  const codes = new Set(chosen.map(({ code }) => code));
+  return [...stored.filter(({ code }) => !codes.has(code)), ...chosen];
+}
+
 /** Linha mínima da nota fiscal usada para calcular candidatos e lotes de entrada. */
 export interface StockInvoiceItem {
   position: number;

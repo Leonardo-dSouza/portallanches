@@ -144,6 +144,23 @@ describe('PrismaInvoiceDraftRepository', () => {
     );
   });
 
+  it('nota aberta na versão anterior, sem as ligações, continua valendo', async () => {
+    const { drafts, table } = await withDraft();
+    const { links: _links, ...old } = choicesOf();
+    table.rows[0].choices = old;
+    expect((await drafts.current(1))?.choices).toEqual(choicesOf());
+  });
+
+  it('encerra na transação só a nota reservada; aberta dá 409 e fica', async () => {
+    const { drafts, table } = await withDraft();
+    const tx = table.asClient();
+    await expect(drafts.finishIn(tx, 1)).rejects.toThrow(ConflictException);
+    expect(table.rows).toHaveLength(1);
+    await drafts.claim(1, 1);
+    await drafts.finishIn(tx, 1);
+    expect(table.rows).toEqual([]);
+  });
+
   it('dois claim da mesma versão: só um vence', async () => {
     const { drafts } = await withDraft();
     const claims = await Promise.all([drafts.claim(1, 1), drafts.claim(1, 1)]);

@@ -32,10 +32,24 @@ const INVOICE = z.object({
   items: z.array(ITEM).min(1),
 });
 
+const LINK = z.object({
+  code: z.string(),
+  supplyId: z.number().int(),
+  supplyName: z.string(),
+  countUnit: z.string(),
+  baseQuantity: z.string(),
+  unit: z.string().nullable(),
+  deductOnSale: z.boolean(),
+  productName: z.string(),
+  replaces: z.number().int().nullable(),
+});
+
 const CHOICES = z.object({
   outsidePositions: z.array(POSITION),
   itemDiscounts: z.array(z.object({ position: POSITION, discount: MONEY })),
   excludedStock: z.array(POSITION),
+  // Com valor padrão: a nota aberta na versão anterior continua valendo.
+  links: z.array(LINK).default([]),
   expenseTypeId: z.number().int().nullable(),
   description: z.string(),
   businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

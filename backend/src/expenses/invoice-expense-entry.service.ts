@@ -5,6 +5,7 @@ import { formatCents, toCents } from '../common/money.js';
 import type { NfceInvoice, NfceItem } from '../nfce/nfce-invoice.js';
 import {
   buildStockCandidates,
+  withChosenLinks,
   type InvoiceSupplyLink,
 } from '../purchases/invoice-stock-entry.js';
 import { ExpenseInvoiceReader } from './expense-invoice-reader.js';
@@ -14,6 +15,7 @@ import {
 } from './expense-invoice-repository.js';
 import { ExpenseInvoiceService } from './expense-invoice.service.js';
 import { ExpenseTypeService } from './expense-type.service.js';
+import type { AfterExpenseSaved } from './expense-repository.js';
 import { ExpenseService } from './expense.service.js';
 import type {
   InvoiceChoices,
@@ -72,7 +74,7 @@ export class InvoiceExpenseEntryService implements InvoiceExpenseEntry {
   /**
    * O gasto que a nota vira com as escolhas: valor da lanchonete, estoque e itens sem ligação.
    *
-   * @example (await entry.summarize(invoice, { outsidePositions: [2], itemDiscounts: [] })).businessAmount
+   * @example (await entry.summarize(invoice, { outsidePositions: [2], itemDiscounts: [], links: [] })).businessAmount
    */
   async summarize(
     invoice: NfceInvoice,
@@ -81,7 +83,8 @@ export class InvoiceExpenseEntryService implements InvoiceExpenseEntry {
     const { outsidePositions } = choices;
     const { items } = invoice;
     const businessAmount = businessAmountOf(invoice, choices);
-    const { vendorName, links } = await this.vendorOf(invoice);
+    const { vendorName, links: stored } = await this.vendorOf(invoice);
+    const links = withChosenLinks(stored, choices.links);
     return {
       vendorName,
       businessAmount,
@@ -106,6 +109,7 @@ export class InvoiceExpenseEntryService implements InvoiceExpenseEntry {
   async create(
     user: SessionUser,
     expense: InvoiceExpense,
+    afterSaved?: AfterExpenseSaved,
   ): Promise<{ id: number; amount: string }> {
     const { invoice, choices, businessDate } = expense;
     const body = {
@@ -118,9 +122,10 @@ export class InvoiceExpenseEntryService implements InvoiceExpenseEntry {
     };
     const { id, amount } = await this.expenses.createFromInvoice(
       user,
-      invoice,
+      { invoice, links: choices.links },
       body,
       businessDate,
+      afterSaved,
     );
     return { id, amount };
   }

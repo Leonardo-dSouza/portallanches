@@ -11,10 +11,13 @@ import { InvoiceExpenseEntryService } from '../expenses/invoice-expense-entry.se
 import { FakeNfcePageSource } from '../nfce/nfce-fakes.fixture.js';
 import { NfceReaderService } from '../nfce/nfce-reader.service.js';
 import { PatientNfceReader } from '../nfce/patient-nfce-reader.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import type { DraftChoices, InvoiceDraft } from './domain/draft-choices.js';
 import type { InvoiceChatLogEntry } from './invoice-chat-log.js';
 import { InvoiceChatService } from './invoice-chat.service.js';
 import { InvoiceIntakeService } from './invoice-intake.service.js';
+import { InvoiceViewService } from './invoice-view.service.js';
+import { SaveInvoiceService } from './save-invoice.service.js';
 import type { InvoiceDraftRepository } from './persistence/invoice-draft-repository.js';
 import type { QrReader } from './qr/qr-reader.js';
 import { nfcePageHtml, SAVED_PAGE } from '../nfce/nfce-page.fixture.js';
@@ -37,6 +40,7 @@ export const choicesOf = (
   outsidePositions: [],
   itemDiscounts: [],
   excludedStock: [],
+  links: [],
   expenseTypeId: 3,
   description: 'Mercado Exemplo',
   businessDate: '2026-12-23',
@@ -109,6 +113,12 @@ export class FakeInvoiceDrafts implements InvoiceDraftRepository {
     this.rows = this.rows.filter((row) => row.id !== id);
   }
 
+  async finishIn(_tx: Prisma.TransactionClient, id: number): Promise<void> {
+    if (!this.rows.some((row) => row.id === id && row.status === 'SAVING'))
+      throw new Error(`rascunho ${id} não está reservado`);
+    await this.remove(id);
+  }
+
   async releaseAll(): Promise<void> {
     for (const row of this.rows) row.status = 'OPEN';
   }
@@ -172,7 +182,8 @@ export function buildInvoiceChat() {
     intake,
     entry,
     drafts,
-    closings,
+    new InvoiceViewService(entry, closings),
+    new SaveInvoiceService(entry, drafts),
     clock,
     (e) => log.push(e),
   );

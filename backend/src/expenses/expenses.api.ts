@@ -4,7 +4,10 @@
 import type { SessionUser } from '../auth/session-user.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
-import type { InvoiceStockCandidate } from '../purchases/invoice-stock-entry.js';
+import type {
+  InvoiceStockCandidate,
+  InvoiceSupplyLink,
+} from '../purchases/invoice-stock-entry.js';
 import type { AfterExpenseSaved } from './expense-repository.js';
 import type { ItemDiscount } from './outside-items.js';
 
@@ -33,6 +36,8 @@ export const INVOICE_EXPENSE_ENTRY = Symbol('INVOICE_EXPENSE_ENTRY');
 export interface InvoiceChoices {
   outsidePositions: number[];
   itemDiscounts: ItemDiscount[];
+  /** Ligações escolhidas e ainda não gravadas; ganham das gravadas (2026-12-31). */
+  links: InvoiceSupplyLink[];
 }
 
 /** O gasto que a nota vai virar com as escolhas dadas. */
@@ -76,9 +81,11 @@ export interface InvoiceExpenseEntry {
   ): Promise<InvoiceEntrySummary>;
   /** Tipos de gasto ativos, por nome. */
   activeTypes(): Promise<{ id: number; name: string }[]>;
+  /** `afterSaved` roda na transação do gasto: se falhar, nada fica gravado. */
   create(
     user: SessionUser,
     expense: InvoiceExpense,
+    afterSaved?: AfterExpenseSaved,
   ): Promise<{ id: number; amount: string }>;
 }
 

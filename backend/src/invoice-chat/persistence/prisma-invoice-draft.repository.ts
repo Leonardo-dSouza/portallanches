@@ -85,6 +85,16 @@ export class PrismaInvoiceDraftRepository implements InvoiceDraftRepository {
     await this.prisma.invoiceDraft.deleteMany({ where: { id } });
   }
 
+  async finishIn(tx: Prisma.TransactionClient, id: number): Promise<void> {
+    const { count } = await tx.invoiceDraft.deleteMany({
+      where: { id, status: 'SAVING' },
+    });
+    if (count === 1) return;
+    throw new ConflictException(
+      `A nota foi encerrada durante a gravação: recebido o rascunho ${id}, esperado um reservado. Nada foi gravado`,
+    );
+  }
+
   async releaseAll(): Promise<void> {
     await this.prisma.invoiceDraft.updateMany({
       where: { status: 'SAVING' },

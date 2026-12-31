@@ -1,3 +1,4 @@
+import type { Prisma } from '../../generated/prisma/client.js';
 import type { NfceInvoice } from '../../nfce/nfce-invoice.js';
 import type { DraftChoices, InvoiceDraft } from '../domain/draft-choices.js';
 
@@ -21,6 +22,8 @@ export interface InvoiceDraftRepository {
   claim(id: number, version: number): Promise<boolean>;
   release(id: number): Promise<void>;
   remove(id: number): Promise<void>;
+  /** Encerra a nota reservada na transação do gasto; lança, e o gasto se desfaz, se ela não estiver reservada. */
+  finishIn(tx: Prisma.TransactionClient, id: number): Promise<void>;
   /** Na subida do servidor: o que caiu no meio da gravação volta a abrir. */
   releaseAll(): Promise<void>;
   deleteIdleSince(before: Date): Promise<number>;

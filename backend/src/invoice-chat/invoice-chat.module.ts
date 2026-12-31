@@ -7,6 +7,8 @@ import { INVOICE_CHAT } from './invoice-chat.api.js';
 import { INVOICE_CHAT_LOG, jsonInvoiceChatLog } from './invoice-chat-log.js';
 import { InvoiceChatService } from './invoice-chat.service.js';
 import { InvoiceIntakeService } from './invoice-intake.service.js';
+import { InvoiceViewService } from './invoice-view.service.js';
+import { SaveInvoiceService } from './save-invoice.service.js';
 import { INVOICE_DRAFTS } from './persistence/invoice-draft-repository.js';
 import { PrismaInvoiceDraftRepository } from './persistence/prisma-invoice-draft.repository.js';
 import { QR_READER } from './qr/qr-reader.js';
@@ -17,6 +19,8 @@ import { WorkerQrReader } from './qr/worker-qr-reader.js';
   imports: [ClosingModule, ExpensesModule, NfceModule],
   providers: [
     InvoiceIntakeService,
+    InvoiceViewService,
+    SaveInvoiceService,
     { provide: INVOICE_CHAT, useClass: InvoiceChatService },
     { provide: INVOICE_DRAFTS, useClass: PrismaInvoiceDraftRepository },
     { provide: QR_READER, useFactory: () => new WorkerQrReader() },

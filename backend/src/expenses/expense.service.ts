@@ -22,6 +22,7 @@ import {
   splitExpenseInput,
   type ExpenseInvoiceFields,
   type InvoiceSource,
+  type ReadInvoice,
   type SplitExpenseInput,
 } from './expense-input.js';
 import { ExpenseInvoiceReader } from './expense-invoice-reader.js';
@@ -101,16 +102,18 @@ export class ExpenseService {
    * Lança o gasto de uma nota já lida (bot do WhatsApp, 2026-12-23), sem consultar a SEFAZ de novo:
    * ela é instável, e a nota já foi conferida. As conferências do gasto são as mesmas do `create`.
    *
-   * @example await service.createFromInvoice(user, invoice, { expenseTypeId: 1, amount: 120 }, '2026-12-23');
+   * @example await service.createFromInvoice(user, { invoice, links: [] }, { expenseTypeId: 1, amount: 120 }, '2026-12-23');
    */
   async createFromInvoice(
     user: SessionUser,
-    invoice: NfceInvoice,
+    read: ReadInvoice,
     body: unknown,
     rawDate: string,
+    afterSaved?: AfterExpenseSaved,
   ): Promise<ExpenseRecord> {
     const input = splitExpenseInput(parseExpenseInput(body));
-    return this.record(user, input, { kind: 'read', invoice }, rawDate);
+    const source = { kind: 'read' as const, ...read };
+    return this.record(user, input, source, rawDate, afterSaved);
   }
 
   /** O que vem depois de conferir o corpo, igual para a nota do Caixa e a já lida. */
@@ -381,6 +384,7 @@ export class ExpenseService {
       this.expenses,
       invoice,
       input.invoiceStock,
+      source?.kind === 'read' ? source.links : [],
     );
     const items = await this.resolveItems(
       user,

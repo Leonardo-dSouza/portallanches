@@ -1,5 +1,4 @@
 import {
-  ConflictException,
   HttpException,
   Inject,
   Injectable,
@@ -7,18 +6,15 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
-import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
 import { CLOCK, type Clock } from '../common/clock.js';
 import {
   INVOICE_EXPENSE_ENTRY,
-  type InvoiceEntrySummary,
   type InvoiceExpenseEntry,
 } from '../expenses/expenses.api.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
 import {
   ALL_OUTSIDE,
   ALREADY_OPEN,
-  buttonsOf,
   CLOSED_INVOICE,
   FAILED_INVOICE,
   NEXT_UNSEEN,
@@ -28,14 +24,12 @@ import {
   parseButton,
   plainReply,
   prefixed,
-  savedText,
   typeListText,
   unclearText,
 } from './domain/chat-replies.js';
 import { GLOSSARY_TEXT } from './domain/command-glossary.js';
 import {
   applyCommand,
-  stockPositionsOf,
   type DraftChoices,
   type EditContext,
   type InvoiceDraft,
@@ -47,8 +41,6 @@ import {
   type TypedLine,
 } from './domain/invoice-message.js';
 import { applyLines } from './domain/line-corrections.js';
-import { changeLines } from './domain/change-lines.js';
-import { infoText, noteText } from './domain/invoice-summary.js';
 import {
   INVOICE_CHAT_LOG,
   type InvoiceChatLog,
@@ -56,10 +48,12 @@ import {
 } from './invoice-chat-log.js';
 import type { InvoiceChat, InvoiceReply } from './invoice-chat.api.js';
 import { InvoiceIntakeService } from './invoice-intake.service.js';
+import { InvoiceViewService } from './invoice-view.service.js';
 import {
   INVOICE_DRAFTS,
   type InvoiceDraftRepository,
 } from './persistence/invoice-draft-repository.js';
+import { SaveInvoiceService } from './save-invoice.service.js';
 
 /** "confirmar" escrito duas vezes seguidas: o segundo chega antes de a pessoa ler a próxima nota. */
 const READING_MS = 5000;
@@ -78,7 +72,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     @Inject(InvoiceIntakeService) private readonly intake: InvoiceIntakeService,
     @Inject(INVOICE_EXPENSE_ENTRY) private readonly entry: InvoiceExpenseEntry,
     @Inject(INVOICE_DRAFTS) private readonly drafts: InvoiceDraftRepository,
-    @Inject(CLOSING_LOOKUP) private readonly closings: ClosingLookup,
+    @Inject(InvoiceViewService) private readonly view: InvoiceViewService,
+    @Inject(SaveInvoiceService) private readonly saver: SaveInvoiceService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(INVOICE_CHAT_LOG) private readonly log: InvoiceChatLog,
   ) {}
@@ -176,7 +171,7 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       const isCurrent =
         pressed.draftId === draft.id && pressed.version === draft.version;
       if (!isCurrent)
-        return prefixed(OLD_BUTTON, await this.summaryOf(user, draft));
+        return prefixed(OLD_BUTTON, await this.view.summaryOf(user, draft));
       return pressed.action === 'confirmar'
         ? this.confirm(user, draft)
         : this.cancel(user, draft);
@@ -221,7 +216,12 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     // Sem isto a nota nasceria com um erro que a conversa não deixa corrigir.
     if (start.outsidePositions.length === invoice.items.length)
       throw new UnprocessableEntityException(ALL_OUTSIDE);
-    const choices = { ...start, itemDiscounts: [], excludedStock: [] };
+    const choices = {
+      ...start,
+      itemDiscounts: [],
+      excludedStock: [],
+      links: [],
+    };
     const result = await this.drafts.add(user.id, invoice, choices);
     if (result === 'already_open')
       return prefixed(ALREADY_OPEN, await this.opened(user));
@@ -246,7 +246,7 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       case 'listTypes':
         return plainReply(typeListText(await this.entry.activeTypes()));
       case 'listItems':
-        return plainReply(await this.itemsOf(draft));
+        return plainReply(await this.view.itemsOf(draft));
       case 'incomplete':
         return plainReply(`Faltou completar. Exemplo: ${command.example}`);
       default:
@@ -264,7 +264,7 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
   ): Promise<InvoiceReply> {
     const shownAt = this.nextShownAt.get(user.id) ?? 0;
     if (this.clock().getTime() - shownAt <= READING_MS)
-      return prefixed(NEXT_UNSEEN, await this.summaryOf(user, draft));
+      return prefixed(NEXT_UNSEEN, await this.view.summaryOf(user, draft));
     return action === 'confirm'
       ? this.confirm(user, draft)
       : this.cancel(user, draft);
@@ -276,12 +276,12 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     change: (context: EditContext) => DraftChoices,
   ): Promise<InvoiceReply> {
     const [today, types] = await Promise.all([
-      this.today(user),
+      this.view.today(user),
       this.entry.activeTypes(),
     ]);
     const choices = change({ today, types });
     const saved = await this.drafts.saveChoices(draft, choices);
-    return this.summaryOf(user, saved, draft.choices);
+    return this.view.summaryOf(user, saved, draft.choices);
   }
 
   private async confirm(
@@ -297,78 +297,8 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
       );
     const claimed = await this.drafts.claim(draft.id, draft.version);
     if (!claimed) return this.currentOr(user);
-    const saved = await this.save(user, draft, expenseTypeId);
+    const saved = await this.saver.save(user, draft, expenseTypeId);
     return this.withNext(user, saved);
-  }
-
-  /** Grava a nota reservada. Se falhar, ela volta a abrir, a não ser que já esteja em outro gasto. */
-  private async save(
-    user: SessionUser,
-    draft: InvoiceDraft,
-    expenseTypeId: number,
-  ): Promise<string> {
-    try {
-      const summary = await this.entry.summarize(draft.invoice, draft.choices);
-      const text = await this.record(user, draft, expenseTypeId, summary);
-      await this.discardSaved(user, draft);
-      return text;
-    } catch (error) {
-      const usedElsewhere = await this.useOf(draft.invoice.accessKey);
-      if (usedElsewhere === null) {
-        await this.drafts.release(draft.id);
-        throw error;
-      }
-      await this.drafts.remove(draft.id);
-      return usedElsewhere;
-    }
-  }
-
-  private async record(
-    user: SessionUser,
-    { invoice, choices }: InvoiceDraft,
-    expenseTypeId: number,
-    summary: InvoiceEntrySummary,
-  ): Promise<string> {
-    const { description, businessDate } = choices;
-    const stockPositions = stockPositionsOf(choices, summary.stockCandidates);
-    const expense = await this.entry.create(user, {
-      invoice,
-      expenseTypeId,
-      description,
-      amount: summary.businessAmount,
-      choices,
-      stockPositions,
-      businessDate,
-    });
-    const entered = summary.stockCandidates.filter(({ position }) =>
-      stockPositions.includes(position),
-    );
-    return savedText(
-      expense,
-      entered.map(({ supplyName }) => supplyName),
-    );
-  }
-
-  /** O gasto já entrou: se o rascunho não apagar, dizer que falhou levaria a lançar de novo. */
-  private async discardSaved(
-    user: SessionUser,
-    draft: InvoiceDraft,
-  ): Promise<void> {
-    try {
-      await this.drafts.remove(draft.id);
-    } catch (error) {
-      this.logFailure(user, 'discard', error);
-    }
-  }
-
-  /** O aviso de que a nota já está num gasto; nulo se está livre. */
-  private async useOf(accessKey: string): Promise<string | null> {
-    try {
-      await this.entry.assertUnused(accessKey);
-      return null;
-    } catch (error) {
-      return error instanceof ConflictException ? error.message : null;
-    }
   }
 
   private async cancel(
@@ -390,7 +320,7 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
     try {
       const next = await this.drafts.current(user.id);
       if (!next) return plainReply(text);
-      const reply = prefixed(text, await this.withItems(user, next));
+      const reply = prefixed(text, await this.view.withItems(user, next));
       this.nextShownAt.set(user.id, this.clock().getTime());
       return reply;
     } catch (error) {
@@ -415,59 +345,16 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
 
   private async currentOr(user: SessionUser): Promise<InvoiceReply> {
     const draft = await this.drafts.current(user.id);
-    return draft ? this.summaryOf(user, draft) : plainReply(CLOSED_INVOICE);
+    return draft
+      ? this.view.summaryOf(user, draft)
+      : plainReply(CLOSED_INVOICE);
   }
 
   /** A nota que a pessoa acabou de mandar: a lista e as informações. */
   private async opened(user: SessionUser): Promise<InvoiceReply> {
     const draft = await this.drafts.current(user.id);
-    return draft ? this.withItems(user, draft) : plainReply(CLOSED_INVOICE);
-  }
-
-  private async withItems(
-    user: SessionUser,
-    draft: InvoiceDraft,
-  ): Promise<InvoiceReply> {
-    const [note, reply] = await Promise.all([
-      this.itemsOf(draft),
-      this.summaryOf(user, draft),
-    ]);
-    return { ...reply, note };
-  }
-
-  private async itemsOf(draft: InvoiceDraft): Promise<string> {
-    const { invoice, choices } = draft;
-    return noteText(draft, await this.entry.summarize(invoice, choices));
-  }
-
-  /** Só as informações, com os botões; depois de uma correção, começa pelo que mudou. */
-  private async summaryOf(
-    user: SessionUser,
-    draft: InvoiceDraft,
-    before?: DraftChoices,
-  ): Promise<InvoiceReply> {
-    const [summary, types, today] = await Promise.all([
-      this.entry.summarize(draft.invoice, draft.choices),
-      this.entry.activeTypes(),
-      this.today(user),
-    ]);
-    const type = types.find(({ id }) => id === draft.choices.expenseTypeId);
-    const typeName = type?.name ?? null;
-    const stockPositions = stockPositionsOf(
-      draft.choices,
-      summary.stockCandidates,
-    );
-    const changes = before
-      ? changeLines(before, draft.choices, { typeName, stockPositions })
-      : [];
-    return {
-      text: infoText(draft, summary, { typeName, today }, changes),
-      buttons: buttonsOf(draft),
-    };
-  }
-
-  /** A noite de hoje pela regra do sistema, sem criar o fechamento. */
-  private async today(user: SessionUser): Promise<string> {
-    return (await this.closings.getFor(user)).businessDate;
+    return draft
+      ? this.view.withItems(user, draft)
+      : plainReply(CLOSED_INVOICE);
   }
 }

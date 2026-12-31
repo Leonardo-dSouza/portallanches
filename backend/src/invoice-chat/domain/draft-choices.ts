@@ -6,6 +6,7 @@ import {
   withItemDiscounts,
 } from '../../expenses/outside-items.js';
 import type { NfceInvoice } from '../../nfce/nfce-invoice.js';
+import type { ChosenLink } from '../../purchases/purchases.api.js';
 import type { InvoiceCommand } from './invoice-command.js';
 
 /** O que já foi escolhido para a nota em conversa. */
@@ -14,6 +15,8 @@ export interface DraftChoices {
   itemDiscounts: ItemDiscount[];
   /** Itens que a pessoa tirou do estoque. */
   excludedStock: number[];
+  /** Ligações escolhidas na conversa; gravadas só no Confirmar, junto com o gasto. */
+  links: ChosenLink[];
   /** Nulo: mercado novo, ainda sem tipo escolhido. */
   expenseTypeId: number | null;
   description: string;

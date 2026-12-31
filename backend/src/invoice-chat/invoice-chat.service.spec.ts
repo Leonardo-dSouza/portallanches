@@ -327,10 +327,12 @@ describe('InvoiceChatService: confirmar', () => {
     });
   });
 
-  it('gasto gravado mas rascunho que não apagou: ainda diz que gravou', async () => {
-    const { say, drafts } = await readyToConfirm();
-    drafts.remove = () => Promise.reject(new TypeError('banco'));
-    expect((await say('confirmar')).text).toContain('Gasto #1 gravado');
+  it('o rascunho não encerrou: o gasto se desfaz junto, e a nota continua aberta', async () => {
+    const { say, drafts, repo } = await readyToConfirm();
+    drafts.finishIn = () => Promise.reject(new TypeError('banco'));
+    expect((await say('confirmar')).text).toMatch(/Não consegui/);
+    expect(repo.records).toEqual([]);
+    expect(drafts.rows[0].status).toBe('OPEN');
   });
 });
 
@@ -406,13 +408,11 @@ describe('InvoiceChatService: tempo e queda', () => {
     expect((await say('confirmar')).text).toContain('Gasto #1 gravado');
   });
 
-  it('caiu depois de gravar: confirmar de novo diz qual é o gasto', async () => {
+  it('nota que entrou por outro caminho: confirmar diz qual é o gasto e encerra', async () => {
     const { chat, drafts, say, summary } = await readyToConfirm();
-    const remove = drafts.remove.bind(drafts);
-    drafts.remove = () => Promise.reject(new Error('queda'));
+    const [row] = structuredClone(drafts.rows);
     await say('confirmar');
-    drafts.remove = remove;
-    await chat.onApplicationBootstrap();
+    drafts.rows = [row];
     const reply = await chat.button(DONO, summary.buttons[0].id);
     expect(reply.text).toContain('Essa nota já está no gasto #1');
     expect(drafts.rows).toEqual([]);

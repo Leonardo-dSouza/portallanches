@@ -11,7 +11,10 @@ import {
 import { parseMoney } from '../common/money.js';
 import { describeReceived } from '../common/received-value.js';
 import type { NfceInvoice } from '../nfce/nfce-invoice.js';
-import type { InvoiceStockChoice } from '../purchases/invoice-stock-entry.js';
+import type {
+  InvoiceStockChoice,
+  InvoiceSupplyLink,
+} from '../purchases/invoice-stock-entry.js';
 import {
   parseExpenseItemsInput,
   type ExpenseItemInput,
@@ -50,13 +53,19 @@ export interface ExpenseInput {
   invoiceStock?: InvoiceStockChoice[];
 }
 
+/** Nota já lida, com as ligações escolhidas na conversa e ainda não gravadas. */
+export interface ReadInvoice {
+  invoice: NfceInvoice;
+  links: InvoiceSupplyLink[];
+}
+
 /** De onde vem a nota: consulta pelo código, HTML salvo no navegador ou nota já lida pelo bot. */
 export type InvoiceSource =
   | { kind: 'code'; code: string }
   /** `expectedCode`: ao salvar, o arquivo tem de ser o da nota da prévia. */
   | { kind: 'page'; html: string; expectedCode: string | null }
   /** Só por dentro do backend (2026-12-23): a API nunca aceita uma nota pronta do navegador. */
-  | { kind: 'read'; invoice: NfceInvoice };
+  | ({ kind: 'read' } & ReadInvoice);
 
 /** Pedido de prévia da nota; `expenseId` é o gasto em edição (a nota dele não conta como repetida). */
 export interface InvoicePreviewInput {
