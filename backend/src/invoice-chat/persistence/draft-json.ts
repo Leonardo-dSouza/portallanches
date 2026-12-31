@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { NfceInvoice } from '../../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../../nfce/nfce-invoice.js';
 import type { DraftChoices } from '../domain/draft-choices.js';
 
 // O formato do que fica em JSON no rascunho. A nota pode ter sido gravada por uma versão anterior do
@@ -18,12 +18,9 @@ const ITEM = z.object({
   total: MONEY,
 });
 
-const INVOICE = z.object({
-  accessKey: z.string().regex(/^\d{44}$/),
+const PURCHASE = z.object({
   issuerName: z.string(),
   issuerCnpj: z.string().regex(/^\d{14}$/),
-  number: z.number().int(),
-  series: z.number().int(),
   issuedAt: z.iso.datetime().transform((text) => new Date(text)),
   itemsTotal: MONEY,
   discount: MONEY,
@@ -31,6 +28,20 @@ const INVOICE = z.object({
   paymentLabel: z.string().nullable(),
   items: z.array(ITEM).min(1),
 });
+
+/** A nota com os três números, ou o cupom com os três nulos. */
+const INVOICE = z.union([
+  PURCHASE.extend({
+    accessKey: z.string().regex(/^\d{44}$/),
+    number: z.number().int(),
+    series: z.number().int(),
+  }),
+  PURCHASE.extend({
+    accessKey: z.null(),
+    number: z.null(),
+    series: z.null(),
+  }),
+]);
 
 const LINK = z.object({
   code: z.string(),
@@ -74,6 +85,6 @@ const DRAFT = z.object({ invoice: INVOICE, choices: CHOICES });
 export function readDraftJson(
   invoice: unknown,
   choices: unknown,
-): { invoice: NfceInvoice; choices: DraftChoices } | null {
+): { invoice: PurchaseDocument; choices: DraftChoices } | null {
   return DRAFT.safeParse({ invoice, choices }).data ?? null;
 }

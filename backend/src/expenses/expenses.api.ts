@@ -3,7 +3,7 @@
 // ExpensesModule a liga ao adaptador Prisma, o mesmo que o gasto do Caixa usa.
 import type { SessionUser } from '../auth/session-user.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import type {
   InvoiceStockCandidate,
   InvoiceSupplyLink,
@@ -61,7 +61,7 @@ export interface InvoiceStart {
 
 /** Nota já lida, com as escolhas, pronta para virar gasto. */
 export interface InvoiceExpense {
-  invoice: NfceInvoice;
+  invoice: PurchaseDocument;
   expenseTypeId: number;
   description: string;
   amount: string;
@@ -74,9 +74,9 @@ export interface InvoiceExpense {
 export interface InvoiceExpenseEntry {
   /** 409 com o gasto e a noite se a nota já foi lançada. */
   assertUnused(accessKey: string): Promise<void>;
-  start(user: SessionUser, invoice: NfceInvoice): Promise<InvoiceStart>;
+  start(user: SessionUser, invoice: PurchaseDocument): Promise<InvoiceStart>;
   summarize(
-    invoice: NfceInvoice,
+    invoice: PurchaseDocument,
     choices: InvoiceChoices,
   ): Promise<InvoiceEntrySummary>;
   /** Tipos de gasto ativos, por nome. */

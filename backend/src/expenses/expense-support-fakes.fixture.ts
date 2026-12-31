@@ -5,7 +5,7 @@ import {
   assertCanSelectDate,
 } from '../closing/closing-access.js';
 import { formatCents, toCents } from '../common/money.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import type { ExpenseSupply } from './expense-repository.js';
 import type {
   ExpenseTypeData,
@@ -147,7 +147,7 @@ export const FAKE_EXPENSE_SUPPLIES: readonly ExpenseSupply[] = ([] = [
 export interface StoredInvoice {
   id: number;
   expenseId: number;
-  invoice: NfceInvoice;
+  invoice: PurchaseDocument;
   /** Posições dos itens fora da lanchonete (2026-10-25). */
   outside: Set<number>;
   businessDiscount: string;

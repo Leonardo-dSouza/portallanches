@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../common/clock.js';
 import { cnpjRootOf } from '../expenses/vendor-display.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { NfceInvoice, NfceItem } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument, NfceItem } from '../nfce/nfce-invoice.js';
 import {
   INVOICE_LINKING,
   type InvoiceLinking,
@@ -61,7 +61,7 @@ export class LinkItemsService {
    *
    * @example await links.skippedCodes(invoice) // ['1003']
    */
-  skippedCodes(invoice: NfceInvoice): Promise<string[]> {
+  skippedCodes(invoice: PurchaseDocument): Promise<string[]> {
     return this.linking.skippedCodes(...storeCodesOf(invoice));
   }
 
@@ -304,7 +304,7 @@ function requiredItem(draft: InvoiceDraft): NfceItem {
 const storeCodesOf = ({
   issuerCnpj,
   items,
-}: NfceInvoice): [cnpjRoot: string, codes: string[]] => [
+}: PurchaseDocument): [cnpjRoot: string, codes: string[]] => [
   cnpjRootOf(issuerCnpj),
   [...new Set(items.map(({ code }) => code))],
 ];

@@ -1,12 +1,16 @@
 import { ConflictException } from '@nestjs/common';
 import type { PrismaClient } from '../../generated/prisma/client.js';
-import { choicesOf, sampleInvoice } from '../invoice-chat-fakes.fixture.js';
+import {
+  choicesOf,
+  sampleInvoice,
+  sampleReceipt,
+} from '../invoice-chat-fakes.fixture.js';
 import { PrismaInvoiceDraftRepository } from './prisma-invoice-draft.repository.js';
 
 interface DraftRow {
   id: number;
   userId: number;
-  accessKey: string;
+  accessKey: string | null;
   invoice: unknown;
   choices: unknown;
   version: number;
@@ -17,6 +21,7 @@ interface DraftRow {
 interface DraftWhere {
   id?: number;
   userId?: number;
+  accessKey?: null;
   version?: number;
   status?: DraftRow['status'];
   updatedAt?: { lt: Date };
@@ -55,6 +60,18 @@ class FakeDraftTable {
     return { count: 1 };
   };
 
+  create = async ({ data }: { data: Partial<DraftRow> }) => {
+    this.rows.push({
+      id: this.rows.length + 1,
+      version: 1,
+      status: 'OPEN',
+      updatedAt: NOW,
+      ...JSON.parse(JSON.stringify(data)),
+    });
+  };
+
+  findMany = async ({ where }: { where: DraftWhere }) => this.matching(where);
+
   findFirst = async ({ where }: { where: DraftWhere }) =>
     this.matching(where).sort((a, b) => a.id - b.id)[0] ?? null;
 
@@ -78,7 +95,13 @@ class FakeDraftTable {
   };
 
   asClient(): PrismaClient {
-    return { invoiceDraft: this } as unknown as PrismaClient;
+    const client = {
+      invoiceDraft: this,
+      $queryRaw: async () => [],
+      $transaction: async (run: (tx: unknown) => Promise<unknown>) =>
+        run(client),
+    };
+    return client as unknown as PrismaClient;
   }
 }
 
@@ -121,6 +144,24 @@ describe('PrismaInvoiceDraftRepository', () => {
       'already_open',
     );
     expect(await drafts.add(2, sampleInvoice(), choicesOf())).toBe('added');
+  });
+
+  it('cupom sem chave: guarda e devolve; o mesmo de novo não abre outro, outro cupom abre', async () => {
+    const { drafts } = build();
+    const receipt = sampleReceipt();
+    expect(await drafts.add(1, receipt, choicesOf())).toBe('added');
+    expect((await drafts.current(1))?.invoice).toEqual(receipt);
+    expect(await drafts.add(1, receipt, choicesOf())).toBe('already_open');
+    expect(await drafts.add(2, receipt, choicesOf())).toBe('added');
+    const other = sampleReceipt({ amountDue: '9.90' });
+    expect(await drafts.add(1, other, choicesOf())).toBe('added');
+  });
+
+  it('cupom com número e sem chave não está no formato: some', async () => {
+    const { drafts, table } = build();
+    await drafts.add(1, sampleReceipt(), choicesOf());
+    table.rows[0].invoice = { ...sampleReceipt(), number: 5 };
+    expect(await drafts.current(1)).toBeNull();
   });
 
   it('a atual é a mais antiga aberta, e a contagem é só do usuário', async () => {

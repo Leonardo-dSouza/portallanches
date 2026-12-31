@@ -176,4 +176,24 @@ describe('PurchasesListView', () => {
       within(dialog).getByRole('link', { name: 'Ir para o dia' }),
     ).toHaveAttribute('href', '/analise?de=2026-11-15&ate=2026-11-15');
   });
+
+  it('nota e cupom na mesma lista: o cupom sem número e sem hora', async () => {
+    const [invoice] = INVOICES;
+    const receipt = {
+      ...invoice,
+      id: 3,
+      vendorName: 'Adega Exemplo',
+      number: null,
+      series: null,
+    };
+    renderList([invoice, receipt], []);
+    const row = (await screen.findByText('Adega Exemplo')).closest('tr');
+    expect(row).toHaveTextContent('Cupom sem nota fiscal');
+    expect(row).toHaveTextContent('Cupom R$ 270,69');
+    expect(row).not.toHaveTextContent('16:34');
+    expect(
+      screen.getByRole('button', { name: 'Ver o cupom de Adega Exemplo' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('nº 95997')).toBeInTheDocument();
+  });
 });

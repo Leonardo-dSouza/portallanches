@@ -1,5 +1,5 @@
 import type { Prisma } from '../generated/prisma/client.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import type { ItemDiscount } from './outside-items.js';
 import type {
   InvoiceSupplyLink,
@@ -97,7 +97,7 @@ export interface ExpenseRecord extends ExpenseData {
  * itens (2026-12-19) e o desconto da lanchonete calculado deles.
  */
 export interface AttachedInvoice {
-  invoice: NfceInvoice;
+  invoice: PurchaseDocument;
   outsidePositions: number[];
   businessDiscount: string;
   itemDiscounts: ItemDiscount[];

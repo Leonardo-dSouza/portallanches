@@ -5,7 +5,7 @@ import {
   checkedBusinessDiscount,
   withItemDiscounts,
 } from '../../expenses/outside-items.js';
-import type { NfceInvoice } from '../../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../../nfce/nfce-invoice.js';
 import type { ChosenLink } from '../../purchases/purchases.api.js';
 import type { InvoiceCommand } from './invoice-command.js';
 
@@ -43,7 +43,7 @@ export interface LinkingStep {
 export interface InvoiceDraft {
   id: number;
   userId: number;
-  invoice: NfceInvoice;
+  invoice: PurchaseDocument;
   choices: DraftChoices;
   version: number;
 }
@@ -169,7 +169,7 @@ function withDiscount(
  * @example checkedChoices(invoice, choices) // as mesmas escolhas, ou 4xx com o motivo
  */
 export function checkedChoices(
-  invoice: NfceInvoice,
+  invoice: PurchaseDocument,
   choices: DraftChoices,
 ): DraftChoices {
   checkedBusinessDiscount(
@@ -180,7 +180,10 @@ export function checkedChoices(
   return choices;
 }
 
-function assertItemsExist(positions: number[], { items }: NfceInvoice): void {
+function assertItemsExist(
+  positions: number[],
+  { items }: PurchaseDocument,
+): void {
   const unknown = positions.find((p) => p < 1 || p > items.length);
   if (unknown === undefined) return;
   throw new BadRequestException(

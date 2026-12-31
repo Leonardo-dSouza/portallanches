@@ -131,6 +131,25 @@ describe('InvoiceExpenseEntryService.create', () => {
     expect(repo.records).toHaveLength(1);
   });
 
+  it('cupom sem chave: grava com os itens, e outro igual não é barrado pela chave', async () => {
+    const { entry, repo } = build();
+    const invoice = {
+      ...readInvoice(),
+      accessKey: null,
+      number: null,
+      series: null,
+    };
+    await entry.create(ADMIN, expenseOf({ invoice }));
+    await entry.create(ADMIN, expenseOf({ invoice }));
+    expect(repo.records).toHaveLength(2);
+    expect(await repo.findDetail(101)).toMatchObject({
+      accessKey: null,
+      number: null,
+      series: null,
+      items: expect.arrayContaining([expect.anything()]),
+    });
+  });
+
   it('tipo inativo é recusado como no Caixa', async () => {
     const { entry } = build();
     await expect(

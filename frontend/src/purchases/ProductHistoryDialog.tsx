@@ -10,7 +10,7 @@ import type { DateRange } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { useRangeData } from '../history/use-range-data';
 import { DiscountedPrice } from './DiscountedPrice';
-import { formatIssuedAt } from './invoice-format';
+import { formatDocumentDate } from './invoice-format';
 import { formatPaidAmount } from './paid-price';
 import { groupProductPurchases } from './invoice-item-groups';
 import { PeriodContent } from './PeriodContent';
@@ -92,7 +92,12 @@ function HistoryTable({ rows, onOpen }: HistoryTableProps) {
             onClick={() => onOpen(row.invoiceId)}
           >
             <td className="invoice-qty">{`${formatQuantity(row.quantity)} ${row.unit}`}</td>
-            <td>{formatIssuedAt(row.issuedAt)}</td>
+            <td>
+              {formatDocumentDate({
+                number: row.invoiceNumber,
+                issuedAt: row.issuedAt,
+              })}
+            </td>
             <td className="num">
               <InvoiceNumberButton
                 number={row.invoiceNumber}
@@ -121,21 +126,22 @@ function InvoiceNumberButton({
   number,
   onOpen,
 }: {
-  number: number;
+  /** Nulo no cupom sem nota fiscal. */
+  number: number | null;
   onOpen(): void;
 }) {
   return (
     <button
       type="button"
       className="invoice-chip"
-      aria-label={`Ver a nota ${number}`}
+      aria-label={number === null ? 'Ver o cupom' : `Ver a nota ${number}`}
       onClick={(event) => {
         event.stopPropagation();
         onOpen();
       }}
     >
       <Receipt aria-hidden />
-      {number}
+      {number ?? 'Cupom'}
     </button>
   );
 }

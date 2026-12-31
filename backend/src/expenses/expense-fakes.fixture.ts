@@ -1,7 +1,7 @@
 import { toCents } from '../common/money.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { FakeNfcePageSource } from '../nfce/nfce-fakes.fixture.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import { NfceReaderService } from '../nfce/nfce-reader.service.js';
 import { paidUnitPriceOf } from '../purchases/paid-price.js';
 import { unitCostFromPaid } from '../stock/entry-cost.js';
@@ -477,7 +477,7 @@ export class FakeExpenseRepository
     if (index >= 0) this.invoices.splice(index, 1);
   }
 
-  private vendorName(invoice: NfceInvoice): string {
+  private vendorName(invoice: PurchaseDocument): string {
     const nickname = this.nicknames.get(cnpjRootOf(invoice.issuerCnpj));
     return vendorDisplayName({
       nickname: nickname ?? null,

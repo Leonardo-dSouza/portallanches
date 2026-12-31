@@ -4,7 +4,11 @@ import type {
   PurchaseInvoiceRow,
 } from '../api/purchase-types';
 import { formatDayLabel } from '../history/date-keys';
-import { formatIssuedAt } from './invoice-format';
+import {
+  documentNumberLabel,
+  formatDocumentDate,
+  formatIssuedAt,
+} from './invoice-format';
 import { matchesSearch } from './price-change';
 
 export type PurchaseSourceFilter = 'all' | 'invoice' | 'expense';
@@ -75,6 +79,12 @@ export function mergePurchaseListRows(
   );
 }
 
+/** O cupom sem nota fiscal (2026-12-31) tem itens como a nota, mas conta em "Sem nota". */
+const sourceOf = (
+  row: PurchaseListRow,
+): Exclude<PurchaseSourceFilter, 'all'> =>
+  row.kind === 'invoice' && row.invoice.number !== null ? 'invoice' : 'expense';
+
 /**
  * Conta quantas compras existem em cada filtro (Todas, Notas, Sem nota).
  *
@@ -83,7 +93,7 @@ export function mergePurchaseListRows(
 export function purchaseFilterCounts(
   rows: PurchaseListRow[],
 ): Record<PurchaseSourceFilter, number> {
-  const invoice = rows.filter((r) => r.kind === 'invoice').length;
+  const invoice = rows.filter((r) => sourceOf(r) === 'invoice').length;
   return { all: rows.length, invoice, expense: rows.length - invoice };
 }
 
@@ -93,7 +103,7 @@ export function filterPurchaseRows(
   filter: PurchaseSourceFilter,
 ): PurchaseListRow[] {
   if (filter === 'all') return rows;
-  return rows.filter((row) => row.kind === filter);
+  return rows.filter((row) => sourceOf(row) === filter);
 }
 
 /** Busca por mercado/conta, número da nota ou data (vale para notas e gastos). */
@@ -106,8 +116,8 @@ export function purchaseRowMatches(
     return matchesSearch(
       query,
       inv.vendorName,
-      String(inv.number),
-      formatIssuedAt(inv.issuedAt),
+      documentNumberLabel(inv.number),
+      formatDocumentDate(inv),
       formatDayLabel(inv.businessDate),
     );
   }

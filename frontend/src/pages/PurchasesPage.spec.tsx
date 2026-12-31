@@ -179,6 +179,23 @@ describe('PurchasesPage → Preços', () => {
     expect(without.querySelector('s')).toBeNull();
   });
 
+  it('compra por cupom, no histórico: sem número e sem hora', async () => {
+    const api = renderPurchases();
+    const [first, ...rest] = BACON_HISTORY;
+    const receipt = { ...first, invoiceNumber: null };
+    api.purchases.history['1|1128810'] = [receipt, ...rest];
+    await openTab('Preços');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Histórico de BACON EXEMPLO kg no Exemplo',
+      }),
+    );
+    const key = await screen.findByRole('button', { name: 'Ver o cupom' });
+    expect(key).toHaveTextContent('Cupom');
+    expect(key.closest('tr')).toHaveTextContent('22/09/2026');
+    expect(key.closest('tr')).not.toHaveTextContent('17:14');
+  });
+
   // Pedido do usuário (2026-10-25): do histórico, ir para a nota daquela compra.
   it('a compra do histórico abre a nota com o produto destacado', async () => {
     const api = renderPurchases();

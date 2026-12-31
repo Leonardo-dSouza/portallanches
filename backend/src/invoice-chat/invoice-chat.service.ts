@@ -11,7 +11,7 @@ import {
   INVOICE_EXPENSE_ENTRY,
   type InvoiceExpenseEntry,
 } from '../expenses/expenses.api.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import {
   ALL_OUTSIDE,
   ALREADY_OPEN,
@@ -228,7 +228,7 @@ export class InvoiceChatService implements InvoiceChat, OnApplicationBootstrap {
 
   private async open(
     user: SessionUser,
-    invoice: NfceInvoice,
+    invoice: PurchaseDocument,
   ): Promise<InvoiceReply> {
     const start = await this.entry.start(user, invoice);
     // Sem isto a nota nasceria com um erro que a conversa não deixa corrigir.

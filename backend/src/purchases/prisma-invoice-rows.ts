@@ -33,8 +33,8 @@ export interface RawInvoiceRow {
   id: number;
   expenseId: number;
   vendorId: number;
-  number: number;
-  series: number;
+  number: number | null;
+  series: number | null;
   issuedAt: Date;
   amountDue: Prisma.Decimal;
   stockEnteredAt: Date | null;

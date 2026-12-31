@@ -72,6 +72,28 @@ describe('prisma-invoice-rows', () => {
     expect(res.stockEnteredAt).toBe('2026-11-14T14:30:00.000Z');
     expect(res.stockEnteredByName).toBe('Admin Lanches');
   });
+  it('cupom sem nota fiscal vai sem número nem série', () => {
+    const row: RawInvoiceRow = {
+      id: 1,
+      expenseId: 10,
+      vendorId: 1,
+      number: null,
+      series: null,
+      issuedAt: new Date('2026-12-30T15:00:00Z'),
+      amountDue: new Prisma.Decimal('95.98'),
+      stockEnteredAt: null,
+      stockEnteredBy: null,
+      vendor: { legalName: 'Mercado S/A', nickname: null },
+      expense: {
+        amount: new Prisma.Decimal('95.98'),
+        closing: { businessDate: new Date('2026-12-30T00:00:00Z') },
+      },
+      items: [],
+    };
+    const shown = toInvoiceRowWithAlerts(row, new Map(), new Map());
+    expect(shown).toMatchObject({ number: null, series: null });
+  });
+
   it('toInvoiceRowWithAlerts manda o id de cada item (a entrada no estoque escolhe por ele)', () => {
     const row: RawInvoiceRow = {
       id: 1,

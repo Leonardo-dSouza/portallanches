@@ -6,7 +6,7 @@ import {
 import { toBusinessDate } from '../../closing/business-date.js';
 import { formatCents, toCents } from '../../common/money.js';
 import type { InvoiceEntrySummary } from '../../expenses/expenses.api.js';
-import type { NfceInvoice, NfceItem } from '../../nfce/nfce-invoice.js';
+import type { PurchaseDocument, NfceItem } from '../../nfce/nfce-invoice.js';
 import { plainMoney } from './change-lines.js';
 import {
   stockPositionsOf,
@@ -107,7 +107,7 @@ const itemCount = (count: number): string =>
   count === 1 ? '1 item' : `${count} itens`;
 
 function titleLine(
-  { items, issuedAt }: NfceInvoice,
+  { items, issuedAt }: PurchaseDocument,
   { vendorName }: InvoiceEntrySummary,
 ): string {
   const issued = dayMonth(toBusinessDate(issuedAt));

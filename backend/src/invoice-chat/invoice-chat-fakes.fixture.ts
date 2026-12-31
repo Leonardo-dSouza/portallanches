@@ -29,7 +29,12 @@ import { SaveInvoiceService } from './save-invoice.service.js';
 import type { InvoiceDraftRepository } from './persistence/invoice-draft-repository.js';
 import type { QrReader } from './qr/qr-reader.js';
 import { nfcePageHtml, SAVED_PAGE } from '../nfce/nfce-page.fixture.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type {
+  NfceInvoice,
+  PurchaseDocument,
+  ShopReceipt,
+} from '../nfce/nfce-invoice.js';
+import { isSameDocument } from './domain/same-document.js';
 import { readSavedNfcePage } from '../nfce/nfce-saved-page.js';
 
 export const SAMPLE_KEY = '35261011222333000181650010000012341123456780';
@@ -39,6 +44,17 @@ export const sampleInvoice = (
   change: Partial<NfceInvoice> = {},
 ): NfceInvoice => ({
   ...readSavedNfcePage(nfcePageHtml(SAVED_PAGE)),
+  ...change,
+});
+
+/** A mesma compra num cupom sem nota fiscal. */
+export const sampleReceipt = (
+  change: Partial<ShopReceipt> = {},
+): ShopReceipt => ({
+  ...sampleInvoice(),
+  accessKey: null,
+  number: null,
+  series: null,
   ...change,
 });
 
@@ -76,10 +92,9 @@ export class FakeInvoiceDrafts implements InvoiceDraftRepository {
 
   constructor(private readonly now: () => Date) {}
 
-  async add(userId: number, invoice: NfceInvoice, choices: DraftChoices) {
+  async add(userId: number, invoice: PurchaseDocument, choices: DraftChoices) {
     const repeated = this.rows.some(
-      (row) =>
-        row.userId === userId && row.invoice.accessKey === invoice.accessKey,
+      (row) => row.userId === userId && isSameDocument(row.invoice, invoice),
     );
     if (repeated) return 'already_open' as const;
     const id = this.nextId++;

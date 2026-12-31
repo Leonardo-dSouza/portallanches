@@ -391,11 +391,12 @@ model Vendor {
 model PurchaseInvoice {
   id               Int       @id @default(autoincrement())
   expenseId        Int       @unique @map("expense_id")
-  accessKey        String    @unique @map("access_key") @db.Char(44)
+  // Nulos juntos no cupom sem nota fiscal (2026-12-31); a CHECK purchase_invoices_key_or_receipt garante.
+  accessKey        String?   @unique @map("access_key") @db.Char(44)
   vendorId         Int       @map("vendor_id")
   issuerCnpj       String    @map("issuer_cnpj") @db.Char(14)
-  number           Int
-  series           Int
+  number           Int?
+  series           Int?
   issuedAt         DateTime  @map("issued_at") @db.Timestamptz
   itemsTotal       Decimal   @map("items_total") @db.Decimal(10, 2)
   discount         Decimal   @db.Decimal(10, 2)
@@ -1331,8 +1332,9 @@ enum InvoiceDraftStatus {
 model InvoiceDraft {
   id        Int                @id @default(autoincrement())
   userId    Int                @map("user_id")
-  accessKey String             @map("access_key") @db.Char(44)
-  // A nota como foi lida (NfceInvoice): sem CPF, nome nem endereço do consumidor.
+  // Nula no cupom sem nota fiscal.
+  accessKey String?            @map("access_key") @db.Char(44)
+  // A nota como foi lida (PurchaseDocument): sem CPF, nome nem endereço do consumidor.
   invoice   Json
   choices   Json
   // Sobe a cada correção: o botão de um resumo antigo não grava.

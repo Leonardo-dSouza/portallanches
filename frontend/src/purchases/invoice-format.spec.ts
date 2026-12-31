@@ -1,7 +1,9 @@
 import {
+  documentNumberLabel,
   formatCnpj,
   formatCnpjRoot,
   formatDayMonth,
+  formatDocumentDate,
   formatIssuedAt,
   itemCountLabel,
   sefazInvoiceUrl,
@@ -13,6 +15,19 @@ import {
 describe('formatDayMonth', () => {
   it('mostra dia e mês no horário de SP', () => {
     expect(formatDayMonth('2026-10-30T14:20:00.000Z')).toBe('30/10');
+  });
+});
+
+describe('compra com e sem número de nota', () => {
+  const issuedAt = '2026-12-30T15:00:00.000Z';
+
+  it('a nota mostra número e hora; o cupom, só o dia', () => {
+    expect(documentNumberLabel(12)).toBe('nº 12');
+    expect(formatDocumentDate({ number: 12, issuedAt })).toBe(
+      '30/12/2026 12:00',
+    );
+    expect(documentNumberLabel(null)).toBe('Cupom sem nota fiscal');
+    expect(formatDocumentDate({ number: null, issuedAt })).toBe('30/12/2026');
   });
 });
 

@@ -16,6 +16,8 @@ import { useRangeData } from '../history/use-range-data';
 import { EditableInvoiceDialog } from './EditableInvoiceDialog';
 import { ExpensePurchaseDialog } from './ExpensePurchaseDialog';
 import {
+  documentNumberLabel,
+  formatDocumentDate,
   formatIssuedAt,
   formatStockEnteredBadge,
   itemCountLabel,
@@ -112,12 +114,15 @@ function InvoicePurchaseLine({
   onView(id: number): void;
 }) {
   const differs = inv.expenseAmount !== inv.amountDue;
+  const isReceipt = inv.number === null;
   return (
     <tr>
-      <td className="purchases-date">{formatIssuedAt(inv.issuedAt)}</td>
+      <td className="purchases-date">{formatDocumentDate(inv)}</td>
       <td className="purchases-vendor">
         {inv.vendorName}
-        <small className="block text-xs text-muted">{`nº ${inv.number}`}</small>
+        <small className="block text-xs text-muted">
+          {documentNumberLabel(inv.number)}
+        </small>
       </td>
       <td className="num">{itemCountLabel(inv.itemCount)}</td>
       <td>
@@ -127,13 +132,17 @@ function InvoicePurchaseLine({
         {formatMoney(inv.expenseAmount)}
         {differs && (
           <small className="purchases-note-amount">
-            {`Nota ${formatMoney(inv.amountDue)}`}
+            {`${isReceipt ? 'Cupom' : 'Nota'} ${formatMoney(inv.amountDue)}`}
           </small>
         )}
       </td>
       <NightCell businessDate={inv.businessDate} />
       <ViewKey
-        label={`Ver a nota ${inv.number}`}
+        label={
+          isReceipt
+            ? `Ver o cupom de ${inv.vendorName}`
+            : `Ver a nota ${inv.number}`
+        }
         onView={() => onView(inv.id)}
       />
     </tr>

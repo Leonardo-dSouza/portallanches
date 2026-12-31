@@ -168,7 +168,7 @@ export const COUPON_DISCOUNTS = COUPON_ITEMS.filter(
  * O cupom aberto na janela da nota: `saved` = como gravado (com os descontos dos itens); sem ele,
  * como a SEFAZ mostra (sem desconto por item, o caixa digita do papel).
  */
-export function couponInvoiceView(saved = false): InvoiceView {
+export function couponInvoiceView(saved = false) {
   return {
     accessKey: INVOICE_KEY,
     vendorName: 'Exemplo',
@@ -185,7 +185,7 @@ export function couponInvoiceView(saved = false): InvoiceView {
       ? COUPON_ITEMS
       : COUPON_ITEMS.map(({ discount: _typed, ...item }) => item),
     expenseAmount: null,
-  };
+  } satisfies InvoiceView;
 }
 
 /** Link de exemplo do cupom com desconto por item. */
@@ -196,13 +196,7 @@ export const COUPON_PREVIEW: InvoicePreview = {
   vendorName: 'Exemplo',
   suggestion: null,
   outsidePositions: [],
-  invoice: (({
-    vendorName: _v,
-    legalName,
-    expenseAmount: _e,
-    businessDiscount: _b,
-    ...view
-  }) => ({
+  invoice: (({ vendorName: _v, legalName, expenseAmount: _e, ...view }) => ({
     ...view,
     issuerName: legalName,
   }))(couponInvoiceView()),

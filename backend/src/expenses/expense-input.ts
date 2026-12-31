@@ -10,7 +10,7 @@ import {
 } from '../common/input-parsers.js';
 import { parseMoney } from '../common/money.js';
 import { describeReceived } from '../common/received-value.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import type {
   InvoiceStockChoice,
   InvoiceSupplyLink,
@@ -55,7 +55,7 @@ export interface ExpenseInput {
 
 /** Nota já lida, com as ligações escolhidas na conversa e ainda não gravadas. */
 export interface ReadInvoice {
-  invoice: NfceInvoice;
+  invoice: PurchaseDocument;
   links: InvoiceSupplyLink[];
 }
 

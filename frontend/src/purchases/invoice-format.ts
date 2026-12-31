@@ -30,6 +30,28 @@ export function formatDayMonth(issuedAt: string): string {
 }
 
 /**
+ * Quando a compra foi emitida: o cupom sem nota fiscal só tem o dia, então a hora não aparece.
+ *
+ * @example formatDocumentDate({ number: null, issuedAt: '2026-12-30T15:00:00.000Z' }) // '30/12/2026'
+ */
+export function formatDocumentDate(purchase: {
+  number: number | null;
+  issuedAt: string;
+}): string {
+  const issued = formatIssuedAt(purchase.issuedAt);
+  return purchase.number === null ? issued.slice(0, 10) : issued;
+}
+
+/**
+ * Como a compra se identifica: o número da nota ou, sem ela, que é um cupom.
+ *
+ * @example documentNumberLabel(null) // 'Cupom sem nota fiscal'
+ */
+export function documentNumberLabel(number: number | null): string {
+  return number === null ? 'Cupom sem nota fiscal' : `nº ${number}`;
+}
+
+/**
  * CNPJ com a máscara de sempre; o que não tiver 14 números fica como veio.
  *
  * @example formatCnpj('06057223058250') // '06.057.223/0582-50'

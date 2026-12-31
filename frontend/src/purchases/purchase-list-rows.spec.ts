@@ -90,4 +90,18 @@ describe('purchase-list-rows', () => {
       rows.filter((r) => purchaseRowMatches('14/11', r)).map((r) => r.key),
     ).toEqual(['expense-21', 'invoice-1']);
   });
+
+  it('cupom sem nota fiscal conta em "Sem nota" e é achado por "cupom"', () => {
+    const receipt = { ...INVOICE_1, id: 2, number: null, series: null };
+    const rows = mergePurchaseListRows([INVOICE_1, receipt], [EXPENSE_1]);
+    expect(purchaseFilterCounts(rows)).toEqual({
+      all: 3,
+      invoice: 1,
+      expense: 2,
+    });
+    const keysOf = (shown: typeof rows) => shown.map(({ key }) => key);
+    expect(keysOf(filterPurchaseRows(rows, 'invoice'))).toEqual(['invoice-1']);
+    const found = rows.filter((row) => purchaseRowMatches('cupom', row));
+    expect(keysOf(found)).toEqual(['invoice-2']);
+  });
 });

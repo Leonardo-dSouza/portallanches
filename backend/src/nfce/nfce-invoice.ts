@@ -33,3 +33,13 @@ export interface NfcePage {
 export interface NfceInvoice extends NfcePage {
   accessKey: string;
 }
+
+/** Cupom sem nota fiscal (2026-12-31): os mesmos dados da compra, sem chave, número nem série. */
+export interface ShopReceipt extends Omit<NfcePage, 'number' | 'series'> {
+  accessKey: null;
+  number: null;
+  series: null;
+}
+
+/** O que vira gasto com itens: a nota da SEFAZ ou o cupom sem nota. A chave diz qual é. */
+export type PurchaseDocument = NfceInvoice | ShopReceipt;

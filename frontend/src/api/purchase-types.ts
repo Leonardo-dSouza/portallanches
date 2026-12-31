@@ -54,8 +54,9 @@ export interface PurchaseInvoiceRow {
   expenseId: number;
   vendorId: number;
   vendorName: string;
-  number: number;
-  series: number;
+  /** Nulos juntos no cupom sem nota fiscal (2026-12-31). */
+  number: number | null;
+  series: number | null;
   issuedAt: string;
   itemCount: number;
   /** Itens fora da lanchonete (2026-10-25). */
@@ -157,7 +158,8 @@ export interface ProductPriceSummary {
 /** Uma compra do produto, no histórico. */
 export interface ProductPurchase {
   invoiceId: number;
-  invoiceNumber: number;
+  /** Nulo no cupom sem nota fiscal. */
+  invoiceNumber: number | null;
   issuedAt: string;
   description: string;
   quantity: string;

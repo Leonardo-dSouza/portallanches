@@ -30,12 +30,13 @@ export interface InvoiceItemRecord extends NfceItem {
 /** Nota presa a um gasto, com os itens, para a janela "Ver itens". */
 export interface ExpenseInvoiceDetail {
   id: number;
-  accessKey: string;
+  /** Nulos juntos (chave, número e série) no cupom sem nota fiscal. */
+  accessKey: string | null;
   vendorName: string;
   legalName: string;
   issuerCnpj: string;
-  number: number;
-  series: number;
+  number: number | null;
+  series: number | null;
   issuedAt: string;
   itemsTotal: string;
   discount: string;

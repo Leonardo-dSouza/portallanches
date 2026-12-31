@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
 import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
 import { formatCents, toCents } from '../common/money.js';
-import type { NfceInvoice, NfceItem } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument, NfceItem } from '../nfce/nfce-invoice.js';
 import {
   buildStockCandidates,
   withChosenLinks,
@@ -55,7 +55,10 @@ export class InvoiceExpenseEntryService implements InvoiceExpenseEntry {
    *
    * @example (await entry.start(user, invoice)).expenseTypeId // 3, ou null em mercado novo
    */
-  async start(user: SessionUser, invoice: NfceInvoice): Promise<InvoiceStart> {
+  async start(
+    user: SessionUser,
+    invoice: PurchaseDocument,
+  ): Promise<InvoiceStart> {
     const [preview, types, closing] = await Promise.all([
       this.previews.previewOf(invoice),
       this.activeTypes(),
@@ -77,7 +80,7 @@ export class InvoiceExpenseEntryService implements InvoiceExpenseEntry {
    * @example (await entry.summarize(invoice, { outsidePositions: [2], itemDiscounts: [], links: [] })).businessAmount
    */
   async summarize(
-    invoice: NfceInvoice,
+    invoice: PurchaseDocument,
     choices: InvoiceChoices,
   ): Promise<InvoiceEntrySummary> {
     const { outsidePositions } = choices;
@@ -131,7 +134,7 @@ export class InvoiceExpenseEntryService implements InvoiceExpenseEntry {
   }
 
   private async vendorOf(
-    invoice: NfceInvoice,
+    invoice: PurchaseDocument,
   ): Promise<{ vendorName: string; links: InvoiceSupplyLink[] }> {
     const cnpjRoot = cnpjRootOf(invoice.issuerCnpj);
     const codes = invoice.items.map((item) => item.code);
@@ -146,7 +149,7 @@ export class InvoiceExpenseEntryService implements InvoiceExpenseEntry {
 
 /** O "a pagar" menos os itens de fora, com o desconto dividido como no Caixa. */
 function businessAmountOf(
-  invoice: NfceInvoice,
+  invoice: PurchaseDocument,
   { outsidePositions, itemDiscounts }: InvoiceChoices,
 ): string {
   const businessDiscount = checkedBusinessDiscount(

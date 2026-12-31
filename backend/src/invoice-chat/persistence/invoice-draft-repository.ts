@@ -1,5 +1,5 @@
 import type { Prisma } from '../../generated/prisma/client.js';
-import type { NfceInvoice } from '../../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../../nfce/nfce-invoice.js';
 import type { DraftChoices, InvoiceDraft } from '../domain/draft-choices.js';
 
 export const INVOICE_DRAFTS = Symbol('INVOICE_DRAFTS');
@@ -7,7 +7,7 @@ export const INVOICE_DRAFTS = Symbol('INVOICE_DRAFTS');
 export interface InvoiceDraftRepository {
   add(
     userId: number,
-    invoice: NfceInvoice,
+    invoice: PurchaseDocument,
     choices: DraftChoices,
   ): Promise<'added' | 'already_open'>;
   /** A nota aberta mais antiga: a que está em conversa. */

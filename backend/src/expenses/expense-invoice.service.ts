@@ -1,7 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { SessionUser } from '../auth/session-user.js';
 import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import {
   buildStockCandidates,
   type InvoiceStockCandidate,
@@ -32,7 +32,7 @@ interface VendorKnowledge {
 
 /** Nota lida antes de salvar o gasto, com mercado, sugestão, itens de fora e candidatos ao estoque. */
 export interface InvoicePreview {
-  invoice: NfceInvoice;
+  invoice: PurchaseDocument;
   vendorName: string;
   suggestion: InvoiceSuggestion | null;
   /** Itens que a nota mais recente do mercado marcou como fora da lanchonete (2026-10-25). */
@@ -65,7 +65,7 @@ export class ExpenseInvoiceService {
    *
    * @example (await service.previewOf(invoice)).vendorName // 'Assaí'
    */
-  async previewOf(invoice: NfceInvoice): Promise<InvoicePreview> {
+  async previewOf(invoice: PurchaseDocument): Promise<InvoicePreview> {
     const known = await this.knownAboutVendor(invoice);
     const outsidePositions = suggestedOutsidePositions(
       invoice.items,
@@ -89,7 +89,7 @@ export class ExpenseInvoiceService {
 
   /** O que já se sabe do mercado da nota: apelido, último gasto, itens de fora e ligações. */
   private async knownAboutVendor(
-    invoice: NfceInvoice,
+    invoice: PurchaseDocument,
   ): Promise<VendorKnowledge> {
     const cnpjRoot = cnpjRootOf(invoice.issuerCnpj);
     const codes = invoice.items.map((item) => item.code);

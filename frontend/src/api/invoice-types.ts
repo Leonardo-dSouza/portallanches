@@ -44,12 +44,13 @@ export interface InvoiceItem {
 
 /** Campos da nota que a janela "Ver itens" mostra, venha ela da prévia ou de um gasto salvo. */
 export interface InvoiceView {
-  accessKey: string;
+  /** Chave, número e série são nulos juntos no cupom sem nota fiscal (2026-12-31). */
+  accessKey: string | null;
   vendorName: string;
   legalName: string;
   issuerCnpj: string;
-  number: number;
-  series: number;
+  number: number | null;
+  series: number | null;
   issuedAt: string;
   itemsTotal: Money;
   discount: Money;

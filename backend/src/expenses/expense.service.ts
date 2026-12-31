@@ -10,7 +10,7 @@ import type { SessionUser } from '../auth/session-user.js';
 import { CLOSING_LOOKUP, type ClosingLookup } from '../closing/closing.api.js';
 import { CLOCK, type Clock } from '../common/clock.js';
 import { toCents } from '../common/money.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import {
   buildStockCandidates,
   type InvoiceStockCandidate,

@@ -56,6 +56,20 @@ describe('InvoiceDialog: cabeçalho e blocos (2026-12-02)', () => {
     ).toBeInTheDocument();
   });
 
+  it('cupom sem nota fiscal: sem número, sem hora e sem o link da SEFAZ', () => {
+    const invoice = {
+      ...invoiceWith([item(1, 'REF GUARANITA 600ML', false)]),
+      accessKey: null,
+      number: null,
+      series: null,
+    };
+    render(<InvoiceDialog invoice={invoice} error={null} onClose={() => {}} />);
+    expect(
+      screen.getByText('Cupom sem nota fiscal · 27/11/2026 · Outros'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /SEFAZ/ })).toBeNull();
+  });
+
   it('sem item de fora, a nota é um bloco só, sem títulos', () => {
     render(
       <InvoiceDialog

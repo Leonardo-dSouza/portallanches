@@ -1,36 +1,67 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { type Prisma, PrismaClient } from '../../generated/prisma/client.js';
-import type { NfceInvoice } from '../../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../../nfce/nfce-invoice.js';
+import { isSameDocument } from '../domain/same-document.js';
 import { DATABASE_CLIENT } from '../../prisma/prisma.service.js';
 import type { DraftChoices, InvoiceDraft } from '../domain/draft-choices.js';
 import { readDraftJson } from './draft-json.js';
 import type { InvoiceDraftRepository } from './invoice-draft-repository.js';
 
-const toJson = (value: NfceInvoice | DraftChoices): Prisma.InputJsonValue =>
+const toJson = (
+  value: PurchaseDocument | DraftChoices,
+): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+
+const draftRow = (
+  userId: number,
+  invoice: PurchaseDocument,
+  choices: DraftChoices,
+) => ({
+  userId,
+  accessKey: invoice.accessKey,
+  invoice: toJson(invoice),
+  choices: toJson(choices),
+});
 
 @Injectable()
 export class PrismaInvoiceDraftRepository implements InvoiceDraftRepository {
   constructor(@Inject(DATABASE_CLIENT) private readonly prisma: PrismaClient) {}
 
-  // Um comando só, pulando a repetida: duas fotos da mesma nota ao mesmo tempo abrem uma.
+  // Nota: um comando só, pulando a chave repetida. Duas fotos da mesma ao mesmo tempo abrem uma.
   async add(
     userId: number,
-    invoice: NfceInvoice,
+    invoice: PurchaseDocument,
     choices: DraftChoices,
   ): Promise<'added' | 'already_open'> {
+    const draft = draftRow(userId, invoice, choices);
+    if (invoice.accessKey === null) return this.addReceipt(draft, invoice);
     const { count } = await this.prisma.invoiceDraft.createMany({
-      data: [
-        {
-          userId,
-          accessKey: invoice.accessKey,
-          invoice: toJson(invoice),
-          choices: toJson(choices),
-        },
-      ],
+      data: [draft],
       skipDuplicates: true,
     });
     return count === 1 ? 'added' : 'already_open';
+  }
+
+  // O cupom não tem chave para o banco comparar: a trava na pessoa põe duas fotos dele em fila.
+  private addReceipt(
+    draft: ReturnType<typeof draftRow>,
+    receipt: PurchaseDocument,
+  ): Promise<'added' | 'already_open'> {
+    const { userId } = draft;
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+      const rows = await tx.invoiceDraft.findMany({
+        where: { userId, accessKey: null },
+        select: { invoice: true, choices: true },
+      });
+      const isOpen = rows.some((row) => {
+        const stored = readDraftJson(row.invoice, row.choices);
+        return stored !== null && isSameDocument(stored.invoice, receipt);
+      });
+      if (isOpen) return 'already_open';
+      await tx.invoiceDraft.create({ data: draft });
+      return 'added';
+    });
   }
 
   async current(userId: number): Promise<InvoiceDraft | null> {

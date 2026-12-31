@@ -5,7 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { parseNfceCode } from '../nfce/nfce-access-key.js';
-import type { NfceInvoice } from '../nfce/nfce-invoice.js';
+import type { PurchaseDocument } from '../nfce/nfce-invoice.js';
 import { NfceReaderService } from '../nfce/nfce-reader.service.js';
 import type { InvoiceSource } from './expense-input.js';
 import {
@@ -32,11 +32,13 @@ export class ExpenseInvoiceReader {
   async readUnused(
     source: InvoiceSource,
     ownExpenseId: number | null,
-  ): Promise<NfceInvoice> {
+  ): Promise<PurchaseDocument> {
     if (source.kind === 'page') return this.readPage(source, ownExpenseId);
     if (source.kind === 'read') {
-      await this.assertUnused(source.invoice.accessKey, ownExpenseId);
-      return source.invoice;
+      const { invoice } = source;
+      if (invoice.accessKey !== null)
+        await this.assertUnused(invoice.accessKey, ownExpenseId);
+      return invoice;
     }
     const { accessKey } = parseNfceCode(source.code);
     await this.assertUnused(accessKey, ownExpenseId);
@@ -46,7 +48,7 @@ export class ExpenseInvoiceReader {
   private async readPage(
     source: Extract<InvoiceSource, { kind: 'page' }>,
     ownExpenseId: number | null,
-  ): Promise<NfceInvoice> {
+  ): Promise<PurchaseDocument> {
     const invoice = this.nfce.readSavedPage(source.html);
     assertSameInvoice(invoice.accessKey, source.expectedCode);
     await this.assertUnused(invoice.accessKey, ownExpenseId);

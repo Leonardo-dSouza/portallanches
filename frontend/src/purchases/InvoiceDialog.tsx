@@ -3,7 +3,12 @@ import { useState, type ReactNode } from 'react';
 import type { InvoiceView } from '../api/invoice-types';
 import { centsToMoney, formatMoney, moneyToCents } from '../api/money';
 import { Dialog } from '../components/Dialog';
-import { formatCnpj, formatIssuedAt, sefazInvoiceUrl } from './invoice-format';
+import {
+  documentNumberLabel,
+  formatCnpj,
+  formatDocumentDate,
+  sefazInvoiceUrl,
+} from './invoice-format';
 import { InvoiceItemsTable } from './InvoiceItemsTable';
 import type { InvoiceItemGroup } from './invoice-item-groups';
 import {
@@ -34,7 +39,7 @@ interface InvoiceDialogProps {
   onClose(): void;
 }
 
-/** SEFAZ (com a nota carregada), as teclas a mais e o "Fechar", travado enquanto há aviso. */
+/** SEFAZ (com a nota carregada; o cupom não está lá), as teclas a mais e o "Fechar", travado enquanto há aviso. */
 function InvoiceDialogActions({
   invoice,
   actions,
@@ -45,7 +50,7 @@ function InvoiceDialogActions({
 }) {
   return (
     <div className="dialog-actions">
-      {invoice && (
+      {invoice?.accessKey && (
         <a
           className="button button-secondary"
           href={sefazInvoiceUrl(invoice.accessKey)}
@@ -206,9 +211,10 @@ function DiscountNotices({ discounts }: { discounts: ItemDiscountsState }) {
  * o mercado já é o título da janela.
  */
 function InvoiceFacts({ invoice }: { invoice: InvoiceView }) {
+  const number = documentNumberLabel(invoice.number);
   const facts = [
-    `nº ${invoice.number}, série ${invoice.series}`,
-    formatIssuedAt(invoice.issuedAt),
+    invoice.series === null ? number : `${number}, série ${invoice.series}`,
+    formatDocumentDate(invoice),
     invoice.paymentLabel ?? 'Pagamento não informado',
   ];
   return (

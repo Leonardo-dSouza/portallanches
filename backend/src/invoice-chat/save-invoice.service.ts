@@ -86,8 +86,9 @@ export class SaveInvoiceService {
     await this.drafts.finishIn(tx, draft.id);
   }
 
-  /** O aviso de que a nota já está num gasto; nulo se está livre. */
-  private async useOf(accessKey: string): Promise<string | null> {
+  /** O aviso de que a nota já está num gasto; nulo se está livre ou se é cupom, que não tem chave. */
+  private async useOf(accessKey: string | null): Promise<string | null> {
+    if (accessKey === null) return null;
     try {
       await this.entry.assertUnused(accessKey);
       return null;
